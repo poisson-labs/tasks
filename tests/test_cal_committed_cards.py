@@ -25,8 +25,12 @@ from poisson_tasks.taskset import MAX_MODEL_CALLS
 from tests.helpers import rebuild_committed_card
 
 CARDS = Path(__file__).resolve().parent.parent / "calibration"
-MODEL_A = CARDS / "gpt-5-nano-2025-08-07"
-MODEL_B = CARDS / "qwen3-8b-b968826d"
+# Retrofitted 2026-11-26 for 0.5.0 (spec section 3.5, ruling 11): the two generator-0 cards move
+# to `calibration/generator-0/` in the filing session's commit, the one that lands the version 2
+# cards; they are read there once that folder exists, and here until then.
+ARCHIVE = CARDS / "generator-0" if (CARDS / "generator-0").is_dir() else CARDS
+MODEL_A = ARCHIVE / "gpt-5-nano-2025-08-07"
+MODEL_B = ARCHIVE / "qwen3-8b-b968826d"
 
 
 def _provenance(folder: Path) -> dict[str, object]:
