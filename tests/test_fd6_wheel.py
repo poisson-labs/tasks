@@ -53,11 +53,15 @@ DIST_INFO = "poisson_tasks-"
 
 
 def card_files() -> dict[str, bytes]:
-    """The checkout's published cards, by the path the wheel carries each at."""
+    """The checkout's published cards, by the path the wheel carries each at.
+
+    Retrofitted 2026-11-26 for 0.5.0 (spec sections 3.5 and 11, ruling 11): every file under
+    `calibration/`, however deep, since the filing session puts the generator-0 cards in
+    `calibration/generator-0/<model>/` and the bridge record in `calibration/bridge/<model>/`.
+    Today the same files as before: two folders, one level down."""
     found = {
-        f"poisson_tasks/cards/{folder.name}/{path.name}": path.read_bytes()
-        for folder in sorted(CARDS_SOURCE.iterdir()) if folder.is_dir()
-        for path in sorted(folder.iterdir()) if path.is_file()
+        f"poisson_tasks/cards/{path.relative_to(CARDS_SOURCE).as_posix()}": path.read_bytes()
+        for path in sorted(CARDS_SOURCE.rglob("*")) if path.is_file()
     }
     assert found, "the checkout keeps no published card"
     return found
