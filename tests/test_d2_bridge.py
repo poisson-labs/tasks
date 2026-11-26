@@ -87,13 +87,13 @@ def test_the_check_is_every_depth_arm_on_both_predicates_paired_by_seed() -> Non
 
 
 def test_drift_is_an_interval_clear_of_zero_and_a_difference_of_0_15() -> None:
-    """The bridge's depth:d8 passes every attempt, and its depth:d1 fails one more task than the
-    card did.  Bugs caught: drift called on size alone or on the interval alone; the pairing done
+    """The bridge's depth:d3 passes every attempt (the card's passed 0.237), and its depth:d1 fails
+    one more task than the card did.  Bugs caught: drift called on size alone or on the interval alone; the pairing done
     by task id, which differs at every generator; the difference taken card less bridge."""
     card = archive_records()
     bridge = {arm: as_bridge(rows) for arm, rows in card.items()}
-    bridge["depth:d8"] = [dataclasses.replace(row, strict=True, leaky=True, label="passed")
-                          for row in bridge["depth:d8"]]
+    bridge["depth:d3"] = [dataclasses.replace(row, strict=True, leaky=True, label="passed")
+                          for row in bridge["depth:d3"]]
     seed = next(row.seed for row in bridge["depth:d1"] if row.strict)
     bridge["depth:d1"] = [dataclasses.replace(row, strict=False, label="wrong_state")
                           if row.seed == seed and row.strict else row for row in bridge["depth:d1"]]
@@ -105,8 +105,8 @@ def test_drift_is_an_interval_clear_of_zero_and_a_difference_of_0_15() -> None:
             (found.point, found.low, found.high), abs=1e-12), (arm, predicate)
         drift = not (found.low <= 0 <= found.high) and abs(found.point) >= 0.15 - 1e-9
         assert row["drift"] is drift, (arm, predicate)
-    assert rows[("depth:d8", "strict")]["drift"] is True
-    assert rows[("depth:d8", "strict")]["delta"] > 0
+    assert rows[("depth:d3", "strict")]["drift"] is True
+    assert rows[("depth:d3", "strict")]["delta"] > 0
     assert rows[("depth:d1", "strict")]["drift"] is False
     assert rows[("depth:d1", "strict")]["delta"] < 0
 
