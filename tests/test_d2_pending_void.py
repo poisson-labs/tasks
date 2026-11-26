@@ -23,6 +23,6 @@ def test_a_void_decision_arm_is_not_run(tmp_path: Path) -> None:
                              options={"similarity:s3": {"instrument": [(50, 0), (51, 0)]}})
     card_folder(root / FOLDER[QWEN], records,
                 v2_block(model=QWEN, seeds=d2_tree.SEEDS, attempts=d2_tree.ATTEMPTS))
-    found = measurement().analyse(root)["knobs"]["similarity"]["models"][QWEN]
+    found = measurement().analyze(root)["knobs"]["similarity"]["models"][QWEN]
     assert (found["status"], found["reason"]) == ("cannot tell", "not run")
     assert "similarity:s3" in found["words"] and "void" in found["words"]

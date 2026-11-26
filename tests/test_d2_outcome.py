@@ -1,10 +1,10 @@
 """D2.3 and D2.4: the measurement's outcome, rebuilt from the records with one command, and the
 block it adds to `knob_status.json`.
 
-* **D2.3** `python -m poisson_tasks.measurement analyse ROOT --into DIR` reads a `calibration/`
+* **D2.3** `python -m poisson_tasks.measurement analyze ROOT --into DIR` reads a `calibration/`
   folder (the current cards in `ROOT/<model>/`, the bridge in `ROOT/bridge/`, the archive in
   `ROOT/generator-0/`) and writes `outcome.json` and `outcome.md`.  The outcome comes from the
-  records alone: run again it gives the same bytes, and `analyse ROOT --check DIR` says whether a
+  records alone: run again it gives the same bytes, and `analyze ROOT --check DIR` says whether a
   filed outcome is what the records give (exit 0) or not (exit 4), writing nothing.
 * **D2.4** The outcome's block for `knob_status.json`, `measured_0_5_0` (spec section 5.5): per
   dial and model, the status, the base and top arms with strict pass@1, every contrast with its
@@ -53,7 +53,7 @@ def tree(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 @pytest.fixture(scope="module")
 def outcome(tree: Path) -> dict[str, Any]:
-    found = measurement().analyse(tree)
+    found = measurement().analyze(tree)
     assert isinstance(found, dict)
     return dict(found)
 
@@ -116,7 +116,7 @@ def test_a_model_with_no_card_filed_is_not_run_on_every_dial(tmp_path: Path) -> 
     """Spec section 5.4: a dial left without its pair on a model is "cannot tell (not run)" on that
     model.  A model whose card was never filed has no pair on any dial."""
     root = d2_tree.build(tmp_path / "calibration", models=(LUNA,), bridge=False)
-    found = measurement().analyse(root)
+    found = measurement().analyze(root)
     for dial in NINE:
         for model in CURRENT[1:]:
             entry = found["knobs"][dial]["models"][model]
@@ -127,7 +127,7 @@ def test_a_model_with_no_card_filed_is_not_run_on_every_dial(tmp_path: Path) -> 
 def test_one_command_writes_the_outcome_and_its_page(tree: Path, outcome: dict[str, Any],
                                                      tmp_path: Path) -> None:
     into = tmp_path / "out"
-    done = command("analyse", str(tree), "--into", str(into))
+    done = command("analyze", str(tree), "--into", str(into))
     assert done.returncode == 0, done.stderr
     assert sorted(path.name for path in into.iterdir()) == ["outcome.json", "outcome.md"]
     assert json.loads((into / "outcome.json").read_text(encoding="utf-8")) == json.loads(
@@ -139,7 +139,7 @@ def test_one_command_writes_the_outcome_and_its_page(tree: Path, outcome: dict[s
 def test_run_again_the_command_gives_the_same_bytes(tree: Path, tmp_path: Path) -> None:
     first, second = tmp_path / "first", tmp_path / "second"
     for into in (first, second):
-        assert command("analyse", str(tree), "--into", str(into)).returncode == 0
+        assert command("analyze", str(tree), "--into", str(into)).returncode == 0
     for name in ("outcome.json", "outcome.md"):
         assert (first / name).read_bytes() == (second / name).read_bytes(), name
 
@@ -149,12 +149,12 @@ def test_check_says_whether_a_filed_outcome_is_what_the_records_give(tree: Path,
     """Bugs caught: a check that rebuilds nothing and passes; one that compares only the JSON; one
     that writes over the filed outcome; one blind to a record changed under it."""
     filed = tmp_path / "filed"
-    assert command("analyse", str(tree), "--into", str(filed)).returncode == 0
+    assert command("analyze", str(tree), "--into", str(filed)).returncode == 0
     before = {path.name: path.read_bytes() for path in filed.iterdir()}
-    assert command("analyse", str(tree), "--check", str(filed)).returncode == 0
+    assert command("analyze", str(tree), "--check", str(filed)).returncode == 0
     page = filed / "outcome.md"
     page.write_text(page.read_text(encoding="utf-8") + "\nedited by hand\n", encoding="utf-8")
-    assert command("analyse", str(tree), "--check", str(filed)).returncode == 4
+    assert command("analyze", str(tree), "--check", str(filed)).returncode == 4
     assert page.read_text(encoding="utf-8").endswith("edited by hand\n")
     page.write_bytes(before["outcome.md"])
     changed = tmp_path / "changed"
@@ -165,7 +165,7 @@ def test_check_says_whether_a_filed_outcome_is_what_the_records_give(tree: Path,
                    and not row.strict)
     rows[flipped] = dataclasses.replace(rows[flipped], strict=True, leaky=True, label="passed")
     cal.write_records(rows, path)
-    assert command("analyse", str(changed), "--check", str(filed)).returncode == 4
+    assert command("analyze", str(changed), "--check", str(filed)).returncode == 4
     assert {path.name: path.read_bytes() for path in filed.iterdir()} == before
 
 

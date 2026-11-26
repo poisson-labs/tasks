@@ -123,7 +123,7 @@ def tree(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 @pytest.fixture(scope="module")
 def outcome(tree: Path) -> dict[str, Any]:
-    return dict(measurement().analyse(tree))
+    return dict(measurement().analyze(tree))
 
 
 def bridge_section(text: str) -> str:

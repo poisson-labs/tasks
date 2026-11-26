@@ -49,7 +49,7 @@ def test_shape_counts_its_drop_either_way_with_its_control_near_its_base() -> No
 @pytest.fixture(scope="module")
 def outcome(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
     root: Path = d2_tree.build(tmp_path_factory.mktemp("d2-three") / "calibration")
-    return dict(measurement().analyse(root))
+    return dict(measurement().analyze(root))
 
 
 def test_the_three_are_in_the_outcome_and_the_block_and_stay_shipped(outcome: dict[str, Any]

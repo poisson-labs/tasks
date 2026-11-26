@@ -176,10 +176,10 @@ def test_the_shares_are_the_episodes_and_calls_they_count(made: dict[str, Any]) 
     assert rows_of(made, "history")["history:t0"]["length_stop_share"] == 0
     silent = rows_of(made, "faults")["faults:f4"]
     assert silent["no_call_share"] == pytest.approx(4 / 20)
-    labelled = rows_of(made, "timeouts")["timeouts:o2"]
-    assert labelled["instrument_share"] == pytest.approx(
+    labeled = rows_of(made, "timeouts")["timeouts:o2"]
+    assert labeled["instrument_share"] == pytest.approx(
         cal.instrument_rate(made["records"]["timeouts:o2"], made["tallies"]["timeouts:o2"]))
-    assert labelled["instrument_share"] > 0
+    assert labeled["instrument_share"] > 0
     assert rows_of(made, "timeouts")["timeouts:o0"]["instrument_share"] == 0
 
 

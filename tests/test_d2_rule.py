@@ -328,7 +328,7 @@ def test_a_dial_without_its_pair_cannot_tell_not_run() -> None:
 
 def test_an_arm_short_of_a_seed_or_an_attempt_is_not_complete_so_not_run() -> None:
     """A dial is decided only on complete arms (section 5.4): sixty seeds, five attempts each,
-    scored or labelled."""
+    scored or labeled."""
     short_seed = dial("similarity")
     short_seed["similarity:s3"] = [r for r in short_seed["similarity:s3"]
                                    if r.seed != card_seeds()[-1]]

@@ -63,7 +63,7 @@ def tree(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 @pytest.fixture(scope="module")
 def outcome(tree: Path) -> dict[str, Any]:
-    return dict(measurement().analyse(tree))
+    return dict(measurement().analyze(tree))
 
 
 def test_a_card_says_does_not_move_only_with_its_interval_and_the_bound(tree: Path) -> None:

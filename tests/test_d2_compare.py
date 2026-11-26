@@ -13,7 +13,7 @@
   Before the filing, the published cards are the generator-0 ones, and a run on generator "4" is
   refused the same way, its generator and theirs named.
 * **The archive is never the default**: a run is compared with the current cards only.
-* **Own-tools runs** keep today's behaviour: `different`, nothing pooled.
+* **Own-tools runs** keep today's behavior: `different`, nothing pooled.
 * **`card`'s `next:` line** offers `card --compare published` again, where following it works.
 
 The run folders are copies of `tests/fd4_support.py`'s scenarios at generator "4".  The published

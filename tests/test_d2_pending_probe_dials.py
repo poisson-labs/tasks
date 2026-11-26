@@ -1,14 +1,14 @@
-"""Pending a decision (A2b yes/no 4): the four dials the knob probe did not ship are labelled
+"""Pending a decision (A2b yes/no 4): the four dials the knob probe did not ship are labeled
 "experimental" once version 2 has measured them and they do not lose the word.
 
 Spec section 1 calls the nine dials of #26 "experimental": similarity, block, arguments and spread
-(which did not ship from the probe and are labelled today with each model's probe status, not as
+(which did not ship from the probe and are labeled today with each model's probe status, not as
 experimental) and the five not yet measured.  Section 5.5 says a dial of the nine that does not
 move "stays experimental, and its reason in words is replaced by what was measured".  The code's
 `EXPERIMENTAL_KNOBS` holds six today and not those four.  Read here: once `measured_0_5_0` holds one
 of the four and it does not lose "experimental", it is in `EXPERIMENTAL_KNOBS` with what was
-measured as its reason; until then (today's file) the four are labelled as 0.4.2 labels them.
-A no keeps the four out of `EXPERIMENTAL_KNOBS` whatever version 2 shows, labelled by their
+measured as its reason; until then (today's file) the four are labeled as 0.4.2 labels them.
+A no keeps the four out of `EXPERIMENTAL_KNOBS` whatever version 2 shows, labeled by their
 statuses alone, and this file changes.
 """
 
@@ -40,7 +40,7 @@ def test_a_probe_dial_that_moves_is_not_experimental(dial: str) -> None:
     assert dial in found.shipped and dial not in found.experimental
 
 
-def test_unmeasured_the_four_are_labelled_as_0_4_2_labels_them() -> None:
+def test_unmeasured_the_four_are_labeled_as_0_4_2_labels_them() -> None:
     table = {k: v for k, v in arms.knob_status().items() if k != "measured_0_5_0"}
     found = arms.labels(table)
     assert not set(PROBE_DIALS) & set(found.experimental)

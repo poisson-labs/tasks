@@ -32,7 +32,7 @@ build is held to; each is used in at least one test file.
   Spec Knobs 11.3), one row per depth arm and predicate: `arm`, `predicate` ("strict" or
   "leaky"), `bridge`, `card` (each side's pass@1), `delta` (the bridge's less the card's),
   `low`, `high`, `drift`.
-* `analyse(root) -> dict`: the outcome, from a `calibration/` folder: the current cards in
+* `analyze(root) -> dict`: the outcome, from a `calibration/` folder: the current cards in
   `root/<model>/`, the bridge in `root/bridge/<model>/` and the archive in
   `root/generator-0/<model>/`.  It holds `rule_version`, `rule` (the rule in words), `generator`,
   `models` (one entry per current card: `id`, `name`, `role`, `run`), `knobs` (dial to `models`,
@@ -42,8 +42,8 @@ build is held to; each is used in at least one test file.
 * `render_outcome(outcome) -> str`, the outcome as a page; `status_block(outcome) -> dict`,
   `knob_status.json`'s `measured_0_5_0`; `write_status(outcome, path)`, which adds that block to a
   status file and changes nothing else in it.
-* `python -m poisson_tasks.measurement analyse ROOT --into DIR` writes `outcome.json` and
-  `outcome.md` into `DIR`; `analyse ROOT --check DIR` writes nothing and exits 0 when both files
+* `python -m poisson_tasks.measurement analyze ROOT --into DIR` writes `outcome.json` and
+  `outcome.md` into `DIR`; `analyze ROOT --check DIR` writes nothing and exits 0 when both files
   rebuild byte for byte, 4 when either differs.
 
 **2. The version 2 card** is `poisson_tasks.card_v2`:
@@ -347,13 +347,13 @@ def arm_records(
     with a wrong state."""
     chosen = list(card_seeds() if seeds is None else seeds)
     passing = set(range(passes)) if isinstance(passes, int) else set(passes)
-    halves, silent, labelled = set(half), set(no_call), set(instrument)
+    halves, silent, labeled = set(half), set(no_call), set(instrument)
     cuts, leaky = set(cut), set(leaky_only)
     out: list[cal.EpisodeRecord] = []
     for index, seed in enumerate(chosen):
         stops = 1 if index in cuts else 0
         for attempt in range(attempts):
-            if (index, attempt) in labelled:
+            if (index, attempt) in labeled:
                 out.append(record(arm, seed, attempt, model=model, label="api_error", calls=0,
                                   length_stops=0))
             elif index in passing or (index in halves and attempt == 0):
@@ -453,7 +453,7 @@ def v2_block(
 
 
 def tallies_of(records: Mapping[str, Sequence[cal.EpisodeRecord]]) -> dict[str, dict[str, int]]:
-    """The instrument tally a run keeps: each arm's instrument-labelled episodes by label."""
+    """The instrument tally a run keeps: each arm's instrument-labeled episodes by label."""
     out: dict[str, dict[str, int]] = {}
     for arm, rows in records.items():
         for row in rows:
