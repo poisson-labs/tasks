@@ -47,6 +47,11 @@ from tests.helpers import rebuild_committed_card
 
 REPO = Path(__file__).resolve().parent.parent
 CARDS = ("gpt-5-nano-2025-08-07", "qwen3-8b-b968826d")
+# Retrofitted 2026-11-26 for 0.5.0 (spec section 3.5, ruling 11): the two generator-0 cards move
+# to `calibration/generator-0/` in the filing session's commit; they are read there once that
+# folder exists, and at `calibration/<model>/` until then.
+ARCHIVE = (REPO / "calibration" / "generator-0" if (REPO / "calibration" / "generator-0").is_dir()
+           else REPO / "calibration")
 KNOBS = ("depth", "distractor", "similarity", "faults", "history", "block", "arguments",
          "shape", "spread")
 NO_CONTROL = ("similarity", "history", "spread")
@@ -84,14 +89,14 @@ def test_the_generator_version_a_user_gets_is_4_everywhere() -> None:
 
 @pytest.mark.parametrize("card", CARDS)
 def test_each_published_card_is_stale_against_the_package(card: str) -> None:
-    stored = json.loads((REPO / "calibration" / card / "artifact.json").read_text())
+    stored = json.loads((ARCHIVE / card / "artifact.json").read_text())
     package = generate(cal.arm_specs()[0], cal.seed_list()[0]).generator_hash
     assert stored["provenance"]["generator_hash"] != package
 
 
 @pytest.mark.parametrize("card", CARDS)
 def test_each_published_card_renders_every_table_with_every_arm_it_measured(card: str) -> None:
-    artifact, cells = rebuild_committed_card(REPO / "calibration" / card)
+    artifact, cells = rebuild_committed_card(ARCHIVE / card)
     text = cal.render_document(artifact)
     assert "tasks.py" not in text
     arms_measured = {arm for arm, _model in cells}
