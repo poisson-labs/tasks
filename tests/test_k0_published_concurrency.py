@@ -14,7 +14,11 @@ from pathlib import Path
 
 import pytest
 
-CARDS = Path(__file__).resolve().parent.parent / "calibration"
+# Retrofitted 2026-11-26 for 0.5.0 (spec section 3.5, ruling 11): the two published runs of this
+# file are the generator-0 cards, which the filing session moves to `calibration/generator-0/`;
+# they are read there once that folder exists.  The version 2 cards record their concurrency.
+_ROOT = Path(__file__).resolve().parent.parent / "calibration"
+CARDS = _ROOT / "generator-0" if (_ROOT / "generator-0").is_dir() else _ROOT
 FOLDERS = sorted(path.parent.name for path in CARDS.glob("*/artifact.json"))
 
 
