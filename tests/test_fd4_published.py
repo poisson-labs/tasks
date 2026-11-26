@@ -44,8 +44,14 @@ import pytest
 
 from tests.fd4_support import package_generator_hash, shipped_folders
 
-NAMES = {"gpt-5-nano", "qwen3-8b"}
-"""The two published cards' names, decided 2026-10-03.  The new cards change this."""
+# Retrofitted 2026-11-26 for 0.5.0 (spec section 3.5, ruling 11): the version 2 cards are the
+# published ones once the filing session has moved the generator-0 cards to
+# `calibration/generator-0/`; their names are their models' short names (spec section 2.1).
+NAMES = ({"gpt-6-luna", "claude-haiku-5-5", "qwen3.8-27b-fp8"}
+         if (Path(__file__).resolve().parents[1] / "calibration" / "generator-0").is_dir()
+         else {"gpt-5-nano", "qwen3-8b"})
+"""The published cards' names: the two generator-0 cards', decided 2026-10-03, until the filing
+lands the version 2 cards."""
 
 
 def cards() -> Any:
