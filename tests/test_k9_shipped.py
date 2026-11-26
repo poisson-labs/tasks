@@ -125,20 +125,31 @@ def test_the_probe_shipped_faults_history_and_shape_and_the_recipes_follow() -> 
     twice or out of order; the recipe table built from another list than the shipped one; a
     recipe of a knob that did not ship offered, or a shipped knob's arms dropped; `init` refusing
     a recipe the list now offers."""
-    assert tuple(arms.SHIPPED_KNOBS) == SHIPPED
-    assert [name for name, recipe in arms.RECIPES.items() if recipe.offered] == OFFERED
+    # Retrofitted 2026-11-26 for 0.5.0 (spec sections 3.8 and 5.5, ruling 18): the shipped list,
+    # the recipes and `init`'s menu are computed from the status file, the probe's record and
+    # version 2's measurement together (`arms.labels`).  This test holds the probe's own record,
+    # which shipped these three, and the recipes under it; `init` takes exactly what the labels
+    # offer.  What the version 2 measurement adds is `tests/test_d2_labels.py`'s.
+    probe = arms.labels({k: v for k, v in arms.knob_status().items() if k != "measured_0_5_0"})
+    assert tuple(probe.shipped) == SHIPPED
+    assert set(SHIPPED) <= set(arms.SHIPPED_KNOBS)
+    recipes = probe.recipes
+    assert [name for name, recipe in recipes.items() if recipe.offered] == OFFERED
     for name, waits in WAITING.items():
-        recipe = arms.RECIPES[name]
+        recipe = recipes[name]
         assert not recipe.offered and tuple(recipe.waiting) == waits, name
         assert tuple(recipe.arms) == () and recipe.episodes == 0, name
+        if arms.RECIPES[name].offered:
+            assert config.config_from_init_args(["--recipe", name]).measure.preset == name
+            continue
         with pytest.raises(config.ConfigError) as refused:
             config.config_from_init_args(["--recipe", name])
         assert refused.value.key == "measure.preset", name
-    profile = arms.RECIPES["profile"]
+    profile = recipes["profile"]
     assert tuple(profile.waiting) == ("similarity", "block", "arguments", "spread")
     assert {knob_of(arm) for arm in profile.arms} == {"depth", *SHIPPED}
     for name in OFFERED:
-        assert arms.RECIPES[name].arms, name
+        assert recipes[name].arms, name
         made = config.config_from_init_args(["--recipe", name])
         assert made.measure.preset == name
 
@@ -170,7 +181,9 @@ def test_every_probe_knob_has_its_measured_status_on_each_model_and_shipped_is_t
     assert table["models"] == NAMES
     assert list(table["knobs"]) == list(PROBE_KNOBS)
     shipped = [knob for knob, row in table["knobs"].items() if row["shipped"]]
-    assert shipped == list(arms.SHIPPED_KNOBS)
+    # Retrofitted 2026-11-26 for 0.5.0: the probe's record is held to the three it shipped, each
+    # in `SHIPPED_KNOBS`, which version 2's measurement may add to (spec section 5.5).
+    assert shipped == list(SHIPPED) and set(shipped) <= set(arms.SHIPPED_KNOBS)
     for knob, row in table["knobs"].items():
         assert row["outcome"] == ("ships" if row["shipped"] else "does not ship"), knob
         assert list(row["models"]) == [NANO, QWEN], knob
