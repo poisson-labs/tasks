@@ -18,6 +18,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import re
+import statistics
 from pathlib import Path
 from typing import Any
 
@@ -87,13 +88,25 @@ def test_the_check_is_every_depth_arm_on_both_predicates_paired_by_seed() -> Non
 
 
 def test_drift_is_an_interval_clear_of_zero_and_a_difference_of_0_15() -> None:
-    """The bridge's depth:d3 passes every attempt (the card's passed 0.237), and its depth:d1 fails
-    one more task than the card did.  Bugs caught: drift called on size alone or on the interval alone; the pairing done
+    """The bridge's depth:d3 passes every attempt (the card's passed 0.237); its depth:d2 differs
+    by 0.177 with an interval that holds zero; and its depth:d1 fails one more task than the card
+    did.  Bugs caught: drift called on size alone or on the interval alone; the pairing done
     by task id, which differs at every generator; the difference taken card less bridge."""
     card = archive_records()
     bridge = {arm: as_bridge(rows) for arm, rows in card.items()}
     bridge["depth:d3"] = [dataclasses.replace(row, strict=True, leaky=True, label="passed")
                           for row in bridge["depth:d3"]]
+    # depth:d2 rearranged: every attempt passes at the 22 seeds the card passed least and fails
+    # at the 11 it passed most, the rest as the card had them: a difference of 0.177 whose
+    # interval holds zero, so no drift.
+    rates = {seed: statistics.mean(r.strict for r in card["depth:d2"] if r.seed == seed)
+             for seed in sorted({r.seed for r in card["depth:d2"]})}
+    lowest = sorted(rates, key=lambda s: (rates[s], s))
+    up, down = set(lowest[:22]), set(lowest[::-1][:11]) - set(lowest[:22])
+    bridge["depth:d2"] = [
+        dataclasses.replace(row, strict=True, leaky=True, label="passed") if row.seed in up
+        else dataclasses.replace(row, strict=False, label="wrong_state") if row.seed in down
+        else row for row in bridge["depth:d2"]]
     seed = next(row.seed for row in bridge["depth:d1"] if row.strict)
     bridge["depth:d1"] = [dataclasses.replace(row, strict=False, label="wrong_state")
                           if row.seed == seed and row.strict else row for row in bridge["depth:d1"]]
@@ -107,6 +120,9 @@ def test_drift_is_an_interval_clear_of_zero_and_a_difference_of_0_15() -> None:
         assert row["drift"] is drift, (arm, predicate)
     assert rows[("depth:d3", "strict")]["drift"] is True
     assert rows[("depth:d3", "strict")]["delta"] > 0
+    wide = rows[("depth:d2", "strict")]
+    assert abs(wide["delta"]) >= 0.15 and wide["low"] <= 0 <= wide["high"], wide
+    assert wide["drift"] is False
     assert rows[("depth:d1", "strict")]["drift"] is False
     assert rows[("depth:d1", "strict")]["delta"] < 0
 
