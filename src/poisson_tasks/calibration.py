@@ -129,12 +129,12 @@ from poisson_tasks.arms import EXPERIMENTAL_KNOBS as _EXPERIMENTAL_KNOBS
 from poisson_tasks.arms import arm_from_id as _arm_from_id
 from poisson_tasks.engine import EngineSpec as _EngineSpec
 from poisson_tasks.engine import engine_hash as _engine_hash
-from poisson_tasks.export import MEASURED_HARNESS as _MEASURED_HARNESS
 from poisson_tasks.knobs import _KNOBS as _GENERATOR_KNOBS
 from poisson_tasks.knobs import ArmSpec as _ArmSpec
 from poisson_tasks.knobs import _parse_arm_id, _render_arm_id
 from poisson_tasks.knobs import arm_id as _arm_id
 from poisson_tasks.knobs import levels as _levels
+from poisson_tasks.task_lines import MEASURED_HARNESS as _MEASURED_HARNESS
 from poisson_tasks.tasks import generate as _generate
 
 __all__ = [

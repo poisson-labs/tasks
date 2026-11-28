@@ -44,7 +44,7 @@ def _bundle(ctx: Context) -> tuple[Any, str]:
         path = Path(args.tasks)
         if not path.is_file():
             raise Refusal(f"there is no file at {args.tasks}")
-        from poisson_tasks.export import ExportTaskData, bundle_from_data
+        from poisson_tasks.task_lines import TaskLine, bundle_from_data
 
         rows = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
         try:
@@ -54,7 +54,7 @@ def _bundle(ctx: Context) -> tuple[Any, str]:
                     f"{args.tasks} holds tasks on your own tools, which verify does not judge "
                     "on its own yet: a run's card judges every episode on them, by replay"
                 )
-            bundles = [bundle_from_data(ExportTaskData.model_validate(json.loads(row)))
+            bundles = [bundle_from_data(TaskLine.model_validate(json.loads(row)))
                        for row in rows]
         except ValueError as refused:
             first = str(refused).splitlines()[0]

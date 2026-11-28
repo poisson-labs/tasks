@@ -245,17 +245,12 @@ def generate(ctx: Context) -> Result:
             if index == 0:
                 sentences.append(sentence)
 
-    from poisson_tasks.export import task_from_bundle
-
-    if plan.own is not None:
-        from poisson_tasks.own.export import task_from_bundle as own_task_from_bundle
+    from poisson_tasks import task_lines
 
     def line(bundle: Any) -> str:
         if plan.own is not None:
-            own_text: str = own_task_from_bundle(bundle).data.model_dump_json()
-            return own_text
-        text: str = task_from_bundle(bundle).data.model_dump_json()
-        return text
+            return task_lines._own_data_from_bundle(bundle).model_dump_json()
+        return task_lines._data_from_bundle(bundle).model_dump_json()
 
     if args.print:
         for spec in plan.arms:

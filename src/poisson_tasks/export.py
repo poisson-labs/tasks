@@ -69,14 +69,28 @@ from poisson_tasks.arms import arm_from_id as _arm_from_id
 from poisson_tasks.engine import apply as _apply
 from poisson_tasks.engine import init_state as _init_state
 from poisson_tasks.knobs import ArmSpec as _ArmSpec
-from poisson_tasks.knobs import PinRecord as _PinRecord
 from poisson_tasks.knobs import arm_id as _arm_id
 from poisson_tasks.knobs import levels as _levels
+
+# The plain parts of a task line live in `task_lines`, which imports no `verifiers`; they are
+# imported here under the names this module has always had, for the taskset below, for
+# `poisson_tasks.own.export` and for every caller that imports them from here.
+from poisson_tasks.task_lines import _EXPORT_FORMAT as _EXPORT_FORMAT
+from poisson_tasks.task_lines import MEASURED_HARNESS as MEASURED_HARNESS
+from poisson_tasks.task_lines import _call_pair as _call_pair
+from poisson_tasks.task_lines import _deep_tuple as _deep_tuple
+from poisson_tasks.task_lines import _from_wire_message as _from_wire_message
+from poisson_tasks.task_lines import _line_fields as _line_fields
+from poisson_tasks.task_lines import _ordered_turns as _ordered_turns
+from poisson_tasks.task_lines import _sampled_calls as _sampled_calls
+from poisson_tasks.task_lines import _sampled_exchanges as _sampled_exchanges
+from poisson_tasks.task_lines import _seq_of as _seq_of
+from poisson_tasks.task_lines import _to_wire_message as _to_wire_message
+from poisson_tasks.task_lines import _verdict as _verdict
+from poisson_tasks.task_lines import bundle_from_data as bundle_from_data
 from poisson_tasks.tasks import _GENERATED_KNOBS
-from poisson_tasks.tasks import FormatSpec as _FormatSpec
 from poisson_tasks.tasks import TaskBundle as _TaskBundle
 from poisson_tasks.tasks import Turn as _Turn
-from poisson_tasks.tasks import Verdict as _Verdict
 from poisson_tasks.tasks import VerifierSpec as _VerifierSpec
 from poisson_tasks.tasks import generate as _generate
 from poisson_tasks.tasks import scenario_for as _scenario_for
@@ -94,16 +108,6 @@ __all__ = [
     "bundle_from_data",
     "MEASURED_HARNESS",
 ]
-
-MEASURED_HARNESS = "null"
-"""X9: the harness every pinned measurement was made under.  `docs/verifiers-export.md`
-says what a run under another one costs."""
-
-# The reward's own format spec.  The pass predicate is decided before the format check
-# (`tasks.verify` orders them so) and the taskset does not know the serving pin's parser, so the
-# export scores with no markers and leaves `malformed_call` to the adapter's own `verify`.
-_EXPORT_FORMAT = _FormatSpec(name="export", markers=())
-
 
 # ---------------------------------------------------------------------------
 # configs
@@ -447,262 +451,9 @@ class ExportTaskData(_vf.TaskData):
     generator_hash: str = ""
 
 
-def _deep_tuple(value: _Any) -> _Any:
-    """Every list back to a tuple, all the way down.
-
-    The bundle's own list is the tool schema's `required`, which never passes through
-    here: the tools are carried as the mappings they are and rebuilt with `dict`.
-    """
-    if isinstance(value, (list, tuple)):
-        return tuple(_deep_tuple(item) for item in value)
-    return value
-
-
-def _call_pair(pair: _Any) -> tuple[str, _Any]:
-    """One `(name, arguments)` call, with the arguments as the engine wants them.
-
-    A call's arguments are usually a JSON object and come back as a `dict`.  Clause 2 of
-    the format check needs arguments that are *not* an object, and `tasks.py` generates a
-    control whose arguments are a tuple; JSON has no tuple, so that one arrives as a
-    list and is restored here.
-    """
-    name, arguments = pair
-    return (str(name), _deep_tuple(arguments) if isinstance(arguments, list) else arguments)
-
-
-def _to_wire_message(message: dict[str, _Any]) -> dict[str, _Any]:
-    """One seeded message, from the bundle's OpenAI chat shape into the wheel's.
-
-    Only an assistant message differs: 0.3.1's `vf.ToolCall` is flat, where OpenAI nests
-    the name and the arguments under `function`.  An assistant message in the seeded
-    history carries tool calls and no content, and the wheel's model leaves `content`
-    unset rather than null, which is what makes the trip back exact.
-    """
-    if message["role"] != "assistant":
-        return dict(message)
-    return {
-        "role": "assistant",
-        "tool_calls": [
-            {
-                "id": call["id"],
-                "type": call["type"],
-                "name": call["function"]["name"],
-                "arguments": call["function"]["arguments"],
-            }
-            for call in message["tool_calls"]
-        ],
-    }
-
-
-def _from_wire_message(message: _Any) -> dict[str, _Any]:
-    """The other direction: one `vf` message back into the bundle's chat shape."""
-    if isinstance(message, _vf.AssistantMessage):
-        return {
-            "role": "assistant",
-            "tool_calls": [
-                {
-                    "id": call.id,
-                    "type": call.type,
-                    "function": {"name": call.name, "arguments": call.arguments},
-                }
-                for call in message.tool_calls or []
-            ],
-        }
-    if isinstance(message, _vf.ToolMessage):
-        return {
-            "role": "tool",
-            "tool_call_id": message.tool_call_id,
-            "content": message.content,
-        }
-    return {"role": message.role, "content": message.content}
-
-
 def _data_from_bundle(bundle: _TaskBundle) -> ExportTaskData:
-    """X2's forward direction, field for field."""
-    prompt: _Any = (
-        bundle.prompt
-        if isinstance(bundle.prompt, str)
-        else [_to_wire_message(message) for message in bundle.prompt]
-    )
-    return ExportTaskData(
-        prompt=prompt,
-        system_prompt=bundle.system_prompt,
-        task_id=bundle.task_id,
-        arm_id=bundle.arm_id,
-        seed=bundle.seed,
-        split=bundle.split,
-        scenario_hash=bundle.scenario_hash,
-        tools=[dict(tool) for tool in bundle.tools],
-        seq_start=bundle.seq_start,
-        template_id=bundle.template_id,
-        prompt_slots=[list(slot) for slot in bundle.prompt_slots],
-        initial_state=[list(row) for row in bundle.initial_state],
-        expected_final_state=[list(row) for row in bundle.expected_final_state],
-        goal=list(bundle.goal),
-        reference_calls=[list(call) for call in bundle.reference_calls],
-        reference_observations=list(bundle.reference_observations),
-        negative_controls={
-            label: [list(call) for call in calls]
-            for label, calls in bundle.negative_controls.items()
-        },
-        strictness=bundle.verifier.strictness,
-        pin_arm_id=bundle.pins.arm_id,
-        pin_values=dict(bundle.pins.values),
-        pin_unmeasured=dict(bundle.pins.unmeasured),
-        engine_hash=bundle.engine_hash,
-        generator_hash=bundle.generator_hash,
-    )
-
-
-def bundle_from_data(data: ExportTaskData) -> _TaskBundle:
-    """X2's other direction: "task data re-serialised to a bundle".
-
-    The result is equal to the generated bundle, not merely equal under a canonical hash
-    -- and the difference is load-bearing.  A rebuilt bundle whose state rows came back
-    as lists is refused by `tasks.verify` as a defective bundle (`verifier_error`), so
-    a consumer that rebuilds one needs the stronger statement.  Every tuple the bundle
-    holds is restored here, the pin record's nested ones included; the tool schemas'
-    `required` lists stay lists, because that is what the bundle has.
-    """
-    prompt: _Any = (
-        data.prompt
-        if isinstance(data.prompt, str)
-        else tuple(_from_wire_message(message) for message in data.prompt or [])
-    )
-    return _TaskBundle(
-        task_id=data.task_id,
-        arm_id=data.arm_id,
-        seed=data.seed,
-        split=data.split,
-        scenario_hash=data.scenario_hash,
-        system_prompt=data.system_prompt or "",
-        prompt=prompt,
-        tools=tuple(dict(tool) for tool in data.tools),
-        seq_start=data.seq_start,
-        template_id=data.template_id,
-        prompt_slots=tuple(_deep_tuple(slot) for slot in data.prompt_slots),
-        initial_state=tuple(_deep_tuple(row) for row in data.initial_state),
-        expected_final_state=tuple(_deep_tuple(row) for row in data.expected_final_state),
-        goal=_deep_tuple(data.goal),
-        reference_calls=tuple(_call_pair(call) for call in data.reference_calls),
-        reference_observations=tuple(data.reference_observations),
-        negative_controls={
-            label: tuple(_call_pair(call) for call in calls)
-            for label, calls in data.negative_controls.items()
-        },
-        verifier=_VerifierSpec(strictness=data.strictness),
-        pins=_PinRecord(
-            arm_id=data.pin_arm_id,
-            values={key: _deep_tuple(value) for key, value in data.pin_values.items()},
-            unmeasured=dict(data.pin_unmeasured),
-        ),
-        engine_hash=data.engine_hash,
-        generator_hash=data.generator_hash,
-    )
-
-
-# ---------------------------------------------------------------------------
-# the verdict: X4's ordering, then the task layer's own verifier
-# ---------------------------------------------------------------------------
-
-
-def _seq_of(content: _Any) -> int | None:
-    """The `seq` a tool message's observation opens with, or `None`.
-
-    `None` is not an error: under the `null` harness a call whose arguments are not a
-    JSON object, or whose name is outside the advertised block, never reaches the tool
-    server.  The harness answers it itself with an `error: ...` line that carries no
-    number, and the engine's counter does not move.
-    """
-    if not isinstance(content, str):
-        return None
-    head = content.split(" ", 1)[0]
-    return int(head) if head.isdigit() else None
-
-
-def _sampled_exchanges(trace: _Any) -> list[tuple[_Any, tuple[str, _Any]]]:
-    """Every sampled tool call with the content of the tool message that answers it, or
-    `None` when none does.
-
-    `Trace.assistant_messages` is sampled-only, so a control arm's pre-seeded messages
-    are excluded by construction (X4) -- but the *tool* messages are not, and the seeded
-    history's call ids are `call_0`, `call_1`, ..., which a model's ids can collide with.
-    Walking the nodes and consuming each tool message once matches a call to the message
-    that follows it rather than to the first one that shares its id.
-    """
-    open_calls: list[tuple[str, _Any]] = []
-    open_ids: list[str] = []
-    found: dict[int, _Any] = {}
-    for node in trace.nodes:
-        message = node.message
-        if node.sampled and isinstance(message, _vf.AssistantMessage):
-            for call in message.tool_calls or []:
-                try:
-                    arguments: _Any = _json.loads(call.arguments or "{}")
-                except ValueError:
-                    arguments = call.arguments
-                open_ids.append(call.id)
-                open_calls.append((call.name, _deep_tuple(arguments)
-                                   if isinstance(arguments, list) else arguments))
-        elif isinstance(message, _vf.ToolMessage):
-            for index, call_id in enumerate(open_ids):
-                if call_id == message.tool_call_id and index not in found:
-                    found[index] = message.content
-                    break
-    return [(found.get(index), call) for index, call in enumerate(open_calls)]
-
-
-def _sampled_calls(trace: _Any) -> list[tuple[int | None, tuple[str, _Any]]]:
-    """Every sampled tool call with the `seq` of the tool message that follows it, which a
-    call the harness answered itself does not have (`_seq_of`)."""
-    return [(_seq_of(content), call) for content, call in _sampled_exchanges(trace)]
-
-
-def _ordered_turns(trace: _Any) -> tuple[tuple[_Turn, ...], bool]:
-    """The sampled calls as `tasks.Turn`s, ordered by X4's key, and whether the episode
-    ended with a reply.
-
-    X4 orders the calls "by the `seq` in the matching `Trace.tool_messages` content".  A
-    call the harness refused has no such `seq`; it mutates nothing wherever it sorts, so
-    it is kept in the position it was sampled in and nothing is pinned on the choice.
-    """
-    sampled = trace.assistant_messages
-    rows = _sampled_calls(trace)
-    keys: list[float] = []
-    last = -1.0
-    for seq, _call in rows:
-        key = float(seq) if seq is not None else last + 0.5
-        last = max(last, key)
-        keys.append(key)
-    order = sorted(range(len(rows)), key=lambda index: (keys[index], index))
-    turns = [
-        _Turn(content="", calls=(rows[index][1],), finish_reason="tool_calls")
-        for index in order
-    ]
-    ended_with_reply = bool(sampled) and not sampled[-1].tool_calls
-    if ended_with_reply:
-        turns.append(
-            _Turn(content=sampled[-1].content or "", calls=(), finish_reason="stop")
-        )
-    return tuple(turns), ended_with_reply
-
-
-def _verdict(data: ExportTaskData, trace: _Any) -> _Verdict:
-    """`tasks.verify`'s verdict on the trace.  The reward is never its own expectation (X4).
-
-    `turn_limit_hit` is the stop reason and nothing wider: a trace the
-    wheel stopped at `max_turns`.  `is_truncated` is also true for a token limit and for a
-    length-finished reply, and neither is a turn limit -- an episode cut by one of those
-    ended for a reason the verdict's five arguments cannot see, and is `verifier_error`.
-    """
-    turns, ended_with_reply = _ordered_turns(trace)
-    return _verify(
-        bundle_from_data(data),
-        turns,
-        ended_with_reply,
-        trace.stop_condition == "max_turns",
-        _EXPORT_FORMAT,
-    )
+    """X2's forward direction, field for field (`task_lines._line_fields`)."""
+    return ExportTaskData(**_line_fields(bundle))
 
 
 # ---------------------------------------------------------------------------
