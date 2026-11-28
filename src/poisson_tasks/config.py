@@ -157,7 +157,7 @@ _CARD_DECODING: dict[str, Any] = {
     "reasoning_effort": "low",
     "max_tokens": 2048,
 }
-# The `openai` preset's default model since 0.5.0: the replacement OpenAI names for
+# The `openai` preset's default model since 0.4.3: the replacement OpenAI names for
 # gpt-5-nano-2025-08-07, which it retires on 2026-12-11.
 _PUBLISHED_MODEL = "gpt-6-luna"
 # The decoding fields `init` leaves unsent on a preset, unless a flag sets them.  Current Claude

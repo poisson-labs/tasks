@@ -51,7 +51,7 @@ TOKENIZER_QUESTION = (
 )
 PUBLISHED_MODEL = "gpt-5-nano-2025-08-07"
 """The model whose published card `PUBLISHED_NOTE` is about: gpt-5-nano's, measured on generator
-0.  It is no preset's default since 0.5.0; the note is shown to someone who names it."""
+0.  It is no preset's default since 0.4.3; the note is shown to someone who names it."""
 
 
 def _figure(value: float) -> str:
