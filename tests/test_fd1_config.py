@@ -108,7 +108,7 @@ def cal() -> Any:
 # --------------------------------------------------------------------------
 
 # The settings file with its comments removed: what `init` writes for gpt-5-nano-2025-08-07 on the
-# openai preset, with everything else at its default.  Retrofitted for 0.5.0, ruled 2026-11-18:
+# openai preset, with everything else at its default.  Retrofitted for 0.4.3:
 # the preset's default model moved to gpt-6-luna, so the tests that compared `init`'s defaults with
 # this file name the model (`MODEL_A_FLAGS`), and the file is as it was.
 MODEL_A_FLAGS = ["--model", "gpt-5-nano-2025-08-07"]
