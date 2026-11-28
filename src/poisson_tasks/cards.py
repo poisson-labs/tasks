@@ -22,6 +22,11 @@ the import from the unpacked wheel, and shows on a toy package that an `__init__
 folder would take the name from the module.  A card's folder is named by its model and is never
 imported.
 
+**The archive and the bridge.**  From 0.5.0 the cards read from `<root>/<folder>/` are the
+current ones, measured on the current generator.  The cards measured on generator 0 are kept in
+`<root>/generator-0/<folder>/` (`archived()`), and gpt-5-nano's last run on the new design in
+`<root>/bridge/<folder>/` (`bridge()`).  `published()` lists neither.
+
 **A card's folder** holds `episodes.jsonl` (its records), `artifact.json` (the committed
 artifact) and, when the run kept one, `tallies.json`: the instrument tally per arm id, which the
 rebuild needs because a resume re-ran what failed and the records alone under-count.
@@ -38,10 +43,17 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from poisson_tasks.calibration import Artifact
 
-__all__ = ["PublishedCard", "Recomputed", "TALLIES_FILE", "published", "recompute"]
+__all__ = ["ARCHIVE", "BRIDGE", "PublishedCard", "Recomputed", "TALLIES_FILE", "archived",
+           "bridge", "published", "recompute"]
 
 TALLIES_FILE = "tallies.json"
 """A card folder's instrument tally, per arm id, when its run kept one."""
+ARCHIVE = "generator-0"
+"""The folder, beside the current cards' folders, that holds the archive: the cards measured on
+generator 0, kept as they were measured and never the default for a comparison."""
+BRIDGE = "bridge"
+"""The folder that holds the bridge record: gpt-5-nano's last run, on the version 2 design.  It
+is no published card, and neither `published` nor `archived` lists it."""
 
 _DATED = re.compile(r"-\d{4}-\d{2}-\d{2}$")
 """A dated snapshot's suffix (`gpt-5-nano-2025-08-07`), which the short name drops."""
@@ -103,13 +115,28 @@ def published(root: Path | None = None) -> tuple[PublishedCard, ...]:
     return tuple(out)
 
 
+def archived(root: Path | None = None) -> tuple[PublishedCard, ...]:
+    """The archive's cards, by their models' short names: those in `<root>/generator-0/`, from
+    `root` or where the cards are read from by default.  Empty where there is no archive."""
+    base = (Path(root) if root is not None else _root()) / ARCHIVE
+    return published(base) if base.is_dir() else ()
+
+
+def bridge(root: Path | None = None) -> tuple[PublishedCard, ...]:
+    """The bridge record, by its model's short name: what is in `<root>/bridge/`.  It is
+    listed here and nowhere else, since it is no published card."""
+    base = (Path(root) if root is not None else _root()) / BRIDGE
+    return published(base) if base.is_dir() else ()
+
+
 def recompute(card: PublishedCard) -> Recomputed:
     """`card` rebuilt from its records, under the provenance its `artifact.json` recorded and
-    with its tally, and compared byte for byte with that file as `write_artifact` writes one.
-    `current` is the card's stale line read the other way: the generator its run recorded, else
-    its block's, against this install's.  A card whose files no longer give the same artifact is
-    not identical; a cell its records now refuse (over a gate, or two models in one) is the
-    rebuild's own `ValueError`."""
+    with its tally, and compared byte for byte with that file as it was written.  A card of the
+    first design is rebuilt by `calibration.build_artifact` and a version 2 card by
+    `card_v2.build`.  `current` is the card's stale line read the other way: the generator its
+    run recorded, else its block's, against this install's.  A card whose files no longer give
+    the same artifact is not identical; a cell its records now refuse (over a gate, or two
+    models in one) is the rebuild's own `ValueError`."""
     # Imported here, not at the top: `calibration` loads the tokenizer file when it is imported,
     # and `published()` must list the cards' names without it (`card --help`).
     from poisson_tasks import calibration
@@ -118,6 +145,21 @@ def recompute(card: PublishedCard) -> Recomputed:
     committed = (folder / "artifact.json").read_text(encoding="utf-8")
     stored = json.loads(committed)
     records = calibration.read_records(folder / calibration.RECORDS_FILE)
+    if stored.get("card_version") == 2:
+        from poisson_tasks import card_v2
+
+        held = folder / TALLIES_FILE
+        rebuilt = card_v2.build(
+            stored["provenance"], records,
+            json.loads(held.read_text(encoding="utf-8")) if held.exists() else {},
+        )
+        return Recomputed(
+            identical=card_v2.text(rebuilt) == committed,
+            current=str(stored["provenance"]["generator_hash"])
+            == calibration._package_generator_hash(),
+            records=len(records),
+            artifact=card_v2.Card(rebuilt),
+        )
     cells: dict[tuple[str, str], list[calibration.EpisodeRecord]] = {}
     for record in records:
         cells.setdefault((record.arm_id, record.model), []).append(record)

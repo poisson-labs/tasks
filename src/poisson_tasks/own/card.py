@@ -108,8 +108,18 @@ def beside_published(own: _Any, published: _Any) -> str:
         _cal.render_document(own, claims=True),
         "## The published card",
         "",
-        _cal.render_document(published),
+        _published_document(published),
     ])
+
+
+def _published_document(published: _Any) -> str:
+    """A published card's document: a version 2 card's is its own renderer's."""
+    stored = getattr(published, "stored", None)
+    if stored is not None:
+        from poisson_tasks import card_v2 as _card_v2
+
+        return _card_v2.render(stored)
+    return _cal.render_document(published)
 
 
 def _spec(arm: str) -> _Any:
