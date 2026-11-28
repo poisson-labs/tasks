@@ -94,6 +94,14 @@ OWN_CLAUSES = {
 }
 
 # The reasons `arms.EXPERIMENTAL_KNOBS` gives (section 6).
+# Retrofitted 2026-11-27 for 0.5.0 (spec sections 5.5 and 11; ruled 2026-11-26): the mapping is
+# computed from the status file (`arms.labels`).  Once the version 2 cards have measured a knob,
+# its reason is what was measured, and a knob shown to move is no longer in the mapping.  So a
+# test reads a knob's reason from the mapping (`reason`), and holds that the knob is labeled
+# experimental with that reason while it is in the mapping and is not labeled so once it is not
+# (`labeled`, `said_of`).  `NOT_MEASURED` and `EXPERIMENTAL_REASONS` are 0.4.2's words; the
+# mapping is held to them while the status file holds no measurement (`reasons_hold`), and
+# `tests/test_d2_labels.py` pins them for the file as the probe left it.
 NOT_MEASURED = "no model has been measured on it yet"
 DID_NOT_BITE = "it did not make tasks harder for either calibrated model"
 EXPERIMENTAL_REASONS = {
@@ -106,6 +114,61 @@ EXPERIMENTAL_REASONS = {
     "baddata": NOT_MEASURED,
     "lagged": NOT_MEASURED,
 }
+
+
+def reason(knob: str) -> str | None:
+    """The reason `arms.EXPERIMENTAL_KNOBS` gives for `knob`, or `None` for a knob that is not
+    labeled experimental."""
+    from poisson_tasks import arms
+
+    found = dict(arms.EXPERIMENTAL_KNOBS).get(knob)
+    return None if found is None else str(found)
+
+
+def reasons(*knobs: str) -> dict[str, str]:
+    """Each of `knobs` that is labeled experimental, to its reason: what a `--json` document's
+    `experimental` holds for a card or a set that reaches those knobs."""
+    return {knob: why for knob in knobs if (why := reason(knob)) is not None}
+
+
+def labeled(knob: str, said: Any) -> bool:
+    """Whether `said`, a card's lines, says of `knob` what its label is: its line with its
+    reason while the knob is experimental, and no line calling it experimental once it is
+    not."""
+    why = reason(knob)
+    if why is None:
+        texts = [said] if isinstance(said, str) else list(said)
+        return not any(f"The {knob} knob is experimental" in text for text in texts)
+    return f"The {knob} knob is experimental: {why}." in said
+
+
+def said_of(knob: str, text: str, form: str = "experimental: {reason}") -> bool:
+    """Whether `text`, one surface's words about `knob`, carries its label: `form` with the
+    knob's reason while the knob is experimental, and the word nowhere once it is not."""
+    why = reason(knob)
+    if why is None:
+        return "experimental" not in text.lower()
+    return form.format(reason=why, knob=knob) in text
+
+
+def reasons_hold() -> bool:
+    """The mapping is the six of 0.4.2 with their two reasons while the status file holds no
+    measurement.  With one, the distractor dial keeps its reason, every knob in the mapping is
+    one of the six or one of the four the knob probe did not ship, and each has a reason in
+    words that is no longer "not measured"."""
+    from poisson_tasks import arms
+
+    held = dict(arms.EXPERIMENTAL_KNOBS)
+    measured = dict(arms.knob_status().get("measured_0_5_0") or {}).get("knobs") or {}
+    if not measured:
+        return held == EXPERIMENTAL_REASONS
+    allowed = {*EXPERIMENTAL_REASONS, "similarity", "block", "arguments", "spread"}
+    return bool(
+        held.get("distractor") == DID_NOT_BITE
+        and set(held) <= allowed
+        and all(isinstance(why, str) and why for why in held.values())
+        and all(held[knob] != NOT_MEASURED for knob in held if knob in measured)
+    )
 
 # `init`'s and `doctor`'s note on a set with no check read (section 4.3).
 NO_CHECK_READ = (
