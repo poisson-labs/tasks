@@ -30,6 +30,7 @@ from poisson_tasks.cli._common import (
     arm_folder,
     load_settings,
     need_tokenizer,
+    need_verifiers,
     refuse_overwrite,
     resolve,
     settings_root,
@@ -187,6 +188,7 @@ def _serving(folder: Path) -> Any:
 
 def _run_card(ctx: Context) -> Result:
     args = ctx.args
+    need_verifiers(ctx, "card", SCHEMA)
     folder = _folder(ctx)
     from poisson_tasks import calibration, provenance
 
@@ -586,6 +588,8 @@ def _page(ctx: Context) -> Result:
     args = ctx.args
     from poisson_tasks import calibration
 
+    if args.run is not None:
+        need_verifiers(ctx, "card --page", SCHEMA)
     artifacts = [cards.recompute(card).artifact for card in cards.published()]
     included: list[str] = [card.name for card in cards.published()]
     if args.run is not None:

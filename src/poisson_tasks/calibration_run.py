@@ -102,14 +102,17 @@ from poisson_tasks._driver_args import (
     MANIFEST,
     bundle_refusal,
     early,
+    refuse_without_verifiers,
     unread,
 )
 from poisson_tasks._driver_args import build_parser as build_parser
 
 if __name__ == "__main__":
     # `--help`, a mistaken command line and a bundle that is not one are answered here, before
-    # the calibration code below loads the tokenizer file (`_driver_args` says why).
+    # the calibration code below loads the tokenizer file (`_driver_args` says why).  Then a run
+    # without verifiers, which every step's model calls go through, is refused before it starts.
     early()
+    refuse_without_verifiers("python -m poisson_tasks.calibration_run")
 
 from poisson_tasks import calibration as _cal  # noqa: E402
 from poisson_tasks.knobs import ArmSpec as _ArmSpec  # noqa: E402

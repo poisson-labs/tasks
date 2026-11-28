@@ -22,6 +22,7 @@ from poisson_tasks.cli._common import (
     arm_from_typed,
     load_settings,
     need_tokenizer,
+    need_verifiers,
     refuse_seed_outside_plan,
     resolve,
     settings_exist,
@@ -127,8 +128,22 @@ def _complete(ctx: Context) -> list[str]:
                         "--task", "1")]
 
 
+def _traces_row(path: Path) -> bool:
+    """Whether the transcript at `path` is a row of a verifiers `traces.jsonl` (a JSON object
+    with `traces`), the one form read through verifiers."""
+    from poisson_tasks import transcripts
+
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return transcripts.is_traces_row(document)
+
+
 def verify(ctx: Context) -> Result:
     args = ctx.args
+    if args.transcript is not None and _traces_row(Path(args.transcript)):
+        need_verifiers(ctx, "verify --transcript", SCHEMA)
     if not args.self_check and args.transcript is None:
         raise Refusal("say what to judge: --self-check, or --transcript FILE", _complete(ctx))
     if args.self_check and args.transcript is not None:
