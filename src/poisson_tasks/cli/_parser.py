@@ -193,7 +193,7 @@ def _common(parser: Parser, *, top: bool) -> None:
 
 def _published_names() -> list[str]:
     try:
-        return [card.name for card in cards.published()]
+        return [card.name for card in (*cards.published(), *cards.archived())]
     except (OSError, ValueError):
         return []
 

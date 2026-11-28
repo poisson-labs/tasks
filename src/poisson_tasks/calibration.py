@@ -4103,9 +4103,38 @@ def _published_blocks() -> tuple[tuple[Provenance, frozenset[str]], ...]:
     out: list[tuple[Provenance, frozenset[str]]] = []
     for card in _cards.published():
         stored = _json.loads((card.folder / "artifact.json").read_text(encoding="utf-8"))
-        out.append((Provenance(**stored["provenance"]),
+        out.append((_stored_provenance(stored),
                     frozenset(str(cell["arm_id"]) for cell in stored["cells"])))
     return tuple(out)
+
+
+def _stored_provenance(stored: _Mapping[str, _Any]) -> Provenance:
+    """A stored card's block as `Provenance`: a version 2 card's through `card_v2`, which reads
+    the fields the cards' comparison needs out of its larger block."""
+    if stored.get("card_version") == 2:
+        from poisson_tasks import card_v2 as _card_v2
+
+        return _card_v2.as_provenance(stored["provenance"])
+    return Provenance(**stored["provenance"])
+
+
+def _stored_artifact(stored: _Mapping[str, _Any]) -> Artifact:
+    """A stored card as an `Artifact`, read and not rebuilt: its figures are the file's."""
+    if stored.get("card_version") == 2:
+        from poisson_tasks import card_v2 as _card_v2
+
+        return _card_v2.Card(stored)
+    return Artifact(
+        cells=list(stored["cells"]), pairs=list(stored["pairs"]),
+        orderings=list(stored["orderings"]), provenance=Provenance(**stored["provenance"]),
+        reach_pairs=list(stored.get("reach_pairs", [])),
+    )
+
+
+_NAMED = ("decoding",)
+"""What a card may differ from a published card in and still be set beside it, the difference
+named first: its decoding.  The call cap is the other, and is not among `_COMPARABLE`."""
+
 
 
 def _differing(a: Provenance, b: Provenance) -> list[str]:
@@ -4138,8 +4167,8 @@ _LINE_NOT_COMPARABLE = (
     "of its figures reads against theirs."
 )
 _LINE_EARLIER_BUILD = (
-    "It cannot be read beside the published cards in this release: they were measured on an "
-    "earlier build of the generator, and a later release measures them again on the current one."
+    "It cannot be read beside the published cards: the generators differ, so its tasks are not "
+    "the tasks they measured."
 )
 _LINE_NOT_COVERED = (
     "No published card covers this plan: none holds any of its levels, so nothing here can "
@@ -4443,6 +4472,121 @@ def comparable(a: Artifact, b: Artifact) -> Comparison:
     )
 
 
+@_dc.dataclass(frozen=True)
+class Beside:
+    """A run's card on the built-in tasks beside the published cards.  `verdict` is `"ok"` when
+    it is set beside at least one of them and `"different"` when it is not; `sentence` says it in
+    one line; `body` is what `compare.md` holds, the side-by-side or the sentence alone;
+    `differences` names what is measured differently and still compared (`"decoding"`,
+    `"max_model_calls"`); `shared` is the arms both hold; `names` the cards it stands beside."""
+
+    verdict: str
+    sentence: str
+    body: str
+    differences: tuple[str, ...] = ()
+    shared: tuple[str, ...] = ()
+    names: tuple[str, ...] = ()
+
+
+def _decoding_words(decoding: _Mapping[str, _Any]) -> str:
+    return ", ".join(f"{name} {decoding.get(name)}" for name in SAMPLING_FIELDS)
+
+
+def _cap_words(cap: int | None) -> str:
+    return "had no cap on model calls" if cap is None else f"were capped at {cap} model calls"
+
+
+def beside_published(
+    label: str, artifact: Artifact, published: _Mapping[str, _Mapping[str, _Any]]
+) -> Beside:
+    """`artifact`, a run's card on the built-in tasks, beside the current published cards,
+    given by name as their stored artifacts.
+
+    A card is set beside each published card made by the generator its own run recorded, on
+    the arms both hold, through `render_side_by_side`.  A decoding or a call cap that differs
+    is named first and the cards are still compared.  When no published card was made by that
+    generator, the answer says the generators differ and names both by the first characters of
+    their hashes.  Any other field the cards must share that differs (the seed list, the
+    attempts, the strictness) is said in one line, as `comparable` says it, and nothing is set
+    side by side."""
+    def refused(sentence: str) -> Beside:
+        return Beside(verdict="different", sentence=sentence, body=sentence + "\n")
+
+    if not published:
+        return refused("this install ships no published card to compare with")
+    shown = _provenance.SHOWN
+    mine = artifact.provenance
+    ran = _recorded_generator(mine, "builtin_generator_hash")
+    blocks = {name: _stored_provenance(stored) for name, stored in published.items()}
+    theirs = {name: _recorded_generator(block, "builtin_generator_hash")
+              for name, block in blocks.items()}
+    made = [name for name in published if theirs[name] == ran]
+    if not made:
+        others = " and ".join(dict.fromkeys(value[:shown] for value in theirs.values()))
+        return refused(
+            f"the generators differ: this run's tasks were made by generator {ran[:shown]} and "
+            f"the published cards' by generator {others}, so none of its figures reads against "
+            "theirs"
+        )
+    reasons: list[str] = []
+    beside: dict[str, Artifact] = {}
+    for name in made:
+        block = blocks[name]
+        differ = [field for field in _differing(mine, block)
+                  if field not in (*_NAMED, "generator_hash")]
+        if differ:
+            reasons.append(_differs(differ[0], mine, block))
+            continue
+        card = _stored_artifact(published[name])
+        held = {str(cell["arm_id"]) for cell in card.cells}
+        if not any(str(cell["arm_id"]) in held for cell in artifact.cells):
+            reasons.append("no level is on both this card and a published card")
+            continue
+        beside[name] = card
+    if not beside:
+        return refused(reasons[0])
+    differences: list[str] = []
+    named: list[str] = []
+    for name, card in beside.items():
+        block = card.provenance
+        if dict(block.decoding) != dict(mine.decoding):
+            if "decoding" not in differences:
+                differences.append("decoding")
+            named.append(
+                f"{_differs('decoding', mine, block)}: {label} sent "
+                f"{_decoding_words(mine.decoding)}, and the {name} card "
+                f"{_decoding_words(block.decoding)}"
+            )
+    for name, card in beside.items():
+        block = card.provenance
+        if block.max_model_calls != mine.max_model_calls:
+            if "max_model_calls" not in differences:
+                differences.append("max_model_calls")
+            named.append(
+                f"the call caps differ: {label}'s episodes {_cap_words(mine.max_model_calls)}, "
+                f"and the {name} card's {_cap_words(block.max_model_calls)}"
+            )
+    shared = tuple(
+        str(cell["arm_id"]) for cell in artifact.cells
+        if any(str(cell["arm_id"]) == str(other["arm_id"])
+               for card in beside.values() for other in card.cells)
+    )
+    # A card whose decoding differs is named above; with nothing to name the cards are set side
+    # by side as any two cards measured the same way are.
+    body = render_side_by_side({label: artifact, **beside}, differences=named)
+    names = list(beside)
+    listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+    sentence = (
+        f"{label} beside the published {listed} card{'' if len(names) == 1 else 's'}: "
+        f"compare.md sets the {len(shared)} level{'' if len(shared) == 1 else 's'} they share "
+        "side by side"
+    )
+    if differences:
+        sentence += f", with {len(named)} difference{'' if len(named) == 1 else 's'} named first"
+    return Beside(verdict="ok", sentence=sentence, body=body, differences=tuple(differences),
+                  shared=shared, names=tuple(names))
+
+
 def _verdict_words(verdict: CardVerdict) -> str:
     if verdict.word == "refused":
         return "refused: " + ", ".join(f"{arm} ({gate})" for arm, gate in verdict.refused)
@@ -4451,33 +4595,51 @@ def _verdict_words(verdict: CardVerdict) -> str:
     return "complete"
 
 
-def render_side_by_side(cards: _Mapping[str, Artifact]) -> str:
+def render_side_by_side(
+    cards: _Mapping[str, Artifact], *, differences: _Sequence[str] = ()
+) -> str:
     """Cards keyed by a label, each read on its own verdicts, side by side: one table per level
     more than one card holds, a row per card, and each card's own adjacent-level calls.  Nothing
     is pooled.  Refused in one line naming the two labels when `comparable` names a field for
-    any pair, or when a pair shares no level, since nothing can be read side by side there."""
+    any pair, or when a pair shares no level, since nothing can be read side by side there.
+
+    `differences` is for a card set beside the published cards: each line says one way the
+    cards were measured differently that is named and not refused (a decoding, a call cap).
+    They are printed before anything is set side by side, a decoding that differs then refuses
+    no pair, and a pair needs a shared level only with the first card, the one being read."""
     labels = list(cards)
     if not labels:
         raise ValueError("no card to render")
+    named = [str(line) for line in differences]
     for index, first in enumerate(labels):
         for second in labels[index + 1:]:
             answer = comparable(cards[first], cards[second])
-            if answer.field is not None:
+            differ = _differing(cards[first].provenance, cards[second].provenance)
+            if named:
+                differ = [name for name in differ if name not in _NAMED]
+            if differ:
                 raise ValueError(
-                    f"{first} and {second} cannot be read side by side: {answer.reason}")
-            if not answer.shared_arms:
+                    f"{first} and {second} cannot be read side by side: "
+                    + _differs(differ[0], cards[first].provenance, cards[second].provenance))
+            if not answer.shared_arms and not (named and index):
                 raise ValueError(
                     f"{first} and {second} cannot be read side by side: no level is on both")
     prov = cards[labels[0]].provenance
+    decoding = "the same decoding" if not named else "what differs named below"
     lines: list[str] = [
         "# Cards side by side",
         "",
         f"{len(labels)} cards measured the same way: generator `{prov.generator_hash}`, the same "
         f"{prov.S} tasks per level from the {prov.split or SPLIT} split (seed list "
-        f"`{prov.seed_list_hash}`), {prov.n} attempts per task, the same decoding, and a "
+        f"`{prov.seed_list_hash}`), {prov.n} attempts per task, {decoding}, and a "
         "difference called only when its paired 95% interval excludes zero and it is at least "
         f"{prov.delta_star:.2f}.",
         "",
+    ]
+    if named:
+        lines += ["They were not measured the same way in every respect:", "",
+                  *(f"- {line}" for line in named), ""]
+    lines += [
         "Every number is one card's own, read from that card's artifact. Nothing here pools or "
         "ranks: a level is shown where more than one card holds it, one row per card, and a "
         "card's time is not compared with another's.",

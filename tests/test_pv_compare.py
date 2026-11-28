@@ -55,8 +55,15 @@ PUBLISHED = {
     "40446353be3f9b4f349df674245e29029188ebee3b66936c1b5b9d4e31a7d6de",
     "a595d8b1bb4246162e94ec47cd81e026723f69337880fa30ab346e6800343361",
 }
-EARLIER_BUILD = ("the published cards were measured on an earlier build of the generator, so "
-                 "this release does not set them side by side")
+# Retrofitted 2026-11-26 for 0.5.0 (spec sections 3.5 and 3.6, rulings 11 and 12): the two cards
+# above are read in `calibration/generator-0/` once the filing session has moved them there; and
+# `card --compare published` on a run on the built-in tasks refuses in one line that says the
+# generators differ and names both, where it said the cards were of an earlier build.  Until the
+# filing the published cards are the generator-0 ones; after it, the version 2 cards, whose sixty
+# tasks are not the run's two.
+ARCHIVE = SHIPPED / "generator-0" if (SHIPPED / "generator-0").is_dir() else SHIPPED
+GENERATOR_0 = "3a379aa5bc4e2bc9e1d2c97357b2dfbcd4bc42e12d64e158fc2af1416c326fd4"
+SHOWN = 12
 
 
 def calibration() -> Any:
@@ -136,22 +143,28 @@ def both_recorded(a: Path, b: Path, document: dict[str, Any]) -> list[str]:
 def test_pv_12_the_published_cards_are_untouched(
     fd4_runs: RunFolders, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    stored = sorted(SHIPPED.glob("*/artifact.json"))
+    stored = sorted(ARCHIVE.glob("*/artifact.json"))
     assert {sha256(path.read_bytes()) for path in stored} == PUBLISHED and len(stored) == 2
     for path in stored:
         assert "produced_by" not in json.loads(path.read_text(encoding="utf-8"))["provenance"]
 
     ran, document = invoke_json(["card", "--published"], monkeypatch)
     assert ran.code == 0 and document["verdict"] == "ok", ran
-    assert set(document) == {"schema", "verdict", "sentence", "cards"}
-    for entry in document["cards"].values():
+    assert set(document) == {"schema", "verdict", "sentence", "cards", "archive"}
+    for entry in (*document["cards"].values(), *document["archive"].values()):
         assert set(entry) == {"identical", "current", "records"} and entry["identical"] is True
 
     folder = copy_run(fd4_runs["strict"].folder, world.tmp / "strict-run")
     ran, document = invoke_json(["card", str(folder), "--compare", "published"], monkeypatch)
     assert ran.code == 0, ran
-    assert (document["verdict"], document["sentence"]) == ("different", EARLIER_BUILD)
-    assert (folder / "card" / "compare.md").read_text(encoding="utf-8") == EARLIER_BUILD + "\n"
+    sentence = document["sentence"]
+    assert document["verdict"] == "different"
+    if ARCHIVE == SHIPPED:
+        assert "the generators differ" in sentence
+        assert BUILT_IN_GENERATOR[:SHOWN] in sentence and GENERATOR_0[:SHOWN] in sentence
+    else:
+        assert "the seed lists differ" in sentence
+    assert (folder / "card" / "compare.md").read_text(encoding="utf-8") == sentence + "\n"
 
 
 # ---------------------------------------------------------------------------

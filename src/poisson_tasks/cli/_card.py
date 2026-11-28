@@ -6,13 +6,15 @@ so `card --check` recomputes it as it recomputes a published one.  The verdict c
 the card's own statement of what it means and what it does not claim is printed, never typed
 here, after a `made with` row: what produced the run, as the run recorded it before its first
 request (`provenance`).  `--published` recomputes the cards shipped with the package, named by
-their model; `--compare published` puts a run's card beside them, or says in one line why it
-cannot be; `--compare OTHER_RUN` puts it beside another run's card when the two measured the same
-tasks the same way, and otherwise says which of what produced them changed, setting no figure
-beside another; `--page` writes the one page for every published card.  A card on the user's own
-tools (its provenance carries the own-tools kind) is put beside the published card of the same
-model through `own.card.beside_published`, the two documents whole under the line that says the
-tasks differ, and nothing is pooled.
+their model, the current cards first and then the archive, the cards measured on generator 0.
+`--compare published` puts a run's card beside the current ones on the levels they share, with
+a decoding or a call cap that differs named first, or says in one line why it cannot be (the
+generators differ, the seed lists differ).  `--compare OTHER_RUN` puts it beside another run's
+card when the two measured the same tasks the same way, and otherwise says which of what
+produced them changed, setting no figure beside another.  `--page` writes the one page for every
+published card.  A card on the user's own tools (its provenance carries the own-tools kind) is
+put beside the published card of the same model through `own.card.beside_published`, the two
+documents whole under the line that says the tasks differ, and nothing is pooled.
 """
 
 from __future__ import annotations
@@ -41,7 +43,7 @@ SCHEMA = "poisson-tasks.card/1"
 
 
 def _published_names() -> list[str]:
-    return [card.name for card in cards.published()]
+    return [card.name for card in (*cards.published(), *cards.archived())]
 
 
 def card(ctx: Context) -> Result:
@@ -272,7 +274,7 @@ def _run_card(ctx: Context) -> Result:
     ran = _what_ran(made.document)
     if ran:
         rows.append(Bullets("what ran", ran))
-    beside = _beside_words(made.artifact)
+    beside = _beside_words(folder, made.artifact)
     if beside is not None:
         rows.append(Row(beside[0], beside[1], apart=True))
     rows.append(Row("wrote", ", ".join(shown(path) for path in paths)))
@@ -283,12 +285,16 @@ def _run_card(ctx: Context) -> Result:
         # An own card's side-by-side is two whole documents: printed as written, never indented.
         kind = "document" if made.artifact.provenance.tools is not None else "text"
         document.append(Part("beside the published cards", kind, side_by_side))
-    # The comparison is named only where it works.  The published cards were measured by an earlier
-    # build of the generator, so a card on the built-in tasks is refused beside them in this
-    # release; a card on your own tools stands beside the published card
-    # of its model, and is refused in one line when no published card measured that model.
+    # The comparison is named only where following it works: a card on the built-in tasks that
+    # can be set beside a published card (the same generator, tasks and attempts).  A card on
+    # your own tools is answered `different` when asked, so it is not suggested.
+    following = []
+    if made.artifact.provenance.tools is None and _beside(folder, made.artifact).verdict == "ok":
+        following = [ctx.command("card", *([str(folder)] if args.run else []), "--compare",
+                                 "published")]
     return Result(
         schema=SCHEMA, verdict="ok", sentence=sentence, rows=rows, document=document,
+        next=following,
         data={"folder": str(folder), "model": model_name, "partial": verdict.partial,
               "owed": verdict.owed, "levels": cells, "meaning": made.claims.meaning,
               "not_claimed": list(made.claims.not_claimed),
@@ -298,17 +304,38 @@ def _run_card(ctx: Context) -> Result:
 
 
 OWN_BESIDE = "different tasks, so none of its figures reads against theirs"
-EARLIER_BUILD = ("measured on an earlier build of the generator, so this release does not set "
-                 "them side by side")
 
 
-def _beside_words(artifact: Any) -> tuple[str, str] | None:
-    """The one row on how the card stands beside the published cards (G17)."""
+def _stored(card: Any) -> dict[str, Any]:
+    held: dict[str, Any] = json.loads(
+        (Path(card.folder) / "artifact.json").read_text(encoding="utf-8"))
+    return held
+
+
+def _beside(folder: Path, artifact: Any) -> Any:
+    """A built-in card beside the current published cards (`calibration.beside_published`),
+    each read from the artifact it ships as; the archive is never among them."""
+    from poisson_tasks import calibration
+
+    return calibration.beside_published(
+        folder.name, artifact, {card.name: _stored(card) for card in cards.published()})
+
+
+def _beside_words(folder: Path, artifact: Any) -> tuple[str, str] | None:
+    """The one row on how the card stands beside the published cards (G17): on your own tools,
+    that the tasks differ; on the built-in tasks under a model a card measured, current or
+    archived, whether it can be set beside the current cards and, when it cannot, why."""
     if artifact.provenance.tools is not None:
         return "beside the published cards", OWN_BESIDE
-    if _published_measured(artifact):
-        return "beside the published card", EARLIER_BUILD
-    return None
+    if not _published_measured(artifact):
+        return None
+    found = _beside(folder, artifact)
+    if found.verdict != "ok":
+        return "beside the published card", str(found.sentence)
+    count = len(found.shared)
+    return "beside the published card", (
+        f"measured on the same tasks: {count} level{'' if count == 1 else 's'} can be set "
+        "beside it")
 
 
 def _run_words(folder: Path) -> str:
@@ -345,9 +372,10 @@ def _compare(ctx: Context, folder: Path, made: Any) -> Result:
             body = _own_beside_published(artifact)
         except Refusal:
             body = sentence + "\n"
+        found = None
     else:
-        sentence = f"the published cards were {EARLIER_BUILD}"
-        body = sentence + "\n"
+        found = _beside(folder, artifact)
+        sentence, body = str(found.sentence), str(found.body)
     out = folder / "card"
     out.mkdir(parents=True, exist_ok=True)
     if not (out / "artifact.json").is_file():
@@ -356,6 +384,13 @@ def _compare(ctx: Context, folder: Path, made: Any) -> Result:
         (out / "card.md").write_text(made.document, encoding="utf-8")
     target = out / "compare.md"
     target.write_text(body, encoding="utf-8")
+    if found is not None and found.verdict == "ok":
+        return Result(
+            schema=SCHEMA, verdict="ok", tone="good", sentence=sentence,
+            rows=[Row("wrote", shown(target))],
+            data={"wrote": [str(target)], "differences": list(found.differences),
+                  "shared": list(found.shared), "cards": list(found.names)},
+        )
     return Result(schema=SCHEMA, verdict="different", tone="neutral", sentence=sentence,
                   rows=[Row("wrote", shown(target))], data={"wrote": [str(target)]})
 
@@ -420,19 +455,25 @@ def _compare_runs(ctx: Context, folder: Path, made: Any, other: Path) -> Result:
 
 
 def _published_measured(artifact: Any) -> bool:
-    """Whether a published card measured the model this card measured: what
-    `own.card.beside_published` asks before it puts the two side by side, a model's id compared
-    without its `@revision`.  Read from each published card's stored artifact, so no card is
+    """Whether a published card, current or archived, measured the model this card measured:
+    what `own.card.beside_published` asks before it puts the two side by side, a model's id
+    compared without its `@revision`.  Read from each card's stored artifact, so no card is
     rebuilt for a line of advice."""
     def models(cells: Any) -> set[str]:
         return {str(cell["model"]).split("@", 1)[0] for cell in cells}
 
     mine = models(artifact.cells)
-    for published in cards.published():
-        stored = json.loads((Path(published.folder) / "artifact.json").read_text(encoding="utf-8"))
-        if models(stored["cells"]) == mine:
-            return True
-    return False
+    return any(models(_stored(published)["cells"]) == mine
+               for published in (*cards.published(), *cards.archived()))
+
+
+def _published_artifact(published: Any) -> Any:
+    """A published card as the readers of one take it: a version 2 card read from its stored
+    artifact, a card of the first design rebuilt from its records, as it always was."""
+    from poisson_tasks import card_v2
+
+    stored = card_v2.read(Path(published.folder) / "artifact.json")
+    return card_v2.Card(stored) if stored is not None else cards.recompute(published).artifact
 
 
 def _own_beside_published(artifact: Any) -> str:
@@ -443,7 +484,7 @@ def _own_beside_published(artifact: Any) -> str:
     reasons = []
     for published in cards.published():
         try:
-            return str(own_card.beside_published(artifact, cards.recompute(published).artifact))
+            return str(own_card.beside_published(artifact, _published_artifact(published)))
         except ValueError as refused:
             reasons.append(f"{published.name}: {refused}")
     models = sorted({str(cell["model"]) for cell in artifact.cells})
@@ -453,6 +494,9 @@ def _own_beside_published(artifact: Any) -> str:
         + (f" ({'; '.join(reasons)})" if reasons else "")
     )
 
+
+ARCHIVE_WORDS = "the cards measured on generator 0, kept as they were measured"
+"""The heading `card --published` puts over the archive's cards."""
 
 DEPTH_NOTE_MARK = "no stage lies above the goal"
 """Words of the published cards' note on depth, by which the note is found in a document."""
@@ -469,8 +513,8 @@ def _depth_note(document: str, cells: list[dict[str, Any]]) -> str | None:
     """The published cards' own note on depth when the card's depth arms include the ladder's
     top level: at the top level strict cannot fail by overshooting, so
     depth is read on leaky.  Taken from the card's own document when it carries the note (a
-    card with the whole axis), else from the published card's document, which a card with
-    fewer levels does not render; never typed here."""
+    card with the whole axis), else from the document of a published card of the first design,
+    current or archived, which a card with fewer levels does not render; never typed here."""
     from poisson_tasks.knobs import levels
 
     top = max(levels("depth"))
@@ -479,9 +523,11 @@ def _depth_note(document: str, cells: list[dict[str, Any]]) -> str | None:
     found = _note_in(document)
     if found is not None:
         return found
-    from poisson_tasks import calibration
+    from poisson_tasks import calibration, card_v2
 
-    for published in cards.published():
+    for published in (*cards.published(), *cards.archived()):
+        if card_v2.read(Path(published.folder) / "artifact.json") is not None:
+            continue  # a version 2 card's document words depth its own way
         try:
             found = _note_in(calibration.render_document(cards.recompute(published).artifact))
         except (OSError, ValueError):
@@ -510,42 +556,49 @@ def _provenance_like(folder: Path) -> Any:
 def _published(ctx: Context) -> Result:
     wanted = ctx.args.published
     found = [card for card in cards.published() if not wanted or card.name == wanted]
-    if not found:
+    archive = [card for card in cards.archived() if not wanted or card.name == wanted]
+    if not found and not archive:
         raise Refusal("this install ships no published card")
-    rows = []
-    failed = []
-    data = {}
-    for card in found:
-        try:
-            made = cards.recompute(card)
-        except ValueError as refused:
-            rows.append(Row(card.name, f"cannot be rebuilt: {refused}"))
-            failed.append(card.name)
-            data[card.name] = {"identical": False, "records": 0}
-            continue
-        current = "current for this install" if made.current else (
-            "not current: this install's generator differs from the card's")
-        if made.identical:
-            rows.append(Row(card.name, f"rebuilds byte for byte from "
-                                       f"{_format.plural(made.records, 'record')} · {current}"))
-        else:
-            rows.append(Row(card.name, f"no longer rebuilds byte for byte from its "
-                                       f"{_format.plural(made.records, 'record')} · {current}"))
-            failed.append(card.name)
-        data[card.name] = {"identical": made.identical, "current": made.current,
-                           "records": made.records}
-    names = _format.words([card.name for card in found])
+    rows: list[Any] = []
+    failed: list[str] = []
+    current: dict[str, Any] = {}
+    archived: dict[str, Any] = {}
+    for part, data in ((found, current), (archive, archived)):
+        if part is archive and archive:
+            # The archive under its own heading, after the current cards.
+            rows.append(Row("archive", ARCHIVE_WORDS))
+        for card in part:
+            try:
+                made = cards.recompute(card)
+            except ValueError as refused:
+                rows.append(Row(card.name, f"cannot be rebuilt: {refused}"))
+                failed.append(card.name)
+                data[card.name] = {"identical": False, "records": 0}
+                continue
+            state = "current for this install" if made.current else (
+                "not current: this install's generator differs from the card's")
+            if made.identical:
+                rows.append(Row(card.name, f"rebuilds byte for byte from "
+                                           f"{_format.plural(made.records, 'record')} · {state}"))
+            else:
+                rows.append(Row(card.name, f"no longer rebuilds byte for byte from its "
+                                           f"{_format.plural(made.records, 'record')} · {state}"))
+                failed.append(card.name)
+            data[card.name] = {"identical": made.identical, "current": made.current,
+                               "records": made.records}
+    names = _format.words([card.name for card in (*found, *archive)])
+    held = {"cards": current, "archive": archived}
     if failed:
         return Result(
             schema=SCHEMA, verdict="failed", tone="bad",
             sentence=f"the published card for {_format.words(failed)} no longer rebuilds from "
-                     "its records", rows=rows, exit=4, data={"cards": data},
+                     "its records", rows=rows, exit=4, data=held,
         )
-    which = "every published card" if not wanted and len(found) > 1 else (
+    which = "every published card" if not wanted and len(found) + len(archive) > 1 else (
         f"the published card for {names}")
     return Result(schema=SCHEMA, verdict="ok",
                   sentence=f"{which} rebuilds from its records byte for byte",
-                  rows=rows, data={"cards": data})
+                  rows=rows, data=held)
 
 
 def _check(ctx: Context, path: Path) -> Result:
@@ -584,10 +637,14 @@ def _check_folder(ctx: Context, folder: Path, name: str) -> Result:
 
 def _page(ctx: Context) -> Result:
     args = ctx.args
-    from poisson_tasks import calibration
+    from poisson_tasks import calibration, card_v2
 
-    artifacts = [cards.recompute(card).artifact for card in cards.published()]
-    included: list[str] = [card.name for card in cards.published()]
+    current = list(cards.published())
+    held = [card_v2.read(Path(card.folder) / "artifact.json") for card in current]
+    if current and all(stored is not None for stored in held):
+        return _page_v2(ctx, current, [stored for stored in held if stored is not None])
+    artifacts = [cards.recompute(card).artifact for card in current]
+    included: list[str] = [card.name for card in current]
     if args.run is not None:
         folder = Path(args.run)
         try:
@@ -606,6 +663,63 @@ def _page(ctx: Context) -> Result:
     target = Path(args.out) if args.out is not None else Path("calibration.md")
     refuse_overwrite([target], args.force, ctx, "card", "--page")
     target.write_text(calibration.render_combined_document(artifacts), encoding="utf-8")
+    return Result(
+        schema=SCHEMA, verdict="ok",
+        sentence=f"wrote the page for {_format.words(included)}",
+        rows=[Row("wrote", shown(target))], data={"wrote": str(target), "cards": included},
+    )
+
+
+PAGE_TITLE = "What each level is worth: the published cards"
+PAGE_WORDS = (
+    "Each card is one model's result on the same tasks: every level of every dial, sixty tasks "
+    "a level at five attempts each. Nothing on this page pools two models or ranks them."
+)
+
+
+def _page_v2(ctx: Context, current: list[Any], stored: list[dict[str, Any]]) -> Result:
+    """The page of the version 2 cards: each current card whole, from its stored artifact, and
+    then the bridge record in a section of its own with its readings and the replication check.
+    Nothing of the archive is on it but the figures that check reads; the archive's own page is
+    rendered from its cards as it always was."""
+    from poisson_tasks import calibration, card_v2, measurement
+
+    args = ctx.args
+    if args.run is not None:
+        ctx.ui.note(f"the run's card at {shown(Path(args.run))} is not set on the page of the "
+                    "published cards, so the page holds the published cards alone")
+    lines = [f"# {PAGE_TITLE}", "", PAGE_WORDS, ""]
+    for card, artifact in zip(current, stored, strict=True):
+        lines += [card_v2.render(artifact, depth=2, title=f"{card.name}, card version 2")
+                  .rstrip("\n"), ""]
+    archive = {Path(card.folder).name: card for card in cards.archived()}
+    for record in cards.bridge():
+        artifact_ = card_v2.read(Path(record.folder) / "artifact.json")
+        if artifact_ is None:
+            continue
+        model = str(artifact_["model"])
+        lines += [f"## The bridge record, {model}", "", measurement.BRIDGE_WORDS, ""]
+        for dial in (*measurement.DIALS, *measurement.SHIPPED_DIALS):
+            found = artifact_["dials"].get(dial, {}).get("measurement")
+            if found is not None:
+                lines += measurement.render_reading(found, who=dial)
+        lines.append("")
+        before = archive.get(Path(record.folder).name)
+        if before is not None:
+            def by_arm(path: Path) -> dict[str, list[Any]]:
+                out: dict[str, list[Any]] = {}
+                for row in calibration.read_records(path / calibration.RECORDS_FILE):
+                    out.setdefault(row.arm_id, []).append(row)
+                return out
+
+            rows = measurement.replication(by_arm(Path(record.folder)),
+                                           by_arm(Path(before.folder)))
+            lines += ["### The replication check", "", measurement.REPLICATION_WORDS, "",
+                      *measurement.render_replication(rows), ""]
+    target = Path(args.out) if args.out is not None else Path("calibration.md")
+    refuse_overwrite([target], args.force, ctx, "card", "--page")
+    target.write_text("\n".join(lines).rstrip("\n") + "\n", encoding="utf-8")
+    included = [card.name for card in current]
     return Result(
         schema=SCHEMA, verdict="ok",
         sentence=f"wrote the page for {_format.words(included)}",

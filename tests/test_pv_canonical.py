@@ -52,6 +52,10 @@ from tests.pv_support import (
 # Re-pinned 2026-11-18 for 0.5.0: the same three files changed again with the ruled fix to
 # spread's base task; the engine, the vocabulary and the probe's table are as they were.  These
 # digests were not on the 0.5.0 design's list of tests to edit and were ruled onto it 2026-11-18.
+# Retrofitted 2026-11-27 for 0.5.0 (spec sections 3.8 and 5.5; ruled 2026-11-26): the filing
+# session adds what the version 2 cards measured to `knob_status.json` as its last member,
+# `measured_0_5_0`, and changes no byte before it.  The probe's table is held less that member
+# (`less_measured`), at the digest it has had since 0.4.2; every other file is held whole.
 FROZEN = {
     "src/poisson_tasks/tasks.py": "5b45ffc72da1d5183ec5760d4f89a7f995a87a493b85adeaa2000d9b11a09e51",
     "src/poisson_tasks/surface.py": "cbbc9f6b526464e4610c855b6f18d76a199b1dd50f35be3526805fd94f84a15d",
@@ -66,13 +70,22 @@ def provenance() -> Any:
     return importlib.import_module("poisson_tasks.provenance")
 
 
+def less_measured(data: bytes) -> bytes:
+    """`knob_status.json` less its `measured_0_5_0` member: the file as the probe left it.  The
+    member is added last, after every byte the file had (`tests/test_d2_outcome.py` holds that
+    of `measurement.write_status`), so cutting it off and closing the mapping gives those bytes
+    back.  A file with no such member is returned as it is."""
+    head, found, _ = data.partition(b',\n  "measured_0_5_0": ')
+    return head + b"\n}\n" if found else data
+
+
 def test_pv_1_the_frozen_files_and_both_generator_hashes_hold() -> None:
     from poisson_tasks.arms import arm_from_id
     from poisson_tasks.own import generator as own_generator
     from poisson_tasks.tasks import generate
 
     for name, digest in FROZEN.items():
-        assert sha256((REPO / name).read_bytes()) == digest, name
+        assert sha256(less_measured((REPO / name).read_bytes())) == digest, name
     assert generate(arm_from_id("depth:d3"), 404).generator_hash == BUILT_IN_GENERATOR
     assert own_generator.generator_hash() == OWN_TOOLS_GENERATOR
 

@@ -1224,7 +1224,9 @@ def card_rates() -> tuple[dict[str, float], str]:
     and the date they were read: the prices the cap is counted in."""
     from poisson_tasks import cards as _cards
 
-    folder = next(card.folder for card in _cards.published() if card.name == "gpt-5-nano")
+    # The generator-0 card: among the published cards until 0.5.0 files it in the archive.
+    folder = next(card.folder for card in (*_cards.published(), *_cards.archived())
+                  if card.name == "gpt-5-nano")
     path = folder / "artifact.json"
     provenance = _json.loads(path.read_text(encoding="utf-8"))["provenance"]
     entry = provenance["models"][0]

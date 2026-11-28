@@ -53,9 +53,9 @@ hashes, the seeds, the arms, the model, the endpoint, the decoding, the tool fil
 one entry for each call of the driver.  `phase1.json`, phase 1's verdict.  `status.json`, how
 the last call ended.  `records/episodes.jsonl`, one line an episode of the run proper, arm by
 arm in the design's order, and `records/tallies.json`.  `artifact.json`, once phase 1 has
-passed: the card's version and its provenance block (`provenance_block`), which is refused
-(`check_provenance`) if any field the design asks every card to carry is missing.  The cells and
-what a card prints are the card's reading, and are not built here.
+passed: the version 2 card, built by `card_v2.build` from the run's provenance block
+(`provenance_block`), its records and its tallies.  The block is refused (`check_provenance`) if
+any field the design asks every card to carry is missing.
 """
 
 from __future__ import annotations
@@ -932,6 +932,8 @@ def provenance_block(
         "bootstrap_resamples": _cal.BOOTSTRAP_RESAMPLES,
         "bootstrap_seed": _cal.BOOTSTRAP_SEED,
         "delta_star": _cal.DELTA_STAR,
+        "saturation_low": _cal.SATURATION_LOW,
+        "saturation_high": _cal.SATURATION_HIGH,
         "floor": FLOOR,
         "ceiling": CEILING,
         "instrument_threshold": _cal.INSTRUMENT_THRESHOLD,
@@ -999,10 +1001,12 @@ tool file."""
 
 
 def build_artifact(folder: _pathlib.Path) -> dict[str, _Any]:
-    """A hosted run's artifact, from its folder: the card's version, whether every arm is
-    complete, and the provenance block, checked (`check_provenance`).  A folder whose record
-    lacks a field the block must carry, or whose phase 1 has not passed, builds none
-    (`ValueError`).  It writes nothing: `write_artifact` does."""
+    """A hosted run's artifact, from its folder: the version 2 card (`card_v2.build`) over the
+    folder's provenance block, checked (`check_provenance`), its records and its tallies.  A
+    folder whose record lacks a field the block must carry, or whose phase 1 has not passed,
+    builds none (`ValueError`).  It writes nothing: `write_artifact` does."""
+    from poisson_tasks import card_v2 as _card_v2
+
     folder = _pathlib.Path(folder)
     record = _read_json(folder / "record.json")
     phase1 = _read_json(folder / "phase1.json")
@@ -1045,23 +1049,16 @@ def build_artifact(folder: _pathlib.Path) -> dict[str, _Any]:
         last_call=last_call,
     )
     check_provenance(block)
-    complete = [arm for arm in design.arms if _complete(by_arm.get(arm, ()), design)]
-    return {
-        "card_version": CARD_VERSION,
-        "design": record.get("design"),
-        "role": record.get("role"),
-        "model": record.get("model"),
-        "complete": len(complete) == len(design.arms),
-        "arms_complete": complete,
-        "records": len(rows),
-        "provenance": block,
-    }
+    return _card_v2.build(block, rows, tallies)
 
 
 def write_artifact(folder: _pathlib.Path) -> dict[str, _Any]:
-    """`artifact.json` in a hosted run's folder: `build_artifact`'s, or nothing when it refuses."""
+    """`artifact.json` in a hosted run's folder: `build_artifact`'s, written as a filed card's
+    is (`card_v2.write`), or nothing when it refuses."""
+    from poisson_tasks import card_v2 as _card_v2
+
     artifact = build_artifact(folder)
-    _write_json(_pathlib.Path(folder) / "artifact.json", artifact)
+    _card_v2.write(artifact, _pathlib.Path(folder) / "artifact.json")
     return artifact
 
 

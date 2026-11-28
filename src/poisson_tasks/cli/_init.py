@@ -70,8 +70,7 @@ def price_shown(price: config.PriceConfig) -> str:
 
 PUBLISHED_NOTE = (
     "This one has a published card. It was measured on an earlier build of the generator, so a "
-    "card from your run cannot be read beside it in this release; a later release measures it "
-    "again on the current generator."
+    "card from your run cannot be read beside it."
 )
 MEASURES = (
     ("first-look", "A first look at depth: tasks 1, 3 and 8 steps deep (recommended)", ""),
@@ -84,20 +83,35 @@ OWN_LABEL = "Tasks on my own tools: an OpenAI tools file, an MCP tool list, or a
 CUSTOM_LABEL = "Choose the knob and levels myself"
 FILE_QUESTION = ("Your tool file: an OpenAI tools file, an MCP tool list, or an OpenAPI "
                  "document, beside the settings file")
-# The knobs `--recipe custom` offers on the built-in tasks: each entry is the name, the label
-# and the note; an experimental knob's label says so and its note is the reason
-# `arms.EXPERIMENTAL_KNOBS` gives, read from there and not copied.
-KNOBS = (
-    ("depth", "depth: how many chained steps away the goal is", ""),
-    ("distractor", "distractor (experimental): how many of the sixteen tools are irrelevant",
-     arms.EXPERIMENTAL_KNOBS["distractor"]),
-    ("timeouts", "timeouts (experimental): how many calls on the way time out, nothing landing, "
-     "and must be made again", arms.EXPERIMENTAL_KNOBS["timeouts"]),
-    ("ratelimits", "ratelimits (experimental): how many calls on the way are rate limited, with "
-     "a retry-after, and must be made again", arms.EXPERIMENTAL_KNOBS["ratelimits"]),
-    ("baddata", "baddata (experimental): how little a read that says ok and is wrong gives away, "
-     "the same read made again being right", arms.EXPERIMENTAL_KNOBS["baddata"]),
+# The knobs `--recipe custom` offers on the built-in tasks, each with what it sets.
+_KNOB_WORDS = (
+    ("depth", "how many chained steps away the goal is"),
+    ("distractor", "how many of the sixteen tools are irrelevant"),
+    ("timeouts", "how many calls on the way time out, nothing landing, and must be made again"),
+    ("ratelimits", "how many calls on the way are rate limited, with a retry-after, and must be "
+     "made again"),
+    ("baddata", "how little a read that says ok and is wrong gives away, the same read made "
+     "again being right"),
 )
+
+
+def _knob_menu() -> tuple[tuple[str, str, str], ...]:
+    """The menu of those knobs: each entry is the name, the label and the note.  An experimental
+    knob's label says so and its note is the reason `arms.EXPERIMENTAL_KNOBS` gives, read from
+    there and not copied.  A knob that lost the word, by the measurement the status file holds,
+    has what was measured as its note and comes before every knob still experimental; depth
+    stays first."""
+    plain, experimental = [], []
+    for name, words in _KNOB_WORDS:
+        if name in arms.EXPERIMENTAL_KNOBS:
+            experimental.append(
+                (name, f"{name} (experimental): {words}", arms.EXPERIMENTAL_KNOBS[name]))
+        else:
+            plain.append((name, f"{name}: {words}", arms.MEASURED.get(name, "")))
+    return (*plain, *experimental)
+
+
+KNOBS = _knob_menu()
 
 
 def _measures() -> list[tuple[str, str, str]]:

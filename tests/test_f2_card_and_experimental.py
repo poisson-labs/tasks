@@ -47,13 +47,15 @@ from poisson_tasks.knobs import arm_id
 from tests.f2_support import (
     DID_NOT_BITE,
     DUPLICATE,
-    EXPERIMENTAL_REASONS,
     KINDS,
-    NOT_MEASURED,
     RETRIED,
     Kind,
     experimental,
     field,
+    labeled,
+    reasons,
+    reasons_hold,
+    said_of,
     own_made,
     own_record,
     written,
@@ -207,11 +209,15 @@ def test_each_table_prints_the_columns_that_apply() -> None:
 
 
 def test_the_card_says_each_experimental_knob_with_its_reason() -> None:
-    """Shape 2, on a timeouts card, an own-tools landed card, a distractor card and a depth card."""
+    """Shape 2, on a timeouts card, an own-tools landed card, a distractor card and a depth card.
+
+    Retrofitted 2026-11-27 for 0.5.0 (ruled 2026-11-26): each knob's reason is read from
+    `arms.EXPERIMENTAL_KNOBS`, and a knob the version 2 cards show to move is not called
+    experimental (`tests/f2_support.labeled`)."""
     said = cal.card_claims(timeouts_artifact()).not_claimed
-    assert line("timeouts", NOT_MEASURED) in said
+    assert labeled("timeouts", said), said
     own = cal.card_claims(own_artifact({"landed:l0": 0.8, "landed:l1": 0.5})).not_claimed
-    assert line("landed", NOT_MEASURED) in own
+    assert labeled("landed", own), own
     distractor = built_in_artifact({
         "distractor:r0@k16": lambda i: row(i, "distractor:r0@k16", "passed"),
         "distractor:r8@k16": lambda i: row(i, "distractor:r8@k16"),
@@ -245,9 +251,13 @@ def test_card_json_carries_experimental_and_the_card_its_line(
 
     Retrofitted 2026-10-29 by the build session: the two shared run folders are copied before
     `card` writes into them (`tests/pv_support.py`'s rule), since a card left in the session's
-    shared folder made a later test's copy of it refuse to write its own."""
+    shared folder made a later test's copy of it refuse to write its own.
+
+    Retrofitted 2026-11-27 for 0.5.0 (ruled 2026-11-26): the timeouts knob's reason is read from
+    `arms.EXPERIMENTAL_KNOBS`; once the knob is not experimental the card's `experimental` holds
+    no entry for it and its page no such line."""
     for folder, expected in (
-        (timeouts_run, {"timeouts": NOT_MEASURED}),
+        (timeouts_run, reasons("timeouts")),
         (copy_run(fd4_runs["distractor"].folder, tmp_path / "distractor"), {"distractor": DID_NOT_BITE}),
         (copy_run(fd4_runs["strict"].folder, tmp_path / "strict"), {}),
     ):
@@ -255,7 +265,7 @@ def test_card_json_carries_experimental_and_the_card_its_line(
         assert ran.code == 0, ran
         assert data_of(document)["experimental"] == expected, folder
     text = (timeouts_run / "card" / "card.md").read_text(encoding="utf-8")
-    assert line("timeouts", NOT_MEASURED) in text
+    assert labeled("timeouts", text)
 
 
 # --------------------------------------------------------------------------
@@ -264,7 +274,10 @@ def test_card_json_carries_experimental_and_the_card_its_line(
 
 
 def test_experimental_knobs_is_the_four_with_their_two_reasons() -> None:
-    assert experimental() == EXPERIMENTAL_REASONS
+    """Retrofitted 2026-11-27 for 0.5.0 (ruled 2026-11-26): the mapping is 0.4.2's six with
+    their two reasons while the status file holds no measurement, and what the measurement
+    leaves of it after (`tests/f2_support.reasons_hold`)."""
+    assert reasons_hold(), experimental()
 
 
 def surface_init() -> str:
@@ -334,22 +347,41 @@ def test_doctor_names_each_new_knob_experimental_in_its_rows_and_json(
     for knob in ("timeouts", "ratelimits", "landed", "depth"):
         found = [text for text in lines if text.split()[:1] == [knob]]
         assert len(found) == 1, (knob, ran.said)
-        words = "measured on the published cards" if knob == "depth" else (
-            f"experimental: {NOT_MEASURED}")
-        assert words in found[0], found[0]
+        # Retrofitted 2026-11-27 for 0.5.0 (ruled 2026-11-26): each knob's reason is read from
+        # `arms.EXPERIMENTAL_KNOBS`, and a knob that is no longer experimental is not called so.
+        if knob == "depth":
+            assert "measured on the published cards" in found[0], found[0]
+        else:
+            assert said_of(knob, found[0]), found[0]
     _ran, document = invoke_json(["doctor", "--offline"], monkeypatch)
     # Retrofitted 2026-11-04 for 0.4.0: acme reaches `baddata` too (the stale-data spec's section 8).
-    assert data_of(document)["tools"]["experimental"] == {
-        knob: NOT_MEASURED for knob in ("timeouts", "ratelimits", "landed", "baddata")}
+    held = data_of(document)["tools"]["experimental"]
+    new = ("timeouts", "ratelimits", "landed", "baddata")
+    assert {knob: held[knob] for knob in new if knob in held} == reasons(*new), held
+    assert held == reasons(*held), "every entry is a knob the table calls experimental"
+
+
+def less_measured(data: bytes) -> bytes:
+    """`knob_status.json` less its `measured_0_5_0` member: the file as the probe left it.  The
+    member is added last, after every byte the file had (`tests/test_d2_outcome.py` holds that
+    of `measurement.write_status`), so cutting it off and closing the mapping gives those bytes
+    back.  A file with no such member is returned as it is."""
+    head, found, _ = data.partition(b',\n  "measured_0_5_0": ')
+    return head + b"\n}\n" if found else data
 
 
 def test_the_recipes_and_the_probes_record_are_those_of_main() -> None:
     """Shape 4: a guard.  The knob probe's record is not where "experimental" lives (F2.8): its
-    bytes are its committed self and it still names the generator the probe ran on."""
+    bytes are its committed self and it still names the generator the probe ran on.
+
+    Retrofitted 2026-11-27 for 0.5.0 (spec sections 3.8 and 5.5; ruled 2026-11-26): the filing
+    session adds what the version 2 cards measured to the file as its last member,
+    `measured_0_5_0`, and changes no byte before it, so the file less that member is held to
+    the digest it has on main.  The recipes' digest is as it was."""
     held = hashlib.sha256(repr(sorted(arms.RECIPES.items())).encode()).hexdigest()
     assert held == RECIPES_ON_MAIN
     path = Path(arms.__file__).resolve().parent / "knob_status.json"
-    assert hashlib.sha256(path.read_bytes()).hexdigest() == KNOB_STATUS_ON_MAIN
+    assert hashlib.sha256(less_measured(path.read_bytes())).hexdigest() == KNOB_STATUS_ON_MAIN
     assert arms.knob_status()["probe"]["generator"] == PROBED_GENERATOR
 
 

@@ -36,6 +36,11 @@ __all__ = [
     "EXPERIMENTAL_KNOBS",
     "describe_pins",
     "knob_status",
+    "labels",
+    "Labels",
+    "loses_experimental",
+    "MEASURED",
+    "MEASURED_KNOBS",
     "Recipe",
     "RECIPES",
     "SHIPPED_KNOBS",
@@ -57,14 +62,15 @@ _GENERATOR_VERSIONS_BEFORE: _Mapping[str, str] = _types.MappingProxyType(
     {"1": "0.3.0", "2": "0.4.0", "3": "0.5.0"}
 )
 
-# The knobs that are experimental, each with the reason in words: the one place the six are
-# listed, read by every surface that names a knob (the card's claims and `--json`, `doctor`'s
-# rows and `--json`, `init`'s choices, the plan's words, the settings file's comment, the
-# export's arm help, the own-tools card's probe lines), so the word never appears beside a knob
-# without its reason.  The distractor dial did not make tasks harder on either calibrated
-# model; the three knobs of 0.3.0 and the two of 0.4.0 have not been measured on any model yet,
-# and a later release measures them.  `knob_status()` is untouched: it is the probe's record.
-EXPERIMENTAL_KNOBS: _Mapping[str, str] = _types.MappingProxyType({
+# The knobs that were experimental before any version 2 card was measured, each with the reason
+# in words.  `EXPERIMENTAL_KNOBS`, further down, is what every surface that names a knob reads
+# (the card's claims and `--json`, `doctor`'s rows and `--json`, `init`'s choices, the plan's
+# words, the settings file's comment, the export's arm help, the own-tools card's probe lines),
+# so the word never appears beside a knob without its reason.  It is computed from the status
+# file (`labels`): with no measurement in the file it is this table.  The distractor dial did not
+# make tasks harder on either calibrated model; the three knobs of 0.3.0 and the two of 0.4.0 had
+# not been measured on any model.
+_EXPERIMENTAL_BEFORE: _Mapping[str, str] = _types.MappingProxyType({
     "distractor": "it did not make tasks harder for either calibrated model",
     "timeouts": "no model has been measured on it yet",
     "ratelimits": "no model has been measured on it yet",
@@ -210,12 +216,11 @@ def describe_pins(report: _PinReport) -> str:
 # recipes
 # ---------------------------------------------------------------------------
 
-# The knobs the knob probe shipped: each made tasks harder on at least one of the
-# two models it ran on, and easier at the top on neither.  Depth and the distractor dial are on the
-# published cards and need no probe.  The other four probe knobs did not ship: they stay in the
-# generator and their arms work, and they reach no recipe.  `knob_status()` says what each knob did
-# on each model.
-SHIPPED_KNOBS: tuple[str, ...] = ("faults", "history", "shape")
+# The knobs the knob probe shipped are faults, history and shape: each made tasks harder on at
+# least one of the two models it ran on, and easier at the top on neither.  Depth and the
+# distractor dial are on the generator-0 cards and needed no probe.  The other four probe knobs
+# did not ship: they stay in the generator and their arms work.  `knob_status()` says what each
+# knob did on each model, and `SHIPPED_KNOBS`, further down, is computed from it (`labels`).
 
 _PROBE_KNOBS = ("similarity", "faults", "history", "block", "arguments", "shape", "spread")
 
@@ -357,9 +362,6 @@ def recipe_table(shipped: _Iterable[str]) -> _Mapping[str, Recipe]:
     return _types.MappingProxyType(table)
 
 
-RECIPES: _Mapping[str, Recipe] = recipe_table(SHIPPED_KNOBS)
-
-
 # ---------------------------------------------------------------------------
 # what the knob probe measured
 # ---------------------------------------------------------------------------
@@ -381,3 +383,132 @@ def knob_status() -> dict[str, _Any]:
     """
     table: dict[str, _Any] = _json.loads(_STATUS_PATH.read_text(encoding="utf-8"))
     return table
+
+
+# ---------------------------------------------------------------------------
+# the labels, computed from the status file
+# ---------------------------------------------------------------------------
+
+MEASURED_KNOBS: tuple[str, ...] = (
+    "similarity", "block", "arguments", "spread", "timeouts", "ratelimits", "baddata", "landed",
+    "lagged",
+)
+"""The nine dials the version 2 cards measure, in the order the measurement registered them:
+the four the knob probe did not ship, then the five no model had run."""
+_MEASURED_KEY = "measured_0_5_0"
+_MOVES, _TOP_EASIER, _DOES_NOT_MOVE = "moves", "top easier", "does not move"
+
+
+@_dataclasses.dataclass(frozen=True)
+class Labels:
+    """What a status table makes of the knobs: `shipped`, in the generator's knob order;
+    `experimental`, knob to its reason in words, in that order too; `recipes`, as
+    `recipe_table` gives them for the shipped knobs a recipe draws on; and `measured`, each knob
+    the table's version 2 block holds a reading of, with what was measured on each current
+    model in words, whatever its label."""
+
+    shipped: tuple[str, ...]
+    experimental: _Mapping[str, str]
+    recipes: _Mapping[str, Recipe]
+    measured: _Mapping[str, str] = _dataclasses.field(
+        default_factory=lambda: _types.MappingProxyType({}))
+
+
+def loses_experimental(statuses: _Iterable[str]) -> bool:
+    """The rule a measured dial loses "experimental" by, on its statuses on the current models:
+    it moves on at least one of them and its top is easier on none.  A model it could not be
+    told on, or did not move on, does not hold it back."""
+    found = list(statuses)
+    return _MOVES in found and _TOP_EASIER not in found
+
+
+def _measured_words(cell: _Mapping[str, _Any], name: str) -> str:
+    """One model's reading of a dial that stays experimental, as its reason says it.  A reading
+    of no change carries its interval and the 0.15 bound."""
+    status = cell.get("status")
+    contrasts = list(cell.get("contrasts") or [])
+    by_role = {str(c.get("role")): c for c in contrasts}
+    decision = by_role.get("decision") or (contrasts[0] if contrasts else {})
+    effect = by_role.get("control") or decision
+
+    def interval(contrast: _Mapping[str, _Any]) -> str:
+        low, high = contrast.get("interval") or (None, None)
+        if low is None or high is None:
+            return ""
+        return f" (95% interval {low:.3f} to {high:.3f})"
+
+    if status == _DOES_NOT_MOVE:
+        return f"did not move strict pass@1 by 0.15 or more on {name}{interval(effect)}"
+    if status == _TOP_EASIER:
+        return f"made the task easier at its top on {name}{interval(decision)}"
+    if status == _MOVES:
+        return f"made the task harder on {name}{interval(decision)}"
+    base = (cell.get("base") or {}).get("strict")
+    top = (cell.get("top") or {}).get("strict")
+    reason = cell.get("reason")
+    if reason == "floor" and base is not None:
+        why = f"its base arm passed {base:.3f}, below the floor of 0.15"
+    elif reason == "ceiling" and top is not None:
+        why = f"its top arm passed {top:.3f}, above the ceiling of 0.85"
+    elif reason == "wide interval":
+        why = "the interval is too wide to rule a change of 0.15 in or out"
+    else:
+        why = str(reason or "not run")
+    return f"could not be read on {name} (cannot tell: {why})"
+
+
+def labels(status: _Mapping[str, _Any]) -> Labels:
+    """The labels a status table gives, the table as `knob_status()` returns it.
+
+    A knob is shipped when the knob probe shipped it (the table's `knobs`), and those stay
+    shipped whatever was measured since.  One of the nine `MEASURED_KNOBS` that the table's
+    `measured_0_5_0` block holds is shipped too when it loses "experimental"
+    (`loses_experimental`, on its statuses on the block's current models; the bridge record's
+    are under another key and count toward nothing).  Otherwise it is experimental, and its
+    reason is what was measured on each of those models.  A knob the block does not hold keeps
+    the label it had, and so does the distractor dial, which no version 2 card measures.  No
+    knob is removed: every arm works by its id whatever its label."""
+    from poisson_tasks.knobs import _KNOBS
+
+    shipped = {knob for knob, row in (status.get("knobs") or {}).items() if row.get("shipped")}
+    experimental = {knob: reason for knob, reason in _EXPERIMENTAL_BEFORE.items()
+                    if knob not in shipped}
+    measured = status.get(_MEASURED_KEY) or {}
+    names = {
+        str(model): str(entry.get("name", model))
+        for model, entry in (measured.get("models") or {}).items()
+        if entry.get("role", "card") == "card"
+    }
+    said: dict[str, str] = {}
+    for knob, row in (measured.get("knobs") or {}).items():
+        cells = {model: cell for model, cell in (row.get("models") or {}).items()
+                 if model in names}
+        if knob not in _KNOBS or not cells:
+            continue
+        said[knob] = "on the version 2 cards it " + "; ".join(
+            _measured_words(cell, names[model]) for model, cell in cells.items())
+        if knob not in MEASURED_KNOBS or knob in shipped:
+            continue
+        if loses_experimental(str(cell.get("status")) for cell in cells.values()):
+            shipped.add(knob)
+            experimental.pop(knob, None)
+        else:
+            experimental[knob] = said[knob]
+    ordered = tuple(knob for knob in _KNOBS if knob in shipped)
+    return Labels(
+        shipped=ordered,
+        experimental=_types.MappingProxyType(
+            {knob: experimental[knob] for knob in _KNOBS if knob in experimental}),
+        recipes=recipe_table(knob for knob in ordered if knob in _PROBE_KNOBS),
+        measured=_types.MappingProxyType({knob: said[knob] for knob in _KNOBS if knob in said}),
+    )
+
+
+_LABELS = labels(knob_status())
+SHIPPED_KNOBS: tuple[str, ...] = _LABELS.shipped
+"""The knobs that shipped: the probe's three, and each measured dial that lost "experimental"."""
+EXPERIMENTAL_KNOBS: _Mapping[str, str] = _LABELS.experimental
+"""The knobs that are experimental, each with its reason in words."""
+RECIPES: _Mapping[str, Recipe] = _LABELS.recipes
+MEASURED: _Mapping[str, str] = _LABELS.measured
+"""Each knob the version 2 cards measured, with what was measured on each current model."""
