@@ -225,7 +225,7 @@ def test_fd5_item_1_card_published_works_from_a_clean_wheel(with_tokenizer: Path
 
 DRY_RUN = ["run", "--dry-run", "--offline", "--plain"]
 INIT = ["init", "--yes", "--no-check-key", "--no-fetch", "--plain"]
-# Retrofitted for 0.5.0, ruled 2026-11-18: the two tests that read "for this model" in the
+# Retrofitted for 0.4.3: the two tests that read "for this model" in the
 # estimate row name the model the gpt-5-nano card measured, since the openai preset's default is
 # another one now.
 INIT_MODEL_A = [*INIT, "--model", "gpt-5-nano-2025-08-07"]
