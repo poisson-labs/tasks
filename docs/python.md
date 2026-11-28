@@ -172,7 +172,7 @@ for task in taskset.load():
 
 ## The published cards, and what the knob probe found
 
-The cards ship inside the package. `cards.published()` lists them by their model's short name, `cards.recompute` rebuilds one from its own records and says whether the rebuilt card is the stored one byte for byte and whether it is current for this install, and `arms.knob_status()` is the table of what the knob probe found, read from a file in the package.
+The cards ship inside the package. `cards.published()` lists them by their model's short name, `cards.recompute` rebuilds one from its own records and says whether the rebuilt card is the stored one byte for byte and whether it is current for this install, and `arms.knob_status()` is the table of what the knob probe found, read from a file in the package. `cards.archived()` lists the cards an earlier generator measured, once a release keeps those apart from the current ones; it is empty until then. Which dials are shipped and which are experimental is computed from that table (`arms.labels`), so `arms.SHIPPED_KNOBS` and `arms.EXPERIMENTAL_KNOBS` follow the file.
 
 <!-- docs-check: run -->
 ```python
