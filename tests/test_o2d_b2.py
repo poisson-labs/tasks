@@ -179,7 +179,7 @@ def test_an_own_plans_estimate_counts_reference_turns_and_reserves_the_cards_per
     tmp_path: Path,
 ) -> None:
     acme_with_flows(tmp_path)
-    # Retrofitted for 0.5.0, ruled 2026-11-18: the model is named, since the openai preset's
+    # Retrofitted for 0.4.3: the model is named, since the openai preset's
     # default is no longer the model the gpt-5-nano card measured (`same_model` below).
     flags = ["--provider", "openai", "--model", "gpt-5-nano-2025-08-07", "--recipe", "first-look",
              "--tasks-per-level", "2", "--attempts", "2", "--own-file", "tools.json", *FLOWS]
