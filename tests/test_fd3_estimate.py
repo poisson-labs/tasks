@@ -136,7 +136,7 @@ def test_fd3_1_a_first_look_on_model_a_is_estimated_from_model_as_card() -> None
     10 tasks per level and one attempt, is estimated from model A's card, for this model.  Its
     structural figures are the design's: at least 150 model calls, at most 960.
 
-    Retrofitted for 0.5.0, ruled 2026-11-18: the model is named, since the openai preset's
+    Retrofitted for 0.4.3: the model is named, since the openai preset's
     default is no longer the model that card measured."""
     plan = resolved(*FIRST_LOOK, "--model", MODEL_A)
     estimate = runs().estimate(plan)
@@ -202,7 +202,7 @@ def test_fd3_1_a_model_with_no_card_is_estimated_from_model_as_card_and_says_so(
 
 
 def test_fd3_1_reference_names_the_card_to_estimate_from() -> None:
-    # Retrofitted for 0.5.0, ruled 2026-11-18: the model is named, as above.
+    # Retrofitted for 0.4.3: the model is named, as above.
     plan = resolved(*FIRST_LOOK, "--model", MODEL_A)
     other = runs().estimate(plan, reference="qwen3-8b")
     assert_matches(other, plan, "qwen3-8b")
