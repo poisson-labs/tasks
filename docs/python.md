@@ -117,7 +117,7 @@ A task's id is a hash of the task, the generator's source and a short label, the
 
 ## Handing tasks to another runner
 
-`generate` writes one JSON Lines file for every arm, one task per line, in the form `poisson_tasks.export` defines. A custom pipeline can read those files directly, and `bundle_from_data` turns a line back into the task `generate` returned.
+`generate` writes one JSON Lines file for every arm, one task per line, in the form `poisson_tasks.task_lines` defines: the task data verifiers' taskset loads, read and written here without verifiers. A custom pipeline can read those files directly, and `bundle_from_data` turns a line back into the task `generate` returned.
 
 <!-- docs-check: run -->
 ```bash
@@ -135,11 +135,11 @@ next: poisson-tasks run
 ```python
 import json
 
-from poisson_tasks.export import ExportTaskData, bundle_from_data
+from poisson_tasks.task_lines import TaskLine, bundle_from_data
 
 with open("tasks/depth-d1.jsonl", encoding="utf-8") as lines:
     for line in lines:
-        bundle = bundle_from_data(ExportTaskData.model_validate(json.loads(line)))
+        bundle = bundle_from_data(TaskLine.model_validate(json.loads(line)))
         print(bundle.arm_id, bundle.task_id[:12], len(bundle.tools), "tools")
 ```
 <!-- docs-check: output -->
@@ -148,7 +148,7 @@ depth:d1 …
 depth:d1 …
 ```
 
-To run the tasks under verifiers yourself, `ExportTaskset` is a verifiers taskset over a declared list of seeds, scored by the generator's own verifier, with the task's tools served over MCP. [verifiers-export.md](verifiers-export.md) has the names, the signals and the tool server.
+To run the tasks under verifiers yourself, install the `verifiers` extra (`pip install "poisson-tasks[verifiers]"`): `ExportTaskset` is a verifiers taskset over a declared list of seeds, scored by the generator's own verifier, with the task's tools served over MCP. [verifiers-export.md](verifiers-export.md) has the names, the signals and the tool server.
 
 <!-- docs-check: run -->
 ```python

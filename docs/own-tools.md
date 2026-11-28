@@ -31,7 +31,7 @@ With `--mcp-command 'python my_server.py'`, Tasks:
 - writes them to `tools.mcp.json` beside `tasks.toml`;
 - stops the server.
 
-The command itself is kept nowhere. It never calls any of your server's tools.
+The command itself is kept nowhere. It never calls any of your server's tools. It works with the MCP client of `mcp` 1.x and of `mcp` 2.x, and saves the same file with either.
 
 ## A first run
 

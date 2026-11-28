@@ -24,6 +24,7 @@ Help goes to standard output and exits 0. It never needs an optional dependency,
 **L4. Problems go to standard error, one line each, and say what to do.**
 
 - An error is `error: <what happened, in plain words>`, with optional `  next: <exact command>` lines indented two spaces.
+- A `next:` command is the tool's own, except where what is missing is an install: then it is the install command (`pip install "<tool>[<extra>]"`), the only `next:` that does not start with the tool's name.
 - A warning is `note: <sentence>`.
 - Where there are valid alternatives, the line lists them.
 - An error never contains a traceback, raw library exception text, a Python repr (a tuple, a quoted list), an internal identifier, or a key.
