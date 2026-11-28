@@ -1939,13 +1939,10 @@ def _v2_finish(
         last_call=last_call,
     )
     _card.check_provenance(block)
-    complete = [arm for arm in chosen.arms if _card._complete(records[arm], chosen)]
-    artifact = {
-        "card_version": _card.CARD_VERSION, "design": CARD_V2, "role": "card", "model": served,
-        "complete": len(complete) == len(chosen.arms), "arms_complete": complete,
-        "records": len(rows), "provenance": block,
-    }
-    _write_json(results / "artifact.json", artifact)
+    from poisson_tasks import card_v2 as _card_v2
+
+    artifact: dict[str, _Any] = _card_v2.build(block, rows, tallies)
+    _card_v2.write(artifact, results / "artifact.json")
     return artifact
 
 
