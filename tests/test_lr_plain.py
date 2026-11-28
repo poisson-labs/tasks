@@ -40,7 +40,8 @@ both streams and every file under the folder, with the test's own folders writte
 to run a command compares its record with every other lane's.  So running lane V and then lane P
 on one tree compares them; a tree that changed starts a new folder.  `doctor`'s `python`,
 `package` and `harness` rows name the interpreter, the install and the extra, which differ
-between the lanes by design (LR.12), and are left out of the comparison.
+between the lanes by design (LR.12), and are left out of the comparison; the running Python's
+version, which the guided session's first screen names too, is written `<python>`.
 
 **3. "Before any key is read"**: `providers.key_is_set`, `providers.check_key` and
 `providers.server_facts` record each call, and no file named `.env` is opened.  "No folder made":
@@ -58,6 +59,7 @@ import hashlib
 import importlib
 import json
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -270,6 +272,7 @@ def normalised(text: str, world: World) -> str:
                         (Path(sys.prefix), "<prefix>")):
         text = text.replace(str(path), token)
         text = text.replace(str(Path(path).resolve()), token)
+    text = text.replace(platform.python_version(), "<python>")
     lines = []
     for line in text.splitlines():
         if any(line.strip().startswith(row + " ") for row in ENVIRONMENT_ROWS):
