@@ -53,8 +53,6 @@ from tests.bd_support import (
     ACTED,
     BUILT_IN_SENTENCE,
     COLUMNS,
-    EXPERIMENTAL_REASONS,
-    NOT_MEASURED,
     READ_AGAIN,
     another_page,
     bad_read,
@@ -62,8 +60,13 @@ from tests.bd_support import (
     carried,
     figure,
     figures,
+    labeled,
     own_task,
     read_pairs,
+    reason,
+    reasons,
+    reasons_hold,
+    said_of,
     stage_calls_on,
     target_and_decoy,
     the_two_reads,
@@ -79,7 +82,6 @@ from tests.test_f2_card_and_experimental import (
     cell_figures,
     data_of,
     header_lines,
-    line,
     planned_arms,
     row,
     timeouts_artifact,
@@ -90,8 +92,12 @@ from tests.test_o2_cli import QUIET, invoke, work  # noqa: F401 - the fixture is
 from tests.test_o2d_b2 import BASE
 
 # Shape 4: measured on `main` at `acc3144`.
-TIMEOUTS_CARD_ON_0_3_3 = "ae045fd8ff0977cf27216a32d80b56ededd31db25a128c9a9f40ea504a4bb7b7"
-LANDED_CARD_ON_0_3_3 = "d44475e136ff3c663a233751b357ac4c717e37c27420f0ea05b0962d07ccc96c"
+# Re-pinned 2026-11-27 for 0.5.0 (ruled 2026-11-26): each digest is now of the card's document
+# less its lines that say a knob is experimental (`card_digest`), and the timeouts card's is of
+# the reworded line on a card that cannot be read beside the published cards.  The whole
+# documents were `ae045fd8...4bb7b7` and `d44475e1...ccc96c` at 0.4.2.
+TIMEOUTS_CARD_ON_0_3_3 = "790520a45ba43a63b092f4979a710c41f8625951edc089f45917a855947dba3c"
+LANDED_CARD_ON_0_3_3 = "2e5cc3ff34f4506a857901027b2745b38f6cd39610e2f90c41dabd2dc0688ed5"
 
 
 def bad_cases(level: int, seed: int) -> dict[str, tuple[list[tuple[str, Any]], bool, bool]]:
@@ -291,25 +297,45 @@ def test_the_two_columns_end_every_table_of_a_card_holding_either_knob_and_no_ot
 
 
 def card_digest(artifact: cal.Artifact) -> str:
-    return hashlib.sha256(cal.render_document(artifact, claims=True).encode("utf-8")).hexdigest()
+    """The digest of a card's document less each line that says whether a knob is experimental
+    (the claims' line, and on a card on your own tools the line that says what is known of the
+    knob, which reads another way once the knob is not experimental): those lines follow the
+    status file, and the test after this one holds them."""
+    text = cal.render_document(artifact, claims=True)
+    kept = [text_line for text_line in text.splitlines(keepends=True)
+            if "knob is experimental: " not in text_line and ": experimental, " not in text_line
+            and not text_line.rstrip().endswith("not by the probe.")]
+    assert len(kept) >= len(text.splitlines()) - 2, "at most two such lines on these two cards"
+    return hashlib.sha256("".join(kept).encode("utf-8")).hexdigest()
 
 
 def test_a_0_3_x_card_keeps_its_bytes() -> None:
-    """Shape 4: a guard."""
+    """Shape 4: a guard.
+
+    Retrofitted 2026-11-27 for 0.5.0 (ruled 2026-11-26).  Two things moved a 0.3.x card's
+    bytes, both by ruling: the line on a card that cannot be read beside the published cards no
+    longer says a later release measures them (`tests/test_fx_later_release.py`), and the reason
+    a knob is experimental follows the status file once the version 2 cards are filed.  So the
+    digests are of the document less its experimental line, re-pinned to the reworded line;
+    every other byte of a 0.3.x card is held as it was."""
     assert card_digest(timeouts_artifact()) == TIMEOUTS_CARD_ON_0_3_3
     landed = own_artifact({"landed:l0": 0.8, "landed:l1": 0.5}, generator_hash="g" * 64)
     assert card_digest(landed) == LANDED_CARD_ON_0_3_3
 
 
 def test_the_card_and_card_json_say_each_new_knob_is_experimental_with_its_reason() -> None:
-    """The claims' line, and `experimental_knobs`, what `card --json` prints as `experimental`."""
+    """The claims' line, and `experimental_knobs`, what `card --json` prints as `experimental`.
+
+    Retrofitted 2026-11-27 for 0.5.0 (ruled 2026-11-26): each knob's reason is read from
+    `arms.EXPERIMENTAL_KNOBS`, and a knob the version 2 cards show to move is not called
+    experimental (`tests/bd_support.labeled`, `reasons`)."""
     said = cal.card_claims(baddata_artifact()).not_claimed
-    assert line("baddata", NOT_MEASURED) in said
-    assert line("lagged", NOT_MEASURED) not in said
+    assert labeled("baddata", said), said
+    assert not [text for text in said if "The lagged knob is experimental" in text], said
     lagged = own_artifact({"lagged:g0": 0.8, "lagged:g1": 0.5})
-    assert line("lagged", NOT_MEASURED) in cal.card_claims(lagged).not_claimed
-    assert cal.experimental_knobs(baddata_artifact()) == {"baddata": NOT_MEASURED}
-    assert cal.experimental_knobs(lagged) == {"lagged": NOT_MEASURED}
+    assert labeled("lagged", cal.card_claims(lagged).not_claimed)
+    assert cal.experimental_knobs(baddata_artifact()) == reasons("baddata")
+    assert cal.experimental_knobs(lagged) == reasons("lagged")
 
 
 def test_card_json_carries_the_two_figures_in_each_level_where_the_cell_has_them() -> None:
@@ -333,7 +359,10 @@ def test_card_json_carries_the_two_figures_in_each_level_where_the_cell_has_them
 
 
 def test_experimental_knobs_is_the_six_with_their_two_reasons() -> None:
-    assert experimental() == EXPERIMENTAL_REASONS
+    """Retrofitted 2026-11-27 for 0.5.0 (ruled 2026-11-26): the mapping is 0.4.2's six with
+    their two reasons while the status file holds no measurement, and what the measurement
+    leaves of it after (`tests/bd_support.reasons_hold`)."""
+    assert reasons_hold(), experimental()
 
 
 def init_entry() -> bool:
@@ -420,11 +449,15 @@ def test_doctor_names_each_new_knob_experimental_in_its_rows_and_json(
     for knob in ("baddata", "lagged"):
         (found,) = [text for text in lines if text.split()[:1] == [knob]]
         # Ruled yes 2026-11-04: today's comma, where the spec's section 8 prints a semicolon.
-        assert f"experimental: {NOT_MEASURED}, not on the published cards" in found, found
-        assert "note" in found.split(), found
+        # Retrofitted 2026-11-27 for 0.5.0 (ruled 2026-11-26): the reason is read from
+        # `arms.EXPERIMENTAL_KNOBS`, and a knob that is no longer experimental is not called so.
+        assert said_of(knob, found, "experimental: {reason}, not on the published cards"), found
+        if reason(knob) is not None:
+            assert "note" in found.split(), found
     _ran, document = invoke_json(["doctor", "--offline"], monkeypatch)
     held = data_of(document)["tools"]["experimental"]
-    assert held["baddata"] == NOT_MEASURED and held["lagged"] == NOT_MEASURED, held
+    assert {knob: held[knob] for knob in ("baddata", "lagged") if knob in held} == reasons(
+        "baddata", "lagged"), held
 
 
 def test_generate_show_shows_the_bad_answer_in_the_references_steps(
