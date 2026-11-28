@@ -12,18 +12,18 @@ import json
 from collections.abc import Sequence
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
-
-import verifiers.v1 as vf
-from mcp.server.fastmcp import FastMCP
-from verifiers.v1.cli.output import append_trace
+from typing import TYPE_CHECKING, Any
 
 from poisson_tasks import calibration as cal
-from poisson_tasks import export
 from poisson_tasks.arms import arm_from_id
 from poisson_tasks.engine import EngineSpec, apply, init_state
 from poisson_tasks.tasks import FormatSpec, TaskBundle, Turn, generate, scenario_for, verify
 from tests.helpers import seeded_nodes
+
+# verifiers, mcp 1's server and the export are imported inside the functions that use them,
+# so the module imports on an install without the verifiers extra (retrofitted for 0.4.3).
+if TYPE_CHECKING:
+    from mcp.server.fastmcp import FastMCP
 
 SPEC = EngineSpec.load()
 LEVELS = (0, 1, 2, 4)
@@ -119,6 +119,9 @@ def run(coroutine: Any) -> Any:
 
 def started(bundle: Any) -> FastMCP:
     """The export's tool server for one task, set up as a launched one is."""
+    from mcp.server.fastmcp import FastMCP
+    from poisson_tasks import export
+
     task = export.task_from_bundle(bundle)
     (toolset,) = type(task).toolsets(task.config)
     mcp = FastMCP(toolset.server_name)
@@ -170,6 +173,9 @@ def trace_of(
     """A `vf.Trace` in verifiers 0.3.1's shape: the task's own prompt, one sampled assistant
     message per call with its tool message holding `contents[i]`, then a reply, scored offline by
     the task itself."""
+    import verifiers.v1 as vf
+    from poisson_tasks import export
+
     task = export.task_from_bundle(bundle)
     nodes = seeded_nodes(task)
     for index, ((name, args), content) in enumerate(zip(calls, contents, strict=True)):
@@ -197,6 +203,8 @@ def trace_of(
 
 def run_dir_of(tmp_path: Path, *traces: Any) -> Path:
     """Each trace as one episode of a run directory, written by the wheel's own writer."""
+    from verifiers.v1.cli.output import append_trace
+
     out = tmp_path / f"run{len(list(tmp_path.glob('run*')))}"
     out.mkdir()
     lock = asyncio.Lock()
