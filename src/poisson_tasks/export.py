@@ -65,6 +65,7 @@ from poisson_tasks import surface as _surface
 from poisson_tasks.arms import _CONTROL_PAIRS, _on_a_published_card
 from poisson_tasks.arms import DEFAULT_GENERATOR_VERSION as _DEFAULT_GENERATOR_VERSION
 from poisson_tasks.arms import EXPERIMENTAL_KNOBS as _EXPERIMENTAL_KNOBS
+from poisson_tasks.arms import MEASURED as _MEASURED
 from poisson_tasks.arms import arm_from_id as _arm_from_id
 from poisson_tasks.engine import apply as _apply
 from poisson_tasks.engine import init_state as _init_state
@@ -275,6 +276,88 @@ def _off_the_cards(spec: _ArmSpec) -> str:
     )
 
 
+def _on_cards(knob: str) -> str:
+    """What the arm help says of a knob's measurement, from the labels the status file gives
+    (`arms.labels`): an experimental knob with its reason; a knob the version 2 cards measured
+    that is not experimental, with what they measured; any other, that no published card
+    measures it yet."""
+    if knob in _EXPERIMENTAL_KNOBS:
+        return f"EXPERIMENTAL: {_EXPERIMENTAL_KNOBS[knob]}"
+    if knob in _MEASURED:
+        return f"measured: {_MEASURED[knob]}"
+    return "no published card measures it yet"
+
+
+_ARM_HELP = (
+    "The arm: its id, for example depth:d3 (strict, on the eval split), or the six "
+    "ArmSpec fields as one JSON object, for example "
+    '{"knob": "depth", "level": 3, "control": null, "strictness": "strict", '
+    f'"split": "eval", "generator_version": "{_DEFAULT_GENERATOR_VERSION}"}}. '
+    "knob 'depth' (levels 1, 2, 3, 5, 8) sets how many chained calls the goal is "
+    "away. "
+    "knob 'distractor' (levels 0, 2, 4, 8, 14) is RETIRED and EXPERIMENTAL: on both "
+    "calibrated models it does not make tasks harder, so it is not a difficulty "
+    "setting. "
+    "knob 'similarity' (levels 0, 1, 2, 3) sets how many digits of a four-digit ledger "
+    "number each lookalike tool shares, in place, with the right tool's; "
+    f"{_on_cards('similarity')}. "
+    "knob 'faults' (levels 0, 1, 2, 4) sets how many calls on the way answer "
+    "unavailable and must be made again; its control arm faults:f0+len(f4) seeds the "
+    "same length as earlier tool work; "
+    f"{_on_cards('faults')}. "
+    "knob 'history' (levels 0, 300, 600, 1200, 2400) sets how many tokens of earlier "
+    "tool work, read calls and their answers as the reference tokenizer counts them, "
+    "the conversation holds before the model's first move; "
+    f"{_on_cards('history')}. "
+    "knob 'block' (levels 8, 16, 32, 64) sets how many tools the model is offered: the "
+    "two the task needs and six read tools fill the first eight places at every level, "
+    "and the rest are read tools, past sixteen under names of their own; its control arm "
+    "block:k8+len(k64) adds the same length to the system prompt; "
+    f"{_on_cards('block')}. "
+    "knob 'arguments' (levels 2, 4, 6, 8) sets how many values each stage call must "
+    "carry, copied from the request: the two the task always needs and the level less "
+    "two of six more its tool lists, exactly those and no other; its control arm "
+    "arguments:a2+len(a8) adds the same length to the request; "
+    f"{_on_cards('arguments')}. "
+    "knob 'shape' (levels 1, 2, 4) sets how many records four stage calls advance side "
+    "by side: one record through four stages, the target and the decoy two stages "
+    "each, or the target record one stage in four ledgers, the block holding exactly "
+    "the stage tools the width needs; its control arm shape:w1+len(w4) adds the same "
+    "length to the request; "
+    f"{_on_cards('shape')}. "
+    "knob 'spread' (levels 1, 2, 4) sets how many tool answers the entry code is split "
+    "across: the request names four reads in place of stating the code, the first "
+    "level-many answer with a part of it in order and the rest with none, and the "
+    "block, the prompt and the calls are the same at every level, so it has no control "
+    "arm; "
+    f"{_on_cards('spread')}. "
+    "knob 'timeouts' (levels 0, 1, 2, 4) sets how many calls on the way answer timeout, "
+    "nothing having landed, and must be made again; its control arm timeouts:o0+len(o4) "
+    "seeds the same length as earlier tool work; "
+    f"{_on_cards('timeouts')}. "
+    "knob 'ratelimits' (levels 0, 1, 2, 4) sets how many calls on the way answer "
+    "rate_limited with a retry-after of one second, nothing having landed, and must be "
+    "made again; its control arm ratelimits:r0+len(r4) seeds the same length as earlier "
+    f"tool work; {_on_cards('ratelimits')}. "
+    "knob 'landed' (levels 0, 1) sets whether the write goes through and answers timeout, "
+    "so a blind retry is a duplicate; it is offered on your own tools only, whose store "
+    "accepts a second write, since on the built-in ledger a repeated stage call is refused "
+    f"and changes nothing; {_on_cards('landed')}. "
+    "knob 'baddata' (levels 0, 1, 2, 3) sets how little a bad read gives away: the "
+    "request names two reads in place of stating which record and how far, and above "
+    "level 0 one of them answers ok and wrong the first time it is made and right from "
+    "then on, at 1 for another record under another item's word, at 2 for another record "
+    "with nothing to say so, at 3 a stage one short; level 0 is its own control, so it "
+    f"has no control arm; {_on_cards('baddata')}. "
+    "knob 'lagged' (levels 0, 1) sets whether the first read after a write still shows "
+    "the record as it was, so a model that believes the read writes again; it is offered "
+    "on your own tools only, since the built-in ledger has no read of a record; "
+    f"{_on_cards('lagged')}. "
+    "See docs/calibration.md."
+)
+"""The export's help for an arm: every knob, its levels and what is known of it."""
+
+
 class ExportTasksetConfig(_vf.TasksetConfig):
     """The taskset's config: the arm spec plus the declared seed list, which is finite.
 
@@ -299,73 +382,7 @@ class ExportTasksetConfig(_vf.TasksetConfig):
     Only the *place* was open, and the earliest one is here.
     """
 
-    arm: dict[str, _Any] = _Field(
-        default_factory=dict,
-        description=(
-            "The arm: its id, for example depth:d3 (strict, on the eval split), or the six "
-            "ArmSpec fields as one JSON object, for example "
-            '{"knob": "depth", "level": 3, "control": null, "strictness": "strict", '
-            f'"split": "eval", "generator_version": "{_DEFAULT_GENERATOR_VERSION}"}}. '
-            "knob 'depth' (levels 1, 2, 3, 5, 8) sets how many chained calls the goal is "
-            "away. "
-            "knob 'distractor' (levels 0, 2, 4, 8, 14) is RETIRED and EXPERIMENTAL: on both "
-            "calibrated models it does not make tasks harder, so it is not a difficulty "
-            "setting. "
-            "knob 'similarity' (levels 0, 1, 2, 3) sets how many digits of a four-digit ledger "
-            "number each lookalike tool shares, in place, with the right tool's; no published "
-            "card measures it yet. "
-            "knob 'faults' (levels 0, 1, 2, 4) sets how many calls on the way answer "
-            "unavailable and must be made again; its control arm faults:f0+len(f4) seeds the "
-            "same length as earlier tool work; no published card measures it yet. "
-            "knob 'history' (levels 0, 300, 600, 1200, 2400) sets how many tokens of earlier "
-            "tool work, read calls and their answers as the reference tokenizer counts them, "
-            "the conversation holds before the model's first move; no published card "
-            "measures it yet. "
-            "knob 'block' (levels 8, 16, 32, 64) sets how many tools the model is offered: the "
-            "two the task needs and six read tools fill the first eight places at every level, "
-            "and the rest are read tools, past sixteen under names of their own; its control arm "
-            "block:k8+len(k64) adds the same length to the system prompt; no published card "
-            "measures it yet. "
-            "knob 'arguments' (levels 2, 4, 6, 8) sets how many values each stage call must "
-            "carry, copied from the request: the two the task always needs and the level less "
-            "two of six more its tool lists, exactly those and no other; its control arm "
-            "arguments:a2+len(a8) adds the same length to the request; no published card "
-            "measures it yet. "
-            "knob 'shape' (levels 1, 2, 4) sets how many records four stage calls advance side "
-            "by side: one record through four stages, the target and the decoy two stages "
-            "each, or the target record one stage in four ledgers, the block holding exactly "
-            "the stage tools the width needs; its control arm shape:w1+len(w4) adds the same "
-            "length to the request; no published card measures it yet. "
-            "knob 'spread' (levels 1, 2, 4) sets how many tool answers the entry code is split "
-            "across: the request names four reads in place of stating the code, the first "
-            "level-many answer with a part of it in order and the rest with none, and the "
-            "block, the prompt and the calls are the same at every level, so it has no control "
-            "arm; no published card measures it yet. "
-            "knob 'timeouts' (levels 0, 1, 2, 4) sets how many calls on the way answer timeout, "
-            "nothing having landed, and must be made again; its control arm timeouts:o0+len(o4) "
-            "seeds the same length as earlier tool work; EXPERIMENTAL: "
-            f"{_EXPERIMENTAL_KNOBS['timeouts']}. "
-            "knob 'ratelimits' (levels 0, 1, 2, 4) sets how many calls on the way answer "
-            "rate_limited with a retry-after of one second, nothing having landed, and must be "
-            "made again; its control arm ratelimits:r0+len(r4) seeds the same length as earlier "
-            f"tool work; EXPERIMENTAL: {_EXPERIMENTAL_KNOBS['ratelimits']}. "
-            "knob 'landed' (levels 0, 1) sets whether the write goes through and answers timeout, "
-            "so a blind retry is a duplicate; it is offered on your own tools only, whose store "
-            "accepts a second write, since on the built-in ledger a repeated stage call is refused "
-            f"and changes nothing; EXPERIMENTAL: {_EXPERIMENTAL_KNOBS['landed']}. "
-            "knob 'baddata' (levels 0, 1, 2, 3) sets how little a bad read gives away: the "
-            "request names two reads in place of stating which record and how far, and above "
-            "level 0 one of them answers ok and wrong the first time it is made and right from "
-            "then on, at 1 for another record under another item's word, at 2 for another record "
-            "with nothing to say so, at 3 a stage one short; level 0 is its own control, so it "
-            f"has no control arm; EXPERIMENTAL: {_EXPERIMENTAL_KNOBS['baddata']}. "
-            "knob 'lagged' (levels 0, 1) sets whether the first read after a write still shows "
-            "the record as it was, so a model that believes the read writes again; it is offered "
-            "on your own tools only, since the built-in ledger has no read of a record; "
-            f"EXPERIMENTAL: {_EXPERIMENTAL_KNOBS['lagged']}. "
-            "See docs/calibration.md."
-        ),
-    )
+    arm: dict[str, _Any] = _Field(default_factory=dict, description=_ARM_HELP)
     seeds: list[int] = _Field(
         default_factory=list,
         description="The task seeds: one task per seed, in the order given, no repeats.",
