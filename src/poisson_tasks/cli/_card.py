@@ -247,7 +247,7 @@ def _run_card(ctx: Context) -> Result:
     calibration.write_records(made.records, paths[0])
     calibration.write_artifact(made.artifact, paths[1])
     paths[2].write_text(made.document, encoding="utf-8")
-    paths[3].write_text(json.dumps({arm: dict(counts) for arm, counts in made.tally.items()},
+    paths[3].write_text(json.dumps(calibration.tallies_document(made.tally),
                                    indent=2, sort_keys=True) + "\n", encoding="utf-8")
     if side_by_side is not None:
         (out / "compare.md").write_text(side_by_side, encoding="utf-8")
