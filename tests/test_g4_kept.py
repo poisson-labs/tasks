@@ -163,10 +163,26 @@ def test_the_840_published_tasks_are_the_fixture_0_4_2_held_and_keep_their_conte
     assert not moved, moved[:5]
 
 
+def less_measured(data: bytes) -> bytes:
+    """`knob_status.json` less its `measured_0_5_0` member: the file as the probe left it.  The
+    member is added last, after every byte the file had (`tests/test_d2_outcome.py` holds that
+    of `measurement.write_status`), so cutting it off and closing the mapping gives those bytes
+    back.  A file with no such member is returned as it is."""
+    head, found, _ = data.partition(b',\n  "measured_0_5_0": ')
+    return head + b"\n}\n" if found else data
+
+
 def test_the_probes_record_is_the_file_0_4_2_shipped() -> None:
-    """Shape 4."""
-    in_tree = (REPO / "src" / "poisson_tasks" / "knob_status.json").read_bytes()
+    """Shape 4.
+
+    Retrofitted 2026-11-27 for 0.5.0 (spec sections 3.8 and 5.5; ruled 2026-11-26): the filing
+    session adds what the version 2 cards measured to the file as its last member,
+    `measured_0_5_0`, and changes no byte before it.  So the file less that member is held to
+    0.4.2's digest: the probe's record stays the file 0.4.2 shipped, byte for byte.  Until the
+    filing there is no such member and this is the whole file, as before."""
+    in_tree = less_measured((REPO / "src" / "poisson_tasks" / "knob_status.json").read_bytes())
     assert hashlib.sha256(in_tree).hexdigest() == KNOB_STATUS_AT_0_4_2
-    packaged = importlib.resources.files("poisson_tasks").joinpath("knob_status.json").read_bytes()
+    packaged = less_measured(
+        importlib.resources.files("poisson_tasks").joinpath("knob_status.json").read_bytes())
     assert hashlib.sha256(packaged).hexdigest() == KNOB_STATUS_AT_0_4_2
     assert PROBE_GENERATOR in packaged.decode("utf-8")
