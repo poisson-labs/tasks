@@ -1,0 +1,29 @@
+{
+ "files": {
+  "eval-depth-d1.json": "{\n  \"env\": {\n    \"taskset\": {\n      \"id\": \"poisson-tasks\",\n      \"arm\": {\n        \"knob\": \"depth\",\n        \"level\": 1,\n        \"control\": null,\n        \"strictness\": \"strict\",\n        \"split\": \"eval\",\n        \"generator_version\": \"3\"\n      },\n      \"seeds\": [\n        13553586,\n        27616517\n      ]\n    },\n    \"agent\": {\n      \"max_turns\": 32\n    }\n  },\n  \"model\": \"fixture-reference\",\n  \"client\": {\n    \"type\": \"eval\",\n    \"base_url\": \"http://127.0.0.1:9/v1\",\n    \"api_key_var\": \"FIXTURE_API_KEY\"\n  },\n  \"sampling\": {\n    \"temperature\": 1.0,\n    \"top_p\": 1.0,\n    \"reasoning_effort\": \"low\",\n    \"extra_body\": {\n      \"max_completion_tokens\": 2048\n    }\n  },\n  \"num_rollouts\": 1,\n  \"push\": false,\n  \"output_dir\": \"<out>\"\n}\n",
+  "eval-depth-d3.json": "{\n  \"env\": {\n    \"taskset\": {\n      \"id\": \"poisson-tasks\",\n      \"arm\": {\n        \"knob\": \"depth\",\n        \"level\": 3,\n        \"control\": null,\n        \"strictness\": \"strict\",\n        \"split\": \"eval\",\n        \"generator_version\": \"3\"\n      },\n      \"seeds\": [\n        13553586,\n        27616517\n      ]\n    },\n    \"agent\": {\n      \"max_turns\": 32\n    }\n  },\n  \"model\": \"fixture-reference\",\n  \"client\": {\n    \"type\": \"eval\",\n    \"base_url\": \"http://127.0.0.1:9/v1\",\n    \"api_key_var\": \"FIXTURE_API_KEY\"\n  },\n  \"sampling\": {\n    \"temperature\": 1.0,\n    \"top_p\": 1.0,\n    \"reasoning_effort\": \"low\",\n    \"extra_body\": {\n      \"max_completion_tokens\": 2048\n    }\n  },\n  \"num_rollouts\": 1,\n  \"push\": false,\n  \"output_dir\": \"<out>\"\n}\n"
+ },
+ "init_flags": [
+  "--model",
+  "fixture-reference",
+  "--base-url",
+  "http://127.0.0.1:9/v1",
+  "--api-key-env",
+  "FIXTURE_API_KEY",
+  "--recipe",
+  "custom",
+  "--knob",
+  "depth",
+  "--levels",
+  "1,3",
+  "--tasks-per-level",
+  "2",
+  "--price",
+  "0.10,0.01,0.50",
+  "--price-read-on",
+  "2026-11-15",
+  "--spend-cap",
+  "1"
+ ],
+ "produced_by_schema": "poisson-tasks.produced-by/1"
+}

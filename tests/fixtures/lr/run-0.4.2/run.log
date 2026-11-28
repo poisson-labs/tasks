@@ -1,0 +1,8 @@
+2026-11-28 10:19:10,639 INFO poisson_tasks.runs: run of 4 episodes, 0 kept, at concurrency 1
+2026-11-28 10:19:10,725 INFO poisson_tasks.runs: serving depth:d1: 2 episodes
+2026-11-28 10:19:15,185 INFO poisson_tasks.runs: 1/4 episodes · depth:d1
+2026-11-28 10:19:18,257 INFO poisson_tasks.runs: 2/4 episodes · depth:d1
+2026-11-28 10:19:18,262 INFO poisson_tasks.runs: serving depth:d3: 2 episodes
+2026-11-28 10:19:21,388 INFO poisson_tasks.runs: 3/4 episodes · depth:d3
+2026-11-28 10:19:24,450 INFO poisson_tasks.runs: 4/4 episodes · depth:d3
+2026-11-28 10:19:24,450 INFO poisson_tasks.runs: done: 4 of 4 episodes
