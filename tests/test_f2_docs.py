@@ -97,4 +97,5 @@ def test_the_changelog_and_contributing_say_what_0_3_0_moved() -> None:
     frozen = contributing[contributing.index("## The test files are frozen"):]
     frozen = frozen[: frozen.index("\n## ", 1)]
     assert "0.3.0" in frozen, frozen
-    assert re.search(r"At 0\.(?:3\.[012]|4\.[012]) the suite is [\d,]+ tests", contributing)
+    # Retrofitted for 0.4.3: or 0.4.3.
+    assert re.search(r"At 0\.(?:3\.[012]|4\.[0123]) the suite is [\d,]+ tests", contributing)
