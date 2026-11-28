@@ -65,7 +65,6 @@ from typing import Any
 
 import pytest
 
-from poisson_tasks import calibration_run as run
 from poisson_tasks.arms import arm_from_id
 from poisson_tasks.tasks import generate
 from tests import test_k1_content as published
@@ -157,6 +156,10 @@ def content_digest(arm_id: str, split: str, seeds: tuple[int, ...]) -> str:
 
 def test_the_generator_is_the_frozen_one_and_the_driver_expects_it() -> None:
     """Shape 1."""
+    # The driver is imported here, not at the top, since it needs verifiers: the other tests of
+    # this file then run on an install without the verifiers extra (retrofitted for 0.4.3).
+    from poisson_tasks import calibration_run as run
+
     bundle = generate(arm_from_id("distractor:r0@k16"), CARD_SEEDS[0])
     assert bundle.generator_hash == FROZEN_GENERATOR_HASH, frozen(
         f"the generator hash is {bundle.generator_hash}"
