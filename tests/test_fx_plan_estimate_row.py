@@ -34,7 +34,7 @@ from tests.test_o2d_b2 import _settled
 __all__ = ["work"]
 
 OWN = "from the published gpt-5-nano card for this model: its per-call usage on the built-in tasks, scaled to your tools' size"
-# Retrofitted for 0.5.0, ruled 2026-11-18: the three tests that run `init` name the model the
+# Retrofitted for 0.4.3: the three tests that run `init` name the model the
 # published gpt-5-nano card measured, since the openai preset's default is another one now and a
 # default plan's estimate is no longer from its own model's card.
 MODEL_A = ("--model", "gpt-5-nano-2025-08-07")
