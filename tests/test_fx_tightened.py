@@ -36,12 +36,12 @@ import pytest
 from poisson_tasks.cli import _init
 from tests.f2_support import (
     DUPLICATE,
-    EXPERIMENTAL_REASONS,
     experimental,
     field,
     loaded,
     own_made,
     own_record,
+    reasons_hold,
     stepped,
 )
 from tests.o1_support import fixture
@@ -100,8 +100,12 @@ def test_fx38_2_a_read_with_no_checkable_argument_answers_as_before_the_write(na
 
 def test_fx38_3_the_shared_reasons_are_the_six_experimental_dials() -> None:
     """The reasons the notes are held to are the mapping's own, and it is the six (retrofitted
-    2026-11-04 for 0.4.0: four before the stale-data spec's section 8)."""
-    assert experimental() == EXPERIMENTAL_REASONS
+    2026-11-04 for 0.4.0: four before the stale-data spec's section 8).
+
+    Retrofitted 2026-11-27 for 0.5.0 (ruled 2026-11-26): the mapping is computed from the status
+    file.  It is 0.4.2's six with their two reasons while the file holds no measurement, and
+    what the measurement leaves of it after (`tests/f2_support.reasons_hold`)."""
+    assert reasons_hold(), experimental()
 
 
 def test_fx38_3_the_built_in_menus_notes_are_the_reasons_exactly() -> None:
