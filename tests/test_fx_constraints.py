@@ -63,7 +63,9 @@ def test_every_line_pins_one_exact_version() -> None:
 
 def test_every_dependency_and_dev_tool_is_pinned_inside_what_the_package_asks_for() -> None:
     pins = pinned()
-    asked = [*PROJECT["dependencies"], *PROJECT["optional-dependencies"]["dev"]]
+    # The extra the file's install takes, verifiers, is asked for too (retrofitted for 0.4.3).
+    asked = [*PROJECT["dependencies"], *PROJECT["optional-dependencies"]["dev"],
+             *PROJECT["optional-dependencies"]["verifiers"]]
     for text in asked:
         requirement = Requirement(text)
         name = canonicalize_name(requirement.name)
@@ -81,7 +83,10 @@ def test_neither_tasks_nor_prove_is_constrained() -> None:
 def test_the_package_metadata_keeps_its_floors_and_two_pins_and_gains_no_ceiling() -> None:
     ceilings = []
     exact = []
-    for text in [*PROJECT["dependencies"], *PROJECT["optional-dependencies"]["prove"]]:
+    # verifiers' pin moved into its extra, which is read beside the plain list and the prove
+    # extra (retrofitted for 0.4.3).
+    for text in [*PROJECT["dependencies"], *PROJECT["optional-dependencies"]["prove"],
+                 *PROJECT["optional-dependencies"]["verifiers"]]:
         requirement = Requirement(text)
         for spec in requirement.specifier:
             if spec.operator in ("<", "<=", "~=", "!="):

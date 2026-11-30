@@ -35,8 +35,8 @@ usage: poisson-tasks [-h] [--version] [--config PATH] [--json] [--plain]
                      [--debug]
                      command ...
 
-Tool-use tasks with a known right answer, generated on your machine, and a
-card that says what each level of difficulty was worth to the model you ran.
+Generates seeded tasks and simulated tools from your OpenAI tools file, MCP
+tool list or OpenAPI spec.
 
 options:
   -h, --help     show this help message and exit
@@ -80,7 +80,18 @@ exit codes:
   130  interrupted
 ```
 
-`--version` prints the package's version, the version of verifiers it runs on and Python's, and exits 0.
+`--version` prints one line and exits 0: the package's name and version, then the version of verifiers it runs on and Python's, `poisson-tasks 0.4.3 (verifiers 0.3.1, Python 3.13.13)`, or, on an install without the `verifiers` extra, `poisson-tasks 0.4.3 (verifiers not installed, Python 3.13.13)`. It reads no settings file and opens no connection.
+
+## What needs the verifiers extra
+
+`pip install poisson-tasks` makes tasks, checks them and reads cards: `init`, `generate`, `verify`, `card --published`, `card --check`, `card --page`, `doctor` and the guided session's own steps work on it. Running a model needs verifiers, which the `verifiers` extra installs (`pip install "poisson-tasks[verifiers]"`): `run`, `export --to verifiers`, a card made from a run's traces (`card RUN`, and `card --page RUN`), and `verify --transcript` on a row of a verifiers `traces.jsonl`. Without it each of these stops before a key is read, a folder is made or a model is called, and exits 1:
+
+```
+error: run needs verifiers, which this install does not have
+  next: pip install "poisson-tasks[verifiers]"
+```
+
+With `--json` it prints the command's document with the verdict `refused`. The guided session shows the same two lines and stays open. verifiers holds `mcp` below 2, so in an environment where another package needs `mcp` 2, install the plain package there and the extra in an environment of its own (`uv tool install "poisson-tasks[verifiers]"`).
 
 ## The guided session
 
@@ -115,7 +126,7 @@ poisson-tasks init --yes --no-check-key --provider openai --recipe first-look --
 ```
 <!-- docs-check: output -->
 ```
-ok  wrote tasks.toml: depth at 1, 3 and 8, 10 tasks each, against gpt-5-nano-2025-08-07
+ok  wrote tasks.toml: depth at 1, 3 and 8, 10 tasks each, against gpt-6-luna
   tokenizer       …
   key             …
   as one command  poisson-tasks doctor --show-command prints it
@@ -187,8 +198,8 @@ options:
   --allow-plain-http-key
                         send the key over plain http to another machine
   --price I,C,O         the price, dollars per million tokens: input, cached
-                        input, output (default: the published price for
-                        gpt-5-nano-2025-08-07, else none)
+                        input, output (default: the price table's, for a model
+                        it holds; else none)
   --price-read-on DATE  the date the prices were read, as 2026-09-25 (default:
                         none)
   --no-price            no price: the cap is then in tokens
@@ -352,7 +363,7 @@ examples:
 
 ## run
 
-Reads `tasks.toml`, makes the tasks, checks your key with a free request, prints the plan, asks, and then runs every episode against the model, one arm after another. The plan says how many episodes there are, how many model calls to expect and what they will cost, where the estimate comes from, the cap, and what the first episode installs (see [the README](https://github.com/poisson-labs/tasks/blob/main/README.md)). It asks `Start? [y/N]` on standard error; `--yes` skips the question, and without a terminal and without `--yes` it prints the plan and refuses.
+Reads `tasks.toml`, makes the tasks, checks your key with a free request, prints the plan, asks, and then runs every episode against the model, one arm after another. It needs the `verifiers` extra, and without it stops before anything happens ([What needs the verifiers extra](#what-needs-the-verifiers-extra)). The plan says how many episodes there are, how many model calls to expect and what they will cost, where the estimate comes from, the cap, and what the first episode installs (see [the README](https://github.com/poisson-labs/tasks/blob/main/README.md)). It asks `Start? [y/N]` on standard error; `--yes` skips the question, and without a terminal and without `--yes` it prints the plan and refuses.
 
 The cap is a bound on what the run spends: the run stops once its measured spend plus what it has reserved for the episodes in flight would reach the cap, so it can pass the cap by at most the cost of the calls already in flight. Ctrl-C stops dispatching, waits up to ten seconds for the episodes in flight, keeps everything finished and exits 130; run the command again to pick up where it stopped. A second Ctrl-C stops at once, and nothing finished is lost. `--spend-cap` and `--token-cap` change the cap for one run, and raising it resumes the same run. `--again` starts a second run of the same plan in a folder of its own.
 
@@ -379,14 +390,14 @@ poisson-tasks run --dry-run --offline
 ```
 <!-- docs-check: output -->
 ```
-plan  30 episodes against gpt-5-nano-2025-08-07: about $0.02, and the run stops at $1.00
+plan  30 episodes against gpt-6-luna: about $0.03, and the run stops at $1.00
   tasks     depth at 1, 3 and 8, 10 tasks each · strict
-  model     gpt-5-nano-2025-08-07 at api.openai.com · key in OPENAI_API_KEY: not checked (--offline)
+  model     gpt-6-luna at api.openai.com · key in OPENAI_API_KEY: not checked (--offline)
   calls     150 if every task is solved the shortest way · about 190 expected · at most 960 (32 per episode)
-  cost      about $0.02 expected · the run stops at $1.00
-  estimate  from the published gpt-5-nano card for this model
+  cost      about $0.03 expected · the run stops at $1.00
+  estimate  from the published gpt-5-nano card; your model's usage will differ, and the cap is what holds
   harness   the first episode sets up uv with astral.sh's installer unless uv 0.6.10 or later is already on your PATH, and fetches four packages and their dependencies from PyPI
-  folder    runs/first-look-gpt-5-nano-2025-08-07 (a new run)
+  folder    runs/first-look-gpt-6-luna (a new run)
 ```
 
 <!-- docs-check: run -->
@@ -441,7 +452,7 @@ examples:
 
 ## card
 
-Builds the card from a run folder: a line for every level (strict pass@1 with its 95% interval, leaky pass@1, overshoot, and the tasks and attempts behind them), what the card means, and what it does not claim. It writes `card.md`, `artifact.json`, `episodes.jsonl` and `tallies.json` into the run's `card/` folder, and refuses to replace a card that is already there unless you pass `--force`. [reading-a-card.md](reading-a-card.md) explains every column.
+Builds the card from a run folder (which needs the `verifiers` extra, as `run` does): a line for every level (strict pass@1 with its 95% interval, leaky pass@1, overshoot, and the tasks and attempts behind them), what the card means, and what it does not claim. It writes `card.md`, `artifact.json`, `episodes.jsonl` and `tallies.json` into the run's `card/` folder, and refuses to replace a card that is already there unless you pass `--force`. [reading-a-card.md](reading-a-card.md) explains every column.
 
 A card from a run that was stopped is built from what ran, and every level that did not finish is marked. A level where more than 10% of attempts made no tool call is not published, and neither is its card: it would measure whether the model starts, not how hard the level is. A level where more than 2% of attempts failed for a reason that is not the model's refuses the card the same way. That refusal exits 1, says that those attempts answered in text instead of calling a tool, names each level's `traces.jsonl` in the run folder, where the replies are, and ends with the command that shows the task they answered.
 
@@ -600,7 +611,7 @@ examples:
 
 ## export
 
-Writes the plan's tasks as configs another runner reads. There is one target now, `--to verifiers`: one eval config for every arm, `eval-<arm>.json`, holding the taskset, the arm, the seeds, the model, the endpoint, the name of the key's variable (never the key) and the decoding, with `push` off. It prints, for each file, the command that runs it, with verifiers' `eval` by its absolute path in this environment, so that the shell's own `eval` builtin cannot take its place ([verifiers-export.md](verifiers-export.md) says why that matters). Beside the configs it writes `produced_by.json`: what produces the plan's tasks (the package and verifiers versions, the generator's hash, on your own tools the own-tools generator's and your tool file's contract hash, the plan's hash and its seeds), with no time in it, so two exports of one plan write the same bytes; `--json` carries it as `produced_by`. The configs carry nothing of it: they are what `run` sends. `export` reads no key and opens no socket, and refuses to replace files that are already there unless you pass `--force`.
+Writes the plan's tasks as configs another runner reads, and needs the `verifiers` extra. There is one target now, `--to verifiers`: one eval config for every arm, `eval-<arm>.json`, holding the taskset, the arm, the seeds, the model, the endpoint, the name of the key's variable (never the key) and the decoding, with `push` off. It prints, for each file, the command that runs it, with verifiers' `eval` by its absolute path in this environment, so that the shell's own `eval` builtin cannot take its place ([verifiers-export.md](verifiers-export.md) says why that matters). Beside the configs it writes `produced_by.json`: what produces the plan's tasks (the package and verifiers versions, the generator's hash, on your own tools the own-tools generator's and your tool file's contract hash, the plan's hash and its seeds), with no time in it, so two exports of one plan write the same bytes; `--json` carries it as `produced_by`. The configs carry nothing of it: they are what `run` sends. `export` reads no key and opens no socket, and refuses to replace files that are already there unless you pass `--force`.
 
 Run that way, `eval` runs what `run` runs for the arm, without what `run` adds: the plan, the spend cap, the tally of failures that are not the model's, the stop when the account is out of credit, the stop for a streak of failures, and the watchdog. It also exits 0 when every episode errored. So each printed command calls the model and spends money with no cap and no estimate, and `export` says so in the line above them. Its display is verifiers', and `export` says what it means in a second note: `[success ]` beside an episode means it ended without an error, whatever it scored, and the usage line counts each conversation once, so it shows less than the run spent ([verifiers-export.md](verifiers-export.md) says where the real figure is).
 
@@ -656,7 +667,7 @@ examples:
 
 ## doctor
 
-Says whether this environment can run the settings file, line by line: Python, the package, the tokenizer file, the settings, the key, the harness and the platform. Each line carries its own status word: `ok` for a check that passed, `note` for information (the knob probe's rows, a flows row), `refused` for a tool in your file that Tasks will not use, and `not ok` for a check that failed, which ends with what to run. Exit 0 when ready, 4 when not (the verdict is `not ready`). With no settings file it reports on the environment alone. It is free.
+Says whether this environment can run the settings file, line by line: Python, the package, the tokenizer file, the settings, the key, the harness and the platform. Each line carries its own status word: `ok` for a check that passed, `note` for information (the knob probe's rows, a flows row), `refused` for a tool in your file that Tasks will not use, and `not ok` for a check that failed, which ends with what to run. Exit 0 when ready, 4 when not (the verdict is `not ready`). With no settings file it reports on the environment alone. It is free. On an install without the `verifiers` extra the `harness` line says so and gives the extra's install line; with a settings file that is a failing line, since a run cannot start.
 
 `--fix` fetches the tokenizer file when it is missing, which is the only thing `doctor` ever changes. `--offline` skips the key check, so that no socket is opened. `--show-command` prints the `init --yes` command that writes the settings file.
 
@@ -672,7 +683,7 @@ ok  this environment is ready to run tasks.toml
   python     ok      …
   package    ok      …
   tokenizer  ok      …
-  config     ok      tasks.toml: depth at 1, 3 and 8, 10 tasks each, against gpt-5-nano-2025-08-07
+  config     ok      tasks.toml: depth at 1, 3 and 8, 10 tasks each, against gpt-6-luna
   key        ok      OPENAI_API_KEY is set (not checked: --offline)
   harness    ok      …
   platform   ok      …
@@ -715,3 +726,36 @@ examples:
   poisson-tasks doctor --offline
   poisson-tasks doctor --show-command
 ```
+
+## Machine outputs
+
+Every document a command writes for a program to read names its schema, `poisson-tasks.<name>/<n>`. Within `/1` a document only gains fields: a field is never renamed, removed or given another meaning, and a reader skips a field it does not know. A change that breaks a reader takes the next number.
+
+| document | schema | written by |
+|---|---|---|
+| `init --json` | `poisson-tasks.init/1` | `init` |
+| `generate --json` | `poisson-tasks.generate/1` | `generate` |
+| `run --json` | `poisson-tasks.run/1` | `run` |
+| `card --json` | `poisson-tasks.card/1` | `card` |
+| `verify --json` | `poisson-tasks.verify/1` | `verify` |
+| `export --json` | `poisson-tasks.export/1` | `export` |
+| `doctor --json` | `poisson-tasks.doctor/1` | `doctor` |
+| `produced_by.json` | `poisson-tasks.produced-by/1` | `export`, beside its configs; `run` writes the same record as each line of a run folder's `produced_by.jsonl` |
+| a card's `artifact.json` | `poisson-tasks.artifact/1` | `card`, when it makes a card; a card made before 0.4.3 names no schema and reads as before |
+| a card's `tallies.json` | `poisson-tasks.tallies/1` | `card`, beside `artifact.json`; a reader skips the key, since every other key is an arm id |
+
+A card folder whose `artifact.json` names another schema is refused, naming `poisson-tasks.artifact/1`. The files the schemas do not cover are read by their own rules: `episodes.jsonl` (each line a record, written back as it was read), `card.md` (a page for people), `generate`'s task files (each line a task, as verifiers' taskset reads it) and `export`'s `eval-<arm>.json` (verifiers' own input).
+
+Each document's `verdict` is one word of a closed set, the same word the result line opens with:
+
+| command | verdict words |
+|---|---|
+| `init` | `ok`, `stopped` |
+| `generate` | `ok`, `stopped` |
+| `run` | `plan`, `done`, `refused`, `stopped` |
+| `card` | `ok`, `different`, `failed`, `refused`, `stopped` |
+| `verify` | `ok`, `passed`, `failed`, `refused`, `stopped`, and on a transcript its outcome: `wrong_state`, `overshoot`, `collateral_mutation`, `turn_limit`, `malformed_call`, `replay_mismatch`, `api_error`, `wall_timeout`, `verifier_error` |
+| `export` | `ok`, `refused`, `stopped` |
+| `doctor` | `ok`, `not ready`, `stopped` |
+
+`stopped` is an interrupt (exit 130); `refused` is a command that stopped before it spent or wrote anything (exit 1), such as one that needs the `verifiers` extra on an install without it; `failed` is a check that did not pass (exit 4).

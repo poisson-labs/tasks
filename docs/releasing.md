@@ -44,6 +44,12 @@ under `<scratch>` the installs of step 11 write to (default `matrix`). Commands 
 
 ## 2. A clean worktree at `origin/main`
 
+A patch release cut from a release branch (`release-0.4` for the 0.4.x line, made at the last
+release's tag while `main` holds the next minor) takes everything below from that branch: its
+pull requests target the branch, the worktree is made at `origin/release-0.4` in place of
+`origin/main`, and the tag goes on the branch's merged tip. The branch is merged back into `main`
+after the release, so the tag is an ancestor of `main`.
+
 <!-- docs-check: skip reason="the release commands touch git and PyPI" -->
 ```bash
 git -C <checkout> fetch origin
@@ -111,6 +117,13 @@ RELEASE_ENV_FILE=<checkout>/.env RELEASE_TOKENIZER=<checkout>/src/poisson_tasks/
   for by a merge, and each is code, docs or config.
 
 ## 6. The wheel gate
+
+The package has two installs, and each check below that installs the wheel runs in both: the plain
+install (`poisson-tasks`, with no verifiers, beside `mcp` 2) and the install with the `verifiers`
+extra. In the plain install `run` and `export` must refuse with the extra's install line and
+`--version` must say `verifiers not installed`; with the extra they run as before. The resolves
+that show the plain install fits beside `mcp>=2.3,<3`, and that the extra cannot, run from the
+built wheel with `uv pip compile` and a fresh cache, on 3.11, 3.12 and 3.13.
 
 `scripts/release/drive.py` drives the built wheel in a real terminal, offline, against the fixture models: the
 built-in tasks and the Petstore tool file, each in the coloured look and in `--plain`.
@@ -219,7 +232,11 @@ if ! gh release view vX.Y.Z --repo poisson-labs/tasks > /dev/null 2>&1; then ech
 ## 11. Nine installs from PyPI
 
 Python 3.11.7, 3.12.13 and 3.13.11, each with pip, uv and pipx (1.18.4), into fresh environments,
-from pypi.org alone, with the pin `poisson-tasks==X.Y.Z` and no cache.
+from pypi.org alone, with the pin `poisson-tasks==X.Y.Z` and no cache. Each is checked twice, each
+stage in a `<scratch>` of its own: first the plain install, with `RELEASE_INSTALL=plain` on the
+cells' command so they expect `run` and `export` refused and `--version`'s plain form; then with
+the `verifiers` extra, with `RELEASE_EXTRA=verifiers` on the installs' command, which pins
+`poisson-tasks[verifiers]==X.Y.Z`.
 
 - [ ] Wait until PyPI's simple index lists the wheel, in both forms the installers read: pip
   reads the HTML page and uv the JSON one, and right after an upload the cache can serve either

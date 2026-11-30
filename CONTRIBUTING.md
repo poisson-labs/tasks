@@ -16,15 +16,24 @@ git clone https://github.com/poisson-labs/tasks.git
 cd tasks
 
 python3.11 -m venv .venv
-.venv/bin/pip install -e ".[dev]"
+.venv/bin/pip install -e ".[dev,verifiers]"
 .venv/bin/python -m poisson_tasks.fetch_encoding
 ```
 
-To install the versions the suite is tested with, the ones CI's jobs without Prove use, add
-`-c constraints.txt` to the install. `constraints.txt` pins every package that install brings, at
-the version the whole suite last passed on; its header says how it is made again. The package's own
-dependencies keep floors and two pins (`verifiers`, `tiktoken`) and no ceilings, and CI's jobs with
-Prove install without the file, so a new release of a dependency is met there first.
+The `verifiers` extra is what runs a model, and most of the suite needs it. To install the versions
+the suite is tested with, the ones CI's jobs without Prove use, add `-c constraints.txt` to the
+install. `constraints.txt` pins every package that install brings, at the version the whole suite
+last passed on; its header says how it is made again. The package's own dependencies keep floors
+and two pins (`tiktoken`, and `verifiers` in its extra) and no ceilings, and CI's jobs with Prove
+install without the file, so a new release of a dependency is met there first.
+
+The plain install, without verifiers, is tested too, beside the `mcp` 2 a package such as the lab
+needs. Its venv takes `-e ".[dev]"` with `mcp>=2.3,<3`, `openai>=3.59`, `anthropic>=2.14` and
+`poisson-prove>=0.5.0`, and `-c constraints-plain.txt`, which pins that environment's versions the
+same way. There, the tests that need verifiers are skipped with the reason "needs the verifiers
+extra": they are listed in [`tests/needs_verifiers.txt`](tests/needs_verifiers.txt), one node id or
+test file a line, and a listed test that passes without verifiers fails the run, so the list stays
+exact ([`tests/lr_lanes.py`](tests/lr_lanes.py) reads it).
 
 The last step fetches the o200k_base encoding file, about 3.6 MB, once. It is not shipped in this repository or in the distribution; [`NOTICE`](NOTICE) records why and what was checked. Generating tasks touches nothing else on the network, and the tokenizer never does.
 
@@ -39,7 +48,9 @@ Run it from the repository root. A bare `pytest` collects the same tests: `pypro
 
 The suite needs the network: every test that runs an episode through the `null` harness needs PyPI and astral.sh, because the `verifiers` wheel installs `uv` and the harness's dependencies before each episode ([`tests/conftest.py`](tests/conftest.py) says how). Those tests skip when `uv` is missing, and the CI jobs install it. A run that starts from a background job should leave `SIGINT` at its default.
 
-At 0.4.2 the suite is 5,246 tests: 4,885 pass and 361 skip on a checkout without Prove. The skipped ones need Prove (the adapter's, and the bridge between the two scorers) and say so. They run with the extra installed, `pip install -e ".[dev,prove]"`, which brings `poisson-prove` from PyPI. [docs/prove.md](docs/prove.md) shows how.
+At 0.4.3 the suite is 5,481 tests: 5,041 pass and 440 skip with `pip install -e ".[dev,verifiers]"` on a checkout without Prove. Of the skipped ones, 361 need Prove (the adapter's, and the bridge between the two scorers), 57 are tests of the plain install, and 22 check the built wheel and its resolves, which run when `POISSON_TASKS_WHEEL` and `POISSON_TASKS_WHEEL_VENVS` name them ([`tests/test_lr_lanes.py`](tests/test_lr_lanes.py) says how); each says why. The Prove tests run with that extra installed too, `pip install -e ".[dev,verifiers,prove]"`, which brings `poisson-prove` from PyPI. [docs/prove.md](docs/prove.md) shows how.
+
+At 0.4.3 the suite is 4,663 tests: 3,557 pass and 1,106 skip on the plain install beside `mcp` 2. Of the skipped ones, 1,083 need the verifiers extra (1,062 tests, and 21 files that cannot be imported without it, each counted once), 22 check the built wheel and its resolves, and one counts the whole suite, which it does only where every file is collected.
 
 Type checks and lint, which CI runs too:
 

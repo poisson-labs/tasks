@@ -7,8 +7,8 @@ short version; this page has every item.
 ## Money
 
 `run` prints its estimate before it asks, and the estimate names where it comes from (a
-published card, scaled to your plan). A first look is 30 episodes against `gpt-5-nano`: about
-two cents.
+published card, scaled to your plan). A first look is 30 episodes against `gpt-6-luna`: about
+three cents.
 
 Every run has a finite cap, by default the larger of $1.00 and twice the estimate, rounded up
 to a whole dollar. The cap is checked on measured usage, so a run can pass it by at most what
@@ -71,20 +71,28 @@ ulimit -Sn; ulimit -Hn
 
 ## Commands verifiers installs
 
-Installing the package also installs verifiers, and verifiers installs commands beside
-`poisson-tasks`: `eval`, `init`, `debug`, `replay`, `validate`, `gepa` and `vf-*`. A bare
-`init` is verifiers' command, not this package's; this package's is `poisson-tasks init`.
+A run needs verifiers, which the `verifiers` extra installs (`pip install
+"poisson-tasks[verifiers]"`); `pip install poisson-tasks` alone does not. verifiers installs
+commands beside `poisson-tasks`: `eval`, `init`, `debug`, `replay`, `validate`, `gepa` and `vf-*`.
+A bare `init` is verifiers' command, not this package's; this package's is `poisson-tasks init`.
+
+verifiers holds `mcp` below 2. In an environment where another package needs `mcp` 2, install the
+plain package there, and the extra in an environment of its own
+(`uv tool install "poisson-tasks[verifiers]"`).
 
 ## The versions it was tested with
 
-Only `verifiers` and `tiktoken` are pinned, so `pip install poisson-tasks` takes the newest release
-of everything else that the package allows, which can be newer than what a release was tested
-with. Each release carries the exact versions its tests passed on, in `constraints.txt` at its
-tag on GitHub. To install those and no others, save that file and give it to pip:
+Only `tiktoken` and the extra's `verifiers` are pinned, so an install takes the newest release of
+everything else that the package allows, which can be newer than what a release was tested with.
+Each release carries the exact versions its tests passed on, in two files at its tag on GitHub:
+`constraints.txt` for the install with the `verifiers` extra, and `constraints-plain.txt` for the
+plain install, tested beside `mcp` 2. To install those and no others, save the file and give it
+to pip:
 
 <!-- docs-check: skip reason="installs the published package from PyPI with a release's constraints file" -->
 ```bash
-pip install poisson-tasks -c constraints.txt
+pip install "poisson-tasks[verifiers]" -c constraints.txt
+pip install poisson-tasks -c constraints-plain.txt
 ```
 
 A package the install does not need is not installed by the file. The `prove` extra is not in it:

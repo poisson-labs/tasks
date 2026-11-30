@@ -16,13 +16,16 @@ from typing import Any
 
 from poisson_tasks import arms, config, providers
 from poisson_tasks.cli import _format
-from poisson_tasks.cli._result import Refusal, Usage
+from poisson_tasks.cli._result import Refusal, Result, Usage
 
 DEFAULT_SETTINGS = "tasks.toml"
 HARNESS_LINE = (
     "the first episode sets up uv with astral.sh's installer unless uv 0.6.10 or later is "
     "already on your PATH, and fetches four packages and their dependencies from PyPI"
 )
+EXTRA_INSTALL = 'pip install "poisson-tasks[verifiers]"'
+"""The install line of the extra that runs a model, exports to verifiers and makes a card from a
+run's traces."""
 WINDOWS_LINE = (
     "runs need macOS or Linux (the harness uses a POSIX shell); generate, card, verify and "
     "export work here"
@@ -78,6 +81,29 @@ def is_windows() -> bool:
 def tokenizer_present() -> bool:
     """Whether the tokenizer file is in this environment, read with no module that loads it."""
     return providers.environment_report().tokenizer == "present"
+
+
+def have_verifiers() -> bool:
+    """Whether verifiers is installed here (the `verifiers` extra).  Looked up, not imported."""
+    import importlib.util
+
+    try:
+        return importlib.util.find_spec("verifiers") is not None
+    except (ImportError, ValueError):
+        return False
+
+
+def need_verifiers(ctx: Context, what: str, schema: str) -> None:
+    """Refuse `what` (the command as typed, from the verb on) when verifiers is not installed,
+    before a key is read, a folder made or a model called: one `error:` line, the extra's
+    install line as the next step, and under `--json` the verb's document, verdict `refused`."""
+    if have_verifiers():
+        return
+    sentence = f"{what} needs verifiers, which this install does not have"
+    if ctx.json:
+        ctx.shown[:] = [Result(schema=schema, verdict="refused", tone="warn", sentence=sentence,
+                               next=[EXTRA_INSTALL], exit=1)]
+    raise Refusal(sentence, [EXTRA_INSTALL])
 
 
 def need_tokenizer(ctx: Context) -> None:

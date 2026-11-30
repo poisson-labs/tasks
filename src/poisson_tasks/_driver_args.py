@@ -31,6 +31,7 @@ __all__ = [
     "bundle_refusal",
     "build_parser",
     "early",
+    "refuse_without_verifiers",
 ]
 
 PORT = 8000
@@ -185,6 +186,23 @@ def build_parser() -> argparse.ArgumentParser:
                    help="copy the bundle's files into this folder once they check out "
                         "(default: copy nothing)")
     return parser
+
+
+def refuse_without_verifiers(program: str) -> None:
+    """Exit 1 with the refusal every command that needs verifiers gives, before anything is read
+    or made, when verifiers is not installed: the calibration driver and the knob probe run a
+    model through it.  `program` is how the module was run."""
+    import importlib.util
+
+    try:
+        found = importlib.util.find_spec("verifiers") is not None
+    except (ImportError, ValueError):
+        found = False
+    if found:
+        return
+    print(f"error: {program} needs verifiers, which this install does not have", file=sys.stderr)
+    print('  next: pip install "poisson-tasks[verifiers]"', file=sys.stderr, flush=True)
+    raise SystemExit(1)
 
 
 def early(argv: Sequence[str] | None = None) -> None:

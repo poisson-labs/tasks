@@ -129,12 +129,12 @@ from poisson_tasks.arms import EXPERIMENTAL_KNOBS as _EXPERIMENTAL_KNOBS
 from poisson_tasks.arms import arm_from_id as _arm_from_id
 from poisson_tasks.engine import EngineSpec as _EngineSpec
 from poisson_tasks.engine import engine_hash as _engine_hash
-from poisson_tasks.export import MEASURED_HARNESS as _MEASURED_HARNESS
 from poisson_tasks.knobs import _KNOBS as _GENERATOR_KNOBS
 from poisson_tasks.knobs import ArmSpec as _ArmSpec
 from poisson_tasks.knobs import _parse_arm_id, _render_arm_id
 from poisson_tasks.knobs import arm_id as _arm_id
 from poisson_tasks.knobs import levels as _levels
+from poisson_tasks.task_lines import MEASURED_HARNESS as _MEASURED_HARNESS
 from poisson_tasks.tasks import generate as _generate
 
 __all__ = [
@@ -156,6 +156,10 @@ __all__ = [
     # the artifact and the two renderings (CAL14, CAL17, CAL18, CAL19)
     "Provenance",
     "Artifact",
+    "ARTIFACT_SCHEMA",
+    "TALLIES_SCHEMA",
+    "stored_schema",
+    "tallies_document",
     "build_artifact",
     "render_document",
     "render_readme_lines",
@@ -1173,6 +1177,34 @@ def dollars(figures: _Mapping[str, _Any], rates: _Mapping[str, _Any] | None) -> 
 # ---------------------------------------------------------------------------
 
 
+ARTIFACT_SCHEMA = "poisson-tasks.artifact/1"
+"""The schema a card's `artifact.json` names when this release makes the card.  A card made
+before 0.4.3 names none, and is read, and rebuilt, as it was written."""
+TALLIES_SCHEMA = "poisson-tasks.tallies/1"
+"""The schema a card's `tallies.json` names when this release makes the card.  An arm id always
+holds a `:`, so the key cannot be one, and readers skip it."""
+
+
+def stored_schema(document: _Mapping[str, _Any]) -> str | None:
+    """The schema a stored `artifact.json` names: `ARTIFACT_SCHEMA`, or `None` for a card made
+    before 0.4.3.  Any other schema is a card this release cannot read, refused naming the one
+    it reads."""
+    schema = document.get("schema")
+    if schema is None or schema == ARTIFACT_SCHEMA:
+        return schema
+    raise ValueError(
+        f"its artifact.json names the schema {schema}, and this release reads "
+        f"{ARTIFACT_SCHEMA} (or a card made before 0.4.3, which names none)"
+    )
+
+
+def tallies_document(tally: _Mapping[str, _Mapping[str, int]]) -> dict[str, _Any]:
+    """`tallies.json` as this release writes it: each arm id's counts, and the schema."""
+    document: dict[str, _Any] = {arm: dict(counts) for arm, counts in tally.items()}
+    document["schema"] = TALLIES_SCHEMA
+    return document
+
+
 @_dc.dataclass(frozen=True)
 class Artifact:
     """The machine-readable artifact: one record per cell, the adjacent-level pairs, the
@@ -1186,15 +1218,21 @@ class Artifact:
     """Depth's adjacent levels compared on leaky pass@1, reaching the goal.  Every depth arm
     offers the whole ladder, so strict below the top level also asks the model to stop at the
     goal; depth is read on these, with each cell's overshoot share beside them."""
+    schema: str | None = None
+    """`ARTIFACT_SCHEMA` on a card this release makes; `None` on one made before it, which is
+    written, and rebuilt, with no `schema` key."""
 
     def as_dict(self) -> dict[str, _Any]:
-        return {
+        out: dict[str, _Any] = {
             "cells": _json.loads(_json.dumps(self.cells)),
             "pairs": _json.loads(_json.dumps(self.pairs)),
             "reach_pairs": _json.loads(_json.dumps(self.reach_pairs)),
             "orderings": _json.loads(_json.dumps(self.orderings)),
             "provenance": self.provenance.as_dict(),
         }
+        if self.schema is not None:
+            out["schema"] = self.schema
+        return out
 
 
 CellKey = tuple[str, str]
@@ -1622,8 +1660,11 @@ def build_artifact(
     cells: _Mapping[CellKey, Cell],
     provenance: Provenance,
     tally: _Mapping[str, int] | _Mapping[CellKey, _Mapping[str, int]] | None = None,
+    schema: str | None = None,
 ) -> Artifact:
-    """Every published figure, computed from the records under one provenance block.
+    """Every published figure, computed from the records under one provenance block, naming
+    `schema` when given: `ARTIFACT_SCHEMA` for a new card, and a rebuilt card's stored one
+    (none for a card made before 0.4.3), so it rebuilds byte for byte.
 
     Refuses: a seed list whose hash is not the list's; a cell holding two models (CAL14) or
     a model the block does not declare; a cell over the instrument threshold (CAL16); a
@@ -1647,6 +1688,7 @@ def build_artifact(
         orderings=_ordering_rows(cells, own=provenance.tools is not None),
         provenance=provenance,
         reach_pairs=_reach_pair_rows(cells, figures, provenance),
+        schema=schema,
     )
 
 
@@ -3768,7 +3810,7 @@ def card_from_run(
         )
         return RunCard(records=tuple(records), tally=tally, artifact=None, document=None,
                        claims=None, verdict=verdict)
-    artifact = build_artifact(cells, prov, tally=tallies)
+    artifact = build_artifact(cells, prov, tally=tallies, schema=ARTIFACT_SCHEMA)
     return RunCard(
         records=tuple(records), tally=tally, artifact=artifact,
         document=render_document(

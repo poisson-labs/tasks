@@ -90,7 +90,7 @@ jobs:
         name: Install
         run: |
           python -m venv .venv
-          .venv/bin/python -m pip install -c constraints.txt -e ".[dev]"
+          .venv/bin/python -m pip install -c constraints.txt -e ".[dev,verifiers]"
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
       - &fetch-encoding
         name: Fetch the reference tokenizer's encoding file
@@ -181,7 +181,7 @@ jobs:
         name: Install
         run: |
           python -m venv .venv
-          .venv/bin/python -m pip install -e ".[dev,prove]"
+          .venv/bin/python -m pip install -e ".[dev,verifiers,prove]"
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
       - *fetch-encoding
       - &prove-installed

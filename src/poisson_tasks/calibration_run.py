@@ -102,14 +102,17 @@ from poisson_tasks._driver_args import (
     MANIFEST,
     bundle_refusal,
     early,
+    refuse_without_verifiers,
     unread,
 )
 from poisson_tasks._driver_args import build_parser as build_parser
 
 if __name__ == "__main__":
     # `--help`, a mistaken command line and a bundle that is not one are answered here, before
-    # the calibration code below loads the tokenizer file (`_driver_args` says why).
+    # the calibration code below loads the tokenizer file (`_driver_args` says why).  Then a run
+    # without verifiers, which every step's model calls go through, is refused before it starts.
     early()
+    refuse_without_verifiers("python -m poisson_tasks.calibration_run")
 
 from poisson_tasks import calibration as _cal  # noqa: E402
 from poisson_tasks.knobs import ArmSpec as _ArmSpec  # noqa: E402
@@ -1555,7 +1558,7 @@ def finalize(
     out.mkdir(parents=True, exist_ok=True)
     records = [row for cell in cells.values() for row in cell]
     _cal.write_records(records, out / "episodes.jsonl")
-    _write_json(out / "tallies.json", tallies)
+    _write_json(out / "tallies.json", _cal.tallies_document(tallies))
     result: dict[str, _Any] = {
         "cells": len(cells), "empty_arms": empty, "records": len(records),
         "per_arm_facts": facts, **_phase_summary(records, facts),
@@ -1582,12 +1585,14 @@ def finalize(
 
     keyed = {(arm, served): tally for arm, tally in tallies.items() if (arm, served) in cells}
     try:
-        artifact = _cal.build_artifact(cells, provenance(), tally=keyed)
+        artifact = _cal.build_artifact(cells, provenance(), tally=keyed,
+                                       schema=_cal.ARTIFACT_SCHEMA)
         document = _cal.render_document(artifact)
         result["cal24"] = "published"
     except ValueError as error:
         artifact = _cal.build_artifact(
-            cells, provenance(no_call=1.0, instrument=1.0), tally=keyed
+            cells, provenance(no_call=1.0, instrument=1.0), tally=keyed,
+            schema=_cal.ARTIFACT_SCHEMA,
         )
         document = (
             f"> **REFUSED**: this card does not publish, because {error}.  The figures below "
@@ -1702,6 +1707,7 @@ def verify_bundle(path: _pathlib.Path, *, recompute: bool = True) -> dict[str, _
     out: dict[str, _Any] = {"files": checked, "recomputed": False}
     if recompute and (root / "artifact.json").exists():
         stored = _json.loads((root / "artifact.json").read_text(encoding="utf-8"))
+        schema = _cal.stored_schema(stored)
         prov = _cal.Provenance(**stored["provenance"])
         records = _cal.read_records(root / "episodes.jsonl")
         cells: dict[tuple[str, str], list[_cal.EpisodeRecord]] = {}
@@ -1709,7 +1715,8 @@ def verify_bundle(path: _pathlib.Path, *, recompute: bool = True) -> dict[str, _
             cells.setdefault((row.arm_id, row.model), []).append(row)
         tallies = _json.loads((root / "tallies.json").read_text(encoding="utf-8"))
         keyed = {key: tallies.get(key[0], {}) for key in cells}
-        rebuilt = _json.loads(_json.dumps(_cal.build_artifact(cells, prov, tally=keyed).as_dict()))
+        rebuilt = _json.loads(_json.dumps(
+            _cal.build_artifact(cells, prov, tally=keyed, schema=schema).as_dict()))
         mismatch = _first_mismatch(stored, rebuilt, "artifact")
         if mismatch is not None:
             raise ValueError(f"artifact.json does not recompute from episodes.jsonl: {mismatch}")

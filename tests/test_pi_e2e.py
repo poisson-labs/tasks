@@ -128,7 +128,8 @@ def test_pi5_4_the_jobs_with_prove_install_it_from_the_extra_and_the_jobs_withou
     assert len(with_prove) == len(without) >= 1
     for job in with_prove:
         runs = "\n".join(s.get("run", "") for s in steps_of(job))
-        assert re.search(r'pip install -e "\.\[dev,prove\]"', runs), name
+        # These jobs take the verifiers extra beside prove (retrofitted for 0.4.3).
+        assert re.search(r'pip install -e "\.\[dev,(?:verifiers,)?prove\]"', runs), name
         assert "import poisson_prove" in runs, name
         assert "proofload" not in runs.lower(), name
     for job in without:
