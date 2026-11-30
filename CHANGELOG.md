@@ -2,7 +2,7 @@
 
 All notable changes to Poisson Tasks.
 
-## 0.4.3 (2026-11-30)
+## 0.4.3 (2026-12-01)
 
 Every task id, both generator hashes and the published cards are 0.4.2's.
 
