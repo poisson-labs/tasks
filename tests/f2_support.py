@@ -19,8 +19,6 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-import verifiers.v1 as vf
-
 from poisson_tasks import arms as arms_module
 from poisson_tasks import calibration as cal
 from poisson_tasks import surface
@@ -274,6 +272,9 @@ def own_trace_of(
     """`tests/k3_support.py`'s `trace_of` for an own-tools task: the own export's task, one sampled
     assistant message per call with its tool message holding `contents[i]`, then a reply, scored
     offline by the task itself."""
+    # Imported here, not at the top, so the module imports on an install without the verifiers extra (retrofitted for 0.4.3).
+    import verifiers.v1 as vf
+
     from poisson_tasks.own import export as own_export
 
     task = own_export.task_from_bundle(bundle)

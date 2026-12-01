@@ -24,7 +24,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-import verifiers.v1 as vf
 
 from poisson_tasks import calibration as cal
 from poisson_tasks.engine import apply, init_state
@@ -98,6 +97,9 @@ def live_observations(bundle: TaskBundle, calls: Iterable[tuple[str, Any]]) -> l
 
 def seeded_nodes(task: Any) -> list[Any]:
     """The prompt as the trace holds it: every message prompt-supplied, `sampled=False`."""
+    # Imported here, not at the top, so the module imports on an install without the verifiers extra (retrofitted for 0.4.3).
+    import verifiers.v1 as vf
+
     prompt = task.data.prompt
     if isinstance(prompt, str):
         return [vf.MessageNode(parent=None, message=vf.UserMessage(content=prompt), sampled=False)]

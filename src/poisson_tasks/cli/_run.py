@@ -30,6 +30,7 @@ from poisson_tasks.cli._common import (
     load_settings,
     model_words,
     need_tokenizer,
+    need_verifiers,
     own_plan_words,
     plan_words,
     resolve,
@@ -122,6 +123,7 @@ def _spent(folder: Any, settings: Any) -> tuple[float | None, int]:
 def run(ctx: Context) -> Result:
     args = ctx.args
     ui = ctx.ui
+    need_verifiers(ctx, "run", SCHEMA)
     if is_windows():
         raise Refusal(WINDOWS_LINE)
     need_tokenizer(ctx)

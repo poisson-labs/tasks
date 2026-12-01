@@ -1,0 +1,113 @@
+{
+  "env": {
+    "id": "",
+    "taskset": {
+      "id": "poisson-tasks",
+      "task": {
+        "judges": [],
+        "stops": {},
+        "metrics": {},
+        "rewards": {},
+        "strictness": "strict",
+        "arm_id": "depth:d3"
+      },
+      "system_prompt": null,
+      "arm": {
+        "knob": "depth",
+        "level": 3,
+        "control": null,
+        "strictness": "strict",
+        "split": "eval",
+        "generator_version": "3"
+      },
+      "seeds": [
+        13553586,
+        27616517
+      ]
+    },
+    "timeout": {
+      "episode": null,
+      "finalize": null
+    },
+    "retries": {
+      "max_retries": 0,
+      "include": [],
+      "exclude": []
+    },
+    "max_concurrent_agents": 1,
+    "interception": {
+      "type": "elastic",
+      "multiplex": 32
+    },
+    "agent": {
+      "harness": {
+        "id": "null",
+        "env": {},
+        "forward_env": [],
+        "tool_timeout": 600.0,
+        "disabled_tools": null,
+        "skills": []
+      },
+      "runtime": {
+        "type": "subprocess"
+      },
+      "model": null,
+      "client": null,
+      "sampling": null,
+      "max_turns": 32,
+      "max_input_tokens": null,
+      "max_output_tokens": null,
+      "max_total_tokens": null,
+      "timeout": {
+        "setup": null,
+        "rollout": null,
+        "finalize": null,
+        "scoring": null
+      },
+      "retries": {
+        "max_retries": 0,
+        "include": [],
+        "exclude": []
+      }
+    }
+  },
+  "serve": {
+    "pool": {
+      "type": "elastic",
+      "max_workers": null,
+      "multiplex": 128
+    },
+    "address": null,
+    "max_concurrent": null
+  },
+  "run": {
+    "name": "depth-d3",
+    "dir": "depth-d3"
+  },
+  "model": "fixture-reference",
+  "client": {
+    "base_url": "http://127.0.0.1:49914/v1",
+    "api_key_var": "FIXTURE_API_KEY",
+    "headers": {},
+    "type": "eval"
+  },
+  "sampling": {
+    "temperature": 1.0,
+    "top_p": 1.0,
+    "reasoning_effort": "low",
+    "max_tokens": null,
+    "extra_body": {
+      "max_completion_tokens": 2048
+    }
+  },
+  "num_tasks": null,
+  "num_rollouts": 1,
+  "shuffle": false,
+  "max_concurrent": 1,
+  "verbose": false,
+  "rich": {
+    "show_logs": false
+  },
+  "push": false,
+  "output_dir": "runs/custom-fixture-reference"
+}

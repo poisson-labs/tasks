@@ -5,13 +5,14 @@ build-backend = "hatchling.build"
 [project]
 name = "poisson-tasks"
 version = "0.4.2"
-description = "Tool-use tasks with a known right answer, generated on your machine, and a card that says what each level of difficulty was worth to the model you ran."
+description = "Generates seeded tasks and simulated tools from your OpenAI tools file, MCP tool list or OpenAPI spec."
 readme = "README.md"
 # An SPDX expression (PEP 639), so PyPI shows "MIT" and not the licence text; the two files are
 # what the package has always shipped under dist-info/licenses/, LICENSE and the third-party NOTICE.
 license = "MIT"
 license-files = ["LICENSE", "NOTICE"]
-# The upper bound is verifiers 0.3.1's own, which this package pins.
+# The upper bound is verifiers 0.3.1's own: the `verifiers` extra pins it, and it does not install
+# on 3.14.
 requires-python = ">=3.11,<3.14"
 authors = [{ name = "Poisson Labs", email = "work@poissonlabs.ai" }]
 maintainers = [{ name = "Poisson Labs", email = "work@poissonlabs.ai" }]
@@ -40,13 +41,24 @@ classifiers = [
 # the prompt_toolkit they install today (2.1.0 on prompt_toolkit 3.0.53: "'VSplit' object has no
 # attribute 'content'"), and 2.1.1 works; prompt_toolkit 3.0.53 is the version measured, and
 # declaring it adds no package, since questionary installs it.
+#
+# mcp, pydantic and anyio are imported by the package itself: `init --mcp-command`'s client, the
+# task line's model and the client's event loop. Until 0.4.3 they came through verifiers. mcp's
+# floor is on 1.x and it has no ceiling, so the plain install fits beside mcp 2 while the
+# verifiers extra, which holds mcp below 2, still installs. The floors were measured, not
+# guessed: mcp 1.24.0 and pydantic 2.12.3 are verifiers 0.3.1's own floors, so the extra never
+# narrows them, and anyio 4.5 is mcp 1.24.0's; the plain install's tests (making, checking and
+# reading tasks, the refusals, `--mcp-command`, the card files) pass with all three at those
+# versions together, on Python 3.11, and `--mcp-command`'s tests pass on mcp 2.0.0 and 2.3.0 too.
 dependencies = [
-    "verifiers==0.3.1",
     "tiktoken==0.14.0",
     "pyyaml>=6.0",
     "rich>=13.4.2",
     "questionary>=2.1.1",
     "prompt_toolkit>=3.0.53",
+    "mcp>=1.24.0",
+    "pydantic>=2.12.3",
+    "anyio>=4.5",
 ]
 
 [project.optional-dependencies]
@@ -67,6 +79,12 @@ dependencies = [
 # code of a target that cannot be resolved, the store's `.poisson` folder) is met there, and a
 # ceiling would refuse the very wheel that job offers once Prove's version passes it.
 prove = ["poisson-prove>=0.1.0"]
+
+# Running a model (`run`), handing tasks to verifiers (`export`) and making a card from a run's
+# traces need verifiers; every other command works without it, and refuses with this extra's
+# install line when it is missing. verifiers 0.3.1 holds mcp below 2, so this extra cannot be
+# installed beside a package that needs mcp 2; it goes in an environment of its own.
+verifiers = ["verifiers==0.3.1"]
 
 # Floors, not pins: the suite, mypy --strict and the ruff rule set in this file are
 # known green on these versions, and nothing below them is claimed. NOTICE names the

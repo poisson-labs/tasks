@@ -16,15 +16,24 @@ git clone https://github.com/poisson-labs/tasks.git
 cd tasks
 
 python3.11 -m venv .venv
-.venv/bin/pip install -e ".[dev]"
+.venv/bin/pip install -e ".[dev,verifiers]"
 .venv/bin/python -m poisson_tasks.fetch_encoding
 ```
 
-To install the versions the suite is tested with, the ones CI's jobs without Prove use, add
-`-c constraints.txt` to the install. `constraints.txt` pins every package that install brings, at
-the version the whole suite last passed on; its header says how it is made again. The package's own
-dependencies keep floors and two pins (`verifiers`, `tiktoken`) and no ceilings, and CI's jobs with
-Prove install without the file, so a new release of a dependency is met there first.
+The `verifiers` extra is what runs a model, and most of the suite needs it. To install the versions
+the suite is tested with, the ones CI's jobs without Prove use, add `-c constraints.txt` to the
+install. `constraints.txt` pins every package that install brings, at the version the whole suite
+last passed on; its header says how it is made again. The package's own dependencies keep floors
+and two pins (`tiktoken`, and `verifiers` in its extra) and no ceilings, and CI's jobs with Prove
+install without the file, so a new release of a dependency is met there first.
+
+The plain install, without verifiers, is tested too, beside the `mcp` 2 a package such as the lab
+needs. Its venv takes `-e ".[dev]"` with `mcp>=2.3,<3`, `openai>=3.59`, `anthropic>=2.14` and
+`poisson-prove>=0.5.0`, and `-c constraints-plain.txt`, which pins that environment's versions the
+same way. There, the tests that need verifiers are skipped with the reason "needs the verifiers
+extra": they are listed in [`tests/needs_verifiers.txt`](tests/needs_verifiers.txt), one node id or
+test file a line, and a listed test that passes without verifiers fails the run, so the list stays
+exact ([`tests/lr_lanes.py`](tests/lr_lanes.py) reads it).
 
 The last step fetches the o200k_base encoding file, about 3.6 MB, once. It is not shipped in this repository or in the distribution; [`NOTICE`](NOTICE) records why and what was checked. Generating tasks touches nothing else on the network, and the tokenizer never does.
 

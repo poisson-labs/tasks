@@ -24,6 +24,12 @@ virtualenv it never can) it downloads uv's installer from astral.sh with curl. A
 program's own dependencies from PyPI. Without the network those tests fail at the harness's
 setup, with the wheel's error.
 
+**The plain install.**  `pip install poisson-tasks` has no `verifiers`; the extra
+(`pip install "poisson-tasks[verifiers]"`) adds it.  On an install without it, the tests named in
+`tests/needs_verifiers.txt` are reported as skipped ("needs the verifiers extra"), and the list is
+held exact (`tests/lr_lanes.py`, registered as a plugin below): a listed test that passes there
+fails the run.  With the extra installed the list changes nothing.
+
 **Hypothesis profiles.** Property tests draw new examples on every run by default, so what
 one run catches can differ from the next. `HYPOTHESIS_PROFILE=ci` (which the CI workflow
 sets) derandomizes them: every run draws the same examples, so a red test is reproducible.
@@ -69,6 +75,16 @@ def prove_installed() -> bool:
         return importlib.util.find_spec("poisson_prove") is not None
     except (ImportError, ValueError):
         return False
+
+
+def pytest_configure(config: Any) -> None:
+    """The plain install's lane (`tests/lr_lanes.py`): on an install without the `verifiers`
+    extra, the tests `tests/needs_verifiers.txt` names are skipped, and the list is held exact.
+    With the extra installed the plugin does nothing."""
+    import tests.lr_lanes
+
+    if not config.pluginmanager.is_registered(tests.lr_lanes):
+        config.pluginmanager.register(tests.lr_lanes, "poisson-tasks-lanes")
 
 
 def pytest_collection_modifyitems(config: Any, items: list[Any]) -> None:

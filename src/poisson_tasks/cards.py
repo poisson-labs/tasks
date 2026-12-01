@@ -144,6 +144,7 @@ def recompute(card: PublishedCard) -> Recomputed:
     folder = Path(card.folder)
     committed = (folder / "artifact.json").read_text(encoding="utf-8")
     stored = json.loads(committed)
+    schema = calibration.stored_schema(stored)
     records = calibration.read_records(folder / calibration.RECORDS_FILE)
     if stored.get("card_version") == 2:
         from poisson_tasks import card_v2
@@ -165,9 +166,10 @@ def recompute(card: PublishedCard) -> Recomputed:
         cells.setdefault((record.arm_id, record.model), []).append(record)
     tallies_path = folder / TALLIES_FILE
     tallies = json.loads(tallies_path.read_text(encoding="utf-8")) if tallies_path.exists() else {}
+    tallies.pop("schema", None)
     artifact = calibration.build_artifact(
         cells, calibration.Provenance(**stored["provenance"]),
-        tally={key: dict(tallies.get(key[0], {})) for key in cells},
+        tally={key: dict(tallies.get(key[0], {})) for key in cells}, schema=schema,
     )
     return Recomputed(
         identical=calibration._artifact_text(artifact) == committed,

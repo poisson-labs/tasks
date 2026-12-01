@@ -463,7 +463,10 @@ def rebuilt_from_card(card: Any) -> tuple[Any, bytes, bytes]:
         for record in card.records:
             cells.setdefault((record.arm_id, record.model), []).append(record)
         tally = {key: dict(card.tally.get(key[0], {})) for key in cells}
-        rebuilt = cal.build_artifact(cells, cal.Provenance(**stored["provenance"]), tally=tally)
+        # A card made from 0.4.3 on names its schema, and is rebuilt with the one it stored
+        # (retrofitted for 0.4.3).
+        rebuilt = cal.build_artifact(cells, cal.Provenance(**stored["provenance"]), tally=tally,
+                                     schema=stored.get("schema"))
         again = cal.write_artifact(rebuilt, Path(scratch) / "again.json").read_bytes()
     return rebuilt, written, again
 

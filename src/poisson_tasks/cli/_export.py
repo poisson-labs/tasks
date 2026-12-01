@@ -22,6 +22,7 @@ from poisson_tasks.cli._common import (
     arm_folder,
     load_settings,
     need_tokenizer,
+    need_verifiers,
     plan_words,
     refuse_overwrite,
     resolve,
@@ -71,6 +72,7 @@ def export(ctx: Context) -> Result:
     if args.to not in RUNNERS:
         raise Usage(f'"{args.to}" is not a runner export writes for; it is one of '
                     f"{_format.words(RUNNERS, 'or')}")
+    need_verifiers(ctx, f"export --to {args.to}", SCHEMA)
     need_tokenizer(ctx)
     settings = load_settings(ctx)
     try:

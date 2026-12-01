@@ -22,6 +22,7 @@ from poisson_tasks.cli._common import (
     arm_from_typed,
     load_settings,
     need_tokenizer,
+    need_verifiers,
     refuse_seed_outside_plan,
     resolve,
     settings_exist,
@@ -44,7 +45,7 @@ def _bundle(ctx: Context) -> tuple[Any, str]:
         path = Path(args.tasks)
         if not path.is_file():
             raise Refusal(f"there is no file at {args.tasks}")
-        from poisson_tasks.export import ExportTaskData, bundle_from_data
+        from poisson_tasks.task_lines import TaskLine, bundle_from_data
 
         rows = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
         try:
@@ -54,7 +55,7 @@ def _bundle(ctx: Context) -> tuple[Any, str]:
                     f"{args.tasks} holds tasks on your own tools, which verify does not judge "
                     "on its own yet: a run's card judges every episode on them, by replay"
                 )
-            bundles = [bundle_from_data(ExportTaskData.model_validate(json.loads(row)))
+            bundles = [bundle_from_data(TaskLine.model_validate(json.loads(row)))
                        for row in rows]
         except ValueError as refused:
             first = str(refused).splitlines()[0]
@@ -127,8 +128,22 @@ def _complete(ctx: Context) -> list[str]:
                         "--task", "1")]
 
 
+def _traces_row(path: Path) -> bool:
+    """Whether the transcript at `path` is a row of a verifiers `traces.jsonl` (a JSON object
+    with `traces`), the one form read through verifiers."""
+    from poisson_tasks import transcripts
+
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return transcripts.is_traces_row(document)
+
+
 def verify(ctx: Context) -> Result:
     args = ctx.args
+    if args.transcript is not None and _traces_row(Path(args.transcript)):
+        need_verifiers(ctx, "verify --transcript", SCHEMA)
     if not args.self_check and args.transcript is None:
         raise Refusal("say what to judge: --self-check, or --transcript FILE", _complete(ctx))
     if args.self_check and args.transcript is not None:

@@ -1,0 +1,49 @@
+{
+  "plan": {
+    "preset": "custom",
+    "arms": [
+      {
+        "knob": "depth",
+        "level": 1,
+        "control": null,
+        "strictness": "strict",
+        "split": "eval",
+        "generator_version": "3"
+      },
+      {
+        "knob": "depth",
+        "level": 3,
+        "control": null,
+        "strictness": "strict",
+        "split": "eval",
+        "generator_version": "3"
+      }
+    ],
+    "seeds": [
+      13553586,
+      27616517
+    ],
+    "attempts": 1,
+    "model": {
+      "provider": "openai",
+      "name": "fixture-reference",
+      "base_url": "http://127.0.0.1:49914/v1",
+      "api_key_env": "FIXTURE_API_KEY",
+      "allow_plain_http_key": false,
+      "price": {
+        "input": 10.0,
+        "cached_input": 5.0,
+        "output": 20.0,
+        "read_on": "2026-10-05"
+      }
+    },
+    "decoding": {
+      "temperature": 1.0,
+      "top_p": 1.0,
+      "reasoning_effort": "low",
+      "max_tokens": 2048
+    },
+    "max_model_calls": 32
+  },
+  "plan_hash": "53426024e35dc82cc0dc66874fd3caf183c952d7bb93df680057e24b0c02a298"
+}

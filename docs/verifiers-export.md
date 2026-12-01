@@ -3,7 +3,10 @@
 `poisson_tasks.export` packages a generated task as a [verifiers](https://github.com/willccbb/verifiers)
 v1 taskset: the task data, the task with its reward, the tool server, and a finite taskset
 over a declared list of seeds. Everything on this page is against `verifiers==0.3.1`, which
-is the version the package pins.
+is the version the package's `verifiers` extra pins: install it with
+`pip install "poisson-tasks[verifiers]"`. Without the extra, importing `poisson_tasks.export` or
+`poisson_tasks.taskset` fails for want of verifiers, and `export` and `run` refuse with that
+install line.
 
 **The taskset id is `poisson-tasks`.** It is the distribution's name, and verifiers resolves
 it to the package itself, which exports the taskset and its environment. `import

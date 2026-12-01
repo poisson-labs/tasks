@@ -11,7 +11,9 @@ The tokenizer file is placed by hand for stages 1 and 3 (the network is off): it
 src/poisson_tasks/data/o200k_base.tiktoken in this checkout.  The fixtures are this checkout's tests/fixtures/.  Transcripts:
 SCRATCH/matrix/TAG.matrix_cell.txt, TAG.first_screen.txt, TAG.smoke.txt; exit codes in SCRATCH/matrix/cells.status.  No model is
 called: nothing in a stage can reach one (dead proxies, uv offline, a made-up key, the fixture on loopback).  A pipx cell also gets
---shim (the console script in that Python's PIPX_BIN_DIR).
+--shim (the console script in that Python's PIPX_BIN_DIR).  RELEASE_INSTALL=plain checks environments installed without the
+verifiers extra (install_from_pypi.py's first stage): stages 1 and 2 then expect `run` and `export` refused and --version's plain
+form; the default, verifiers, checks environments installed with the extra.
 """
 import os
 import signal
@@ -28,6 +30,7 @@ SMOKE = SCRIPTS / "smoke_cell.py"
 REPO = SCRIPTS.parents[1]      # holds tests/fixtures/o1/ and tests/fixtures/model_server.py
 TOKENIZER = Path(os.environ.get("RELEASE_TOKENIZER") or REPO / "src/poisson_tasks/data/o200k_base.tiktoken")
 OUT = S / "matrix"
+INSTALL = ["--install", os.environ.get("RELEASE_INSTALL", "verifiers")]
 
 
 def stage(argv: list[str], transcript: Path) -> int:
@@ -45,9 +48,9 @@ def cell(tag: str) -> tuple[str, list[int]]:
     shim = ["--shim", str(S / f"pipx-bin-{py_tag}" / "poisson-tasks")] if how == "pipx" else []
     codes = [
         stage([sys.executable, "-I", str(MATRIX_CELL), "--venv", str(venv), "--label", tag, "--work", str(S / "work" / tag / "cell"),
-               "--fixtures", str(REPO), "--tokenizer", str(TOKENIZER), "--expect-version", VERSION, *shim], OUT / f"{tag}.matrix_cell.txt"),
+               "--fixtures", str(REPO), "--tokenizer", str(TOKENIZER), "--expect-version", VERSION, *shim, *INSTALL], OUT / f"{tag}.matrix_cell.txt"),
         stage([sys.executable, "-I", str(BARE), "--venv", str(venv), "--label", tag, "--work", str(S / "work" / tag / "bare"),
-               "--expect-version", VERSION, *shim], OUT / f"{tag}.first_screen.txt"),
+               "--expect-version", VERSION, *shim, *INSTALL], OUT / f"{tag}.first_screen.txt"),
         stage([sys.executable, "-I", str(SMOKE), "--venv", str(venv), "--label", tag, "--work", str(S / "work" / tag / "smoke"),
                "--tokenizer", str(TOKENIZER), "--expect-version", VERSION], OUT / f"{tag}.smoke.txt"),
     ]
