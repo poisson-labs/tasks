@@ -1,0 +1,58 @@
+{
+ "depth-1-3-three-each": {
+  "argv": [
+   "generate",
+   "--knob",
+   "depth",
+   "--levels",
+   "1,3",
+   "--tasks-per-level",
+   "3"
+  ],
+  "files": {
+   "depth-d1.jsonl": "98ddce10423e5060ac6d4c1c811788d5bed20674a6f6094ceef522f822d786e5",
+   "depth-d3.jsonl": "012ce3c3ea68ebf9d052f91e9313e598bab2d5b37bda1b88e44c6fa408cd8636"
+  }
+ },
+ "distractor-r0-k16-404-405": {
+  "argv": [
+   "generate",
+   "--arm",
+   "distractor:r0@k16",
+   "--seeds",
+   "404,405"
+  ],
+  "files": {
+   "distractor-r0-k16.jsonl": "49353f180754cfa7f8861faffa046360ea70dafe15c7188680c95b81fff6590d"
+  }
+ },
+ "own-petstore-error-recovery-two-each": {
+  "argv": [
+   "init --own-file petstore.json --recipe error-recovery --tasks-per-level 2",
+   "generate"
+  ],
+  "files": {
+   "faults-f0.jsonl": "103d6edf5be48259b69e0f198ec43fbe4e45e9cbc6f2dddd823c312b7a6d207a",
+   "faults-f1.jsonl": "96d5e22ef6687f3ba19b99700f3c775d2e4d38e7179b472ad5bb96361f061dac",
+   "faults-f2.jsonl": "7402700a2903f91619d0b5106adee3df0b8bae79c651740a781351ecbc16c163",
+   "faults-f4.jsonl": "0da833bcd7b33154e490a632299f31d5e9fbdaf3e507e095e7ed73ce0c221b9b"
+  }
+ },
+ "timeouts-controls": {
+  "argv": [
+   "generate",
+   "--knob",
+   "timeouts",
+   "--controls",
+   "--tasks-per-level",
+   "2"
+  ],
+  "files": {
+   "timeouts-o0+len(o4).jsonl": "11dea143c31bff8ff1c751826321bbf0a79d9108819ec2064984f40431c83859",
+   "timeouts-o0.jsonl": "277e77adbf7d2b2764ca25c0022c30416f1787aa255bd1deb812123779a5544d",
+   "timeouts-o1.jsonl": "d71c626194b8fec5000345fb5c26a183d48bfa3c31316826a0dbd852d03859fa",
+   "timeouts-o2.jsonl": "4acd72ba409dbe8537b53b025a4db2c8b39e2a73e9d2d77b9852b3049fb711df",
+   "timeouts-o4.jsonl": "9dd3941ef1c5de412cb5e28fcd25af8da089e018d74d5bfa6460b1cddf991db7"
+  }
+ }
+}

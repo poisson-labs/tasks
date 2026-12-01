@@ -14,7 +14,10 @@ The invariants.
   line's for every task of every published arm, on the cards' seeds, and of an own-tools set.
 - **LR.10** `generate`'s files are 0.4.2's byte for byte and every task id is 0.4.2's: the files of
   four plans equal the digests 0.4.2 wrote; both generator hashes are unmoved; the digest gate's
-  438 tests are collected in this lane and none is on the plain lane's list.
+  438 tests are collected in this lane and none is on the plain lane's list.  Retrofitted on main
+  for generator 4, which moves every task id on purpose: the digests are those main wrote before
+  0.4.3 was merged into it (`generate-g4.json`, made the way `generate-0.4.2.json` was), and the
+  hashes main's, so the test holds that the merge moved no task.
 - **LR.11** without the extra, `run` (every form), `export --to verifiers`, a card built from a
   run's traces, `verify --transcript` of a verifiers traces row, the guided session's run and
   export steps, `python -m poisson_tasks.calibration_run` and the knob probe each exit 1 before
@@ -395,7 +398,7 @@ frozen files' bytes and the tool file's contract hash."""
 
 
 def generated_cases() -> dict[str, Any]:
-    return json.loads((FIXTURES / "generate-0.4.2.json").read_text(encoding="utf-8"))
+    return json.loads((FIXTURES / "generate-g4.json").read_text(encoding="utf-8"))
 
 
 @pytest.mark.parametrize("case", sorted(generated_cases()))
