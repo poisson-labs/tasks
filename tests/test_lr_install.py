@@ -71,19 +71,24 @@ MODULE_OF = {"tiktoken": {"tiktoken", "tiktoken_ext"}, "pyyaml": {"yaml"}, "rich
 EXTRA_ONLY = {
     "poisson_tasks.export", "poisson_tasks.own.export", "poisson_tasks.taskset",
     "poisson_tasks.calibration_run", "poisson_tasks.knob_probe", "poisson_tasks_own",
+    "poisson_tasks.card_run",
 }
-"""The modules only the extra's commands import: each may import `verifiers` at its top."""
+"""The modules only the extra's commands import: each may import `verifiers` at its top.
+Retrofitted on main: `card_run`, main's driver for a hosted model's version 2 card, runs a
+model as `calibration_run` does and is listed with it."""
 
 INSIDE = {
     "poisson_tasks.calibration": {"owed_after_interrupt", "_env_config", "run_config_for",
-                                  "_run_arm", "_cell_config", "records_from_run"},
+                                  "_run_arm", "_cell_config", "records_from_run",
+                                  "answers_recorded"},
     "poisson_tasks.runs": {"_arm_config", "_metered_client", "_harness_environment",
                            "_errors_masked", "_append_trace", "_run_arm_of_plan"},
     "poisson_tasks.cli._session": {"_answers"},
     "poisson_tasks.transcripts": {"_from_traces_row"},
 }
 """The functions outside those modules that may import `verifiers`, each on a path only `run`,
-`export`, a card built from a run's traces or a transcript of a traces row reaches."""
+`export`, a card built from a run's traces or a transcript of a traces row reaches.  Retrofitted
+on main: `calibration.answers_recorded`, which only the two run drivers call while they run."""
 
 
 def metadata(wheel: Path) -> email.message.Message:
