@@ -47,8 +47,10 @@ the module that was run (`python -m poisson_tasks.calibration_run`)."""
 ARTIFACT_SCHEMA = "poisson-tasks.artifact/1"
 TALLIES_SCHEMA = "poisson-tasks.tallies/1"
 
-BUILT_IN_GENERATOR_HASH = "38a8db83a79c9d42059b77a3ef5ba018ec715fff9dcfda3c146ad27d8ba2921c"
-OWN_TOOLS_GENERATOR_HASH = "f941d7f8d7ae1694bac834f705c9283471fc65665a467ea9e717a8c6a395933a"
+# Retrofitted on main for generator 4, which moves both hashes on purpose: these are main's,
+# which the merge of 0.4.3 leaves unmoved (0.4.3's were 38a8db83…2921c and f941d7f8…5933a).
+BUILT_IN_GENERATOR_HASH = "98cbd21dc912bed4dbde5398748b832aae4711c2096f0092c296eab77b52eac3"
+OWN_TOOLS_GENERATOR_HASH = "f01bcf327965f6c8c5351cc7c985b9e1bf6cf5caacbeb8fbba2cc06215886032"
 
 # Key-shaped values planted in the environment, none of which any command may print.  Their
 # bodies share no four characters in a row with each other or with the suite's other made-up keys.
