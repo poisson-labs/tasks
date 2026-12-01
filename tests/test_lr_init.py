@@ -9,9 +9,10 @@ The invariants.
   0.50, read 2026-11-15) and gpt-5-nano-2025-08-07 (0.05 / 0.005 / 0.40, read 2026-09-25); each is
   prefilled only on the one preset that serves it (`config.PUBLISHED_PRICE_PRESETS`); a model
   outside the table is prefilled nowhere; a given `--price` wins; `--no-price` writes none.
-- **LR.3** a settings file with the `card` recipe and a `generator_version` other than `"3"` is
-  refused, naming the card recipe and `"3"`, and no longer saying where the published cards were
-  measured (they were measured at `"0"`, so the old sentence was untrue).
+- **LR.3** a settings file with the `card` recipe and a `generator_version` other than `"4"` is
+  refused, naming the card recipe and `"4"`, and no longer saying where the published cards were
+  measured (they were measured at `"0"`, so the old sentence was untrue).  Retrofitted on main for
+  generator 4: 0.4.3 shipped this at `"3"`, its generator's label.
 - **LR.4** on `--provider anthropic`, `init` writes `top_p = "not sent"` and
   `reasoning_effort = "not sent"` and prints a `decoding` row naming both beside "not sent";
   `--top-p` and `--reasoning-effort` still set either; every other preset writes `1.0` and `"low"`
@@ -159,7 +160,7 @@ def card_settings(world: World, version: str) -> Path:
     return path
 
 
-@pytest.mark.parametrize("version", ["0", "2", "4"])
+@pytest.mark.parametrize("version", ["0", "2", "3"])
 def test_lr_3_the_card_recipe_refuses_another_generator_version_and_says_what_is_true(
     version: str, prog: str, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -168,15 +169,15 @@ def test_lr_3_the_card_recipe_refuses_another_generator_version_and_says_what_is
     ran = invoke(["generate"], prog=prog, monkeypatch=monkeypatch)
     assert ran.code == 1, ran
     (line,) = error_lines(ran)
-    assert "card recipe" in line and '"3"' in line, line
+    assert "card recipe" in line and '"4"' in line, line
     assert "published cards were measured" not in ran.err + ran.out
     assert sorted(p.name for p in world.work.iterdir()) == before
 
 
 def test_lr_3_the_card_recipe_takes_its_own_version() -> None:
     made = config().config_from_init_args(["--recipe", "card"])
-    text = config().dump_config(made).replace("[tasks]\n", '[tasks]\ngenerator_version = "3"\n', 1)
-    assert config().loads_config(text).tasks.generator_version == "3"
+    text = config().dump_config(made).replace("[tasks]\n", '[tasks]\ngenerator_version = "4"\n', 1)
+    assert config().loads_config(text).tasks.generator_version == "4"
 
 
 # ---------------------------------------------------------------------------
