@@ -19,6 +19,11 @@ The 0.4.2 card is `tests/fixtures/lr/run-0.4.2/card/`, which 0.4.2 built from th
 it (a run of two tasks at depth 1 and 3 against the fixture model).  0.4.2's export of one plan
 is `tests/fixtures/lr/export-0.4.2.json`, its output folder written `<out>`.  No model is called.
 
+Retrofitted on main for generator 4, which moves the generator's hash and label on purpose: LR.16
+compares the card's provenance without its generator hash, as it already did without the package
+version, and LR.20 compares the export with `tests/fixtures/lr/export-g4.json`, the same plan's
+export written by main before 0.4.3 was merged into it (its arms name generator `"4"`).
+
 Shapes decided here
 -------------------
 
@@ -84,7 +89,8 @@ def with_schema(folder: Path, schema: str) -> Path:
 
 def without_version(document: dict[str, Any]) -> dict[str, Any]:
     out = dict(document)
-    out["provenance"] = {k: v for k, v in out["provenance"].items() if k != "package_version"}
+    out["provenance"] = {k: v for k, v in out["provenance"].items()
+                         if k not in ("package_version", "generator_hash")}
     return out
 
 
@@ -238,7 +244,7 @@ def test_lr_20_exports_files_are_unchanged_and_its_record_names_its_schema(
 ) -> None:
     import verifiers  # noqa: F401
 
-    expected = json.loads((FIXTURES / "export-0.4.2.json").read_text(encoding="utf-8"))
+    expected = json.loads((FIXTURES / "export-g4.json").read_text(encoding="utf-8"))
     made = config().config_from_init_args(list(expected["init_flags"]))
     (world.work / "tasks.toml").write_text(config().dump_config(made), encoding="utf-8")
     out = world.work / "out"
