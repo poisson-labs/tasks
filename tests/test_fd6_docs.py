@@ -220,7 +220,9 @@ def test_fd6_3_the_first_screen_has_install_init_run_card_then_the_platform_line
         assert len(found) == 1, (pattern, found)
         return found[0]
 
-    install, init, run, card = (at(r"pip install poisson-tasks"), at(r"poisson-tasks init"),
+    # The first screen installs the verifiers extra, which runs a model (retrofitted for 0.4.3).
+    install, init, run, card = (at(r'pip install "poisson-tasks\[verifiers\]"'),
+                                at(r"poisson-tasks init"),
                                 at(r"poisson-tasks run"), at(r"poisson-tasks card"))
     platform = next(i for i, line in enumerate(lines)
                     if re.match(r"Python 3\.11 to 3\.13, on macOS or Linux\b", line))

@@ -51,7 +51,7 @@ TOKENIZER_QUESTION = (
 )
 PUBLISHED_MODEL = "gpt-5-nano-2025-08-07"
 """The model whose published card `PUBLISHED_NOTE` is about: gpt-5-nano's, measured on generator
-0.  It is no preset's default since 0.5.0; the note is shown to someone who names it."""
+0.  It is no preset's default since 0.4.3; the note is shown to someone who names it."""
 
 
 def _figure(value: float) -> str:
@@ -714,14 +714,14 @@ def _list_server(
     """Start the MCP server `--mcp-command` names, once, to list its tools into
     `tools.mcp.json` beside the settings file, and point `--own-file` at that file; the
     command is kept nowhere (decided 2026-10-13)."""
-    from poisson_tasks import own
+    from poisson_tasks import mcp_list, own
 
     command = str(ctx.args.mcp_command)
     if not consent:
         raise Refusal(f"not started: {command} would be started only with your consent")
     try:
         with ctx.ui.status("listing the server's tools"):
-            listed = own.list_mcp_tools(command, consent=True)
+            listed = mcp_list.list_mcp_tools(command, consent=True)
     except own.OwnToolsError as refused:
         raise Refusal(str(refused)) from None
     target = Path(ctx.config_path).parent / config.OWN_LIST_FILE

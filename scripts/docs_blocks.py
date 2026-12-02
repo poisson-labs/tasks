@@ -1,6 +1,7 @@
 """The docs' marked blocks, run from an installed wheel, page by page, each output block compared.
 
-    python scripts/docs_blocks.py --venv VENV [--tokenizer FILE] [--out FILE] [PAGE ...]
+    python scripts/docs_blocks.py --venv VENV [--install plain|verifiers] [--tokenizer FILE]
+                                  [--out FILE] [PAGE ...]
 
 VENV is a venv that holds the wheel built from the commit, with its dependencies; the PAGEs are
 Markdown files, by default every page of the README and `docs/` that has a `docs-check: run`
@@ -18,6 +19,12 @@ tokenizer file is copied into VENV's `poisson_tasks/data/` when it is not there 
 `docs/python.md`'s first block says the check does (by default this checkout's copy, which
 `python -m poisson_tasks.fetch_encoding` puts in place). `uv` must be on the PATH, for the export
 page's `uv run eval`, and that block needs PyPI.
+
+`--install` names what VENV holds. With `verifiers` (the default) every block runs. With `plain`,
+an install without the `verifiers` extra, a block that needs the extra is listed and not run, with
+the output block after it: one that runs a model (`run`, `export`, `card` on a run, `uv run eval`),
+imports the export or the taskset, or runs `doctor` where the output it shows has the extra's
+`harness ... ok` line.  Every other block runs, so the plain install is checked on each page.
 
 Prints a transcript, writes it to `--out` too when given, and exits 0 only when every block held.
 """
@@ -122,7 +129,30 @@ def differences(expected: str, actual: str) -> list[str]:
     return problems
 
 
-def run_page(page: Path, venv: Path, report: list[str]) -> int:
+NEEDS_THE_EXTRA = re.compile(
+    r"^\s*poisson-tasks (?:run|export)\b(?!.*--help)"
+    r"|^\s*poisson-tasks card\b(?!.*--help)(?!\s+--(?:published|check)\b)"
+    r"(?!\s+--page\s*(?:--out\s+\S+\s*)?$)"
+    r"|\buv run eval\b"
+    r"|\bpoisson_tasks\.(?:export|taskset)\b",
+    re.MULTILINE,
+)
+"""A block body that needs the `verifiers` extra: a command that runs a model, exports, or makes a
+card from a run's traces, and the Python that imports the export or the taskset."""
+HARNESS_OK = re.compile(r"^\s*harness\s+ok\b", re.MULTILINE)
+
+
+def needs_the_extra(block: Block, following: Block | None) -> bool:
+    """Whether `block`, a run block, needs the `verifiers` extra (`following` is the block after
+    it, the output it is compared with when that is an output block)."""
+    if NEEDS_THE_EXTRA.search(block.body):
+        return True
+    shows = following is not None and following.marker == "output"
+    return (re.search(r"^\s*poisson-tasks doctor\b", block.body, re.MULTILINE) is not None
+            and shows and following is not None and HARNESS_OK.search(following.body) is not None)
+
+
+def run_page(page: Path, venv: Path, report: list[str], install: str = "verifiers") -> int:
     blocks: list[Block] = blocks_of(page.read_text("utf-8"), page)
     work = Path(tempfile.mkdtemp(prefix="docs-blocks-"))
     (work / ".home").mkdir()
@@ -138,9 +168,25 @@ def run_page(page: Path, venv: Path, report: list[str]) -> int:
     server: subprocess.Popen[bytes] | None = None
     base = ""
     last_out: str | None = None
+    skipping = False
     try:
-        for block in blocks:
+        for at, block in enumerate(blocks):
             marker = block.marker or ""
+            if marker == "output" and skipping:
+                report.append(f"  output block at line {block.line}: its run needs the verifiers "
+                              "extra")
+                skipping = False
+                continue
+            skipping = False
+            following = blocks[at + 1] if at + 1 < len(blocks) else None
+            if (install == "plain" and RUN.match(marker)
+                    and needs_the_extra(block, following)):
+                first = block.body.strip().splitlines()[0][:100]
+                report.append(f"  line {block.line} [{marker}] {first}: needs the verifiers "
+                              "extra, so it runs from that install")
+                skipping = True
+                last_out = None
+                continue
             if marker == "output":
                 if last_out is None:
                     report.append(f"  output block at line {block.line}: no run before it")
@@ -213,13 +259,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--tokenizer", type=Path, default=TOKENIZER,
                         help="the tokenizer file to put in the venv when it is not there")
     parser.add_argument("--out", type=Path, help="also write the transcript here")
+    parser.add_argument("--install", choices=("plain", "verifiers"), default="verifiers",
+                        help="what VENV holds: plain leaves out the blocks that need the "
+                             "verifiers extra, verifiers runs every block (default: verifiers)")
     parser.add_argument("pages", nargs="*", type=Path,
                         help="the pages to run (default: every page with a run block)")
     args = parser.parse_args(argv)
     venv = args.venv.resolve()
     pages = [page.resolve() for page in args.pages] or default_pages()
     report = [f"poisson_tasks from {place_tokenizer(venv, args.tokenizer)}", ""]
-    failures = sum(run_page(page, venv, report) for page in pages)
+    failures = sum(run_page(page, venv, report, args.install) for page in pages)
     ran = sum(line.startswith("  run at line") for line in report)
     compared = sum(line.startswith("  output block at line") for line in report)
     report.append(f"{len(pages)} pages, {ran} run blocks, {compared} output blocks, "

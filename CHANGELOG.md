@@ -12,13 +12,6 @@ All notable changes to Poisson Tasks.
 - **Every task id moved, and only the spread tasks' content did.** The generator changed, so both hashes moved and with them every task id; the generator version is now `"4"` (`"own-4"` on your own tools). The tasks of every other dial keep their request, tools, goal, reference solution and answers under their new ids. A run folder started with 0.4.x cannot be resumed with 0.5.0 (`run` says so before anything is spent); `card --compare` between the two says the generators differ; a 0.4.x card still builds and checks. The published cards are unchanged and still not current.
 - **A settings file that names a generator version the package has left is refused.** `[tasks] generator_version = "3"`, `"2"` or `"1"` is refused in one line that names the release that changed the generator and `"4"`, as `own-1` and `own-2` already were on your own tools, where `own-3` now joins them. Until now such a file made tasks that carried the old label from the new generator, with ids no release at that label ever made. A label the generator never had, such as `"0"` or a name of your own, is still taken on the built-in tasks. Leave the key unset to get the package's own.
 
-### `init`'s defaults
-
-- **The `openai` provider's default model is `gpt-6-luna`.** It was `gpt-5-nano-2025-08-07`, which OpenAI retires on 2026-12-11; `gpt-6-luna` is the replacement its deprecations page names. `init` with no `--model` now writes it, with its price filled in: 0.10, 0.01 and 0.50 dollars per million tokens of input, cached input and output, read on 2026-11-15. A settings file that names another model is read as before.
-- **A price is filled in for three models, each with the date it was read** (`config.PUBLISHED_PRICES`): `gpt-6-luna` and `claude-haiku-5-5`, read on 2026-11-15, and `gpt-5-nano-2025-08-07`, read on 2026-09-25, which stays until the model retires. Each is filled in only on the provider that serves it, so `init --provider anthropic --model claude-haiku-5-5` no longer needs `--price`. A price you give still wins, and `--no-price` still writes none.
-- **On the `anthropic` provider `init` no longer writes a `top_p` or a reasoning effort.** It wrote the published decoding for every provider, `top_p = 1.0` among it, and current Claude models answer a request that carries both `temperature` and `top_p` with an error, so a file made with `init`'s defaults had every call refused. It now writes `top_p = "not sent"` and `reasoning_effort = "not sent"` there (Anthropic's OpenAI-compatible endpoint ignores a reasoning effort), and says so in a `decoding` line when it writes the file. `--top-p` and `--reasoning-effort` still set either, and every other provider keeps `1.0` and `"low"`.
-- **The `card` recipe's refusal of another generator version says what is true.** A settings file with the `card` recipe and a `generator_version` other than this release's was refused with "the published cards were measured at" this release's label, and they were measured at `"0"`. It now says `the card recipe makes its tasks at "4", this release's generator, and tasks at another version carry other ids`.
-
 ### The run the 0.5.0 cards are measured with
 
 - **The design is registered in the package before any run** (`calibration.arm_specs("card-v2")`): every level of every built-in dial but the distractor, with each dial's control arm, 52 arms, and four arms on a tool file for `landed` and `lagged`, on the published cards' sixty tasks at five attempts. The arms run each dial's first level, then each one's last, then the controls, then the levels between, then the tool file's four, so a run a cap stops owes middle levels before it owes either arm a dial is decided on. `arm_specs()` is still the published cards' fourteen.
@@ -47,6 +40,40 @@ All notable changes to Poisson Tasks.
 - **Existing tests were edited, each in its own commit**, where one held `gpt-5-nano-2025-08-07` as `init`'s default model or its price as the only one filled in, read a default plan's estimate as its own model's card, or listed the notebook driver's designs.
 - **The reading is held by tests written before it was built** (`tests/test_d2_*.py`): every section of a card on made-up records, the rule case by case with each reason, the outcome rebuilt byte for byte, the block the status file gains, the labels under made-up measurements, the archive moved in a copy and still rebuilding, the wheel that carries it, the comparison's answers, and that no rendered line says a dial did not move without its interval and the 0.15 bound.
 - **Existing tests were edited, each in its own commit**, where one read a card's folder at its old path, held the status file's digest whole, typed a dial's "experimental" reason, or held the words of the line a card says when it cannot be read beside the published cards.
+
+## 0.4.3 (2026-12-01)
+
+Every task id, both generator hashes and the published cards are 0.4.2's.
+
+### Installing
+
+- **`pip install poisson-tasks` no longer installs verifiers.** Making tasks, checking them and reading cards (`init`, `generate`, `verify`, `card --published`, `card --check`, `doctor`) need only the plain install. Running a model (`run`), handing tasks to verifiers (`export --to verifiers`) and making a card from a run's traces need the `verifiers` extra: `pip install "poisson-tasks[verifiers]"`. Without it those commands stop before a key is read, a folder is made or a model is called, exit 1, and print that install line; `--json` gives the command's document with the verdict `refused`, and `doctor`'s `harness` line says the extra is missing. An environment upgraded from 0.4.2 keeps the verifiers it already has.
+- **The plain install fits beside `mcp` 2.** verifiers 0.3.1 holds `mcp` below 2, so 0.4.2 could not be installed beside a package that needs `mcp>=2.3`. The plain install now asks for `mcp>=1.24.0` and works on 1.x and 2.x. The `verifiers` extra still installs `mcp` 1.x, so where another package needs `mcp` 2 it goes in an environment of its own (`uv tool install "poisson-tasks[verifiers]"`).
+- **`init --mcp-command` works with `mcp` 2.** mcp 2 changed the client's listing call; Tasks lists a server's tools the way each version takes, and saves the same `tools.mcp.json` with either.
+- **The package names what it imports.** `mcp`, `pydantic` and `anyio` came through verifiers until now; each is a requirement of its own, with a floor and no ceiling. The package still imports neither `openai` nor `anthropic`.
+- **The tested versions of each install are in the repository**: `constraints.txt` for the install with the `verifiers` extra, and the new `constraints-plain.txt` for the plain install, tested beside `mcp` 2.
+
+### `init`'s defaults
+
+- **The `openai` provider's default model is `gpt-6-luna`.** It was `gpt-5-nano-2025-08-07`, which OpenAI retires on 2026-12-11; `gpt-6-luna` is the replacement its deprecations page names. `init` with no `--model` now writes it, with its price filled in: 0.10, 0.01 and 0.50 dollars per million tokens of input, cached input and output, read on 2026-11-15. A settings file that names another model is read as before.
+- **A price is filled in for three models, each with the date it was read** (`config.PUBLISHED_PRICES`): `gpt-6-luna` and `claude-haiku-5-5`, read on 2026-11-15, and `gpt-5-nano-2025-08-07`, read on 2026-09-25, which stays until the model retires. Each is filled in only on the provider that serves it, so `init --provider anthropic --model claude-haiku-5-5` no longer needs `--price`. A price you give still wins, and `--no-price` still writes none.
+- **On the `anthropic` provider `init` no longer writes a `top_p` or a reasoning effort.** It wrote the published decoding for every provider, `top_p = 1.0` among it, and current Claude models answer a request that carries both `temperature` and `top_p` with an error, so a file made with `init`'s defaults had every call refused. It now writes `top_p = "not sent"` and `reasoning_effort = "not sent"` there (Anthropic's OpenAI-compatible endpoint ignores a reasoning effort), and says so in a `decoding` line when it writes the file. `--top-p` and `--reasoning-effort` still set either, and every other provider keeps `1.0` and `"low"`.
+- **The `card` recipe's refusal of another generator version says what is true.** A settings file with the `card` recipe and a `generator_version` other than this release's was refused with "the published cards were measured at" this release's label, and they were measured at `"0"`. It now says `the card recipe makes its tasks at "3", this release's generator, and tasks at another version carry other ids`.
+
+### Cards
+
+- **A card's `artifact.json` and `tallies.json` say what they are**: a `schema` key, `poisson-tasks.artifact/1` and `poisson-tasks.tallies/1`, among the files' other keys. A card made before 0.4.3 has neither, reads as before and rebuilds byte for byte; the published cards are unchanged. A card folder that names another schema is refused, naming the one this release reads.
+
+### Docs
+
+- **The docs list every machine output** (`docs/commands.md`, "Machine outputs"): each `--json` document's schema, `produced_by.json`'s and the two card files', the rule that a document only gains fields within `/1`, and each command's verdict words.
+- **The README, the PyPI summary and `poisson-tasks --help` open with one sentence**: "Generates seeded tasks and simulated tools from your OpenAI tools file, MCP tool list or OpenAPI spec." The README's first run installs the `verifiers` extra and says what the plain install does.
+- `docs/commands.md` gains "What needs the verifiers extra", and the pages on running a model, exporting, Python and the versions tested say which install each step needs.
+
+### Tests
+
+- **New tests hold this release** (`tests/test_lr_*.py`): the defaults and the price table, the plain install's requirements and what it imports, every plain command's output equal with and without verifiers, the refusals, `--mcp-command` on both majors of `mcp`, the card files' schemas, the docs' tables, and an offline `--version`. The suite runs in two installs: with the `verifiers` extra, and plain beside `mcp` 2, where the tests that need verifiers (`tests/needs_verifiers.txt`) skip with that reason.
+- **Existing tests were edited, each in its own commit**, where one held `gpt-5-nano-2025-08-07` as `init`'s default model or its price as the only one filled in, read a default plan's estimate as its own model's card, listed the extras, read the README's install line or the release a count sentence names, or imported verifiers at its top where only some of its functions use it.
 
 ## 0.4.2 (2026-11-12)
 

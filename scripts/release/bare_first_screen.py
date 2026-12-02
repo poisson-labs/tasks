@@ -1,6 +1,7 @@
 """The first screen of an installed poisson-tasks: a bare `poisson-tasks` on a terminal, in both looks, and `--version`.
 
     python -I scripts/release/bare_first_screen.py --venv VENV --label LABEL --work WORK --expect-version VERSION [--shim PATH]
+        [--install plain|verifiers]
 
 The full session is driven by drive.py (the wheel gate, step 6 of docs/releasing.md).  This one is the per-environment check
 that runs in every install cell of step 11, with no tokenizer file, no key and a dead network: nothing it does needs one.
@@ -9,7 +10,8 @@ Per look (pretty: a pseudo-terminal, 100 columns; plain: the same with --plain),
   * `poisson-tasks` prints the load screen (`poisson labs`, `tasks`, the version), the five steps, the line that nothing
     calls a model until you say yes, and the prompt `Enter to start, or quit`;
   * `quit` ends the session: exit 0, `Left the session.`, and the folder is still empty (nothing was written);
-And, once: `poisson-tasks --version` prints `poisson-tasks VERSION (verifiers 0.3.1, Python X.Y.Z)` and exits 0, and a bare
+And, once: `poisson-tasks --version` prints `poisson-tasks VERSION (verifiers 0.3.1, Python X.Y.Z)`, or on an install without the
+verifiers extra (`--install plain`) `poisson-tasks VERSION (verifiers not installed, Python X.Y.Z)`, and exits 0, and a bare
 `poisson-tasks` off a terminal (stdin and stdout piped) exits 2 and starts no session.
 Prints a transcript; writes WORK/results.json; exit 0 only when every check held.
 """
@@ -36,6 +38,8 @@ ap.add_argument("--label", required=True)
 ap.add_argument("--work", required=True)
 ap.add_argument("--expect-version", required=True)
 ap.add_argument("--shim", default="", help="the console script to run instead of VENV/bin/poisson-tasks (a pipx cell)")
+ap.add_argument("--install", choices=("plain", "verifiers"), default="verifiers",
+                help="the install the environment holds: plain has no verifiers extra (default: verifiers)")
 args = ap.parse_args()
 
 VENV, WORK, VERSION = Path(args.venv).resolve(), Path(args.work).resolve(), args.expect_version
@@ -144,8 +148,9 @@ home = WORK / "home-version"
 (home / "tmp").mkdir(parents=True)
 done = subprocess.run([BIN, "--version"], cwd=WORK, env=env_for(home), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
 say(f"\n$ poisson-tasks --version   [exit {done.returncode}]\n    {done.stdout.strip()}")
-check(done.returncode == 0 and re.fullmatch(rf"poisson-tasks {re.escape(VERSION)} \(verifiers 0\.3\.1, Python \d+\.\d+\.\d+\)", done.stdout.strip()) is not None,
-      f"--version prints `poisson-tasks {VERSION} (verifiers 0.3.1, Python X.Y.Z)` and exits 0")
+VERIFIERS = "verifiers not installed" if args.install == "plain" else "verifiers 0.3.1"
+check(done.returncode == 0 and re.fullmatch(rf"poisson-tasks {re.escape(VERSION)} \({re.escape(VERIFIERS)}, Python \d+\.\d+\.\d+\)", done.stdout.strip()) is not None,
+      f"--version prints `poisson-tasks {VERSION} ({VERIFIERS}, Python X.Y.Z)` and exits 0")
 
 folder = WORK / "project-piped"
 folder.mkdir()

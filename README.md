@@ -2,6 +2,8 @@
 
 [![PyPI version](https://img.shields.io/pypi/v/poisson-tasks?style=flat-square&color=3B5BDB)](https://pypi.org/project/poisson-tasks/) [![Python versions](https://img.shields.io/pypi/pyversions/poisson-tasks?style=flat-square&color=3B5BDB)](https://pypi.org/project/poisson-tasks/) [![Licence: MIT](https://img.shields.io/pypi/l/poisson-tasks?style=flat-square&color=3B5BDB)](https://github.com/poisson-labs/tasks/blob/main/LICENSE)
 
+Generates seeded tasks and simulated tools from your OpenAI tools file, MCP tool list or OpenAPI spec.
+
 Tool-use tasks with a known right answer, generated on your machine, and a card that says what each level of difficulty was worth to the model you ran.
 
 ![The first screen of poisson-tasks, drawn in a terminal: the poisson labs tasks banner, the five steps of a first run (set up, one task, the run, the card, what next) and the prompt](https://raw.githubusercontent.com/poisson-labs/tasks/main/docs/images/first-screen.png)
@@ -12,8 +14,10 @@ Each task asks a model to move one record of a small mock ledger up a ladder of 
 
 <!-- docs-check: skip reason="installs the published package from PyPI; the check installs the wheel built from the commit instead" -->
 ```bash
-pip install poisson-tasks
+pip install "poisson-tasks[verifiers]"
 ```
+
+The `verifiers` extra is what runs a model; `pip install poisson-tasks` alone makes tasks, checks them and reads cards. verifiers holds `mcp` below 2, so where another package needs `mcp` 2, install the extra in an environment of its own (`uv tool install "poisson-tasks[verifiers]"`).
 
 **2. Open it.** `poisson-tasks` with no command opens a guided session in your terminal. Nothing calls a model until you say yes to a run's cost.
 
@@ -150,6 +154,8 @@ Two cards ship inside the package, for `gpt-5-nano` and `Qwen3-8B`: depth and th
 Every verb ends the same way: a result line first, problems on standard error, and an exit code that means the same everywhere. [commands.md](https://github.com/poisson-labs/tasks/blob/main/docs/commands.md) has each verb's help, what it writes and how it ends, and [config.md](https://github.com/poisson-labs/tasks/blob/main/docs/config.md) every setting of `tasks.toml`.
 
 ## From Python, and under verifiers yourself
+
+Making, judging and reading tasks from Python needs only `pip install poisson-tasks`; the taskset verifiers loads (`poisson_tasks.taskset`) and the export need the `verifiers` extra.
 
 - [python.md](https://github.com/poisson-labs/tasks/blob/main/docs/python.md): everything the command does is a library. It shows how to make a task, judge an answer, check a contrast, rebuild a published card and read your own tools, and points to three short programs in the repository's `examples` folder as source to read.
 - [verifiers-export.md](https://github.com/poisson-labs/tasks/blob/main/docs/verifiers-export.md): running the tasks under verifiers' own `eval`, with the taskset's id, the signals it reports, the harness the numbers were measured under, and why `eval` has to be run by its path.

@@ -95,6 +95,8 @@ On your own tools it also names the own-tools generator and your tool file's con
 
 **Runs made before poisson-tasks 0.2.0 recorded none of this.** Their cards read `not recorded: the run was made before poisson-tasks 0.2.0`, and a run started before 0.2.0 and resumed with it reads `not recorded: the run was started before poisson-tasks 0.2.0 (resumed with 0.2.0)`, since what produced its first episodes is not known. The two published cards carry no record either, and `card --published` shows nothing new for them.
 
+**The card's two machine files name their schema.** A card made with poisson-tasks 0.4.3 or later writes `"schema": "poisson-tasks.artifact/1"` in `artifact.json` and `"schema": "poisson-tasks.tallies/1"` in `tallies.json`, among the files' other keys. A card made before 0.4.3 has neither, reads as before and rebuilds byte for byte; a card folder that names a schema this release does not read is refused. [commands.md](commands.md#machine-outputs) lists every schema.
+
 `card --compare OTHER_RUN` reads two runs on these records and sets their figures side by side only when they measured the same tasks the same way; [commands.md](commands.md) gives its answers.
 
 ## What a card says it means, and what it does not claim

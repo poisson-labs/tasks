@@ -26,7 +26,7 @@ from typing import Any
 
 from poisson_tasks.tasks import FormatSpec, TaskBundle, Turn, Verdict, verify
 
-__all__ = ["Transcript", "read_transcript", "verdict_of"]
+__all__ = ["Transcript", "is_traces_row", "read_transcript", "verdict_of"]
 
 OPENAI_FORM = "openai"
 TRACES_FORM = "traces"
@@ -54,6 +54,12 @@ class Transcript:
     turn_limit_hit: bool | None
 
 
+def is_traces_row(document: Any) -> bool:
+    """Whether a parsed transcript is a row of a verifiers `traces.jsonl`, the form read through
+    verifiers itself."""
+    return isinstance(document, Mapping) and isinstance(document.get("traces"), list)
+
+
 def read_transcript(text: str) -> Transcript:
     """The attempt `text` holds, in one of the three forms.  A text in none of them, or that
     could be read as two, is a `ValueError` of one line naming the form expected."""
@@ -64,7 +70,7 @@ def read_transcript(text: str) -> Transcript:
             f"the transcript is not JSON ({reason}); verify reads {_EXPECTED}"
         ) from None
     if isinstance(document, Mapping):
-        if isinstance(document.get("traces"), list):
+        if is_traces_row(document):
             return _from_traces_row(document)
         raise ValueError(
             f"the transcript is a JSON object without traces; verify reads {_EXPECTED}"

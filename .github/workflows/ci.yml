@@ -1,7 +1,8 @@
 # The fast lane, on every pull request and every push to main, twice: once without Prove and
-# once with Prove installed. The job without Prove installs the versions the suite is tested with
-# (constraints.txt); the job with Prove installs the newest that the package allows, so a new
-# release of any dependency is met there before a user meets it. Each job first checks that Prove is, or is not, importable, so a
+# once with Prove installed, each with the verifiers extra. The job without Prove installs the
+# versions the suite is tested with (constraints.txt); the job with Prove installs the newest that
+# the package allows, so a new release of any dependency is met there before a user meets it. A
+# third job, on Python 3.11 and 3.13, runs the plain install, with no verifiers, beside mcp 2. Each job first checks that Prove is, or is not, importable, so a
 # job's name always says what it ran against. It runs ruff, mypy, the two generator hashes, the
 # digest and published-content tests, and a wheel built from the tree, installed fresh and
 # started on a terminal; the job without Prove then runs the docs' marked blocks from that
@@ -60,7 +61,7 @@ jobs:
       - name: Install
         run: |
           python -m venv .venv
-          .venv/bin/python -m pip install -c constraints.txt -e ".[dev]"
+          .venv/bin/python -m pip install -c constraints.txt -e ".[dev,verifiers]"
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
       - name: Fetch the reference tokenizer's encoding file
         run: python -m poisson_tasks.fetch_encoding
@@ -141,7 +142,7 @@ jobs:
       - name: Install the wheel in a fresh environment
         run: |
           python -m venv "$RUNNER_TEMP/wheel"
-          "$RUNNER_TEMP/wheel/bin/python" -m pip install -c constraints.txt "$RUNNER_TEMP"/dist/*.whl
+          "$RUNNER_TEMP/wheel/bin/python" -m pip install -c constraints.txt "$(ls "$RUNNER_TEMP"/dist/*.whl)[verifiers]"
       # A bare `poisson-tasks` from the wheel, in an empty folder with its own HOME: on a
       # terminal it shows the first screen and `quit` leaves without writing anything; off a
       # terminal it starts no session.
@@ -275,7 +276,7 @@ jobs:
       - name: Install
         run: |
           python -m venv .venv
-          .venv/bin/python -m pip install -e ".[dev,prove]"
+          .venv/bin/python -m pip install -e ".[dev,verifiers,prove]"
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
       - name: Fetch the reference tokenizer's encoding file
         run: python -m poisson_tasks.fetch_encoding
@@ -302,3 +303,76 @@ jobs:
           python scripts/release/prove_e2e.py --wheel "$(ls "$RUNNER_TEMP"/dist/*.whl)" \
             --work "$RUNNER_TEMP/prove-e2e" \
             --tokenizer "$(python -c 'from poisson_tasks.fetch_encoding import ENCODING_PATH; print(ENCODING_PATH)')"
+
+  plain:
+    name: plain install, beside mcp 2, Python ${{ matrix.python }}
+    # The install without the verifiers extra, beside what the lab installs (mcp 2, current openai
+    # and anthropic, poisson-prove 0.5.0 or later), at the versions constraints-plain.txt pins.
+    # The tests that need verifiers are listed in tests/needs_verifiers.txt and skip here with
+    # that reason; a listed test that passes fails the run. The whole suite runs in suite.yml.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"]
+    defaults:
+      run:
+        working-directory: tasks
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          path: tasks
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7  # v10.2.0
+        with:
+          version: "0.11.14"
+          enable-cache: false
+      - name: Install
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -c constraints-plain.txt -e ".[dev]" \
+            "mcp>=2.3,<3" "openai>=3.59" "anthropic>=2.14" "poisson-prove>=0.5.0"
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      - name: Fetch the reference tokenizer's encoding file
+        run: python -m poisson_tasks.fetch_encoding
+      - name: verifiers is not installed, and mcp is 2
+        run: |
+          python -c "import importlib.util, sys; sys.exit(importlib.util.find_spec('verifiers') is not None)"
+          python -c "import importlib.metadata, sys; sys.exit(importlib.metadata.version('mcp').split('.')[0] != '2')"
+      # Three modules are written against mcp 1's API: own/_server.py, which the own-tools
+      # generator hashes and so stays as it is, and the export's two modules, which only the
+      # verifiers extra's commands import. mypy reads them here and reports none of their errors;
+      # the jobs above check them in full. Everything else is checked as there.
+      - name: Mypy, on the plain install
+        run: |
+          python - > "$RUNNER_TEMP/mypy-plain.toml" <<'EOF'
+          from pathlib import Path
+
+          text = Path("pyproject.toml").read_text(encoding="utf-8")
+          print(text[text.index("[tool.mypy]"):text.index("[tool.pytest")].rstrip())
+          print()
+          print("[[tool.mypy.overrides]]")
+          print('module = ["poisson_tasks.own._server", "poisson_tasks.export", "poisson_tasks.own.export"]')
+          print("ignore_errors = true")
+          EOF
+          mypy --config-file "$RUNNER_TEMP/mypy-plain.toml"
+      - *generator-hashes
+      - *digest-tests
+      - name: The plain install's own tests
+        run: python -m pytest -q -p no:cacheprovider tests/test_lr_*.py
+      - *build-wheel
+      - name: Install the wheel in a fresh environment
+        run: |
+          python -m venv "$RUNNER_TEMP/wheel"
+          "$RUNNER_TEMP/wheel/bin/python" -m pip install -c constraints-plain.txt "$RUNNER_TEMP"/dist/*.whl \
+            "mcp>=2.3,<3" "openai>=3.59" "anthropic>=2.14" "poisson-prove>=0.5.0"
+      - *first-screen
+      # The docs' blocks that need no verifiers, from the plain wheel; the job without Prove runs
+      # every block from the wheel with the extra.
+      - name: The docs' blocks, from the plain wheel
+        if: matrix.python == '3.11'
+        run: python scripts/docs_blocks.py --venv "$RUNNER_TEMP/wheel" --install plain

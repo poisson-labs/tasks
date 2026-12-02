@@ -24,10 +24,12 @@ from typing import Any
 from poisson_tasks import arms, config, providers
 from poisson_tasks.cli import _format
 from poisson_tasks.cli._common import (
+    EXTRA_INSTALL,
     HARNESS_LINE,
     WINDOWS_LINE,
     Context,
     config_words,
+    have_verifiers,
     host_of,
     load_settings,
     own_summary,
@@ -178,11 +180,17 @@ def doctor(ctx: Context) -> Result:
         own_rows, own_data = _own_rows(ctx, settings)
         rows += own_rows
 
-    # the harness and the platform
-    harness = HARNESS_LINE.replace("the first episode", "each run's first episode", 1)
-    if report.uv:
-        harness += "; uv is already at ~/.local/bin/uv"
-    rows.append(Row("harness", harness, "ok"))
+    # the harness and the platform.  Without verifiers a run cannot start, which is a failure
+    # when there is a settings file for one and only a note when there is not.
+    if have_verifiers():
+        harness = HARNESS_LINE.replace("the first episode", "each run's first episode", 1)
+        if report.uv:
+            harness += "; uv is already at ~/.local/bin/uv"
+        rows.append(Row("harness", harness, "ok"))
+    else:
+        harness = ("verifiers is not installed, so run and export are not available here; "
+                   f"{EXTRA_INSTALL} adds them")
+        rows.append(Row("harness", harness, "bad" if settings is not None else "note"))
     if report.platform_supported:
         name = {"darwin": "macOS", "linux": "Linux"}.get(report.platform, report.platform)
         rows.append(Row("platform", f"{name} ({report.platform})", "ok"))

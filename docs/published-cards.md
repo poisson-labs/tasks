@@ -4,7 +4,7 @@ Two calibration cards ship inside the package, for `gpt-5-nano` and `Qwen3-8B`. 
 
 **Neither card is current in this release.** Both were measured on an earlier build of the generator. The generator's source changed after they were measured, to add the knobs the knob probe covers, so the tasks they hold regenerate today with the same text and with other ids (a check in the repository regenerates all 840 tasks of each card and compares them). A card is pinned to the build it was measured on, and says so: `poisson-tasks card --published` rebuilds both from their records, checks each against its stored files byte for byte, and reads each *not current for this install*. For the same reason a card from your own run is not set beside them: `poisson-tasks card --compare published` says so in one line (`the generators differ`). A later release measures them again on the current generator.
 
-The records and the machine-readable cards are in the repository's [`calibration`](https://github.com/poisson-labs/tasks/tree/main/calibration) folder. [reading-a-card.md](reading-a-card.md) says how a card is measured and how to read every column.
+The records and the machine-readable cards are in the repository's [`calibration`](https://github.com/poisson-labs/tasks/tree/main/calibration) folder. They were written before card files named a schema, so their `artifact.json` carries no `schema` key, and they rebuild that way. [reading-a-card.md](reading-a-card.md) says how a card is measured and how to read every column.
 
 ## How they were measured
 

@@ -32,6 +32,7 @@ from poisson_tasks.cli._common import (
     arm_folder,
     load_settings,
     need_tokenizer,
+    need_verifiers,
     refuse_overwrite,
     resolve,
     settings_root,
@@ -189,6 +190,7 @@ def _serving(folder: Path) -> Any:
 
 def _run_card(ctx: Context) -> Result:
     args = ctx.args
+    need_verifiers(ctx, "card", SCHEMA)
     folder = _folder(ctx)
     from poisson_tasks import calibration, provenance
 
@@ -247,7 +249,7 @@ def _run_card(ctx: Context) -> Result:
     calibration.write_records(made.records, paths[0])
     calibration.write_artifact(made.artifact, paths[1])
     paths[2].write_text(made.document, encoding="utf-8")
-    paths[3].write_text(json.dumps({arm: dict(counts) for arm, counts in made.tally.items()},
+    paths[3].write_text(json.dumps(calibration.tallies_document(made.tally),
                                    indent=2, sort_keys=True) + "\n", encoding="utf-8")
     if side_by_side is not None:
         (out / "compare.md").write_text(side_by_side, encoding="utf-8")
@@ -639,6 +641,8 @@ def _page(ctx: Context) -> Result:
     args = ctx.args
     from poisson_tasks import calibration, card_v2
 
+    if args.run is not None:
+        need_verifiers(ctx, "card --page", SCHEMA)
     current = list(cards.published())
     held = [card_v2.read(Path(card.folder) / "artifact.json") for card in current]
     if current and all(stored is not None for stored in held):

@@ -1,0 +1,235 @@
+{
+  "cells": [
+    {
+      "S_declared": 2,
+      "S_observed": 2,
+      "arm_id": "depth:d1",
+      "cached_input_share": 0.4,
+      "cached_input_tokens": 1600,
+      "completion_tokens": 400,
+      "control": false,
+      "dollars": 0.04,
+      "episode_seconds_median": 1.2817695140838623,
+      "episode_seconds_p90": 1.536787986755371,
+      "episodes_scored": 2,
+      "first_request_prompt_tokens_median": 1000.0,
+      "harness_seconds_median": 1.2752915620803833,
+      "harness_seconds_p90": 1.5273432731628418,
+      "incomplete": false,
+      "instrument_count": 0,
+      "instrument_rate": 0.0,
+      "leaky_at_1": 1.0,
+      "leaky_at_1_interval": [
+        1.0,
+        1.0
+      ],
+      "leaky_at_k": {
+        "1": 1.0
+      },
+      "minimum_calls": 1,
+      "model": "fixture-reference",
+      "model_calls": 4,
+      "model_calls_mean": 2.0,
+      "model_calls_median": 2.0,
+      "model_seconds_median": 0.006477952003479004,
+      "model_seconds_p90": 0.009444713592529297,
+      "n_declared": 1,
+      "no_call_count": 0,
+      "no_call_share": 0.0,
+      "outcome_mix": {
+        "passed": 2
+      },
+      "overshoot_count": 0,
+      "overshoot_share": 0.0,
+      "pass_at_1": 1.0,
+      "pass_at_1_interval": [
+        1.0,
+        1.0
+      ],
+      "pass_at_k": {
+        "1": 1.0
+      },
+      "pass_at_k_interval": {
+        "1": [
+          1.0,
+          1.0
+        ]
+      },
+      "prompt_tokens": 2400,
+      "reasoning_share": 0.0,
+      "reasoning_tokens": 0,
+      "reported_cost": null,
+      "saturated": true,
+      "seeds": [
+        13553586,
+        27616517
+      ],
+      "setup_seconds_median": 2.4737719297409058,
+      "stopped_short_count": 0,
+      "stopped_short_share": 0.0,
+      "tokens_mean": 2200.0,
+      "tokens_median": 2200.0,
+      "tokens_p90": 2200,
+      "tokens_per_strict_pass": 2200.0,
+      "tool_calls": 2,
+      "tool_calls_mean": 1.0,
+      "tool_calls_median": 1.0
+    },
+    {
+      "S_declared": 2,
+      "S_observed": 2,
+      "arm_id": "depth:d3",
+      "cached_input_share": 0.4,
+      "cached_input_tokens": 3200,
+      "completion_tokens": 800,
+      "control": false,
+      "dollars": 0.08,
+      "episode_seconds_median": 1.0156649351119995,
+      "episode_seconds_p90": 1.0510599613189697,
+      "episodes_scored": 2,
+      "first_request_prompt_tokens_median": 1000.0,
+      "harness_seconds_median": 1.0095921754837036,
+      "harness_seconds_p90": 1.044417142868042,
+      "incomplete": false,
+      "instrument_count": 0,
+      "instrument_rate": 0.0,
+      "leaky_at_1": 1.0,
+      "leaky_at_1_interval": [
+        1.0,
+        1.0
+      ],
+      "leaky_at_k": {
+        "1": 1.0
+      },
+      "minimum_calls": 3,
+      "model": "fixture-reference",
+      "model_calls": 8,
+      "model_calls_mean": 4.0,
+      "model_calls_median": 4.0,
+      "model_seconds_median": 0.0060727596282958984,
+      "model_seconds_p90": 0.006642818450927734,
+      "n_declared": 1,
+      "no_call_count": 0,
+      "no_call_share": 0.0,
+      "outcome_mix": {
+        "passed": 2
+      },
+      "overshoot_count": 0,
+      "overshoot_share": 0.0,
+      "pass_at_1": 1.0,
+      "pass_at_1_interval": [
+        1.0,
+        1.0
+      ],
+      "pass_at_k": {
+        "1": 1.0
+      },
+      "pass_at_k_interval": {
+        "1": [
+          1.0,
+          1.0
+        ]
+      },
+      "prompt_tokens": 4800,
+      "reasoning_share": 0.0,
+      "reasoning_tokens": 0,
+      "reported_cost": null,
+      "saturated": true,
+      "seeds": [
+        13553586,
+        27616517
+      ],
+      "setup_seconds_median": 2.0719865560531616,
+      "stopped_short_count": 0,
+      "stopped_short_share": 0.0,
+      "tokens_mean": 4400.0,
+      "tokens_median": 4400.0,
+      "tokens_p90": 4400,
+      "tokens_per_strict_pass": 4400.0,
+      "tool_calls": 6,
+      "tool_calls_mean": 3.0,
+      "tool_calls_median": 3.0
+    }
+  ],
+  "orderings": [],
+  "pairs": [],
+  "provenance": {
+    "S": 2,
+    "arms": [
+      "depth:d1",
+      "depth:d3"
+    ],
+    "bootstrap_resamples": 2000,
+    "bootstrap_seed": 20260922,
+    "budget": {
+      "tokens": null,
+      "wall_clock_seconds": null
+    },
+    "decoding": {
+      "max_tokens": 2048,
+      "reasoning_effort": "low",
+      "temperature": 1.0,
+      "top_p": 1.0
+    },
+    "delta_star": 0.15,
+    "engine_hash": "03ade70a2fb8c7dbd9369fef45f1e3dac9b409b8965cdf79ad372a80a5ab640c",
+    "generator_hash": "38a8db83a79c9d42059b77a3ef5ba018ec715fff9dcfda3c146ad27d8ba2921c",
+    "harness_id": "null",
+    "instrument_threshold": 0.02,
+    "k_values": [
+      1
+    ],
+    "max_model_calls": 32,
+    "models": [
+      {
+        "cached_input_rate": 5.0,
+        "endpoint_host": "127.0.0.1:49914",
+        "id": "fixture-reference",
+        "input_rate": 10.0,
+        "output_rate": 20.0,
+        "revision": "fixture-reference"
+      }
+    ],
+    "n": 1,
+    "no_call_threshold": 0.1,
+    "package_version": "0.4.2",
+    "produced_by": {
+      "builtin_generator_hash": "38a8db83a79c9d42059b77a3ef5ba018ec715fff9dcfda3c146ad27d8ba2921c",
+      "engine_hash": "03ade70a2fb8c7dbd9369fef45f1e3dac9b409b8965cdf79ad372a80a5ab640c",
+      "generator_version": "3",
+      "own_generator_hash": null,
+      "plan_hash": "53426024e35dc82cc0dc66874fd3caf183c952d7bb93df680057e24b0c02a298",
+      "poisson_tasks_version": "0.4.2",
+      "preset": "custom",
+      "resumed_with": [],
+      "schema": "poisson-tasks.produced-by/1",
+      "seed_list_hash": "f4f9dd98106618603bd6a4cec219b0e61c83eebf7912988d0fa2984855b41ebd",
+      "seeds": [
+        13553586,
+        27616517
+      ],
+      "tool_file_sha256": null,
+      "tool_format": null,
+      "tool_spec_hash": null,
+      "verifiers_version": "0.3.1",
+      "vocabulary_hash": "9f3a8c4f4711574e947ec8b3396ff552c9b7aa730fbb5d565db4f10776653037"
+    },
+    "rate_read_date": "2026-10-05",
+    "saturation_high": 0.95,
+    "saturation_low": 0.05,
+    "seed_list": [
+      13553586,
+      27616517
+    ],
+    "seed_list_hash": "f4f9dd98106618603bd6a4cec219b0e61c83eebf7912988d0fa2984855b41ebd",
+    "serving": {
+      "fixture-reference": {
+        "endpoint_host": "127.0.0.1:49914",
+        "kind": "hosted"
+      }
+    },
+    "verifiers_version": "0.3.1",
+    "vocabulary_hash": "9f3a8c4f4711574e947ec8b3396ff552c9b7aa730fbb5d565db4f10776653037"
+  },
+  "reach_pairs": []
+}

@@ -78,14 +78,21 @@ from collections.abc import Mapping as _Mapping
 from collections.abc import Sequence as _Sequence
 from typing import Any as _Any
 
-from poisson_tasks import calibration as _cal
-from poisson_tasks import calibration_run as _run
-from poisson_tasks import config as _config
-from poisson_tasks import knob_probe as _probe
-from poisson_tasks.export import MEASURED_HARNESS as _HARNESS
-from poisson_tasks.knobs import ArmSpec as _ArmSpec
-from poisson_tasks.knobs import arm_id as _arm_id
-from poisson_tasks.taskset import MAX_MODEL_CALLS as _MAX_MODEL_CALLS
+from poisson_tasks._driver_args import refuse_without_verifiers as _refuse_without_verifiers
+
+if __name__ == "__main__":
+    # Every model call of the run goes through verifiers: without it, refuse before the key file
+    # is read or a folder made, as the other two drivers do.
+    _refuse_without_verifiers("python -m poisson_tasks.card_run")
+
+from poisson_tasks import calibration as _cal  # noqa: E402
+from poisson_tasks import calibration_run as _run  # noqa: E402
+from poisson_tasks import config as _config  # noqa: E402
+from poisson_tasks import knob_probe as _probe  # noqa: E402
+from poisson_tasks.export import MEASURED_HARNESS as _HARNESS  # noqa: E402
+from poisson_tasks.knobs import ArmSpec as _ArmSpec  # noqa: E402
+from poisson_tasks.knobs import arm_id as _arm_id  # noqa: E402
+from poisson_tasks.taskset import MAX_MODEL_CALLS as _MAX_MODEL_CALLS  # noqa: E402
 
 __all__ = [
     "DESIGN_NAME",

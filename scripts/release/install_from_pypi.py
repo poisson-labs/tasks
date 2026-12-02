@@ -8,6 +8,8 @@ is cached, so the package file is fetched from files.pythonhosted.org on every c
   pip   python -m venv; pip install --no-cache-dir --index-url https://pypi.org/simple/ -v poisson-tasks==VERSION
   uv    uv venv --python PY; uv pip install --no-cache --index-url https://pypi.org/simple/ -v poisson-tasks==VERSION
   pipx  pipx install --python PY --pip-args "--no-cache-dir --index-url https://pypi.org/simple/" poisson-tasks==VERSION     (the backend pipx picks is recorded)
+With RELEASE_EXTRA=verifiers the pin is `poisson-tasks[verifiers]==VERSION`, the install with the verifiers extra: the
+second stage of the nine installs, into a SCRATCH of its own, after the first stage checked the plain install.
 The three Pythons are read from RELEASE_PY311, RELEASE_PY312 and RELEASE_PY313, each the path of an interpreter, and default to
 python3.11, python3.12 and python3.13 on the PATH.  pipx 1.18.4 is installed into SCRATCH/pipx-venv when that is not there yet.
 
@@ -25,7 +27,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 VERSION, S = sys.argv[1], Path(sys.argv[2]).resolve()
-PIN = f"poisson-tasks=={VERSION}"
+EXTRA = os.environ.get("RELEASE_EXTRA", "")
+PIN = f"poisson-tasks[{EXTRA}]=={VERSION}" if EXTRA else f"poisson-tasks=={VERSION}"
 PYPI = "https://pypi.org/simple/"
 OUT = S / os.environ.get("PYPI_MATRIX_DIR", "matrix")
 PYTHONS = {f"py31{n}": os.environ.get(f"RELEASE_PY31{n}") or shutil.which(f"python3.1{n}") or f"python3.1{n}"

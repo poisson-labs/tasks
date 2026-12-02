@@ -174,7 +174,8 @@ def test_pi3_1_pyproject_declares_a_prove_extra_that_depends_on_poisson_prove() 
     project = data["project"]
     assert isinstance(project, dict)
     extras = project["optional-dependencies"]
-    assert set(extras) == {"prove", "dev"}, sorted(extras)
+    # The verifiers extra joins prove and dev (retrofitted for 0.4.3).
+    assert set(extras) == {"prove", "verifiers", "dev"}, sorted(extras)
     assert [requirement_name(r) for r in extras["prove"]] == ["poisson-prove"], extras["prove"]
 
 

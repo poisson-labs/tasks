@@ -203,8 +203,8 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
     common: dict[str, Any] = {"formatter_class": _Formatter, "allow_abbrev": False}
     parser = Parser(
         prog=prog, **common,
-        description="Tool-use tasks with a known right answer, generated on your machine, and a "
-                    "card that says what each level of difficulty was worth to the model you ran.",
+        description="Generates seeded tasks and simulated tools from your OpenAI tools file, MCP "
+                    "tool list or OpenAPI spec.",
         epilog=(
             "examples:\n"
             f"  {prog}             on a terminal, with no command: a guided session\n"
