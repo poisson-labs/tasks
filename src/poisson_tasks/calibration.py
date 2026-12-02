@@ -208,6 +208,9 @@ __all__ = [
     "comparable",
     "Comparison",
     "render_side_by_side",
+    # read by `card` on a version 2 card
+    "RECORDS_FILE",
+    "beside_published",
 ]
 
 # ---------------------------------------------------------------------------

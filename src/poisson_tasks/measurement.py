@@ -99,6 +99,9 @@ __all__ = [
     "status_block",
     "write_status",
     "main",
+    # read by `card --page` for the bridge record
+    "REPLICATION_WORDS",
+    "BRIDGE_WORDS",
 ]
 
 RULE_VERSION = "0.5.0"
