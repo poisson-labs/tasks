@@ -1,0 +1,8 @@
+{
+  "schema": "poisson-tasks.card/1",
+  "verdict": "ok",
+  "sentence": "card/gpt-6-luna rebuilds from its 168 records byte for byte",
+  "identical": true,
+  "records": 168,
+  "current": true
+}
