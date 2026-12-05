@@ -87,6 +87,7 @@ if __name__ == "__main__":
 
 from poisson_tasks import calibration as _cal  # noqa: E402
 from poisson_tasks import calibration_run as _run  # noqa: E402
+from poisson_tasks import card_void as _void  # noqa: E402
 from poisson_tasks import config as _config  # noqa: E402
 from poisson_tasks import knob_probe as _probe  # noqa: E402
 from poisson_tasks.export import MEASURED_HARNESS as _HARNESS  # noqa: E402
@@ -407,11 +408,11 @@ CONCURRENCY = 16
 
 FLOOR = 0.15
 CEILING = 0.85
-PHASE1_LENGTH_STOPS = 0.02
+PHASE1_LENGTH_STOPS = _void.PHASE1_LENGTH_STOPS
 """Phase 1 stops when more than this share of its model calls ended at the completion limit;
-an arm of the run above it is void."""
-PHASE1_NO_CALL = _cal.NO_CALL_THRESHOLD
-VOID_INSTRUMENT = _cal.INSTRUMENT_THRESHOLD
+an arm of the run above it is void (`card_void`)."""
+PHASE1_NO_CALL = _void.PHASE1_NO_CALL
+VOID_INSTRUMENT = _void.VOID_INSTRUMENT
 STOPS = ("instrument", "length_stops", "no_call", "answer_model")
 """What can stop phase 1, in the order a verdict names them."""
 
@@ -466,16 +467,8 @@ def _distinct(names: _Iterable[str]) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
-def _no_call_share(rows: _Sequence[_cal.EpisodeRecord]) -> float | None:
-    kept = _cal.scored(rows)
-    if not kept:
-        return None
-    return sum(1 for row in kept if _cal._made_no_call(row)) / len(kept)
-
-
-def _length_stop_share(rows: _Sequence[_cal.EpisodeRecord]) -> float:
-    calls = sum(row.turns for row in rows)
-    return sum(row.length_stops or 0 for row in rows) / calls if calls else 0.0
+_no_call_share = _void.no_call_share
+_length_stop_share = _void.length_stop_share
 
 
 def phase1_gate(
@@ -539,17 +532,7 @@ def phase1_gate(
     }
 
 
-def _base_of(arm: str) -> str:
-    """The arm a no-call share is read against: the dial's first level."""
-    knob = _knob(arm)
-    return next((base for base in (*BASES, *OWN_ARMS) if _knob(base) == knob), arm)
-
-
-def _complete(rows: _Sequence[_cal.EpisodeRecord], design: Design) -> bool:
-    counts: dict[int, int] = {}
-    for row in rows:
-        counts[row.seed] = counts.get(row.seed, 0) + 1
-    return all(counts.get(seed, 0) >= design.attempts for seed in design.seeds)
+_base_of = _void.base_of
 
 
 def void_arms(
@@ -559,32 +542,13 @@ def void_arms(
     design: Design,
 ) -> list[dict[str, _Any]]:
     """The complete arms of a run that are void, each with its causes, as the pre-registration
-    has them: an instrument rate above 0.02 (`instrument`); more than 0.02 of the arm's model
-    calls cut by the completion limit, an instrument cause too (`length_stops`); and a no-call
-    share above 0.10 when the dial's base arm's is above it as well (`no_call`), since on a top
-    arm alone it is the dial's effect and is scored as failures."""
-    shares = {arm: _no_call_share(records.get(arm, ())) for arm in design.arms}
-    out: list[dict[str, _Any]] = []
-    for arm in design.arms:
-        rows = list(records.get(arm, ()))
-        if not _complete(rows, design):
-            continue
-        causes: list[dict[str, _Any]] = []
-        rate = _cal.instrument_rate(rows, tallies.get(arm, {}))
-        if rate > VOID_INSTRUMENT:
-            causes.append({"cause": "instrument", "share": rate, "above": VOID_INSTRUMENT})
-        length = _length_stop_share(rows)
-        if length > PHASE1_LENGTH_STOPS:
-            causes.append({"cause": "length_stops", "share": length,
-                           "above": PHASE1_LENGTH_STOPS})
-        share, base = shares[arm], shares.get(_base_of(arm))
-        if (share is not None and share > PHASE1_NO_CALL
-                and base is not None and base > PHASE1_NO_CALL):
-            causes.append({"cause": "no_call", "share": share, "above": PHASE1_NO_CALL,
-                           "base_arm": _base_of(arm), "base_share": base})
-        if causes:
-            out.append({"arm": arm, "causes": causes})
-    return out
+    has them (`card_void.void_arms`, on the design's arms, seeds and attempts): an instrument
+    rate above 0.02 (`instrument`); more than 0.02 of the arm's model calls cut by the
+    completion limit, an instrument cause too (`length_stops`); and a no-call share above 0.10
+    when the dial's base arm's is above it as well (`no_call`), since on a top arm alone it is
+    the dial's effect and is scored as failures."""
+    return _void.void_arms(records, tallies, arms=design.arms, seeds=design.seeds,
+                           attempts=design.attempts)
 
 
 # ---------------------------------------------------------------------------

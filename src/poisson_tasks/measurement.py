@@ -233,21 +233,21 @@ def void_arms(
     seeds: _Sequence[int],
     attempts: int,
 ) -> dict[str, str]:
-    """The complete arms of a card that are void, each with its causes in words, as the run path
-    names them (`card_run.void_arms`): an instrument rate or a share of model calls cut at the
-    completion limit above 0.02, or a no-call share above 0.10 where the dial's base arm's is
-    too.  A void arm that was run again is read on its re-run, which is what the records hold."""
-    from poisson_tasks import card_run as _card
+    """The complete arms of a card that are void, each with its causes in words, by the rule the
+    run path applies (`card_void.void_arms`): an instrument rate or a share of model calls cut at
+    the completion limit above 0.02, or a no-call share above 0.10 where the dial's base arm's is
+    too.  A void arm that was run again is read on its re-run, which is what the records hold.
+    The rule imports nothing from `verifiers`, so a card is recomputed on the plain install."""
+    from poisson_tasks import card_void as _void
 
-    design = _card.Design(arms=tuple(arms), phase1_seeds=(), seeds=tuple(seeds),
-                          attempts=attempts)
     words = {"instrument": "instrument failures", "length_stops": "calls cut at the completion "
              "limit", "no_call": "episodes with no tool call"}
     return {
         str(entry["arm"]): "; ".join(
             f"{words.get(str(cause['cause']), str(cause['cause']))} {_f(float(cause['share']))}, "
             f"above {cause['above']}" for cause in entry["causes"])
-        for entry in _card.void_arms(records, tallies, design=design)
+        for entry in _void.void_arms(records, tallies, arms=tuple(arms), seeds=tuple(seeds),
+                                     attempts=attempts)
     }
 
 
