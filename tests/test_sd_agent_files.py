@@ -15,7 +15,9 @@ What each test holds:
   made in the copy only, never in this checkout;
 - S2: the wheel built from that copy has the same files, each with the same bytes, as the wheel
   built from the 0.4.3 release commit; the dist-info folder's version, `METADATA`'s `Version`
-  line and `RECORD` (which hashes `METADATA`) are compared with the version taken out;
+  line and `RECORD` (which hashes `METADATA`) are compared with the version taken out.  The
+  modules changed on purpose since 0.4.3 (`CHANGED_SINCE_RELEASE`, the harness's package cutoff)
+  and their `RECORD` lines are left out of the comparison;
 - S3: `.gitignore` names the three paths: `git check-ignore`, with no exclude file and no global
   ignore file, finds each ignored by it.
 
@@ -39,6 +41,9 @@ REPO = Path(__file__).resolve().parents[1]
 RELEASED = "d066ad4"
 """The 0.4.3 release commit (tag v0.4.3): the wheel the change must not move."""
 AGENT_FILES = ("CLAUDE.md", "AGENTS.md", ".githooks/commit-msg")
+CHANGED_SINCE_RELEASE = ("poisson_tasks/runs.py", "poisson_tasks/calibration.py")
+"""The wheel's files this branch changes on purpose since 0.4.3: the harness's package cutoff.
+S2 compares every other file."""
 
 needs_tools = pytest.mark.skipif(
     shutil.which("uv") is None or shutil.which("git") is None
@@ -142,12 +147,16 @@ def _wheel_files(wheel: Path) -> dict[str, bytes]:
             if info.is_dir():
                 continue
             name = _VERSIONED.sub(r"\1-VERSION\2", info.filename)
+            if name in CHANGED_SINCE_RELEASE:
+                continue
             data = archive.read(info)
             if name.endswith(".dist-info/METADATA"):
                 data = re.sub(rb"(?m)^Version: .*$", b"Version: VERSION", data)
             elif name.endswith(".dist-info/RECORD"):
                 lines = []
                 for line in data.decode("utf-8").splitlines():
+                    if line.split(",", 1)[0] in CHANGED_SINCE_RELEASE:
+                        continue
                     path = _VERSIONED.sub(r"\1-VERSION\2", line.split(",", 1)[0])
                     lines.append(path if path.endswith(("/METADATA", "/RECORD"))
                                  else _VERSIONED.sub(r"\1-VERSION\2", line))
