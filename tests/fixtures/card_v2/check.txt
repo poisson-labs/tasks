@@ -1,0 +1,1 @@
+ok  card/gpt-6-luna rebuilds from its 168 records byte for byte
