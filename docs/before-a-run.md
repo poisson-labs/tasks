@@ -34,6 +34,8 @@ On every run, the first episode runs the harness's setup.
 - Without one, uv's installer from astral.sh puts `uv` and `uvx` in `~/.local/bin` (and its
   receipt in `~/.config/uv`), replacing an older uv there.
 - Either way, four packages and their dependencies come from PyPI into uv's cache.
+- A run's harness installs no package released after 2026-11-30 12:00 UTC; setting
+  `UV_EXCLUDE_NEWER` yourself overrides that cutoff.
 - `run` sets `UV_NO_MODIFY_PATH=1` so the installer does not edit your shell start-up files.
 
 The plan prints this in its `harness` line, and so does `doctor`:
