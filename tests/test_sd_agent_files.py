@@ -3,7 +3,7 @@
 **The cause.**  hatchling decides what goes into an sdist from the project's `.gitignore`; it does
 not read `.git/info/exclude`.  A checkout that keeps `CLAUDE.md`, `AGENTS.md` and
 `.githooks/commit-msg` as untracked files, left out of git only through `.git/info/exclude`,
-builds an sdist that ships all three (the 0.4.3 sdist holds them, empty).
+builds an sdist that ships all three, empty.
 
 **The change.**  `.gitignore` names the three paths, so hatchling leaves them out.
 

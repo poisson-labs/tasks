@@ -9,7 +9,7 @@ Every task id, both generator hashes and the published cards are 0.4.3's. The wh
 ### Fixes
 
 - **`poisson-tasks run` works again on a fresh install with the `verifiers` extra (#70).** verifiers prepares each harness program in an environment of its own, from whatever the newest release of each package was that day, and a pin in your own environment never reaches it. On 2026-11-30 `httpx2` 2.17.0 was released, and it refuses the timeout the null harness hands its client: every episode failed, and a run ended with "nothing was scored". Poisson Tasks 0.4.2 and 0.4.3 are hit the same way. The harness's `uv` now resolves no package released after 2026-11-30 12:00 UTC (`UV_EXCLUDE_NEWER`) while a run is going, on `poisson-tasks run` and on the calibration driver, and your own environment is put back as it was afterwards. To use another cutoff, set `UV_EXCLUDE_NEWER` to a date before you run; a value you set is left as it is, and an empty one counts as unset.
-- **The source distribution no longer holds `CLAUDE.md`, `AGENTS.md` and `.githooks/commit-msg` (#74).** 0.4.3's sdist shipped all three, empty. They are now ignored by the repository's `.gitignore`, which the sdist is built from. The wheel never held them.
+- **A source distribution built in a checkout that keeps `CLAUDE.md`, `AGENTS.md` and `.githooks/commit-msg` as untracked files no longer holds them (#74).** hatchling decides what an sdist holds from the repository's `.gitignore` and does not read `.git/info/exclude`, so a checkout that hides those three from git only through that file built an sdist with all three, empty. `.gitignore` now names them. The published 0.4.3 sdist was built from a clean tree and does not hold them; the wheel never did.
 
 ### Docs
 
