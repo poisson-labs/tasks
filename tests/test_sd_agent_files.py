@@ -40,7 +40,9 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 RELEASED = "d066ad4"
-"""The 0.4.3 release commit (tag v0.4.3): the wheel the change must not move."""
+"""The 0.4.3 release commit (tag v0.4.3): the wheel the change must not move.  Fetching a commit
+from a remote takes its full name."""
+RELEASED_FULL = "d066ad42a73f62b743d5a91644fc5c49066aac21"
 AGENT_FILES = ("CLAUDE.md", "AGENTS.md", ".githooks/commit-msg")
 CHANGED_SINCE_RELEASE = ("poisson_tasks/runs.py", "poisson_tasks/calibration.py")
 """The wheel's files this branch changes on purpose since 0.4.3: the harness's package cutoff.
@@ -80,7 +82,17 @@ def _copy_tracked(into: Path) -> Path:
 
 
 def _released_tree(into: Path) -> Path:
-    """The 0.4.3 release commit's files, from `git archive`."""
+    """The 0.4.3 release commit's files, from `git archive`.  A shallow clone (a CI checkout) does
+    not hold that commit; it is fetched from the remote first, and where it cannot be, the test is
+    skipped."""
+    held = subprocess.run(["git", "cat-file", "-e", f"{RELEASED}^{{commit}}"], cwd=REPO,
+                          capture_output=True, check=False)
+    if held.returncode != 0:
+        fetched = subprocess.run(["git", "fetch", "--depth=1", "origin", RELEASED_FULL], cwd=REPO,
+                                 capture_output=True, text=True, check=False, timeout=300)
+        if fetched.returncode != 0:
+            pytest.skip(f"the 0.4.3 release commit {RELEASED} is not in this checkout and "
+                        f"cannot be fetched: {fetched.stderr.strip()[-300:]}")
     into.mkdir(parents=True)
     archive = subprocess.run(["git", "archive", RELEASED], cwd=REPO, capture_output=True,
                              check=True).stdout
