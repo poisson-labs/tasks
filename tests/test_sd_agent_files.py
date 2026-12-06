@@ -14,10 +14,9 @@ What each test holds:
   `.git/info/exclude`, as a working checkout has them), lists none of the three.  The files are
   made in the copy only, never in this checkout;
 - S2: the wheel built from that copy has the same files, each with the same bytes, as the wheel
-  built from the 0.4.3 release commit; the dist-info folder's version, `METADATA`'s `Version`
-  line and `RECORD` (which hashes `METADATA`) are compared with the version taken out.  The
-  modules changed on purpose since 0.4.3 (`CHANGED_SINCE_RELEASE`, the harness's package cutoff)
-  and their `RECORD` lines are left out of the comparison;
+  built from a second copy whose `.gitignore` does not name the three, so naming them moves
+  nothing in the wheel.  The two copies hold the same tracked files otherwise, so the comparison
+  holds as the package changes;
 - S3: `.gitignore` names the three paths: `git check-ignore`, with no exclude file and no global
   ignore file, finds each ignored by it.
 
@@ -39,14 +38,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[1]
-RELEASED = "d066ad4"
-"""The 0.4.3 release commit (tag v0.4.3): the wheel the change must not move.  Fetching a commit
-from a remote takes its full name."""
-RELEASED_FULL = "d066ad42a73f62b743d5a91644fc5c49066aac21"
 AGENT_FILES = ("CLAUDE.md", "AGENTS.md", ".githooks/commit-msg")
-CHANGED_SINCE_RELEASE = ("poisson_tasks/runs.py", "poisson_tasks/calibration.py")
-"""The wheel's files this branch changes on purpose since 0.4.3: the harness's package cutoff.
-S2 compares every other file."""
 
 needs_tools = pytest.mark.skipif(
     shutil.which("uv") is None or shutil.which("git") is None
@@ -81,25 +73,6 @@ def _copy_tracked(into: Path) -> Path:
     return into
 
 
-def _released_tree(into: Path) -> Path:
-    """The 0.4.3 release commit's files, from `git archive`.  A shallow clone (a CI checkout) does
-    not hold that commit; it is fetched from the remote first, and where it cannot be, the test is
-    skipped."""
-    held = subprocess.run(["git", "cat-file", "-e", f"{RELEASED}^{{commit}}"], cwd=REPO,
-                          capture_output=True, check=False)
-    if held.returncode != 0:
-        fetched = subprocess.run(["git", "fetch", "--depth=1", "origin", RELEASED_FULL], cwd=REPO,
-                                 capture_output=True, text=True, check=False, timeout=300)
-        if fetched.returncode != 0:
-            pytest.skip(f"the 0.4.3 release commit {RELEASED} is not in this checkout and "
-                        f"cannot be fetched: {fetched.stderr.strip()[-300:]}")
-    into.mkdir(parents=True)
-    archive = subprocess.run(["git", "archive", RELEASED], cwd=REPO, capture_output=True,
-                             check=True).stdout
-    subprocess.run(["tar", "-x", "-C", str(into)], input=archive, check=True)
-    return into
-
-
 def _build(tree: Path, out: Path, kind: str) -> Path:
     """`uv build` from uv's cache alone; where hatchling is not in the cache (a fresh runner),
     the same build with the network."""
@@ -116,9 +89,9 @@ def _build(tree: Path, out: Path, kind: str) -> Path:
     return built[0]
 
 
-@pytest.fixture(scope="module")
-def checkout_with_agent_files(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
-    copy = _copy_tracked(tmp_path_factory.mktemp("sd") / "checkout")
+def _with_agent_files(copy: Path) -> Path:
+    """The three made in `copy` as untracked files, left out of git only through the copy's
+    `.git/info/exclude`, as a working checkout has them."""
     for name in AGENT_FILES:
         path = copy / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -128,7 +101,12 @@ def checkout_with_agent_files(tmp_path_factory: pytest.TempPathFactory) -> Itera
     exclude.write_text("".join(f"{name}\n" for name in AGENT_FILES), encoding="utf-8")
     untracked = _git("status", "--porcelain", "--ignored", "--untracked-files=all", cwd=copy)
     assert all(f"!! {name}" in untracked for name in AGENT_FILES), untracked
-    yield copy
+    return copy
+
+
+@pytest.fixture(scope="module")
+def checkout_with_agent_files(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
+    yield _with_agent_files(_copy_tracked(tmp_path_factory.mktemp("sd") / "checkout"))
 
 
 def _sdist_names(sdist: Path) -> list[str]:
@@ -164,16 +142,12 @@ def _wheel_files(wheel: Path) -> dict[str, bytes]:
             if info.is_dir():
                 continue
             name = _VERSIONED.sub(r"\1-VERSION\2", info.filename)
-            if name in CHANGED_SINCE_RELEASE:
-                continue
             data = archive.read(info)
             if name.endswith(".dist-info/METADATA"):
                 data = re.sub(rb"(?m)^Version: .*$", b"Version: VERSION", data)
             elif name.endswith(".dist-info/RECORD"):
                 lines = []
                 for line in data.decode("utf-8").splitlines():
-                    if line.split(",", 1)[0] in CHANGED_SINCE_RELEASE:
-                        continue
                     path = _VERSIONED.sub(r"\1-VERSION\2", line.split(",", 1)[0])
                     lines.append(path if path.endswith(("/METADATA", "/RECORD"))
                                  else _VERSIONED.sub(r"\1-VERSION\2", line))
@@ -182,16 +156,26 @@ def _wheel_files(wheel: Path) -> dict[str, bytes]:
     return files
 
 
-def test_sd_s2_the_wheel_is_the_released_wheel_file_for_file(
+def _without_the_names(copy: Path) -> Path:
+    """`copy` with every line of its `.gitignore` that names one of the three taken out."""
+    gitignore = copy / ".gitignore"
+    lines = gitignore.read_text(encoding="utf-8").splitlines(keepends=True)
+    kept = [line for line in lines if line.strip() not in AGENT_FILES]
+    assert len(lines) - len(kept) == len(AGENT_FILES), "the .gitignore does not name the three"
+    gitignore.write_text("".join(kept), encoding="utf-8")
+    _git("add", ".gitignore", cwd=copy)
+    return copy
+
+
+def test_sd_s2_naming_the_agent_files_moves_nothing_in_the_wheel(
     checkout_with_agent_files: Path, tmp_path: Path,
 ) -> None:
-    """Holds before the change and guards it: leaving files out of the sdist moves nothing in
-    the wheel."""
+    """Guards the change: leaving files out of the sdist moves nothing in the wheel."""
     built = _wheel_files(_build(checkout_with_agent_files, tmp_path / "now", "wheel"))
-    released = _wheel_files(_build(_released_tree(tmp_path / "released"), tmp_path / "then",
-                                   "wheel"))
-    assert sorted(built) == sorted(released), sorted(set(built) ^ set(released))
-    moved = [name for name in built if built[name] != released[name]]
+    unnamed = _without_the_names(_with_agent_files(_copy_tracked(tmp_path / "unnamed")))
+    before = _wheel_files(_build(unnamed, tmp_path / "before", "wheel"))
+    assert sorted(built) == sorted(before), sorted(set(built) ^ set(before))
+    moved = [name for name in built if built[name] != before[name]]
     assert moved == [], moved
 
 
