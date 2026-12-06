@@ -61,6 +61,17 @@ that holds one anywhere else is masked there too, string by string, and stays JS
 open files is raised as far as the hard limit allows for the run's length too, and a run that
 needs more open files than that is refused before anything is written (`_open_files`).
 
+**The harness's packages**: verifiers 0.3.1 prepares each harness program in an environment of its
+own (`uv sync --script`), from the program's own declared requirements, which bound neither
+`httpx` nor `httpx2`; a pin in the user's environment never reaches it.  A package released later
+than the run's tools were checked against can break every episode (httpx2 2.17.0 refuses the
+`httpx.Timeout` the null harness hands its client).  So the harness's `uv` is handed
+`UV_EXCLUDE_NEWER=HARNESS_EXCLUDE_NEWER` for the run's length, and resolves only packages released
+before that date, unless the user's environment already sets `UV_EXCLUDE_NEWER` to a value that
+is not empty, which is left as it is.  The cutoff moves forward only in a release whose checks
+pass at the later date.  `calibration.run_arm` and `calibration.run_cell` run in the same
+harness environment (`_harness_environment`).
+
 **The uv the harness runs on**: verifiers 0.3.1's bootstrap ensures the *latest* uv before the
 first episode of every process, and with pip kept out of the user site (`PIP_REQUIRE_VIRTUALENV`,
 decided 2026-10-02, so that its branch does not depend on the first `pip` on the `PATH`) that
@@ -135,6 +146,11 @@ _KEY_RUN = 12
 _RESERVATION_QUANTILE = 0.95
 
 _EPS = 1e-12
+
+HARNESS_EXCLUDE_NEWER = "2026-11-30T12:00:00Z"
+"""The harness's `uv` resolves no package released after this time (`UV_EXCLUDE_NEWER`), unless
+the user's environment sets its own cutoff."""
+_EXCLUDE_NEWER_VAR = "UV_EXCLUDE_NEWER"
 
 
 # ---------------------------------------------------------------------------
@@ -1150,11 +1166,16 @@ async def _until_ended(transports: Sequence[asyncio.SubprocessTransport]) -> Non
 def _harness_environment() -> Iterator[None]:
     """The harness's environment for the run's length: pip kept to a virtualenv, so the
     bootstrap's branch does not depend on the first `pip` on the `PATH`, the installer told not to
-    edit shell start-up files, and the bootstrap itself guarded, so that a uv which can run the
-    harness is used and the installer is fetched only without one."""
-    saved = {name: os.environ.get(name) for name in ("PIP_REQUIRE_VIRTUALENV", "UV_NO_MODIFY_PATH")}
+    edit shell start-up files, the bootstrap itself guarded, so that a uv which can run the
+    harness is used and the installer is fetched only without one, and the harness's `uv` handed
+    `HARNESS_EXCLUDE_NEWER` unless the user set a cutoff that is not empty.  Every variable is put
+    back as it was when the block ends, so the process's own environment is unchanged."""
+    names = ("PIP_REQUIRE_VIRTUALENV", "UV_NO_MODIFY_PATH", _EXCLUDE_NEWER_VAR)
+    saved = {name: os.environ.get(name) for name in names}
     os.environ["PIP_REQUIRE_VIRTUALENV"] = "1"
     os.environ["UV_NO_MODIFY_PATH"] = "1"
+    if not saved[_EXCLUDE_NEWER_VAR]:
+        os.environ[_EXCLUDE_NEWER_VAR] = HARNESS_EXCLUDE_NEWER
     from verifiers.v1.runtimes import base
 
     bootstrap = getattr(base, "_ENSURE_UV", None)

@@ -2985,10 +2985,14 @@ def run_arm(
 def _run_arm_with_room(config: _Any, budget: _Mapping[str, _Any], *, episodes: int) -> RunOutcome:
     """`_run_arm` with this process's soft limit on open files raised as far as the hard limit
     allows for the run's length, or refused (`OSError`) before anything is written when that is
-    less than the run needs (`_open_files`)."""
-    from poisson_tasks import _open_files
+    less than the run needs (`_open_files`), and in the harness environment `poisson-tasks run`
+    uses (`runs._harness_environment`): among the rest, the harness's `uv` resolves no package
+    released after `runs.HARNESS_EXCLUDE_NEWER`, and the process's environment is put back as it
+    was afterwards."""
+    from poisson_tasks import _open_files, runs
 
-    with _open_files.room(min(config.max_concurrent or 128, episodes)):
+    with _open_files.room(min(config.max_concurrent or 128, episodes)), \
+            runs._harness_environment():
         return _asyncio.run(_run_arm(config, budget))
 
 

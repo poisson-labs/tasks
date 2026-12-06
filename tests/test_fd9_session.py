@@ -18,9 +18,11 @@ from __future__ import annotations
 
 import os
 import re
+import json
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -62,6 +64,7 @@ from tests.fd9_support import (
     styled,
     version,
 )
+from tests.fixtures.model_server import usage_per_call
 from tests.test_fd5_run import over_estimate_design, under_the_cap
 
 __all__ = ["harness_env", "states", "world"]
@@ -773,14 +776,63 @@ def test_fd9_11_ctrl_c_at_start_spends_nothing_makes_no_folder_and_the_session_s
 # ---------------------------------------------------------------------------
 
 
+def _kept_keys(folder: Path) -> list[tuple[str, int]]:
+    """The arm and seed of every kept episode in a run folder, sorted: the episodes the ledger
+    holds a line for that were kept."""
+    out = []
+    for traces in sorted(folder.glob("*/traces.jsonl")):
+        for line in traces.read_bytes().splitlines(keepends=True):
+            if not line.endswith(b"\n"):
+                continue
+            row = json.loads(line)
+            if row.get("ok"):
+                data = row["task"]["data"]
+                out.append((str(data["arm_id"]), int(data["seed"])))
+    return sorted(out)
+
+
+def _abandoned_in_log(folder: Path) -> list[tuple[str, int]]:
+    """The arm and token count of every episode the run says it abandoned, sorted: the run's log
+    says `an episode of <arm> abandoned after <n> tokens` for each, and `n` is its ledger line's
+    `tokens`."""
+    text = (folder / "run.log").read_text(encoding="utf-8")
+    return sorted((arm, int(tokens)) for arm, tokens in
+                  re.findall(r"an episode of (\S+) abandoned after (\d+) tokens", text))
+
+
+# What the first Ctrl-C leaves depends on whether the one episode in flight ends inside the
+# seconds the run gives it (`runs._GRACE_SECONDS`, 10).  The fixture's two calls each take
+# `slow_seconds`, so an episode takes twice that.  Each case is one order:
+#   ends-in-the-grace         2 s a call: the episode ends inside the grace and is kept.  On a
+#                             loaded machine it may not, and is then abandoned after a call or
+#                             two; either order is held to the same rule, so nothing is asserted
+#                             about how many were abandoned;
+#   abandoned-before-a-call   14 s a call, the interrupt as the first line lands: no call is
+#                             answered inside the grace, the episode is abandoned having spent
+#                             nothing, and there is no line for it;
+#   abandoned-after-a-call    14 s a call, the interrupt once its first call is answered: the
+#                             second is not answered inside the grace, the episode is abandoned
+#                             after one call, and its spend is a line with no kept episode.
+@pytest.mark.parametrize(
+    ("slow_seconds", "after_calls", "abandoned"),
+    [(2.0, None, None), (14.0, None, 0), (14.0, 1, 1)],
+    ids=["ends-in-the-grace", "abandoned-before-a-call", "abandoned-after-a-call"],
+)
 @needs_uv
 def test_fd9_12_ctrl_c_during_a_run_stops_it_as_run_does_and_step_1_resumes_it(
-    harness_env: Path, states: States, world: World
+    harness_env: Path, states: States, world: World, monkeypatch: pytest.MonkeyPatch,
+    slow_seconds: float, after_calls: int | None, abandoned: int | None,
 ) -> None:
     """The run's own first interrupt: the folder keeps what ended, the session is at its prompt,
     the home screen says stopped partway with step 1 the resume, and taking it finishes the run
-    with no episode run twice.  The prompt reads after the interrupt and after the run ends
-    Red before the build: there is no session."""
+    with no episode run twice.  The prompt reads after the interrupt and after the run ends.
+
+    The spend ledger holds, after the interrupt, one line for each kept episode and one for each
+    episode the run abandoned after it had made a model call, each of the latter named in the
+    run's log with the tokens its line holds; the resume appends one line for each episode not
+    kept, and none for one that was.  Red before the build: there is no session."""
+    monkeypatch.setattr(states.model, "slow_seconds", slow_seconds)
+    calls_before = states.model.calls("fixture-slow")
     write_config(world.work / "tasks.toml",
                  states.flags(model="fixture-slow", tasks_per_level=3))
     plan = plan_of(world.work / "tasks.toml")
@@ -790,17 +842,33 @@ def test_fd9_12_ctrl_c_during_a_run_stops_it_as_run_does_and_step_1_resumes_it(
         session.type("run", settle=0)
         session.expect(r"Start\?", timeout=120)
         session.type("y", settle=0)
-        deadline = __import__("time").monotonic() + 180
+        deadline = time.monotonic() + 180
         while not (world.work / "runs").exists() or not ledger_lines(run_folder(world.work)):
-            assert __import__("time").monotonic() < deadline, session.plain
+            assert time.monotonic() < deadline, session.plain
             session._pump(0.3)
+        # the first episode's two calls, then (after_calls) that many of the next episode's
+        while after_calls is not None and (
+                states.model.calls("fixture-slow") < calls_before + 2 + after_calls):
+            assert time.monotonic() < deadline + 120, session.plain
+            session._pump(0.05)
         session.ctrl_c(settle=0)
         session.expect(r"^stopped\s", timeout=60)
         session.quiet(1.5)
         folder = run_folder(world.work)
-        kept = kept_hashes(folder)
+        kept = _kept_keys(folder)
         assert 1 <= len(kept) < total and len(set(kept)) == len(kept)
-        assert len(ledger_lines(folder)) == len(kept)
+        at_interrupt = ledger_lines(folder)
+        # one line for each kept episode, and every other line an abandoned episode's, which
+        # spent something and which the run's log names with the tokens spent
+        assert sorted((line["arm"], line["seed"]) for line in at_interrupt
+                      if (line["arm"], line["seed"]) in set(kept)) == kept
+        others = [line for line in at_interrupt if (line["arm"], line["seed"]) not in set(kept)]
+        assert all(line["tokens"] > 0 for line in others), others
+        logged = _abandoned_in_log(folder)
+        assert sorted((line["arm"], line["tokens"]) for line in others) == logged, (others, logged)
+        if abandoned is not None:
+            assert len(logged) == abandoned, logged
+            assert all(tokens == sum(usage_per_call().values()) for _, tokens in logged), logged
         mark = len(session.plain)
         session.type("home")
         block = home_blocks(session.plain[mark:])
@@ -808,6 +876,7 @@ def test_fd9_12_ctrl_c_during_a_run_stops_it_as_run_does_and_step_1_resumes_it(
         assert steps_of(block[0])[0] == "run"
         session.type("", settle=0)
         session.expect(r"Start\?", timeout=120, since=mark)
+        monkeypatch.setattr(states.model, "slow_seconds", 2.0)
         session.type("y", settle=0)
         session.expect(r"^done\s", timeout=300, since=mark)
         session.quiet(1.5)
@@ -816,8 +885,14 @@ def test_fd9_12_ctrl_c_during_a_run_stops_it_as_run_does_and_step_1_resumes_it(
         assert all(re.search(rf"\b{w}\b", session.plain[mark:]) for w in WORDS)
         session.type("quit", settle=0)
         assert session.wait() == 0
-    kept = kept_hashes(folder)
-    assert len(kept) == total and len(set(kept)) == total
+    kept_at_the_end = _kept_keys(folder)
+    assert len(kept_at_the_end) == total and len(set(kept_at_the_end)) == total
+    at_the_end = ledger_lines(folder)
+    # the ledger only grew; the resume spent on each episode not kept at the interrupt, once,
+    # and on none that was
+    assert at_the_end[:len(at_interrupt)] == at_interrupt
+    assert sorted((line["arm"], line["seed"]) for line in at_the_end[len(at_interrupt):]) \
+        == sorted(set(kept_at_the_end) - set(kept))
 
 
 @needs_uv

@@ -142,6 +142,12 @@ built-in tasks and the Petstore tool file, each in the coloured look and in `--p
   the scripted policy and read the episodes back, with no local Prove on the path; and with
   `poisson-prove` uninstalled the package still imports and the adapter is refused naming the
   extra. It ends `PROVE E2E OK`.
+- [ ] The harness cutoff holds on the day's PyPI: in a venv with the `verifiers` extra,
+  `POISSON_TASKS_WHEEL_GATE=1 python -m pytest -q tests/test_hx_harness_cutoff.py` passes. Its
+  network test prepares verifiers' null harness program with a fresh uv cache, once with the
+  environment a run hands the harness and once without, and shows the cutoff is what makes the
+  harness's client. The cutoff (`runs.HARNESS_EXCLUDE_NEWER`) moves forward only in a release
+  whose gates all pass at the later date.
 
 ## 7. The date
 

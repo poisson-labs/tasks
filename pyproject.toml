@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "poisson-tasks"
-version = "0.4.3"
+version = "0.4.4"
 description = "Generates seeded tasks and simulated tools from your OpenAI tools file, MCP tool list or OpenAPI spec."
 readme = "README.md"
 # An SPDX expression (PEP 639), so PyPI shows "MIT" and not the licence text; the two files are
