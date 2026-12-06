@@ -316,7 +316,10 @@ def test_lr_26_contributing_gives_one_count_per_install_and_each_adds_up() -> No
     assert sorted(found) == ["P", "V"], found
     for kind, (_, total, passed, skipped) in found.items():
         assert passed + skipped == total, (kind, total, passed, skipped)
-    assert found["V"][0] == found["P"][0]
+    # the plain install's count may be an earlier release's, where the sentence says it was not
+    # measured again; it is never newer than the extra's
+    version = {kind: tuple(int(part) for part in found[kind][0].split(".")) for kind in found}
+    assert version["P"] <= version["V"], found
 
 
 def test_lr_26_the_count_is_this_install_s_when_the_whole_suite_is_collected(
