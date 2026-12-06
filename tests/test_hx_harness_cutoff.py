@@ -89,7 +89,7 @@ def harness_seen(
 ) -> Iterator[Path]:
     """This process set up for one run that stops at the harness's preparation: the fake `uv`
     and a do-nothing `pip` first on the `PATH`, a home of its own, the fixture's key, no proxy,
-    and no `UV_EXCLUDE_NEWER`.  Yields the file the fake `uv` writes to."""
+    no `UV_EXCLUDE_NEWER`, and no harness program recorded as prepared.  Yields the file the fake `uv` writes to."""
     where = tmp_path_factory.mktemp("hx")
     stubs, home = where / "bin", where / "home"
     stubs.mkdir()
@@ -107,6 +107,14 @@ def harness_seen(
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
     monkeypatch.delenv(VARIABLE, raising=False)
+    # verifiers keeps, for the whole process, the interpreter of every harness program it has
+    # prepared (`SubprocessRuntime._interpreters`); after any earlier episode in this process the
+    # null harness's program is in it and `uv sync` is never run.  A record of its own makes this
+    # run prepare the program, as the first run of a process does.
+    from verifiers.v1.runtimes.subprocess import SubprocessRuntime
+
+    monkeypatch.setattr(SubprocessRuntime, "_interpreters", {})
+    monkeypatch.setattr(SubprocessRuntime, "_locks", {})
     yield log
 
 
