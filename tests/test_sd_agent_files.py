@@ -21,7 +21,8 @@ What each test holds:
 - S3: `.gitignore` names the three paths: `git check-ignore`, with no exclude file and no global
   ignore file, finds each ignored by it.
 
-The builds need `uv` and git and use uv's cache only (`--offline`): hatchling must be in it.
+The builds need `uv` and git.  They use uv's cache alone (`--offline`) and, where hatchling is
+not in it, the network.
 """
 
 from __future__ import annotations
@@ -88,10 +89,14 @@ def _released_tree(into: Path) -> Path:
 
 
 def _build(tree: Path, out: Path, kind: str) -> Path:
-    done = subprocess.run(
-        ["uv", "build", "--offline", f"--{kind}", "--out-dir", str(out), str(tree)],
-        capture_output=True, text=True, check=False, timeout=600,
-    )
+    """`uv build` from uv's cache alone; where hatchling is not in the cache (a fresh runner),
+    the same build with the network."""
+    command = ["uv", "build", f"--{kind}", "--out-dir", str(out), str(tree)]
+    done = subprocess.run([*command[:2], "--offline", *command[2:]],
+                          capture_output=True, text=True, check=False, timeout=600)
+    if done.returncode != 0:
+        shutil.rmtree(out, ignore_errors=True)
+        done = subprocess.run(command, capture_output=True, text=True, check=False, timeout=600)
     assert done.returncode == 0, done.stderr[-2000:]
     pattern = "*.tar.gz" if kind == "sdist" else "*.whl"
     built = sorted(out.glob(pattern))
