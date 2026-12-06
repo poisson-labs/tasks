@@ -2,6 +2,24 @@
 
 All notable changes to Poisson Tasks.
 
+## 0.4.4 (2026-12-06)
+
+Every task id, both generator hashes and the published cards are 0.4.3's. The wheel changes in two modules, `runs.py` and `calibration.py`.
+
+### Fixes
+
+- **`poisson-tasks run` works again on a fresh install with the `verifiers` extra (#70).** verifiers prepares each harness program in an environment of its own, from whatever the newest release of each package was that day, and a pin in your own environment never reaches it. On 2026-11-30 `httpx2` 2.17.0 was released, and it refuses the timeout the null harness hands its client: every episode failed, and a run ended with "nothing was scored". Poisson Tasks 0.4.2 and 0.4.3 are hit the same way. The harness's `uv` now resolves no package released after 2026-11-30 12:00 UTC (`UV_EXCLUDE_NEWER`) while a run is going, on `poisson-tasks run` and on the calibration driver, and your own environment is put back as it was afterwards. To use another cutoff, set `UV_EXCLUDE_NEWER` to a date before you run; a value you set is left as it is, and an empty one counts as unset.
+- **The source distribution no longer holds `CLAUDE.md`, `AGENTS.md` and `.githooks/commit-msg` (#74).** 0.4.3's sdist shipped all three, empty. They are now ignored by the repository's `.gitignore`, which the sdist is built from. The wheel never held them.
+
+### Docs
+
+- `docs/before-a-run.md` says which packages the harness's `uv` takes and how to change the cutoff.
+- `docs/releasing.md` adds the harness cutoff to the wheel gate: a check that runs on the day's PyPI, and the rule that the cutoff moves forward only in a release whose checks pass at the later date.
+
+### Tests
+
+- **New tests hold both fixes** (`tests/test_hx_*.py`, `tests/test_sd_agent_files.py`): the cutoff is handed to the harness on `run` and on both calibration routes, a cutoff you set is handed on and an empty one is replaced, the process's environment is the same after a run, the plain install's requirements are 0.4.3's, and an sdist built from this tree lists none of the three agent files while the wheel's other files equal 0.4.3's. One test reaches PyPI, behind `POISSON_TASKS_WHEEL_GATE=1`.
+
 ## 0.4.3 (2026-12-01)
 
 Every task id, both generator hashes and the published cards are 0.4.2's.
