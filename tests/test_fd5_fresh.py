@@ -4,7 +4,8 @@ The invariants, with rules L4 and L16:
 - in a fresh interpreter, every verb's `--help`, the top-level help and `--version`
   import no `verifiers`, open no socket, and work without the tokenizer file;
 - with the tokenizer file absent, every command that needs it prints one `error:` line
-  and a `next:` line, `<prog> doctor --fix`, exit 1, with no traceback; `init` still works, up to
+  and a `next:` line, `<prog> doctor --fix --yes` (it fetches without a question, so a program that
+  follows it meets no prompt), exit 1, with no traceback; `init` still works, up to
   its fetch, and `doctor` says it is not ready, naming the file and the fix;
 - the tokenizer question comes first, and in a pseudo-terminal the questions' order and defaults are
   the dialogue's; with the file fetched first, the cap's default is made from the plan's estimate;
@@ -123,7 +124,7 @@ def test_fd5_21_a_command_that_needs_the_tokenizer_says_so_and_how_to_fix_it(
     assert ran.code == 1, ran
     assert ran.out == "", ran
     assert len(error_lines(ran)) == 1 and ran.err_lines[0].startswith("error: "), ran
-    assert next_commands(ran.err) == [f"{prog} doctor --fix"], ran
+    assert next_commands(ran.err) == [f"{prog} doctor --fix --yes"], ran
     assert "Traceback" not in ran.err
     assert sorted(p.name for p in world.work.iterdir()) == before
 
