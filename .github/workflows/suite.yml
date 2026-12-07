@@ -1,11 +1,24 @@
-# The whole suite, ruff and mypy, on demand, twice: once without Prove, where the
-# tests that drive Prove are skipped by name (tests/conftest.py), and once with Prove
-# installed, where they run. Each job first checks that Prove is, or is not, importable, so a
-# job's name always says what it ran against. The suite takes over an hour on a laptop and over
-# two on a GitHub runner, so pushes and pull requests run the fast lane in ci.yml instead, and
-# here the suite is cut into eight shards that run side by side, in each variant. It runs only
-# when asked, from the Actions tab or `gh workflow run suite.yml`, not on a schedule: a run is
-# about 300 runner-minutes.
+# The whole suite, ruff and mypy, on demand, three times: once without Prove, where the
+# tests that drive Prove are skipped by name (tests/conftest.py), once with Prove installed,
+# where they run, and once on the plain install, with no verifiers extra, beside mcp 2, as the
+# fast lane's `plain` job installs it, where the tests tests/needs_verifiers.txt names are
+# reported as skipped. Each job first checks what it was installed with, so a job's name always
+# says what it ran against. The suite takes over an hour on a laptop and over two on a GitHub
+# runner, so pushes and pull requests run the fast lane in ci.yml instead, and here the suite is
+# cut into eight shards that run side by side, in each variant. It runs only when asked, from
+# the Actions tab or `gh workflow run suite.yml`, not on a schedule: a run is about 450
+# runner-minutes.
+#
+# The `python` input picks the Python every job runs on, 3.11 (the default), 3.12 or 3.13, so the
+# whole suite runs on each supported Python by one dispatch apiece:
+# `gh workflow run suite.yml --ref <branch> -f python=3.13`. Each test run prints the reason of
+# every skipped test (`-rs`), so a run's skip count can be placed reason by reason.
+#
+# A `floors` job, on a 3.11 dispatch, installs every requirement at the lowest version
+# pyproject.toml allows (`uv pip install --resolution lowest-direct`), once with the verifiers
+# extra and once without, and runs the fast lane's tests there: the digest and published-content
+# tests, whose literals hold the two generator hashes, the plain install's own tests, and a wheel
+# built from the tree, installed at the same floors and started on a terminal.
 #
 # The shards are the table in SHARDS: a number, a colon, and the test files that shard runs.
 # The last shard is `rest`: every file the other shards do not name, so a new test file runs
@@ -27,6 +40,14 @@ name: Whole suite
 
 on:
   workflow_dispatch:
+    inputs:
+      python:
+        description: "The Python every job runs on"
+        type: choice
+        options: ["3.11", "3.12", "3.13"]
+        default: "3.11"
+
+run-name: Whole suite on Python ${{ inputs.python || '3.11' }}
 
 permissions:
   contents: read
@@ -54,7 +75,7 @@ env:
 
 jobs:
   without-prove:
-    name: suite, shard ${{ matrix.shard }} of ${{ strategy.job-total }}, without Prove
+    name: suite, shard ${{ matrix.shard }} of ${{ strategy.job-total }}, without Prove, Python ${{ inputs.python || '3.11' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy: &shard-matrix
@@ -76,7 +97,7 @@ jobs:
       - &setup-python
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
         with:
-          python-version: "3.11"
+          python-version: ${{ inputs.python || '3.11' }}
       # The `null` harness launches its program through uv, and the tests that run it skip
       # when uv is missing. This is the uv the suite is known green on.
       - &setup-uv
@@ -150,7 +171,7 @@ jobs:
           [ "${#args[@]}" -gt 0 ] || { echo "shard $SHARD has no pytest arguments"; exit 1; }
           echo "shard $SHARD of $SHARD_COUNT: ${args[*]}"
           status=0
-          python -m pytest -q --durations=25 "${args[@]}" || status=$?
+          python -m pytest -q -rs --durations=25 "${args[@]}" || status=$?
           [ "$status" -eq 1 ] || exit "$status"
           failed=$(python -c "import json; print(*json.load(open('.pytest_cache/v/cache/lastfailed')), sep='\n')")
           count=$(printf '%s\n' "$failed" | grep -c .)
@@ -159,10 +180,10 @@ jobs:
             exit 1
           fi
           echo "::warning title=Shard $SHARD reran $count failed test(s)::$(printf '%s' "$failed" | tr '\n' ' ' | cut -c1-600)"
-          python -m pytest -q --last-failed --last-failed-no-failures none "${args[@]}"
+          python -m pytest -q -rs --last-failed --last-failed-no-failures none "${args[@]}"
 
   with-prove:
-    name: suite, shard ${{ matrix.shard }} of ${{ strategy.job-total }}, with Prove
+    name: suite, shard ${{ matrix.shard }} of ${{ strategy.job-total }}, with Prove, Python ${{ inputs.python || '3.11' }}
     # Prove comes from PyPI, through the `prove` extra, so this job needs no token and no second
     # checkout, and it runs wherever the job without Prove does, a fork included.
     runs-on: ubuntu-24.04
@@ -195,7 +216,7 @@ jobs:
   # also holds the ruff and mypy runs the shards no longer carry. Collecting differs between the
   # variants only if a test module skips itself at import, so it is checked in both.
   cover-without-prove:
-    name: ruff, mypy and the shards, without Prove
+    name: ruff, mypy and the shards, without Prove, Python ${{ inputs.python || '3.11' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     defaults:
@@ -243,7 +264,7 @@ jobs:
           exit "$failed"
 
   cover-with-prove:
-    name: ruff, mypy and the shards, with Prove
+    name: ruff, mypy and the shards, with Prove, Python ${{ inputs.python || '3.11' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     defaults:
@@ -261,3 +282,146 @@ jobs:
       - *mypy
       - *shard-helpers
       - *shards-cover-the-suite
+
+  # Lane P: the install without the verifiers extra, as the fast lane's `plain` job makes it,
+  # beside what the lab installs (mcp 2, current openai and anthropic, poisson-prove 0.5.0 or
+  # later), at the versions constraints-plain.txt pins. The tests that need verifiers are listed
+  # in tests/needs_verifiers.txt and are reported as skipped with that reason; a listed test that
+  # passes fails its shard (tests/lr_lanes.py).
+  plain:
+    name: suite, shard ${{ matrix.shard }} of ${{ strategy.job-total }}, plain install beside mcp 2, Python ${{ inputs.python || '3.11' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy: *shard-matrix
+    defaults:
+      run:
+        shell: bash
+        working-directory: tasks
+    steps:
+      - *checkout
+      - *setup-python
+      - *setup-uv
+      - &install-plain
+        name: Install
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -c constraints-plain.txt -e ".[dev]" \
+            "mcp>=2.3,<3" "openai>=3.59" "anthropic>=2.14" "poisson-prove>=0.5.0"
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      - *fetch-encoding
+      - &plain-installed
+        name: verifiers is not installed, and mcp is 2
+        run: |
+          python -c "import importlib.util, sys; sys.exit(importlib.util.find_spec('verifiers') is not None)"
+          python -c "import importlib.metadata, sys; sys.exit(importlib.metadata.version('mcp').split('.')[0] != '2')"
+      - *shard-helpers
+      - *shard-tests
+
+  # The shards hold the whole suite on the plain install too: a listed file that cannot be
+  # imported without verifiers is collected as skipped there, and collecting the whole suite holds
+  # tests/needs_verifiers.txt exact (a line that names no collected test is an error). Ruff reads
+  # the same files on every install, and mypy on the plain install is the fast lane's.
+  cover-plain:
+    name: the shards, plain install beside mcp 2, Python ${{ inputs.python || '3.11' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: tasks
+    steps:
+      - *checkout
+      - *setup-python
+      - *setup-uv
+      - *install-plain
+      - *fetch-encoding
+      - *plain-installed
+      - *shard-helpers
+      - *shards-cover-the-suite
+
+  # Every requirement at the lowest version pyproject.toml allows: `--resolution lowest-direct`
+  # takes the floor of each requirement the package and its extras name, and the newest of what
+  # those bring, on Python 3.11, the lowest the package supports. Once with the verifiers extra and
+  # once without it. The tests are the fast lane's: the digest and published-content tests, whose
+  # literals hold the two generator hashes, and the plain install's own tests; then a wheel built
+  # from the tree, installed in a fresh environment at the same versions, shows its first screen.
+  floors:
+    name: floors, ${{ matrix.extra == 'verifiers' && 'with the verifiers extra' || 'plain install' }}, Python 3.11
+    # Once per Python 3.11 dispatch; a dispatch on 3.12 or 3.13 leaves it out.
+    if: (inputs.python || '3.11') == '3.11'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        extra: ["verifiers", ""]
+    defaults:
+      run:
+        shell: bash
+        working-directory: tasks
+    env:
+      EXTRA: ${{ matrix.extra }}
+    steps:
+      - *checkout
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: "3.11"
+      - *setup-uv
+      - name: Install every requirement at its floor
+        run: |
+          python -m venv .venv
+          uv pip install --python .venv/bin/python --resolution lowest-direct -e ".[dev${EXTRA:+,$EXTRA}]"
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      # Each requirement of the package, and of the extra when it is installed, with a lower bound:
+      # the version installed is that bound.
+      - name: The requirements are at their floors
+        run: |
+          python - <<'EOF'
+          import importlib.metadata, os, sys, tomllib
+          from packaging.requirements import Requirement
+          from packaging.version import Version
+
+          project = tomllib.load(open("pyproject.toml", "rb"))["project"]
+          wanted = list(project["dependencies"])
+          if os.environ["EXTRA"]:
+              wanted += project["optional-dependencies"][os.environ["EXTRA"]]
+          off = []
+          for text in wanted:
+              requirement = Requirement(text)
+              floors = [s.version for s in requirement.specifier if s.operator in (">=", "==")]
+              if not floors:
+                  continue
+              floor = max(Version(v) for v in floors)
+              installed = Version(importlib.metadata.version(requirement.name))
+              print(f"{requirement.name:16s} floor {str(floor):10s} installed {installed}")
+              if installed != floor:
+                  off.append(f"{requirement.name} {installed}, not {floor}")
+          sys.exit("not at the floor: " + "; ".join(off) if off else 0)
+          EOF
+      - *fetch-encoding
+      - name: verifiers is installed only with the extra
+        run: python -c "import importlib.util, os, sys; sys.exit((importlib.util.find_spec('verifiers') is None) == bool(os.environ['EXTRA']))"
+      - name: The fast lane's tests
+        env:
+          HYPOTHESIS_PROFILE: ci
+        run: |
+          python -m pytest -q -rs -p no:cacheprovider \
+            tests/test_frozen_generator.py tests/test_k1_hash.py \
+            tests/test_fd4_published.py tests/test_fd4_pending_published_page.py \
+            tests/test_k0_published_concurrency.py \
+            tests/test_k3_kept.py tests/test_k4_kept.py tests/test_k5_kept.py tests/test_k6_kept.py \
+            tests/test_k7_kept.py tests/test_k8_kept.py tests/test_k8b_kept.py \
+            tests/test_f2_kept.py tests/test_bd_kept.py \
+            tests/test_o2b_kept.py tests/test_pv_canonical.py \
+            tests/test_lr_*.py
+      - name: The wheel, at the same versions, shows its first screen
+        run: |
+          python -m pip freeze --exclude-editable > "$RUNNER_TEMP/floors.txt"
+          python -m pip install build==1.3.0
+          python -m build --wheel --outdir "$RUNNER_TEMP/dist"
+          python -m venv "$RUNNER_TEMP/wheel"
+          wheel=$(ls "$RUNNER_TEMP"/dist/*.whl)
+          "$RUNNER_TEMP/wheel/bin/python" -m pip install -c "$RUNNER_TEMP/floors.txt" "$wheel${EXTRA:+[$EXTRA]}"
+          version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          python -I scripts/release/bare_first_screen.py --venv "$RUNNER_TEMP/wheel" --label floors \
+            --work "$RUNNER_TEMP/first-screen" --expect-version "$version" --install "${EXTRA:-plain}"
