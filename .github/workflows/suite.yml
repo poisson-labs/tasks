@@ -6,7 +6,7 @@
 # says what it ran against. The suite takes over an hour on a laptop and over four on a GitHub
 # runner, so pushes and pull requests run the fast lane in ci.yml instead, and here the suite is
 # cut into thirteen shards that run side by side, in each variant. It runs only when asked, from
-# the Actions tab or `gh workflow run suite.yml`, not on a schedule: a run is about 750
+# the Actions tab or `gh workflow run suite.yml`, not on a schedule: a run is about 600
 # runner-minutes.
 #
 # The `python` input picks the Python every job runs on, 3.11 (the default), 3.12 or 3.13, so the
