@@ -127,8 +127,11 @@ def test_fd6_1_the_wheel_carries_no_tokenizer_file_no_examples_no_tests(
 def test_fd6_2_the_wheel_claims_python_3_11_to_3_13_on_macos_and_linux_only(
     built_wheel: Path
 ) -> None:
+    """The classifiers claim 3.11 to 3.13, the Pythons the suite runs on.  `Requires-Python` has
+    no upper bound: the plain install installs on a newer Python, and the verifiers extra carries
+    verifiers 0.3.1's own bound as a marker."""
     head = metadata(built_wheel)
-    assert set(head["Requires-Python"].split(",")) == {">=3.11", "<3.14"}
+    assert set(head["Requires-Python"].replace(" ", "").split(",")) == {">=3.11"}
     classifiers = set(head.get_all("Classifier") or [])
     versions = {c.rsplit(" :: ", 1)[1] for c in classifiers if c.startswith("Programming Language :: Python :: 3.")}
     assert versions == {"3.11", "3.12", "3.13"}

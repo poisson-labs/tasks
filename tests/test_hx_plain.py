@@ -43,11 +43,13 @@ RELEASED_REQUIREMENTS = [
 
 RELEASED_EXTRAS = {
     "prove": ["poisson-prove>=0.1.0"],
-    "verifiers": ["verifiers==0.3.1"],
+    "verifiers": ["verifiers==0.3.1; python_version < '3.14'"],
     "dev": ["pytest>=9.1.1", "hypothesis>=6.168.0", "mypy>=2.3.1", "ruff>=0.16.7",
             "jinja2>=3.1.6", "hatchling>=1.27.0"],
 }
-"""`[project.optional-dependencies]` as 0.4.3 released them."""
+"""`[project.optional-dependencies]` as 0.4.3 released them, but for the marker on the verifiers
+extra: verifiers 0.3.1 declares Python below 3.14, so the extra asks for it only there and the
+package itself carries no upper bound."""
 
 
 # ---------------------------------------------------------------------------
@@ -112,4 +114,5 @@ def test_hx_h4_every_extra_is_the_released_one() -> None:
 
 
 def test_hx_h4_the_supported_pythons_are_the_released_ones() -> None:
-    assert _project()["requires-python"] == ">=3.11,<3.14"
+    """No upper bound: the bound verifiers 0.3.1 declares sits on the extra, as a marker."""
+    assert _project()["requires-python"] == ">=3.11"
