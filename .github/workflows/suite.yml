@@ -421,11 +421,15 @@ jobs:
       - *fetch-encoding
       - name: verifiers is installed only with the extra
         run: python -c "import importlib.util, os, sys; sys.exit((importlib.util.find_spec('verifiers') is None) == bool(os.environ['EXTRA']))"
+      # Two of the plain install's tests hold lane P's own environment, every version
+      # constraints-plain.txt pins and mcp 2 beside it, which an install at the floors is not.
       - name: The fast lane's tests
         env:
           HYPOTHESIS_PROFILE: ci
         run: |
           python -m pytest -q -rs -p no:cacheprovider \
+            --deselect tests/test_lr_install.py::test_lr_24_this_plain_environment_holds_exactly_the_pinned_versions \
+            --deselect tests/test_lr_mcp.py::test_lr_13_the_lane_holds_the_mcp_major_it_is_for \
             tests/test_frozen_generator.py tests/test_k1_hash.py \
             tests/test_fd4_published.py tests/test_fd4_pending_published_page.py \
             tests/test_k0_published_concurrency.py \
