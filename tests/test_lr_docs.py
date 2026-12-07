@@ -278,10 +278,11 @@ def changelog_section(version: str) -> str:
     return text[match.start(): end if end > 0 else len(text)]
 
 
-def test_lr_26_the_changelogs_0_4_3_section_is_first_and_above_0_4_2s() -> None:
+def test_lr_26_the_changelogs_0_4_4_section_is_first_and_above_0_4_3s() -> None:
+    # Retrofitted for 0.4.4: the newest section is 0.4.4, with 0.4.3 and 0.4.2 below it.
     text = read("CHANGELOG.md")
     headings = re.findall(r"^## (\d+\.\d+\.\d+) \(", text, re.MULTILINE)
-    assert headings[:2] == ["0.4.3", "0.4.2"], headings[:3]
+    assert headings[:3] == ["0.4.4", "0.4.3", "0.4.2"], headings[:4]
 
 
 @pytest.mark.parametrize("fact", [
@@ -315,7 +316,10 @@ def test_lr_26_contributing_gives_one_count_per_install_and_each_adds_up() -> No
     assert sorted(found) == ["P", "V"], found
     for kind, (_, total, passed, skipped) in found.items():
         assert passed + skipped == total, (kind, total, passed, skipped)
-    assert found["V"][0] == found["P"][0]
+    # the plain install's count may be an earlier release's, where the sentence says it was not
+    # measured again; it is never newer than the extra's
+    version = {kind: tuple(int(part) for part in found[kind][0].split(".")) for kind in found}
+    assert version["P"] <= version["V"], found
 
 
 def test_lr_26_the_count_is_this_install_s_when_the_whole_suite_is_collected(

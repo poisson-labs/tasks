@@ -1,0 +1,204 @@
+"""The sdist leaves out the local agent files a checkout may hold, and the wheel does not move.
+
+**The cause.**  hatchling decides what goes into an sdist from the project's `.gitignore`; it does
+not read `.git/info/exclude`.  A checkout that keeps `CLAUDE.md`, `AGENTS.md` and
+`.githooks/commit-msg` as untracked files, left out of git only through `.git/info/exclude`,
+builds an sdist that ships all three, empty.
+
+**The change.**  `.gitignore` names the three paths, so hatchling leaves them out.
+
+What each test holds:
+
+- S1: an sdist built with `uv build --offline` from a copy of this checkout's tracked files, with
+  the three made in the copy as untracked files (and left out through the copy's
+  `.git/info/exclude`, as a working checkout has them), lists none of the three.  The files are
+  made in the copy only, never in this checkout;
+- S2: the wheel built from that copy has the same files, each with the same bytes, as the wheel
+  built from a second copy whose `.gitignore` does not name the three, so naming them moves
+  nothing in the wheel.  The two copies hold the same tracked files otherwise, so the comparison
+  holds as the package changes;
+- S3: `.gitignore` names the three paths: `git check-ignore`, with no exclude file and no global
+  ignore file, finds each ignored by it.
+
+The builds need `uv` and git.  They use uv's cache alone (`--offline`) and, where hatchling is
+not in it, the network.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import subprocess
+import tarfile
+import zipfile
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[1]
+AGENT_FILES = ("CLAUDE.md", "AGENTS.md", ".githooks/commit-msg")
+
+needs_tools = pytest.mark.skipif(
+    shutil.which("uv") is None or shutil.which("git") is None
+    or not (REPO / ".git").exists(),
+    reason="builds with uv from a git checkout of this repository",
+)
+pytestmark = needs_tools
+
+
+def _git(*args: str, cwd: Path) -> str:
+    env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+    done = subprocess.run(["git", *args], cwd=cwd, env=env, capture_output=True, text=True,
+                          check=True)
+    return done.stdout
+
+
+def _copy_tracked(into: Path) -> Path:
+    """This checkout's tracked files, as they are in the working tree, copied into `into`, which
+    is made a git repository holding them in its index."""
+    into.mkdir(parents=True)
+    for name in _git("ls-files", "-z", cwd=REPO).split("\0"):
+        if not name:
+            continue
+        source = REPO / name
+        if not source.is_file():
+            continue
+        target = into / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+    _git("init", "-q", cwd=into)
+    _git("add", "-A", cwd=into)
+    return into
+
+
+def _build(tree: Path, out: Path, kind: str) -> Path:
+    """`uv build` from uv's cache alone; where hatchling is not in the cache (a fresh runner),
+    the same build with the network."""
+    command = ["uv", "build", f"--{kind}", "--out-dir", str(out), str(tree)]
+    done = subprocess.run([*command[:2], "--offline", *command[2:]],
+                          capture_output=True, text=True, check=False, timeout=600)
+    if done.returncode != 0:
+        shutil.rmtree(out, ignore_errors=True)
+        done = subprocess.run(command, capture_output=True, text=True, check=False, timeout=600)
+    assert done.returncode == 0, done.stderr[-2000:]
+    pattern = "*.tar.gz" if kind == "sdist" else "*.whl"
+    built = sorted(out.glob(pattern))
+    assert len(built) == 1, built
+    return built[0]
+
+
+def _with_agent_files(copy: Path) -> Path:
+    """The three made in `copy` as untracked files, left out of git only through the copy's
+    `.git/info/exclude`, as a working checkout has them."""
+    for name in AGENT_FILES:
+        path = copy / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("", encoding="utf-8")
+    exclude = copy / ".git" / "info" / "exclude"
+    exclude.parent.mkdir(parents=True, exist_ok=True)
+    exclude.write_text("".join(f"{name}\n" for name in AGENT_FILES), encoding="utf-8")
+    untracked = _git("status", "--porcelain", "--ignored", "--untracked-files=all", cwd=copy)
+    assert all(f"!! {name}" in untracked for name in AGENT_FILES), untracked
+    return copy
+
+
+@pytest.fixture(scope="module")
+def checkout_with_agent_files(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
+    yield _with_agent_files(_copy_tracked(tmp_path_factory.mktemp("sd") / "checkout"))
+
+
+def _sdist_names(sdist: Path) -> list[str]:
+    with tarfile.open(sdist) as archive:
+        return [member.name.split("/", 1)[1] for member in archive.getmembers()
+                if "/" in member.name]
+
+
+def test_sd_s1_the_sdist_lists_none_of_the_agent_files(
+    checkout_with_agent_files: Path, tmp_path: Path,
+) -> None:
+    """Red before the change: the sdist holds all three."""
+    sdist = _build(checkout_with_agent_files, tmp_path / "dist", "sdist")
+    names = _sdist_names(sdist)
+    assert "pyproject.toml" in names and any(n.startswith("src/poisson_tasks/") for n in names)
+    shipped = [name for name in AGENT_FILES if name in names]
+    assert shipped == [], shipped
+
+
+# ---------------------------------------------------------------------------
+# S2: the wheel does not move
+# ---------------------------------------------------------------------------
+
+_VERSIONED = re.compile(r"^(poisson_tasks)-[^/]+(\.dist-info/)")
+
+
+def _wheel_files(wheel: Path) -> dict[str, bytes]:
+    """Every file of `wheel` by name, with the version taken out of the dist-info folder's name,
+    of `METADATA`'s `Version` line and of `RECORD`'s lines."""
+    files: dict[str, bytes] = {}
+    with zipfile.ZipFile(wheel) as archive:
+        for info in archive.infolist():
+            if info.is_dir():
+                continue
+            name = _VERSIONED.sub(r"\1-VERSION\2", info.filename)
+            data = archive.read(info)
+            if name.endswith(".dist-info/METADATA"):
+                data = re.sub(rb"(?m)^Version: .*$", b"Version: VERSION", data)
+            elif name.endswith(".dist-info/RECORD"):
+                lines = []
+                for line in data.decode("utf-8").splitlines():
+                    path = _VERSIONED.sub(r"\1-VERSION\2", line.split(",", 1)[0])
+                    lines.append(path if path.endswith(("/METADATA", "/RECORD"))
+                                 else _VERSIONED.sub(r"\1-VERSION\2", line))
+                data = "\n".join(sorted(lines)).encode("utf-8")
+            files[name] = data
+    return files
+
+
+def _without_the_names(copy: Path) -> Path:
+    """`copy` with every line of its `.gitignore` that names one of the three taken out."""
+    gitignore = copy / ".gitignore"
+    lines = gitignore.read_text(encoding="utf-8").splitlines(keepends=True)
+    kept = [line for line in lines if line.strip() not in AGENT_FILES]
+    assert len(lines) - len(kept) == len(AGENT_FILES), "the .gitignore does not name the three"
+    gitignore.write_text("".join(kept), encoding="utf-8")
+    _git("add", ".gitignore", cwd=copy)
+    return copy
+
+
+def test_sd_s2_naming_the_agent_files_moves_nothing_in_the_wheel(
+    checkout_with_agent_files: Path, tmp_path: Path,
+) -> None:
+    """Guards the change: leaving files out of the sdist moves nothing in the wheel."""
+    built = _wheel_files(_build(checkout_with_agent_files, tmp_path / "now", "wheel"))
+    unnamed = _without_the_names(_with_agent_files(_copy_tracked(tmp_path / "unnamed")))
+    before = _wheel_files(_build(unnamed, tmp_path / "before", "wheel"))
+    assert sorted(built) == sorted(before), sorted(set(built) ^ set(before))
+    moved = [name for name in built if built[name] != before[name]]
+    assert moved == [], moved
+
+
+# ---------------------------------------------------------------------------
+# S3: .gitignore names the three
+# ---------------------------------------------------------------------------
+
+
+def test_sd_s3_gitignore_names_the_three_paths(tmp_path: Path) -> None:
+    """Asked of git in a copy whose only ignore file is this checkout's `.gitignore`.  Red before
+    the change: none of the three is named."""
+    copy = _copy_tracked(tmp_path / "checkout")
+    (copy / ".git" / "info" / "exclude").write_text("", encoding="utf-8")
+    for name in AGENT_FILES:
+        path = copy / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("", encoding="utf-8")
+    named = {}
+    for name in AGENT_FILES:
+        done = subprocess.run(
+            ["git", "-c", "core.excludesFile=" + os.devnull, "check-ignore", "-v", name],
+            cwd=copy, capture_output=True, text=True, check=False,
+            env={**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"},
+        )
+        named[name] = done.stdout.split(":", 1)[0] if done.returncode == 0 else None
+    assert named == {name: ".gitignore" for name in AGENT_FILES}, named

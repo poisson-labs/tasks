@@ -58,6 +58,13 @@ outputs/
 # Devlogs are kept outside the repository (docs/repo-hygiene.md, section 2.7)
 devlog.md
 
+# Local assistant instruction files and a local commit-message hook. Kept outside the
+# repository; named here and not only in .git/info/exclude, because the sdist is built from this
+# file, so a file left out only there ships in it.
+CLAUDE.md
+AGENTS.md
+.githooks/commit-msg
+
 # Local secrets. Never committed, and the live smoke reads MODEL_API_KEY from here.
 .env
 .env.local
