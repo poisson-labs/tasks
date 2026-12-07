@@ -56,11 +56,11 @@ except ModuleNotFoundError as _missing:
 
 from poisson_tasks.export import MEASURED_HARNESS as _MEASURED_HARNESS
 from poisson_tasks.export import ExportTaskset
+from poisson_tasks.task_lines import MAX_MODEL_CALLS
 
 __all__ = ["ExportTaskset", "PoissonTasksEnvConfig", "PoissonTasksEnv", "MAX_MODEL_CALLS"]
-
-MAX_MODEL_CALLS = 32
-"""The pinned turn limit: four times the deepest task's minimum (the module docstring)."""
+# `MAX_MODEL_CALLS` is the pinned turn limit (the module docstring).  It is defined in
+# `poisson_tasks.task_lines`, which needs no verifiers, and is the same object here.
 
 
 class PoissonTasksEnvConfig(_vf.SingleAgentEnvConfig):

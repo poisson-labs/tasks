@@ -117,7 +117,7 @@ A task's id is a hash of the task, the generator's source and a short label, the
 
 ## Handing tasks to another runner
 
-`generate` writes one JSON Lines file for every arm, one task per line, in the form `poisson_tasks.task_lines` defines: the task data verifiers' taskset loads, read and written here without verifiers. A custom pipeline can read those files directly, and `bundle_from_data` turns a line back into the task `generate` returned. A program that reads task lines imports `poisson_tasks.task_lines`, never `poisson_tasks.export`: `export` needs the `verifiers` extra, and a task line read through either is the same bytes.
+`generate` writes one JSON Lines file for every arm, one task per line, in the form `poisson_tasks.task_lines` defines: the task data verifiers' taskset loads, read and written here without verifiers. A custom pipeline can read those files directly, and `bundle_from_data` turns a line back into the task `generate` returned. A program that reads task lines imports `poisson_tasks.task_lines`, never `poisson_tasks.export`: `export` needs the `verifiers` extra, and a task line read through either is the same bytes. The model calls a run allows per episode are there too, `poisson_tasks.task_lines.MAX_MODEL_CALLS` (32), with no extra needed.
 
 <!-- docs-check: run -->
 ```bash
