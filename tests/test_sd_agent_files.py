@@ -18,7 +18,8 @@ What each test holds:
   line and `RECORD` (which hashes `METADATA`) are compared with the version taken out.  The
   modules changed on purpose since 0.4.4 (`CHANGED_SINCE_RELEASE`), the one module added
   (`ADDED_SINCE_RELEASE`) and their `RECORD` lines are left out of the comparison, and so are
-  `METADATA`'s lines this release changes on purpose (`METADATA_CHANGED`);
+  `METADATA`'s lines this release changes on purpose (`METADATA_CHANGED`) and its body, which is
+  the README;
 - S3: `.gitignore` names the three paths: `git check-ignore`, with no exclude file and no global
   ignore file, finds each ignored by it.
 
@@ -194,6 +195,8 @@ def _wheel_files(wheel: Path) -> dict[str, bytes]:
                 continue
             data = archive.read(info)
             if name.endswith(".dist-info/METADATA"):
+                # the header fields only: the body is the README, which the docs tests hold
+                data = data.split(b"\n\n", 1)[0]
                 data = re.sub(rb"(?m)^Version: .*$", b"Version: VERSION", data)
                 for line in METADATA_CHANGED:
                     data = re.sub(line, b"", data)
