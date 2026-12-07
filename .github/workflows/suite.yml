@@ -2,10 +2,10 @@
 # tests that drive Prove are skipped by name (tests/conftest.py), and once with Prove
 # installed, where they run. Each job first checks that Prove is, or is not, importable, so a
 # job's name always says what it ran against. The suite takes over an hour on a laptop and over
-# two on a GitHub runner, so pushes and pull requests run the fast lane in ci.yml instead, and
-# here the suite is cut into eight shards that run side by side, in each variant. It runs only
-# when asked, from the Actions tab or `gh workflow run suite.yml`, not on a schedule: a run is
-# about 300 runner-minutes.
+# four on a GitHub runner, so pushes and pull requests run the fast lane in ci.yml instead, and
+# here the suite is cut into thirteen shards that run side by side, in each variant. It runs
+# only when asked, from the Actions tab or `gh workflow run suite.yml`, not on a schedule: a run
+# is about 500 runner-minutes.
 #
 # The shards are the table in SHARDS: a number, a colon, and the test files that shard runs.
 # The last shard is `rest`: every file the other shards do not name, so a new test file runs
@@ -15,10 +15,17 @@
 # an error, as in the fast lane's digest step. Each shard also checks that the matrix below
 # and the table name the same shards.
 #
-# The table was balanced from the per-file times of a whole-suite run on 2026-10-26: about ten
-# minutes of tests per shard on a laptop. A runner took 117 minutes for the 78 the laptop took,
-# 1.5 times as long, and its slowest stretches 2.4 times as long, so a shard is a quarter of an
-# hour to 25 minutes there, and its timeout is 60.
+# The table was balanced on 2026-12-06 from whole-suite runs on GitHub runners, every test's
+# duration summed per file, in the slower of the two variants (about 245 minutes of tests in all).
+# The files in shards 1 to 7 are those of the table before; the tests of the 0.5.0 cards work,
+# whose episodes run real subprocesses, are spread over shards 8 to 12 with the other files of a
+# minute or more; and `rest` holds the rest. Some costs are paid once per shard, by its first
+# test that needs them, not once per file: the finished fake run that tests/c2_support.py makes
+# in `clean_run` (ten to fifteen minutes), and the larger arms tests/k3_support.py caches in
+# `made` (a few minutes). Every file that calls `clean_run` sits in shards 8 to 12, never in
+# `rest`, and test_k4_size.py and test_k5_length.py sit beside test_k4_kind.py and
+# test_k5_fixed.py, which build the same arms. No shard runs more than about 30 minutes of tests,
+# and the timeout is 60. A file that grows past a few minutes is moved out of `rest` by name.
 #
 # Third-party actions are pinned to a commit, with the release it is in beside it. The steps
 # the jobs share are written once, in the first job that has them, and repeated in the others
@@ -50,7 +57,15 @@ env:
        tests/test_fd5_card.py tests/test_o2_verdict.py
     7: tests/test_fd3_cap.py tests/test_fd5_look.py tests/test_fd4_card.py tests/test_nofile.py
        tests/test_o1_mcp_command.py
-    8: rest
+    8: tests/test_c2_bridge.py tests/test_k4_kind.py tests/test_c2_notebook.py
+       tests/test_d2_compare.py tests/test_k4_size.py
+    9: tests/test_c2_full.py tests/test_fd4_claims.py tests/test_k5_fixed.py
+       tests/test_d2_outcome.py tests/test_fx_card_wording.py tests/test_k5_length.py
+    10: tests/test_d2_archive.py tests/test_c2_phase1.py
+    11: tests/test_c2_cap.py tests/test_c2_provenance.py
+    12: tests/test_c2_own_fixture.py tests/test_fd3_config.py tests/test_bd_own.py
+       tests/test_c2_records.py tests/test_c2_generator.py tests/test_c2_wire.py
+    13: rest
 
 jobs:
   without-prove:
@@ -61,7 +76,7 @@ jobs:
       # A red shard does not stop the others, so one run shows every red test.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
     defaults:
       run:
         # `bash`, so a command on the left of a pipe that fails fails the step.
