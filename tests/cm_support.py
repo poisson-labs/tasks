@@ -66,9 +66,23 @@ def does_not_install(minor: str = "3.14") -> str:
 # ---------------------------------------------------------------------------
 
 
+def _probing() -> bool:
+    """Whether the import system is being asked by `importlib.util.find_spec`, which looks a
+    module up without importing it, rather than by an import."""
+    frame = sys._getframe(2)
+    while frame is not None:
+        code = frame.f_code
+        where = code.co_filename.replace("\\", "/")
+        if code.co_name == "find_spec" and (where.endswith("importlib/util.py")
+                                            or where == "<frozen importlib.util>"):
+            return True
+        frame = frame.f_back
+    return False
+
+
 class _NoVerifiers(importlib.abc.MetaPathFinder):
     """First on `sys.meta_path`: `verifiers` and every module under it cannot be imported or
-    found, and each try is recorded."""
+    found.  Each import tried is recorded; asking whether it is there is not an import."""
 
     def __init__(self) -> None:
         self.attempts: list[str] = []
@@ -76,7 +90,8 @@ class _NoVerifiers(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname: str, path: Any = None, target: Any = None
                   ) -> importlib.machinery.ModuleSpec | None:
         if fullname == "verifiers" or fullname.startswith("verifiers."):
-            self.attempts.append(fullname)
+            if not _probing():
+                self.attempts.append(fullname)
             raise ModuleNotFoundError(f"No module named {fullname!r}", name=fullname)
         return None
 
