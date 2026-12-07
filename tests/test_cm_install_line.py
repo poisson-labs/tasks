@@ -73,7 +73,6 @@ from tests.cm_support import (
 from tests.fd5_support import (
     World,
     config,
-    error_lines,
     invoke,
     joined_lines,
     next_commands,
@@ -117,11 +116,29 @@ def _flat(text: str) -> str:
     return " ".join(text.split())
 
 
+def error_sentences(err: str) -> list[str]:
+    """Each `error:` line's sentence, with the lines a narrow terminal wrapped it onto joined,
+    up to its `next:` line."""
+    found: list[str] = []
+    gathering: list[str] | None = None
+    for line in joined_lines(err) + [""]:
+        if line.startswith("error: "):
+            if gathering is not None:
+                found.append(" ".join(gathering))
+            gathering = [line.removeprefix("error: ").strip()]
+        elif gathering is not None and line.strip() and not line.strip().startswith("next:"):
+            gathering.append(line.strip())
+        elif gathering is not None:
+            found.append(" ".join(gathering))
+            gathering = None
+    return found
+
+
 def held_to(name: str, what: str, err: str, out: str = "") -> None:
     whole, start, holds, line = expected(name, what)
-    errors = [entry for entry in joined_lines(err) if entry.startswith("error: ")]
+    errors = error_sentences(err)
     assert len(errors) == 1, err
-    sentence = errors[0].removeprefix("error: ")
+    sentence = errors[0]
     assert sentence.startswith(start), sentence
     if whole is not None:
         assert sentence == whole, sentence
@@ -174,7 +191,7 @@ def test_cm_i8_3_the_json_refusal_carries_the_same_line(
     assert document["schema"] == "poisson-tasks.run/1" and document["verdict"] == "refused"
     whole, start, holds, line = expected(name, "run")
     assert document["next"] == [line], document
-    assert document["sentence"] == error_lines(ran)[0].removeprefix("error: "), (document, ran)
+    assert document["sentence"] == error_sentences(ran.err)[0], (document, ran)
     held_to(name, "run", ran.err, ran.out)
 
 
