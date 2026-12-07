@@ -73,7 +73,7 @@ def export(ctx: Context) -> Result:
         raise Usage(f'"{args.to}" is not a runner export writes for; it is one of '
                     f"{_format.words(RUNNERS, 'or')}")
     need_verifiers(ctx, f"export --to {args.to}", SCHEMA)
-    need_tokenizer(ctx)
+    need_tokenizer(ctx, SCHEMA)
     settings = load_settings(ctx)
     try:
         providers.refuse_plain_http_key(settings.model)

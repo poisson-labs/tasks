@@ -203,7 +203,7 @@ def generate(ctx: Context) -> Result:
         # the two cannot both hold.  Refused as a command-line mistake, before anything is read.
         raise Usage("--print and --json cannot be used together: --print writes task lines to "
                     "stdout, and --json one document")
-    need_tokenizer(ctx)
+    need_tokenizer(ctx, SCHEMA)
     plan, folder, turn_cap = _plan(ctx)
     if args.show:
         return _show(ctx, plan, turn_cap)

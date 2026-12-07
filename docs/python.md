@@ -2,7 +2,7 @@
 
 Everything the command does is a library, and you can use the library without the command: make tasks, judge answers, check a contrast, hand tasks to another runner, read the published cards and read your own tools. This page shows each piece with a snippet you can run. The names on it are the package's public API; a name that starts with an underscore is not.
 
-Generating a task needs the tokenizer file, a 3.6 MB file the package fetches once, because it counts tokens in the way the published cards do. `poisson-tasks init` offers to fetch it, `poisson-tasks doctor --fix` fetches it, and so does:
+Generating a task needs the tokenizer file, a 3.6 MB file the package fetches once, because it counts tokens in the way the published cards do. `poisson-tasks init` offers to fetch it, `poisson-tasks doctor --fix --yes` fetches it, and so does:
 
 <!-- docs-check: skip reason="fetches the tokenizer file over the network; the job puts the file in place before it runs the blocks" -->
 ```bash

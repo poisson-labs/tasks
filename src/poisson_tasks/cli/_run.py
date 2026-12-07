@@ -126,7 +126,7 @@ def run(ctx: Context) -> Result:
     need_verifiers(ctx, "run", SCHEMA)
     if is_windows():
         raise Refusal(WINDOWS_LINE)
-    need_tokenizer(ctx)
+    need_tokenizer(ctx, SCHEMA)
     if args.offline and not args.dry_run:
         raise Usage("--offline skips the key check, and is taken only with --dry-run; a run "
                     "that would send something checks the key first")

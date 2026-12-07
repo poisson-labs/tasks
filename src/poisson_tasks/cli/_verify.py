@@ -149,7 +149,7 @@ def verify(ctx: Context) -> Result:
     if args.self_check and args.transcript is not None:
         raise Usage("--self-check judges the task's own answers and --transcript an attempt; "
                     "give one")
-    need_tokenizer(ctx)
+    need_tokenizer(ctx, SCHEMA)
     bundle, name = _bundle(ctx)
     if args.self_check:
         return _self_check(ctx, bundle, name)

@@ -110,17 +110,23 @@ def need_verifiers(ctx: Context, what: str, schema: str) -> None:
     raise Refusal(sentence, [line])
 
 
-def need_tokenizer(ctx: Context) -> None:
-    """Refuse, before anything that loads the tokenizer is imported, when the file is absent."""
+def need_tokenizer(ctx: Context, schema: str) -> None:
+    """Refuse, before anything that loads the tokenizer is imported, when the file is absent:
+    one `error:` line, the command that fetches the file as the next step, and under `--json`
+    the verb's document (`schema`), verdict `refused`, as `need_verifiers` prints.  The next step
+    fetches without a question (`doctor --fix --yes`), so a program that follows it never meets
+    a prompt."""
     report = providers.environment_report()
     if report.tokenizer == "present":
         return
     what = "is not in this environment" if report.tokenizer == "missing" else (
         "in this environment is not the file the tokenizer needs")
-    raise Refusal(
-        f"the tokenizer file {what} ({report.tokenizer_path})",
-        [ctx.command("doctor", "--fix", settings=False)],
-    )
+    sentence = f"the tokenizer file {what} ({report.tokenizer_path})"
+    following = [ctx.command("doctor", "--fix", "--yes", settings=False)]
+    if ctx.json:
+        ctx.shown[:] = [Result(schema=schema, verdict="refused", tone="warn", sentence=sentence,
+                               next=following, exit=1)]
+    raise Refusal(sentence, following)
 
 
 # ---------------------------------------------------------------------------

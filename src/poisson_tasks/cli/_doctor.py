@@ -136,7 +136,7 @@ def doctor(ctx: Context) -> Result:
                 f"{_digest(tokenizer_path)}) at {tokenizer_path}")
         rows.append(Row("tokenizer", text, "ok"))
     else:
-        fix = ctx.command("doctor", "--fix", settings=False)
+        fix = ctx.command("doctor", "--fix", "--yes", settings=False)
         if fix_problem is not None:
             text = f"{'missing' if tokenizer == 'missing' else 'wrong digest'}: {fix_problem}"
         elif tokenizer == "missing":

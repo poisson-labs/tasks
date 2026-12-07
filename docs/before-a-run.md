@@ -22,8 +22,10 @@ from the following, which the first run does once or on every run.
 ### The tokenizer file
 
 The tokenizer file, 3.6 MB, is fetched once from openaipublic.blob.core.windows.net into the
-installed package. It is not shipped with the package; `poisson-tasks doctor --fix` fetches it
-too.
+installed package. It is not shipped with the package; `poisson-tasks doctor --fix --yes` fetches
+it too, without a question. The file goes inside the installed package, so an install that is
+read-only afterwards fetches it once, at install time, with
+`python -m poisson_tasks.fetch_encoding`.
 
 ### uv, for the harness
 

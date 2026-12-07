@@ -445,7 +445,7 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
         "Says whether this environment can run the settings file, line by line: Python, the "
         "package, the tokenizer file, the settings, the key, the harness and the platform. "
         "Exit 0 when ready, 4 when not, each failing line ending with what to run. Free.",
-        ["doctor", "doctor --fix", "doctor --offline", "doctor --show-command"],
+        ["doctor", "doctor --fix --yes", "doctor --offline", "doctor --show-command"],
     )
     p.add_argument("--fix", action="store_true",
                    help="fetch the tokenizer file when it is missing, the one thing doctor "

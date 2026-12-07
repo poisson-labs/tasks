@@ -696,7 +696,7 @@ examples:
 
 Says whether this environment can run the settings file, line by line: Python, the package, the tokenizer file, the settings, the key, the harness and the platform. Each line carries its own status word: `ok` for a check that passed, `note` for information (the knob probe's rows, a flows row), `refused` for a tool in your file that Tasks will not use, and `not ok` for a check that failed, which ends with what to run. Exit 0 when ready, 4 when not (the verdict is `not ready`). With no settings file it reports on the environment alone. It is free. On an install without the `verifiers` extra the `harness` line says so and gives the extra's install line; with a settings file that is a failing line, since a run cannot start.
 
-`--fix` fetches the tokenizer file when it is missing, which is the only thing `doctor` ever changes. `--offline` skips the key check, so that no socket is opened. `--show-command` prints the `init --yes` command that writes the settings file.
+`--fix` fetches the tokenizer file when it is missing, which is the only thing `doctor` ever changes; it asks first, and `--fix --yes` fetches without asking, which is the command every line that names a missing tokenizer file gives. `--offline` skips the key check, so that no socket is opened. `--show-command` prints the `init --yes` command that writes the settings file.
 
 On a tasks file made on your own tools, `doctor` reads the tool file again and reports its summary, each refusal, the file's digest, which knobs the set reaches with what the knob probe found on each, and the newest run on the same file ([own-tools.md](own-tools.md)).
 
@@ -751,7 +751,7 @@ options:
 
 examples:
   poisson-tasks doctor
-  poisson-tasks doctor --fix
+  poisson-tasks doctor --fix --yes
   poisson-tasks doctor --offline
   poisson-tasks doctor --show-command
 ```
@@ -780,11 +780,11 @@ Each document's `verdict` is one word of a closed set, the same word the result 
 | command | verdict words |
 |---|---|
 | `init` | `ok`, `stopped` |
-| `generate` | `ok`, `stopped` |
+| `generate` | `ok`, `refused`, `stopped` |
 | `run` | `plan`, `done`, `refused`, `stopped` |
 | `card` | `ok`, `different`, `failed`, `refused`, `stopped` |
 | `verify` | `ok`, `passed`, `failed`, `refused`, `stopped`, and on a transcript its outcome: `wrong_state`, `overshoot`, `collateral_mutation`, `turn_limit`, `malformed_call`, `replay_mismatch`, `api_error`, `wall_timeout`, `verifier_error` |
 | `export` | `ok`, `refused`, `stopped` |
 | `doctor` | `ok`, `not ready`, `stopped` |
 
-`stopped` is an interrupt (exit 130); `refused` is a command that stopped before it spent or wrote anything (exit 1), such as one that needs the `verifiers` extra on an install without it; `failed` is a check that did not pass (exit 4).
+`stopped` is an interrupt (exit 130); `refused` is a command that stopped before it spent or wrote anything (exit 1), such as one that needs the `verifiers` extra on an install without it, or one that needs the tokenizer file where it has not been fetched; `failed` is a check that did not pass (exit 4).
