@@ -14,10 +14,11 @@ What each test holds:
   `.git/info/exclude`, as a working checkout has them), lists none of the three.  The files are
   made in the copy only, never in this checkout;
 - S2: the wheel built from that copy has the same files, each with the same bytes, as the wheel
-  built from the 0.4.3 release commit; the dist-info folder's version, `METADATA`'s `Version`
+  built from the 0.4.4 release commit; the dist-info folder's version, `METADATA`'s `Version`
   line and `RECORD` (which hashes `METADATA`) are compared with the version taken out.  The
-  modules changed on purpose since 0.4.3 (`CHANGED_SINCE_RELEASE`, the harness's package cutoff)
-  and their `RECORD` lines are left out of the comparison;
+  modules changed on purpose since 0.4.4 (`CHANGED_SINCE_RELEASE`), the one module added
+  (`ADDED_SINCE_RELEASE`) and their `RECORD` lines are left out of the comparison, and so are
+  `METADATA`'s lines this release changes on purpose (`METADATA_CHANGED`);
 - S3: `.gitignore` names the three paths: `git check-ignore`, with no exclude file and no global
   ignore file, finds each ignored by it.
 
@@ -39,14 +40,39 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[1]
-RELEASED = "d066ad4"
-"""The 0.4.3 release commit (tag v0.4.3): the wheel the change must not move.  Fetching a commit
+RELEASED = "abcc701"
+"""The 0.4.4 release commit (tag v0.4.4): the wheel the change must not move.  Fetching a commit
 from a remote takes its full name."""
-RELEASED_FULL = "d066ad42a73f62b743d5a91644fc5c49066aac21"
+RELEASED_FULL = "abcc701d8ea7c6d87a48294973a2972fd33be14f"
 AGENT_FILES = ("CLAUDE.md", "AGENTS.md", ".githooks/commit-msg")
-CHANGED_SINCE_RELEASE = ("poisson_tasks/runs.py", "poisson_tasks/calibration.py")
-"""The wheel's files this branch changes on purpose since 0.4.3: the harness's package cutoff.
-S2 compares every other file."""
+CHANGED_SINCE_RELEASE = (
+    # export's import error names the extra's working install line and task_lines
+    "poisson_tasks/export.py", "poisson_tasks/own/export.py", "poisson_tasks/taskset.py",
+    # MAX_MODEL_CALLS defined once, in task_lines, and imported where it was read
+    "poisson_tasks/task_lines.py", "poisson_tasks/knob_probe.py",
+    "poisson_tasks/calibration_run.py",
+    # every help option states its default; --print with --json refuses; no colour on 3.14
+    "poisson_tasks/cli/_parser.py", "poisson_tasks/cli/_generate.py",
+    # the extra's install line from one place, and the tokenizer refusal under --json
+    "poisson_tasks/cli/_common.py", "poisson_tasks/cli/_doctor.py",
+    "poisson_tasks/cli/_session.py", "poisson_tasks/_driver_args.py",
+    "poisson_tasks/cli/_run.py", "poisson_tasks/cli/_card.py", "poisson_tasks/cli/_export.py",
+    "poisson_tasks/cli/_verify.py",
+    # no promise that a later release measures the cards again
+    "poisson_tasks/calibration.py", "poisson_tasks/cli/_init.py", "poisson_tasks/arms.py",
+)
+"""The wheel's files this release may change on purpose since 0.4.4.  S2 compares every other
+file, so a change anywhere else (a hashed generator module above all) fails it."""
+ADDED_SINCE_RELEASE = re.compile(r"^poisson_tasks/_?[a-z][a-z0-9_]*\.py$")
+"""The one module this release may add: the extra's install line, in a module of its own at the
+package's top, outside `cli`.  At most one added file may match; any other added file fails S2."""
+METADATA_CHANGED = (
+    rb"(?m)^Requires-Python: .*$",
+    rb"(?m)^Requires-Dist: anyio\b.*$",
+    rb"(?m)^Requires-Dist: verifiers\b.*$",
+)
+"""`METADATA`'s lines this release changes on purpose: no Python ceiling, the marker on the
+verifiers extra, and anyio's floor.  Taken out of both wheels before they are compared."""
 
 needs_tools = pytest.mark.skipif(
     shutil.which("uv") is None or shutil.which("git") is None
@@ -82,7 +108,7 @@ def _copy_tracked(into: Path) -> Path:
 
 
 def _released_tree(into: Path) -> Path:
-    """The 0.4.3 release commit's files, from `git archive`.  A shallow clone (a CI checkout) does
+    """The 0.4.4 release commit's files, from `git archive`.  A shallow clone (a CI checkout) does
     not hold that commit; it is fetched from the remote first, and where it cannot be, the test is
     skipped."""
     held = subprocess.run(["git", "cat-file", "-e", f"{RELEASED}^{{commit}}"], cwd=REPO,
@@ -91,7 +117,7 @@ def _released_tree(into: Path) -> Path:
         fetched = subprocess.run(["git", "fetch", "--depth=1", "origin", RELEASED_FULL], cwd=REPO,
                                  capture_output=True, text=True, check=False, timeout=300)
         if fetched.returncode != 0:
-            pytest.skip(f"the 0.4.3 release commit {RELEASED} is not in this checkout and "
+            pytest.skip(f"the 0.4.4 release commit {RELEASED} is not in this checkout and "
                         f"cannot be fetched: {fetched.stderr.strip()[-300:]}")
     into.mkdir(parents=True)
     archive = subprocess.run(["git", "archive", RELEASED], cwd=REPO, capture_output=True,
@@ -169,6 +195,8 @@ def _wheel_files(wheel: Path) -> dict[str, bytes]:
             data = archive.read(info)
             if name.endswith(".dist-info/METADATA"):
                 data = re.sub(rb"(?m)^Version: .*$", b"Version: VERSION", data)
+                for line in METADATA_CHANGED:
+                    data = re.sub(line, b"", data)
             elif name.endswith(".dist-info/RECORD"):
                 lines = []
                 for line in data.decode("utf-8").splitlines():
@@ -190,6 +218,14 @@ def test_sd_s2_the_wheel_is_the_released_wheel_file_for_file(
     built = _wheel_files(_build(checkout_with_agent_files, tmp_path / "now", "wheel"))
     released = _wheel_files(_build(_released_tree(tmp_path / "released"), tmp_path / "then",
                                    "wheel"))
+    added = sorted(set(built) - set(released))
+    assert len(added) <= 1 and all(ADDED_SINCE_RELEASE.match(name) for name in added), added
+    for name in added:
+        del built[name]
+        built = {key: (b"\n".join(line for line in value.split(b"\n")
+                                   if not line.startswith(name.encode() + b","))
+                       if key.endswith(".dist-info/RECORD") else value)
+                 for key, value in built.items()}
     assert sorted(built) == sorted(released), sorted(set(built) ^ set(released))
     moved = [name for name in built if built[name] != released[name]]
     assert moved == [], moved
