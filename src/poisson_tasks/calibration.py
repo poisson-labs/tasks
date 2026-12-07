@@ -3905,8 +3905,8 @@ _LINE_NOT_COMPARABLE = (
     "of its figures reads against theirs."
 )
 _LINE_EARLIER_BUILD = (
-    "It cannot be read beside the published cards in this release: they were measured on an "
-    "earlier build of the generator, and a later release measures them again on the current one."
+    "It cannot be read beside the published cards: the generators differ, so its tasks are not "
+    "the tasks they measured."
 )
 _LINE_NOT_COVERED = (
     "No published card covers this plan: none holds any of its levels, so nothing here can "

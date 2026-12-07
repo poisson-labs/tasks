@@ -70,8 +70,7 @@ def price_shown(price: config.PriceConfig) -> str:
 
 PUBLISHED_NOTE = (
     "This one has a published card. It was measured on an earlier build of the generator, so a "
-    "card from your run cannot be read beside it in this release; a later release measures it "
-    "again on the current generator."
+    "card from your run cannot be read beside it."
 )
 MEASURES = (
     ("first-look", "A first look at depth: tasks 1, 3 and 8 steps deep (recommended)", ""),
@@ -267,7 +266,7 @@ def init(ctx: Context) -> Result:
                                      "estimate"))
     else:
         rows.append(Row("tokenizer", "not fetched, so the plan's estimate cannot be shown; "
-                                     f"{ctx.command('doctor', '--fix', settings=False)} "
+                                     f"{ctx.command('doctor', '--fix', '--yes', settings=False)} "
                                      "fetches it"))
     rows.append(Row("key", _key_words(made, found, check)))
     unsent = _unsent_words(made)

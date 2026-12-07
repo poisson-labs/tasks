@@ -2,7 +2,7 @@
 
 Everything the command does is a library, and you can use the library without the command: make tasks, judge answers, check a contrast, hand tasks to another runner, read the published cards and read your own tools. This page shows each piece with a snippet you can run. The names on it are the package's public API; a name that starts with an underscore is not.
 
-Generating a task needs the tokenizer file, a 3.6 MB file the package fetches once, because it counts tokens in the way the published cards do. `poisson-tasks init` offers to fetch it, `poisson-tasks doctor --fix` fetches it, and so does:
+Generating a task needs the tokenizer file, a 3.6 MB file the package fetches once, because it counts tokens in the way the published cards do. `poisson-tasks init` offers to fetch it, `poisson-tasks doctor --fix --yes` fetches it, and so does:
 
 <!-- docs-check: skip reason="fetches the tokenizer file over the network; the job puts the file in place before it runs the blocks" -->
 ```bash
@@ -112,12 +112,12 @@ A contrast that breaks a row is refused before any model runs: `report.refused` 
 A task's id is a hash of the task, the generator's source and a short label, the generator version. Change any of them and the id changes. Two labels give the same prompt, tools, goal and reference solution, and different ids.
 
 - The command and the settings file use the package's default label, `arms.DEFAULT_GENERATOR_VERSION`, and never ask. `poisson-tasks generate --generator-version` and `[tasks] generator_version` set another, for a library user who needs to reproduce tasks made under another label.
-- Both published cards were measured at label `"0"`, on an earlier build of the generator: their generator hash is that build's at `"0"`. The tasks they hold regenerate today with the same text, and with other ids, so `card --published` says each card is *not current for this install*, and a run's card cannot be read beside them. A later release measures the cards again on the current generator.
+- Both published cards were measured at label `"0"`, on an earlier build of the generator: their generator hash is that build's at `"0"`. The tasks they hold regenerate today with the same text, and with other ids, so `card --published` says each card is *not current for this install*, and a run's card cannot be read beside them.
 - The examples use `"0"`, to match the label the cards carry. The export compares an arm with the arms a user gets today, at the default label, so an `ExportTaskset` at `"0"` warns that no published card covers it as given; neither label gives the cards' own ids under today's generator.
 
 ## Handing tasks to another runner
 
-`generate` writes one JSON Lines file for every arm, one task per line, in the form `poisson_tasks.task_lines` defines: the task data verifiers' taskset loads, read and written here without verifiers. A custom pipeline can read those files directly, and `bundle_from_data` turns a line back into the task `generate` returned.
+`generate` writes one JSON Lines file for every arm, one task per line, in the form `poisson_tasks.task_lines` defines: the task data verifiers' taskset loads, read and written here without verifiers. A custom pipeline can read those files directly, and `bundle_from_data` turns a line back into the task `generate` returned. A program that reads task lines imports `poisson_tasks.task_lines`, never `poisson_tasks.export`: `export` needs the `verifiers` extra, and a task line read through either is the same bytes. The model calls a run allows per episode are there too, `poisson_tasks.task_lines.MAX_MODEL_CALLS` (32), with no extra needed.
 
 <!-- docs-check: run -->
 ```bash
@@ -228,6 +228,8 @@ print(own.summary(reading).splitlines()[0])
 2 tools: 0 read, 0 write, 2 not known (treated as write), 0 refused
 ```
 
+To list the tools of an MCP server of yours, `poisson_tasks.mcp_list.list_mcp_tools(command, consent=True)` starts the server once, lists its tools and stops it; it works on either `mcp` major, and returns the bytes `own.read_tools` reads. `poisson_tasks.own.list_mcp_tools` works on `mcp` 1 only.
+
 `own.summary` counts what the file says. The command's summary counts the set after what you declared in `tasks.toml`: `own.apply_effects(reading.toolset, read=[...], write=[...])` is the set it counts, and a tool you declared as a read is a read there.
 
 ## What produced a run
@@ -258,6 +260,86 @@ ee4cbdecd4814e38f8686b3bee522affbd4830b73963648374e659d5beb2c856
 True
 /tools/0/limit holds NaN, which JSON cannot carry; write it as JSON would
 ```
+
+## What other programs may read
+
+Beyond the names above and the documents in [commands.md](commands.md#machine-outputs), other programs read a few more things from the package, and these are promised too. Each is kept as listed here: a name keeps its signature, and a file keeps its keys with their meaning. A file may gain keys, so a reader skips a key it does not know.
+
+**The engine's two functions.** The task's domain is a pure state machine, and a program that replays a task's calls uses the same two functions the verifier does, with no extra installed:
+
+- `poisson_tasks.engine.init_state`: `init_state(scenario: Scenario, seq_start: int) -> DomainState`. The state a scenario starts in: every record at stage 0, and the sequence counter at `seq_start`.
+- `poisson_tasks.engine.apply`: `apply(state: DomainState, call: tuple[str, Any]) -> tuple[DomainState, str]`. Runs one call, a tool's name with its arguments, and returns the state after it and the line the tool answers. It is a pure function of the state and the call, and total: a call that is wrong returns an error line and leaves the records as they were.
+
+**The published cards' files.** `poisson_tasks.cards.published()` returns each published card with its short name and its `folder`. The folder holds `artifact.json`, `episodes.jsonl` (one record per episode, the records the card is rebuilt from) and, when the card has one, `tallies.json`. Find the folder through that function, not by a path in the repository: where the cards sit may change between releases, and the function follows them.
+
+**The knob probe's record.** `poisson_tasks.arms.knob_status()` returns it. It is the package's file `poisson_tasks/knob_status.json`, read as it is.
+
+<!-- docs-check: run -->
+```python
+import json
+
+from poisson_tasks import arms, cards
+
+for card in cards.published():
+    artifact = json.loads((card.folder / "artifact.json").read_text(encoding="utf-8"))
+    cell = artifact["cells"][0]
+    print(card.name, cell["arm_id"], cell["episodes_scored"], sorted(artifact))
+
+print(sorted(arms.knob_status()))
+```
+<!-- docs-check: output -->
+```
+gpt-5-nano depth:d1 300 ['cells', 'orderings', 'pairs', 'provenance', 'reach_pairs']
+qwen3-8b depth:d1 300 ['cells', 'orderings', 'pairs', 'provenance', 'reach_pairs']
+['about', 'knobs', 'models', 'probe']
+```
+
+### A published card's artifact.json
+
+The document is `poisson-tasks.artifact/1` ([commands.md](commands.md#machine-outputs)). The published cards were made before the document named its schema, so theirs carry no key for it, and are read as that document. Its keys:
+
+| key | what it holds |
+|---|---|
+| `cells[]` | one object per arm the card measured, with the keys in the next table |
+| `provenance` | what the card was measured under: the models, the seeds, the generator and engine hashes, the decoding and the thresholds |
+| `pairs[]` | each pair of levels of a knob compared on strict pass@1: `arm_a`, `arm_b` and the `verdict` |
+| `reach_pairs` | the same pairs compared on the leaky measure |
+| `orderings` | per knob, the levels in order with each level's figures |
+
+Each cell:
+
+| key | what it holds |
+|---|---|
+| `arm_id` | the arm, as `depth:d3` |
+| `control` | whether the arm is a control arm |
+| `model` | the model's id |
+| `pass_at_1`, `pass_at_1_interval` | strict pass@1 and its interval, low then high |
+| `leaky_at_1`, `leaky_at_1_interval` | the leaky measure at one attempt and its interval |
+| `no_call_share` | the share of episodes in which the model made no tool call |
+| `stopped_short_share` | the share that made at least one call but fewer than the task's minimum |
+| `overshoot_share` | the share that went past the goal |
+| `saturated` | whether strict pass@1 is at or below 0.05, or at or above 0.95, which leaves the level out of a comparison |
+| `incomplete` | whether some of the level's episodes are missing |
+| `S_observed` | how many tasks the cell holds |
+| `n_declared` | how many attempts at each task were declared |
+| `episodes_scored` | how many episodes were scored |
+| `instrument_count` | how many episodes failed for a reason that is not the model's |
+| `model_calls_median` | the median model calls per episode |
+| `tokens_median` | the median tokens per episode |
+| `episode_seconds_median` | the median seconds per episode, or null where it was not recorded |
+| `dollars` | what the cell cost, or null without a price |
+| `outcome_mix` | how many episodes ended in each outcome |
+
+### The probe's knob_status.json
+
+| key | what it holds |
+|---|---|
+| `about` | one sentence on what the record is, with the status words |
+| `probe` | how the probe measured: the generator, the seeds, the tasks and attempts, and the rule for each status |
+| `models` | each probed model's id with its short name |
+| `knobs` | one object per probed knob |
+
+Each knob: `shipped` (whether the knob shipped), `outcome` (the decision in a word), `says` (the line the docs and the doctor command show) and `models` (that knob's status on each model, with the contrasts behind it).
 
 ## The examples, as source to read
 

@@ -53,8 +53,8 @@ DEFAULT_GENERATOR_VERSION = "3"
 # rows and `--json`, `init`'s choices, the plan's words, the settings file's comment, the
 # export's arm help, the own-tools card's probe lines), so the word never appears beside a knob
 # without its reason.  The distractor dial did not make tasks harder on either calibrated
-# model; the three knobs of 0.3.0 and the two of 0.4.0 have not been measured on any model yet,
-# and a later release measures them.  `knob_status()` is untouched: it is the probe's record.
+# model; the three knobs of 0.3.0 and the two of 0.4.0 have not been measured on any model yet.
+# `knob_status()` is untouched: it is the probe's record.
 EXPERIMENTAL_KNOBS: _Mapping[str, str] = _types.MappingProxyType({
     "distractor": "it did not make tasks harder for either calibrated model",
     "timeouts": "no model has been measured on it yet",

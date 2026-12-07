@@ -5,7 +5,8 @@ tokenizer file, which a fresh install does not have until it is fetched.  `--hel
 command line and a bundle that is not one are answered before any of that: when the driver is run
 as a program it calls `early()` first, and `early()` exits when it has answered.  So this module
 imports the standard library only, and holds what those answers need: the parser, the names it
-offers, and the check of a bundle's path.
+offers, and the check of a bundle's path.  The refusal without verifiers takes the extra's install
+line from `poisson_tasks._extra_line`, which imports the standard library only too.
 
 **What each step reads.**  The notebook adds one set of options (`--local`, `--durable`,
 `--mirror-interval`, `--design`) to nearly every step, and its cells are frozen, so a step accepts
@@ -191,7 +192,8 @@ def build_parser() -> argparse.ArgumentParser:
 def refuse_without_verifiers(program: str) -> None:
     """Exit 1 with the refusal every command that needs verifiers gives, before anything is read
     or made, when verifiers is not installed: the calibration driver and the knob probe run a
-    model through it.  `program` is how the module was run."""
+    model through it.  `program` is how the module was run.  The install line is the one that
+    works in this environment (`poisson_tasks._extra_line`)."""
     import importlib.util
 
     try:
@@ -200,8 +202,11 @@ def refuse_without_verifiers(program: str) -> None:
         found = False
     if found:
         return
-    print(f"error: {program} needs verifiers, which this install does not have", file=sys.stderr)
-    print('  next: pip install "poisson-tasks[verifiers]"', file=sys.stderr, flush=True)
+    from poisson_tasks._extra_line import refusal
+
+    sentence, line = refusal(program)
+    print(f"error: {sentence}", file=sys.stderr)
+    print(f"  next: {line}", file=sys.stderr, flush=True)
     raise SystemExit(1)
 
 
