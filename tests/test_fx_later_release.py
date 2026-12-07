@@ -7,7 +7,9 @@ would have passed every test.  This guards them.
 
 - **FX32.1** `init`'s note on a model with a published card, and the line on a card from a run that
   cannot be read beside the published cards, each say `a later release measures` the cards, and
-  neither says the next release does.
+  neither says the next release does.  Retrofitted 2026-11-26 for 0.5.0 (spec sections 3.6 and 11):
+  0.5.0 is the release that measures the cards again, so neither sentence says a later release
+  does any more; neither promises the next release either.
 - **FX32.2** the wording holds in every file a user reads or the wheel ships: the source of the
   package, the docs, the README and the two published cards, none of which promises a next release
   for this.  Held as a search of those files, so a third place that gets the old words is found.
@@ -27,7 +29,7 @@ PROMISE = re.compile(r"\b(?:the\s+)?next\s+(?:release|version)\s+(?:measures|wil
 def test_fx32_1_the_two_sentences_say_a_later_release() -> None:
     for text in (_init.PUBLISHED_NOTE, calibration._LINE_EARLIER_BUILD):
         flat = " ".join(text.split())
-        assert "a later release measures" in flat, flat
+        assert "a later release measures" not in flat, flat
         assert PROMISE.search(flat) is None, flat
 
 
