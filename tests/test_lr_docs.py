@@ -169,7 +169,19 @@ def code_verdicts() -> dict[str, set[str]]:
     words["card"] |= compare_answers()
     for verb in NEEDS_THE_EXTRA:
         words[verb].add("refused")
+    for verb in VERBS:
+        if calls(PACKAGE / "cli" / f"_{verb}.py", "need_tokenizer"):
+            words[verb].add("refused")
     return words
+
+
+def calls(path: Path, function: str) -> bool:
+    """Whether the module at `path` calls `function` by its bare name: `need_tokenizer`, which sits
+    in `cli/_common.py` and refuses with the verb's document, verdict `refused`, under `--json`
+    when the tokenizer file is missing."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    return any(isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+               and node.func.id == function for node in ast.walk(tree))
 
 
 # ---------------------------------------------------------------------------
@@ -187,6 +199,7 @@ def test_lr_19_the_code_reads_as_the_docs_table_expects() -> None:
     words = code_verdicts()
     assert words["doctor"] >= {"ok", "not ready"} and words["run"] >= {"plan", "done"}
     assert words["card"] >= {"ok", "different", "refused"}
+    assert words["generate"] >= {"ok", "refused", "stopped"}
 
 
 def test_lr_19_the_schema_table_lists_exactly_the_codes_schemas() -> None:

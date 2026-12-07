@@ -249,6 +249,36 @@ jobs:
 
           sys.exit(f"{len(failed)} failed: " + "; ".join(failed) if failed else 0)
           EOF
+      # On a terminal, Python 3.14's argparse colours help and usage unless a parser is built
+      # with colour off, and the plain style prints argparse's text as it is, so an escape
+      # sequence from argparse would reach it. Read on a pseudo-terminal, with nothing in the
+      # environment turning colour off.
+      - name: On Python 3.14 help on a terminal carries no escape sequence
+        run: |
+          bin="$RUNNER_TEMP/plain/bin/poisson-tasks"
+          if [ ! -x "$bin" ]; then
+            echo "::error::the wheel did not install on Python 3.14 without the extra (step above)"
+            exit 1
+          fi
+          home=$(mktemp -d)
+          failed=0
+          say() { echo "$1"; echo "$1" >> "$GITHUB_STEP_SUMMARY"; }
+          for argv in "--plain --help" "run --plain --help"; do
+            out=$(cd "$home" && env -u NO_COLOR -u FORCE_COLOR -u PYTHON_COLORS -u CI \
+                  HOME="$home" TERM=xterm-256color COLUMNS=100 \
+                  script -qec "$bin $argv" /dev/null < /dev/null)
+            if printf '%s' "$out" | grep -q $'\x1b'; then
+              say "FAIL poisson-tasks $argv prints an escape sequence on a terminal"
+              printf '%s\n' "$out" | head -n 5 | cat -v
+              failed=1
+            elif [ -z "$out" ]; then
+              say "FAIL poisson-tasks $argv printed nothing on a terminal"
+              failed=1
+            else
+              say "ok   poisson-tasks $argv prints no escape sequence on a terminal"
+            fi
+          done
+          exit "$failed"
 
   testpypi:
     if: github.event_name == 'push' && github.ref_type == 'tag'
