@@ -312,7 +312,8 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
                    help="where the files go (default: the settings file's tasks folder, or "
                         "./tasks/)")
     p.add_argument("--print", action="store_true",
-                   help="write the tasks to stdout as JSON Lines instead of files")
+                   help="write the tasks to stdout as JSON Lines instead of files; not with "
+                        "--json (default: write files)")
     p.add_argument("--show", action="store_true",
                    help="print one task in full, with one arm; writes nothing")
     p.add_argument("--task", metavar="N", type=int, default=None,

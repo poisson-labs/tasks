@@ -286,6 +286,8 @@ examples:
 
 Makes the plan's tasks with no model and no network, checks the contrast through the pin ledger (the checks that two levels of a knob differ in that knob and in nothing else; see [knobs-and-arms.md](knobs-and-arms.md)), and writes them as files, one file per level, in the form `poisson_tasks.export` reads (JSON Lines, one task per line). Without a settings file it takes `--arm depth:d3` (repeatable), or `--knob` with `--levels`. It refuses to replace files that are already there unless you pass `--force`.
 
+`--print` writes the task lines to standard output instead of files. It cannot be combined with `--json`, which promises one document there: the two together are a command-line mistake, exit 2, refused before anything is read or written.
+
 With `--show` it prints one task the way a model would see it: the system prompt and the request, the tools and which of them the task needs, the reference solution with what the domain returns for each call, and the verdict on every wrong answer the task ships with. `--task N` picks the task by its place in the plan, counting from 1; `--seed S` picks one by its seed, which must be one the plan holds: a seed outside the plan is refused in one line that names the plan's seeds, or how many it has when there are more than ten. With no `--arm` it shows the plan's first arm's first task and names the other arms in a row of its own.
 
 <!-- docs-check: run -->
@@ -361,7 +363,7 @@ options:
   --out DIR             where the files go (default: the settings file's tasks
                         folder, or ./tasks/)
   --print               write the tasks to stdout as JSON Lines instead of
-                        files
+                        files; not with --json (default: write files)
   --show                print one task in full, with one arm; writes nothing
   --task N              with --show: the task's place in the plan, counting
                         from 1 (default: 1)

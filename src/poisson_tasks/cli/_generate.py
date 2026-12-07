@@ -197,8 +197,13 @@ def _plan(ctx: Context) -> tuple[Any, Path, int]:
 
 
 def generate(ctx: Context) -> Result:
-    need_tokenizer(ctx)
     args = ctx.args
+    if args.print and ctx.json:
+        # `--json` is one document on stdout and `--print` is one task line per task there, so
+        # the two cannot both hold.  Refused as a command-line mistake, before anything is read.
+        raise Usage("--print and --json cannot be used together: --print writes task lines to "
+                    "stdout, and --json one document")
+    need_tokenizer(ctx)
     plan, folder, turn_cap = _plan(ctx)
     if args.show:
         return _show(ctx, plan, turn_cap)
