@@ -50,18 +50,116 @@ env:
        tests/test_fd5_card.py tests/test_o2_verdict.py
     7: tests/test_fd3_cap.py tests/test_fd5_look.py tests/test_fd4_card.py tests/test_nofile.py
        tests/test_o1_mcp_command.py
-    8: rest
+    8: tests/test_c2_arms.py tests/test_c2_bridge.py tests/test_c2_cap.py
+        tests/test_c2_card_recipe_label.py tests/test_c2_full.py tests/test_c2_generator.py
+    9: tests/test_c2_init.py tests/test_c2_notebook.py
+    10: tests/test_c2_own_fixture.py tests/test_c2_pending_bridge_decoding.py
+        tests/test_c2_pending_price_table.py tests/test_c2_pending_wall_clock.py
+        tests/test_c2_phase1.py tests/test_c2_records.py tests/test_c2_wire.py
+    11: tests/test_c2_provenance.py
+    12: tests/test_d2_card.py
+    13: tests/test_d2_archive.py tests/test_d2_bridge.py tests/test_d2_compare.py
+        tests/test_d2_labels.py tests/test_d2_outcome.py tests/test_d2_pending_probe_dials.py
+        tests/test_d2_pending_saturation.py tests/test_d2_pending_shipped_three.py
+        tests/test_d2_pending_void.py tests/test_d2_rule.py tests/test_d2_words.py
+    14: tests/test_g4_answers.py tests/test_g4_calls.py tests/test_g4_hash.py tests/test_g4_kept.py
+        tests/test_g4_labels.py tests/test_g4_own.py tests/test_g4_pending_builtin_label.py
+        tests/test_g4_pending_own_wording.py tests/test_g4_request.py
+    15: tests/test_bd_arms.py tests/test_bd_builtin.py tests/test_bd_card_and_experimental.py
+        tests/test_bd_docs.py tests/test_bd_kept.py tests/test_bd_own.py tests/test_bd_seam.py
+    16: tests/test_cal_calibration.py tests/test_cal_calibration_fix.py tests/test_cal_colab_env.py
+        tests/test_cal_combined_card.py tests/test_cal_committed_cards.py
+        tests/test_cal_context_16k.py tests/test_cal_decoding_wire.py
+        tests/test_cal_left_to_right_sums.py tests/test_cal_notebook_drive.py
+        tests/test_cal_plain_words.py tests/test_cal_qwen_install_fix.py
+        tests/test_cal_reach_and_stop.py tests/test_cal_sampler_fix.py tests/test_cal_turn_cap.py
+        tests/test_cal_verify_older_bundle.py
+    17: tests/test_fd1_arms.py tests/test_fd1_build_clauses.py tests/test_fd1_config.py
+        tests/test_fd1_config_value_lines.py tests/test_fd1_export_arm.py
+        tests/test_fd1_export_arm_ladder.py tests/test_fd1_export_arm_note_wider.py
+        tests/test_fd1_export_build_clauses.py tests/test_fd1_export_knob_pending.py
+        tests/test_fd2_anthropic_version.py tests/test_fd2_environment.py tests/test_fd2_key.py
+        tests/test_fd2_key_prefix.py tests/test_fd2_key_safety.py tests/test_fd2_ollama_latest.py
+        tests/test_fd2_server.py tests/test_fd3_config.py tests/test_fd3_estimate.py
+        tests/test_fd3_pending_failed_episode.py tests/test_fd4_claims.py tests/test_fd4_compare.py
+        tests/test_fd4_design.py tests/test_fd4_outcomes.py tests/test_fd4_pending_budget.py
+        tests/test_fd4_pending_partly_covered.py tests/test_fd4_pending_strictness_split.py
+        tests/test_fd5_build.py tests/test_fd5_codes.py tests/test_fd5_doctor.py
+        tests/test_fd5_export.py tests/test_fd5_generate.py tests/test_fd5_help.py
+        tests/test_fd5_pending_aliases_public.py tests/test_fd5_pending_doctor_without_config.py
+        tests/test_fd5_pending_export_offline.py tests/test_fd5_pending_key_name_wording.py
+        tests/test_fd5_pending_knob_wording.py tests/test_fd5_pending_next_config.py
+        tests/test_fd5_pending_overwrite.py tests/test_fd5_pending_owed_done_line.py
+        tests/test_fd5_verify.py tests/test_fd6_docs.py tests/test_fd6_scripts.py
+        tests/test_fd6f1_own_counts.py tests/test_fd9_build.py tests/test_tg_m1_engine.py
+        tests/test_tg_m2_knobs.py tests/test_tg_m3_tasks.py tests/test_tg_m4_export.py
+        tests/test_tg_m5_bridge.py
+    18: tests/test_k0_card.py tests/test_k0_first_request_cached.py tests/test_k0_record.py
+        tests/test_k1_calibration.py tests/test_k1_content.py tests/test_k1_knobs.py
+        tests/test_k1_ledger.py tests/test_k1_pending_level_bounds.py tests/test_k1_plain_words.py
+        tests/test_k1_surface.py tests/test_k1_verify.py tests/test_k2_block.py
+        tests/test_k2_eval.py tests/test_k2_fingerprint.py tests/test_k2_pending_census.py
+        tests/test_k2_server.py tests/test_k2_verdicts.py tests/test_k3_control.py
+        tests/test_k3_counting.py tests/test_k3_eval.py tests/test_k3_live.py
+        tests/test_k3_pending_refused_retry.py tests/test_k3_plan.py tests/test_k3_records.py
+        tests/test_k4_eval.py tests/test_k4_kind.py tests/test_k4_records.py tests/test_k4_size.py
+        tests/test_k4_wire.py tests/test_k5_aliases.py tests/test_k5_eval.py tests/test_k5_fixed.py
+        tests/test_k5_length.py tests/test_k5_pending_upper_bound.py tests/test_k5_records.py
+        tests/test_k6_check.py tests/test_k6_eval.py tests/test_k6_fixed.py tests/test_k6_live.py
+        tests/test_k6_pending_census.py tests/test_k6_pending_distinct.py
+        tests/test_k6_pending_empty.py tests/test_k6_pending_nested.py
+        tests/test_k6_pending_request.py tests/test_k6_schema.py tests/test_k6_stated.py
+        tests/test_k7_block.py tests/test_k7_calls.py tests/test_k7_eval.py tests/test_k7_fixed.py
+        tests/test_k7_live.py tests/test_k7_pending_block.py tests/test_k7_pending_census.py
+        tests/test_k7_pending_order.py tests/test_k7_pending_system_prompt.py
+        tests/test_k7_pending_wording.py tests/test_k7_request.py tests/test_k7_verdict.py
+        tests/test_k8_eval.py tests/test_k8_fixed.py tests/test_k8_live.py tests/test_k8_only.py
+        tests/test_k8_parts.py tests/test_k8_pending_census.py tests/test_k8_pending_exact.py
+        tests/test_k8_pending_fill.py tests/test_k8_pending_order.py tests/test_k8_pending_parts.py
+        tests/test_k8_pending_reads.py tests/test_k8_pending_wording.py tests/test_k8_reads.py
+        tests/test_k8_verdict.py tests/test_k9_arms.py tests/test_k9_measures.py
+        tests/test_k9_pending_complete.py tests/test_k9_pending_concurrency.py
+        tests/test_k9_pending_exact.py tests/test_k9_pending_key.py
+        tests/test_k9_pending_lost_seed.py tests/test_k9_pending_notebook_gate.py
+        tests/test_k9_pending_phase1_pooled.py tests/test_k9_pending_placement.py
+        tests/test_k9_pending_rates.py tests/test_k9_pending_resume.py
+        tests/test_k9_pending_runner.py tests/test_k9_pending_shape_control.py
+        tests/test_k9_pending_top_easier.py tests/test_k9_pending_wall_clock.py
+        tests/test_k9_phase1.py tests/test_k9_rule.py tests/test_k9_seeds.py
+        tests/test_k9_shipped.py tests/test_o1_digest.py tests/test_o1_effects.py
+        tests/test_o1_formats.py tests/test_o1_pending_everything_fixture.py
+        tests/test_o1_pending_pyyaml.py tests/test_o1_refusals.py tests/test_o2_card.py
+        tests/test_o2_cli.py tests/test_o2_config.py tests/test_o2_determinism.py
+        tests/test_o2_fixtures.py tests/test_o2_keywords.py tests/test_o2_knobs.py
+        tests/test_o2_pending_arguments_free_text.py tests/test_o2_pending_arguments_range.py
+        tests/test_o2_pending_arguments_target.py tests/test_o2_pending_arguments_unstated.py
+        tests/test_o2_pending_base_block.py tests/test_o2_pending_bite_sentence.py
+        tests/test_o2_pending_card_levels.py tests/test_o2_pending_controls.py
+        tests/test_o2_pending_custom.py tests/test_o2_pending_default_recipe.py
+        tests/test_o2_pending_depth_predicate.py tests/test_o2_pending_doctor_digest.py
+        tests/test_o2_pending_estimate.py tests/test_o2_pending_flags_table.py
+        tests/test_o2_pending_history_total.py tests/test_o2_pending_mcp_consent.py
+        tests/test_o2_pending_mcp_not_kept.py tests/test_o2_pending_near_duplicates.py
+        tests/test_o2_pending_no_recipe.py tests/test_o2_pending_no_seq.py
+        tests/test_o2_pending_openapi_status.py tests/test_o2_pending_output_keywords.py
+        tests/test_o2_pending_recipe_card.py tests/test_o2_pending_recipe_levels.py
+        tests/test_o2_pending_repeat_write.py tests/test_o2_pending_shape.py
+        tests/test_o2_pending_similarity_names.py tests/test_o2_pending_spread_keyed_reads.py
+        tests/test_o2_pending_spread_reads.py tests/test_o2_pending_taskset_id.py
+        tests/test_o2_pending_unknowns_question.py tests/test_o2_request.py tests/test_o2_server.py
+        tests/test_o2_simulator.py tests/test_o2c_every_knob.py tests/test_o2d_b2.py
+    19: rest
 
 jobs:
   without-prove:
     name: suite, shard ${{ matrix.shard }} of ${{ strategy.job-total }}, without Prove
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 150
     strategy: &shard-matrix
       # A red shard does not stop the others, so one run shows every red test.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     defaults:
       run:
         # `bash`, so a command on the left of a pipe that fails fails the step.
@@ -150,7 +248,7 @@ jobs:
           [ "${#args[@]}" -gt 0 ] || { echo "shard $SHARD has no pytest arguments"; exit 1; }
           echo "shard $SHARD of $SHARD_COUNT: ${args[*]}"
           status=0
-          python -m pytest -q --durations=25 "${args[@]}" || status=$?
+          python -m pytest -q --durations=0 --durations-min=0 "${args[@]}" || status=$?
           [ "$status" -eq 1 ] || exit "$status"
           failed=$(python -c "import json; print(*json.load(open('.pytest_cache/v/cache/lastfailed')), sep='\n')")
           count=$(printf '%s\n' "$failed" | grep -c .)
@@ -166,7 +264,7 @@ jobs:
     # Prove comes from PyPI, through the `prove` extra, so this job needs no token and no second
     # checkout, and it runs wherever the job without Prove does, a fork included.
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 150
     strategy: *shard-matrix
     defaults:
       run:
