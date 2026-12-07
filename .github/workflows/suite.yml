@@ -5,7 +5,7 @@
 # four on a GitHub runner, so pushes and pull requests run the fast lane in ci.yml instead, and
 # here the suite is cut into thirteen shards that run side by side, in each variant. It runs
 # only when asked, from the Actions tab or `gh workflow run suite.yml`, not on a schedule: a run
-# is about 550 runner-minutes.
+# is about 500 runner-minutes.
 #
 # The shards are the table in SHARDS: a number, a colon, and the test files that shard runs.
 # The last shard is `rest`: every file the other shards do not name, so a new test file runs
