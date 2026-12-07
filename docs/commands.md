@@ -760,6 +760,8 @@ examples:
 
 Every document a command writes for a program to read names its schema, `poisson-tasks.<name>/<n>`. Within `/1` a document only gains fields: a field is never renamed, removed or given another meaning, and a reader skips a field it does not know. A change that breaks a reader takes the next number.
 
+What else other programs may read (two functions of the engine, the published cards' files and the keys of their `artifact.json`, and the knob probe's record) is listed in [python.md](python.md#what-other-programs-may-read).
+
 | document | schema | written by |
 |---|---|---|
 | `init --json` | `poisson-tasks.init/1` | `init` |
