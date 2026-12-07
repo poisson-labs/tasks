@@ -11,9 +11,11 @@ readme = "README.md"
 # what the package has always shipped under dist-info/licenses/, LICENSE and the third-party NOTICE.
 license = "MIT"
 license-files = ["LICENSE", "NOTICE"]
-# The upper bound is verifiers 0.3.1's own: the `verifiers` extra pins it, and it does not install
-# on 3.14.
-requires-python = ">=3.11,<3.14"
+# No upper bound: the plain install makes tasks, checks them and reads cards on any Python from
+# 3.11. verifiers 0.3.1 does not install on 3.14, and that limit sits on the `verifiers` extra
+# below, as a marker, not on the whole package. The classifiers name the Pythons the whole suite
+# runs on.
+requires-python = ">=3.11"
 authors = [{ name = "Poisson Labs", email = "work@poissonlabs.ai" }]
 maintainers = [{ name = "Poisson Labs", email = "work@poissonlabs.ai" }]
 keywords = ["tool-use", "evaluation", "benchmark", "reinforcement-learning", "agents"]
@@ -88,7 +90,12 @@ prove = ["poisson-prove>=0.1.0"]
 # traces need verifiers; every other command works without it, and refuses with this extra's
 # install line when it is missing. verifiers 0.3.1 holds mcp below 2, so this extra cannot be
 # installed beside a package that needs mcp 2; it goes in an environment of its own.
-verifiers = ["verifiers==0.3.1"]
+#
+# The marker is verifiers 0.3.1's own Python bound (below 3.14), kept on the extra so the package
+# itself has no ceiling. On Python 3.14 the extra installs nothing, and each command that needs
+# it says that verifiers does not install on that Python and gives the line that makes an
+# environment on 3.13 (`poisson_tasks/_extra_line.py`).
+verifiers = ["verifiers==0.3.1; python_version < '3.14'"]
 
 # Floors, not pins: the suite, mypy --strict and the ruff rule set in this file are
 # known green on these versions, and nothing below them is claimed. NOTICE names the

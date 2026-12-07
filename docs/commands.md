@@ -100,6 +100,13 @@ error: run needs verifiers, which this install does not have; it installs in an 
 
 `doctor`'s harness line, the calibration driver and the import error of `poisson_tasks.export` give the same command there.
 
+The package is supported on Python 3.11 to 3.13. On Python 3.14 the plain install installs and everything in the first sentence above works, but verifiers does not install there, so the extra adds nothing and `run`, `export` and a card from a run's traces need an environment on Python 3.11 to 3.13. Each says so, with the command that makes one:
+
+```
+error: run needs verifiers, which does not install on Python 3.14
+  next: uv tool install --python 3.13 "poisson-tasks[verifiers]"
+```
+
 ## The guided session
 
 `poisson-tasks` with no command, on a terminal (standard input, output and error all terminals, `CI` unset, no `--json`), opens a guided session and stays open. It may carry `--config PATH`, `--plain` and `--debug`. Anywhere else, in a pipe, with standard input redirected, under `CI` or with `--json`, a bare command is a usage error, exit 2, whose line names the session and ends with `next: <the folder's first step>` as a command.

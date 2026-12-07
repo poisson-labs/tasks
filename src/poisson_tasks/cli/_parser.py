@@ -10,6 +10,7 @@ to the library as typed, so a value the library refuses is refused in the librar
 from __future__ import annotations
 
 import argparse
+import inspect
 import re
 import sys
 from collections.abc import Sequence
@@ -198,9 +199,22 @@ def _published_names() -> list[str]:
         return []
 
 
+def _takes_color() -> bool:
+    """Whether this Python's `ArgumentParser` takes `color` (3.14 and later, where it is on by
+    default).  There argparse colours its own help and usage on a terminal with escape sequences,
+    which the plain style must not print and which both styles would measure as width.  The
+    renderer draws the help, so every parser is built with it off and help reads as on 3.13."""
+    try:
+        return "color" in inspect.signature(argparse.ArgumentParser.__init__).parameters
+    except (TypeError, ValueError):
+        return False
+
+
 def build_parser(prog: str) -> argparse.ArgumentParser:
     """The command's parser, every usage line and command it names starting with `prog`."""
     common: dict[str, Any] = {"formatter_class": _Formatter, "allow_abbrev": False}
+    if _takes_color():
+        common["color"] = False
     parser = Parser(
         prog=prog, **common,
         description="Generates seeded tasks and simulated tools from your OpenAI tools file, MCP "
