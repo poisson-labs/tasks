@@ -5,8 +5,9 @@ release and is followed as written; a step that changes is changed here first.
 
 Two people's work, kept apart. The **preparer** builds, checks and tags on their own machine; they
 push a branch for review, and never `main`, a tag or a file to PyPI. The **release owner** merges
-the branch and runs the three hand-off blocks: the upload, the tag push with the GitHub release, and
-the site (its changelog entry, its copy of these docs and the tool page's version). Nothing is uploaded that the preparer has not
+the branch and runs the four hand-off blocks: the tag push, which starts the TestPyPI rehearsal on
+GitHub, the upload, the GitHub release, and the site (its changelog entry, its copy of these docs
+and the tool page's version). Nothing is uploaded that the preparer has not
 checked, and the checks are read again after the upload.
 
 Below, `X.Y.Z` is the release, `P.Q.R` the release before it, `<checkout>` the repository's main
@@ -40,8 +41,31 @@ under `<scratch>` the installs of step 11 write to (default `matrix`). Commands 
 - [ ] The gates ran after the version was raised, in a venv where the checkout was installed
   again (`pip install -e .`), since some tests read the installed version.
 - [ ] The gates passed on that commit: `ruff check .`, `mypy`, the generator-hash step of the fast
-  lane, the frozen generator and digest tests, and the docs tests. The whole suite ran when the
-  change touched more than one line of code.
+  lane, the frozen generator and digest tests, and the docs tests.
+- [ ] The whole suite ran on GitHub on that commit, never on a laptop: `suite.yml`, started by hand
+  on the release branch once for each supported Python. Each run holds the whole suite three ways:
+  with the verifiers extra and without Prove, with the extra and with Prove, and on the plain
+  install beside `mcp` 2. The 3.11 run also holds the floors jobs: every requirement at the lowest
+  version `pyproject.toml` allows, with the extra and without it. Every job is green, or each red
+  test is named and decided on before the build. Each run prints its skip reasons, which place
+  the skip count CONTRIBUTING gives.
+
+<!-- docs-check: skip reason="starts the whole suite on GitHub" -->
+```bash
+for py in 3.11 3.12 3.13; do gh workflow run suite.yml --repo poisson-labs/tasks --ref <release branch> -f python=$py; done
+gh run list --repo poisson-labs/tasks --workflow suite.yml --branch <release branch> --limit 3
+gh run watch <run id> --repo poisson-labs/tasks --exit-status
+```
+
+- [ ] `release.yml`, started by hand on the same branch, uploads nothing: it builds the two files,
+  installs the wheel on Python 3.14 (it installs, and `run` refuses with the line that names an
+  environment on a supported Python), and installs the wheel on 3.11 and 3.13 in clean
+  environments and runs the plain install's smoke there. Every job is green.
+
+<!-- docs-check: skip reason="starts the release workflow on GitHub" -->
+```bash
+gh workflow run release.yml --repo poisson-labs/tasks --ref <release branch>
+```
 
 ## 2. A clean worktree at `origin/main`
 
@@ -177,28 +201,45 @@ preparer fills in the values and checks each part without running the upload; th
 runs them in this order. Each block starts only once the one before it has landed, and a block
 that stops says why in one line, so a refusal never reads as done.
 
-**Block one, the upload.** It refuses on any UTC day but the changelog's, saying so, on any
-file whose hash is not the build's (`shasum` prints `FAILED`) and on any hash line that is not
-properly formatted, such as one of the wrong length (`--strict` makes `shasum` exit 1 on it;
-without it `shasum` warns, checks the other file and exits 0), and reads the token from `.env`
-without printing it. It has landed when twine prints `View at:`; block two waits for that.
+**Block one, the tag and the TestPyPI rehearsal.** It refuses when PyPI already answers for
+`X.Y.Z`, and otherwise pushes the signed tag. The tag starts `release.yml` on GitHub: it checks
+that GitHub verifies the tag's signature and that the tag, `pyproject.toml` and the changelog
+agree, builds the two files once from the tagged tree with the tools of step 3, checks the wheel on
+Python 3.14, uploads both files to TestPyPI, and on Python 3.11 and 3.13 installs the wheel from
+TestPyPI, with its dependencies from PyPI, in a clean environment, and runs the version command and
+the plain install's smoke (the checks of step 11). It has landed when that run is green and the
+two sha256 its summary lists are step 4's; block two checks the first and waits for both. If a job
+is red, or the hashes differ, stop: nothing has reached PyPI.
+
+<!-- docs-check: skip reason="pushes the release tag" -->
+```bash
+if [[ "$(curl -s -o /dev/null -w '%{http_code}' https://pypi.org/pypi/poisson-tasks/X.Y.Z/json)" == 200 ]]; then echo "stopped, nothing pushed: PyPI already holds X.Y.Z"; else cd <checkout> && git push origin refs/tags/vX.Y.Z && sleep 10 && gh run list --repo poisson-labs/tasks --workflow release.yml --branch vX.Y.Z --limit 1; fi
+```
+
+**Block two, the upload.** It refuses unless the tag's `release.yml` run is green, saying so, on
+any UTC day but the changelog's, saying so, on any file whose hash is not the build's (`shasum`
+prints `FAILED`) and on any hash line that is not properly formatted, such as one of the wrong
+length (`--strict` makes `shasum` exit 1 on it; without it `shasum` warns, checks the other file
+and exits 0), and reads the token from `.env` without printing it. The files it uploads are the
+ones TestPyPI served: the rehearsal's hashes are the build's. It has landed when twine prints
+`View at:`; block three waits for that.
 
 <!-- docs-check: skip reason="uploads the release to PyPI" -->
 ```bash
-if [[ "$(date -u +%F)" != YYYY-MM-DD ]]; then echo "stopped, nothing uploaded: the UTC date is $(date -u +%F) and this release uploads on YYYY-MM-DD"; else cd <release worktree>/dist && printf '%s  %s\n' <wheel sha256> poisson_tasks-X.Y.Z-py3-none-any.whl <sdist sha256> poisson_tasks-X.Y.Z.tar.gz | shasum -a 256 --strict -c - && TWINE_USERNAME=__token__ TWINE_PASSWORD="$(sed -n 's/^PYPI_API_TOKEN=//p' <checkout>/.env)" uvx twine@7.0.0 upload --non-interactive --repository-url https://upload.pypi.org/legacy/ poisson_tasks-X.Y.Z-py3-none-any.whl poisson_tasks-X.Y.Z.tar.gz; fi
+if [[ "$(gh run list --repo poisson-labs/tasks --workflow release.yml --branch vX.Y.Z --event push --limit 1 --json conclusion --jq '.[0].conclusion')" != success ]]; then echo "stopped, nothing uploaded: the release workflow's run on vX.Y.Z is not green; run block one, or wait for its run"; elif [[ "$(date -u +%F)" != YYYY-MM-DD ]]; then echo "stopped, nothing uploaded: the UTC date is $(date -u +%F) and this release uploads on YYYY-MM-DD"; else cd <release worktree>/dist && printf '%s  %s\n' <wheel sha256> poisson_tasks-X.Y.Z-py3-none-any.whl <sdist sha256> poisson_tasks-X.Y.Z.tar.gz | shasum -a 256 --strict -c - && TWINE_USERNAME=__token__ TWINE_PASSWORD="$(sed -n 's/^PYPI_API_TOKEN=//p' <checkout>/.env)" uvx twine@7.0.0 upload --non-interactive --repository-url https://upload.pypi.org/legacy/ poisson_tasks-X.Y.Z-py3-none-any.whl poisson_tasks-X.Y.Z.tar.gz; fi
 ```
 
-**Block two, the tag and the GitHub release.** It starts only when PyPI answers for `X.Y.Z`, so
-the release never links a page that is not there; right after the upload PyPI can take a minute
-to answer. The notes are the changelog's `X.Y.Z` section without its heading, in a file outside
-the repository.
+**Block three, the GitHub release.** It starts only when PyPI answers for `X.Y.Z`, so the release
+never links a page that is not there; right after the upload PyPI can take a minute to answer.
+The notes are the changelog's `X.Y.Z` section without its heading, in a file outside the
+repository.
 
-<!-- docs-check: skip reason="pushes the tag and makes the GitHub release" -->
+<!-- docs-check: skip reason="makes the GitHub release" -->
 ```bash
-if [[ "$(curl -s -o /dev/null -w '%{http_code}' https://pypi.org/pypi/poisson-tasks/X.Y.Z/json)" != 200 ]]; then echo "stopped, nothing pushed: PyPI does not answer for X.Y.Z yet; run block one, or wait a minute after it"; else cd <checkout> && git push origin refs/tags/vX.Y.Z && gh release create vX.Y.Z --repo poisson-labs/tasks --verify-tag --title "Poisson Tasks X.Y.Z" --notes-file <notes file> <release worktree>/dist/poisson_tasks-X.Y.Z-py3-none-any.whl <release worktree>/dist/poisson_tasks-X.Y.Z.tar.gz; fi
+if [[ "$(curl -s -o /dev/null -w '%{http_code}' https://pypi.org/pypi/poisson-tasks/X.Y.Z/json)" != 200 ]]; then echo "stopped, nothing made: PyPI does not answer for X.Y.Z yet; run block two, or wait a minute after it"; else cd <checkout> && gh release create vX.Y.Z --repo poisson-labs/tasks --verify-tag --title "Poisson Tasks X.Y.Z" --notes-file <notes file> <release worktree>/dist/poisson_tasks-X.Y.Z-py3-none-any.whl <release worktree>/dist/poisson_tasks-X.Y.Z.tar.gz; fi
 ```
 
-**Block three, the site**, run after block two, since the changelog entry links the release: it
+**Block four, the site**, run after block three, since the changelog entry links the release: it
 starts only when the GitHub release exists. Its branch is made from the site's `origin/main` in a
 worktree of its own once the tag is made, and holds three things, each committed signed:
 
@@ -218,7 +259,7 @@ worktree of its own once the tag is made, and holds three things, each committed
 
 <!-- docs-check: skip reason="pushes and merges the site's changelog entry" -->
 ```bash
-if ! gh release view vX.Y.Z --repo poisson-labs/tasks > /dev/null 2>&1; then echo "stopped, nothing pushed: the GitHub release vX.Y.Z does not exist yet; run block two first"; else cd <site worktree> && git push -u origin changelog-tasks-X-Y-Z && git switch --detach -q && gh pr create --repo TaylorKolasinski/poisson-labs-site --base main --head changelog-tasks-X-Y-Z --title "The site gets Tasks X.Y.Z" --body-file <pr body file> && gh pr merge changelog-tasks-X-Y-Z --repo TaylorKolasinski/poisson-labs-site --merge --admin --delete-branch --author-email taylor@poissonlabs.ai; fi
+if ! gh release view vX.Y.Z --repo poisson-labs/tasks > /dev/null 2>&1; then echo "stopped, nothing pushed: the GitHub release vX.Y.Z does not exist yet; run block three first"; else cd <site worktree> && git push -u origin changelog-tasks-X-Y-Z && git switch --detach -q && gh pr create --repo TaylorKolasinski/poisson-labs-site --base main --head changelog-tasks-X-Y-Z --title "The site gets Tasks X.Y.Z" --body-file <pr body file> && gh pr merge changelog-tasks-X-Y-Z --repo TaylorKolasinski/poisson-labs-site --merge --admin --delete-branch --author-email taylor@poissonlabs.ai; fi
 ```
 
 ## 10. After the blocks

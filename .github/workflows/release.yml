@@ -1,0 +1,393 @@
+# The release rehearsal: a signed tag vX.Y.Z builds the sdist and the wheel once, uploads them to
+# TestPyPI, and installs the release from TestPyPI in clean environments. The upload to PyPI stays
+# a hand step (docs/releasing.md, block one) until PyPI's trusted publishing is set up for this
+# repository; it uploads the files this run built and TestPyPI served.
+#
+# On the tag (push):
+# - check: the ref is a tag GitHub verified as signed; the tag, pyproject.toml's version and the
+#   CHANGELOG's first section agree.
+# - build: the sdist and the wheel from the tagged tree (`git archive`, never the checkout), with
+#   the build tools docs/releasing.md pins, without build isolation; twine's metadata check; the
+#   version in both files, and the tokenizer file in neither. Kept as the artifact `dist`, with
+#   both files' sha256 in the run's summary.
+# - python-3-14: the built wheel on a real Python 3.14 (its comment says what it checks).
+# - testpypi: uploads `dist` to TestPyPI, in the environment `testpypi`, once build and
+#   python-3-14 have passed.
+# - testpypi-check, on Python 3.11 and 3.13: TestPyPI serves those files byte for byte; a clean
+#   environment installs the wheel from TestPyPI, with its dependencies from PyPI and without the
+#   verifiers extra, and runs the version command and the plain install's smoke: the install
+#   cell, the first screen and the smoke of docs/releasing.md step 11
+#   (scripts/release/matrix_cell.py, bare_first_screen.py and smoke_cell.py).
+#
+# By hand (workflow_dispatch), on a branch or a tag: check (the signature and the tag's version
+# on a tag only), build and python-3-14 as above, then dist-check, which runs testpypi-check's
+# installs and smoke from the built files instead of from TestPyPI. Nothing is uploaded. This
+# rehearses a release branch's head before its tag is pushed.
+#
+# TestPyPI is reached by trusted publishing (an OIDC token, asked for only by the testpypi job,
+# only in the environment `testpypi`), or by an API token, when the environment holds the secret
+# TEST_PYPI_API_TOKEN. Third-party actions are pinned to a commit, with the release it is in
+# beside it, and every job runs on ubuntu-24.04 (tests/test_fx_runner_pinned.py). The steps the
+# install checks share are written once, in testpypi-check, and repeated in dist-check by YAML
+# alias (`*name`).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+# `bash`, so a command on the left of a pipe that fails fails the step.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: "3.11"
+      - name: The ref is a tag GitHub verified as signed
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq '.object.type + " " + .object.sha')
+          if [ "${ref%% *}" != tag ]; then
+            echo "::error::$GITHUB_REF_NAME is a lightweight tag; a release tag is made with git tag -s"; exit 1
+          fi
+          verified=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/${ref#* }" --jq '.verification.verified, .verification.reason' | paste -sd' ' -)
+          echo "tag $GITHUB_REF_NAME: verified, reason: $verified"
+          if [ "${verified%% *}" != true ]; then
+            echo "::error::GitHub does not verify the signature on $GITHUB_REF_NAME ($verified)"; exit 1
+          fi
+      - name: The version, the CHANGELOG and the tag agree
+        run: |
+          version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          heading=$(grep -m1 '^## ' CHANGELOG.md)
+          echo "pyproject.toml: $version; CHANGELOG: $heading; ref: $GITHUB_REF_TYPE $GITHUB_REF_NAME"
+          case "$heading" in
+            "## $version ("*) ;;
+            *) echo "::error::the CHANGELOG's first section is \"$heading\", not $version"; exit 1 ;;
+          esac
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::the tag is $GITHUB_REF_NAME and pyproject.toml says $version"; exit 1
+          fi
+
+  build:
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: "3.11"
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7  # v10.2.0
+        with:
+          version: "0.11.14"
+          enable-cache: false
+      # The build tools docs/releasing.md step 3 pins, in a venv of their own, and no isolation,
+      # so the build uses exactly them.
+      - name: Build the sdist and the wheel from the tagged tree
+        run: |
+          python -m venv "$RUNNER_TEMP/tools"
+          "$RUNNER_TEMP/tools/bin/python" -m pip install --quiet build==1.3.0 hatchling==1.32.4 packaging==26.3 \
+            pathspec==1.1.1 pluggy==1.7.0 pyproject_hooks==1.3.3 tomlkit==0.15.2 trove-classifiers==2026.9.21.13
+          mkdir "$RUNNER_TEMP/tree"
+          git archive --format=tar HEAD | tar -x -C "$RUNNER_TEMP/tree"
+          "$RUNNER_TEMP/tools/bin/python" -m build --no-isolation --outdir dist "$RUNNER_TEMP/tree"
+          uvx twine@7.0.0 check --strict dist/*
+          ls -l dist
+          { echo '```'; sha256sum dist/*; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+      # The version is pyproject.toml's in the wheel's METADATA and the sdist's PKG-INFO, and the
+      # tokenizer file is in neither: no member named for it, none of its size. It is fetched
+      # after installation, never shipped (NOTICE).
+      - name: The version in both files, and the tokenizer file in neither
+        run: |
+          python - <<'EOF'
+          import email, pathlib, sys, tarfile, tomllib, zipfile
+
+          version = tomllib.load(open("pyproject.toml", "rb"))["project"]["version"]
+          wheel, = pathlib.Path("dist").glob("*.whl")
+          sdist, = pathlib.Path("dist").glob("*.tar.gz")
+          failed = []
+          with zipfile.ZipFile(wheel) as z:
+              members = [(i.filename, i.file_size) for i in z.infolist()]
+              meta = next(n for n, _ in members if n.endswith(".dist-info/METADATA"))
+              found = email.message_from_bytes(z.read(meta))["Version"]
+          if found != version:
+              failed.append(f"the wheel's METADATA says {found}")
+          with tarfile.open(sdist) as t:
+              sizes = [(m.name, m.size) for m in t.getmembers()]
+              info = next(m for m in t.getmembers() if m.name.count("/") == 1 and m.name.endswith("/PKG-INFO"))
+              found = email.message_from_bytes(t.extractfile(info).read())["Version"]
+          if found != version:
+              failed.append(f"the sdist's PKG-INFO says {found}")
+          for name, size in members + sizes:
+              if "tiktoken" in name or "o200k" in name or size == 3_613_922:
+                  failed.append(f"{name} ({size} bytes) looks like the tokenizer file")
+          print(f"{wheel.name}: {len(members)} members; {sdist.name}: {len(sizes)} members; version {version}")
+          sys.exit("; ".join(failed) if failed else 0)
+          EOF
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          retention-days: 90
+          if-no-files-found: error
+
+  # Python 3.14, from 0.4.5: the package has no Python ceiling there and the verifiers extra
+  # carries the marker that leaves verifiers out on 3.14. So on 3.14 the built wheel installs, and
+  # `poisson-tasks --version` and `doctor --offline` run; with the extra asked for, no verifiers is
+  # installed, and `run --dry-run --offline` exits 1 saying verifiers does not install on this
+  # Python and naming the own-environment line, never the extra's pip line. On a tree before
+  # 0.4.5 (requires-python ">=3.11,<3.14") the wheel does not install on 3.14 and this job is red.
+  python-3-14:
+    name: Python 3.14, the built wheel (holds from 0.4.5; red before it)
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: "3.14"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - name: On Python 3.14 the wheel installs, and run refuses with the own-environment line
+        run: |
+          {
+            echo "This job checks the Python 3.14 behaviour that 0.4.5 brings."
+            echo "On a tree before 0.4.5 the wheel does not install on 3.14, and the job is red."
+          } >> "$GITHUB_STEP_SUMMARY"
+          python - "$(ls dist/*.whl)" <<'EOF' | tee -a "$GITHUB_STEP_SUMMARY"
+          import os, subprocess, sys, tempfile, tomllib
+          from pathlib import Path
+
+          WHEEL = sys.argv[1]
+          VERSION = tomllib.load(open("pyproject.toml", "rb"))["project"]["version"]
+          OWN_ENVIRONMENT = 'uv tool install --python 3.13 "poisson-tasks[verifiers]"'
+          PIP_LINE = 'pip install "poisson-tasks[verifiers]"'
+          minor = f"{sys.version_info.major}.{sys.version_info.minor}"
+          failed = []
+
+          def check(ok, what):
+              print(f"{'ok  ' if ok else 'FAIL'} {what}", flush=True)
+              if not ok:
+                  failed.append(what)
+
+          def venv(name, requirement):
+              where = Path(os.environ["RUNNER_TEMP"]) / name
+              subprocess.run([sys.executable, "-m", "venv", str(where)], check=True)
+              done = subprocess.run([str(where / "bin/python"), "-m", "pip", "install", requirement],
+                                    capture_output=True, text=True)
+              print(f"--- pip install {requirement} (exit {done.returncode}) ---")
+              print("\n".join((done.stdout + done.stderr).strip().splitlines()[-8:]), flush=True)
+              return where, done.returncode == 0
+
+          def command(where, *argv):
+              home = Path(tempfile.mkdtemp())
+              folder = home / "project"
+              folder.mkdir()
+              env = {k: v for k, v in os.environ.items()
+                     if k not in ("CI", "VIRTUAL_ENV", "PYTHONPATH", "OPENAI_API_KEY", "ANTHROPIC_API_KEY")}
+              env.update(HOME=str(home), NO_COLOR="1")
+              done = subprocess.run([str(where / "bin/poisson-tasks"), *argv], cwd=folder, env=env,
+                                    stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300)
+              out = done.stdout + done.stderr
+              print(f"--- poisson-tasks {' '.join(argv)} (exit {done.returncode}) ---\n{out.strip()}", flush=True)
+              return done.returncode, out
+
+          check(minor == "3.14", f"the job runs on Python 3.14 ({sys.version.split()[0]})")
+
+          plain, installed = venv("plain", WHEEL)
+          check(installed, f"the wheel installs on Python {minor}, without the extra")
+          if installed:
+              code, out = command(plain, "--version")
+              check(code == 0 and out.startswith(f"poisson-tasks {VERSION} ("),
+                    f"--version exits 0 and names {VERSION}")
+              code, out = command(plain, "doctor", "--offline")
+              check(code in (0, 4) and "Traceback" not in out,
+                    "doctor --offline runs: exit 0 (ready) or 4 (not ready), no traceback")
+
+          extra, installed = venv("extra", f"{WHEEL}[verifiers]")
+          check(installed, f"the wheel installs on Python {minor} with the verifiers extra asked for")
+          if installed:
+              found = subprocess.run([str(extra / "bin/python"), "-c",
+                                      "import importlib.util; print(importlib.util.find_spec('verifiers') is not None)"],
+                                     capture_output=True, text=True).stdout.strip()
+              check(found == "False", "the extra installs no verifiers on this Python")
+              code, out = command(extra, "run", "--dry-run", "--offline")
+              check(code == 1, "run --dry-run --offline exits 1")
+              check(f"run needs verifiers, which does not install on Python {minor}" in out,
+                    f"run says verifiers does not install on Python {minor}")
+              check(OWN_ENVIRONMENT in out, f"run names the own-environment line: {OWN_ENVIRONMENT}")
+              check(PIP_LINE not in out, f"run never prints {PIP_LINE}")
+
+          sys.exit(f"{len(failed)} failed: " + "; ".join(failed) if failed else 0)
+          EOF
+
+  testpypi:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [build, python-3-14]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/poisson-tasks/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      # With no TEST_PYPI_API_TOKEN in the environment the action uses trusted publishing.
+      - name: Upload to TestPyPI
+        uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33  # v1.14.2
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          password: ${{ secrets.TEST_PYPI_API_TOKEN }}
+          # A rerun after a later job failed finds the files there; testpypi-check still holds
+          # TestPyPI's files to these, byte for byte.
+          skip-existing: true
+
+  testpypi-check:
+    name: testpypi-check, Python ${{ matrix.python }}
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: testpypi
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - &setup-python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: ${{ matrix.python }}
+      # The smoke's scripts keep uv offline and read its cache folder, so they need it on the
+      # PATH: the uv the suite is known green on.
+      - &setup-uv
+        uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7  # v10.2.0
+        with:
+          version: "0.11.14"
+          enable-cache: false
+      - &download-dist
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      # TestPyPI's JSON for the version lists both files with the build's sha256, and the wheel
+      # pip downloads from TestPyPI's index is the build's, byte for byte. Right after an upload
+      # the index can take a few minutes to list a new version, so this waits up to ten.
+      - name: TestPyPI serves the build's files
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          python - "$version" <<'EOF'
+          import hashlib, json, pathlib, sys, time, urllib.error, urllib.request
+
+          version = sys.argv[1]
+          url = f"https://test.pypi.org/pypi/poisson-tasks/{version}/json"
+          for attempt in range(40):
+              try:
+                  files = {f["filename"]: f["digests"]["sha256"] for f in json.load(urllib.request.urlopen(url))["urls"]}
+                  break
+              except urllib.error.HTTPError as error:
+                  print(f"TestPyPI answers {error.code} for {version}; waiting", flush=True)
+                  time.sleep(15)
+          else:
+              sys.exit(f"TestPyPI does not serve {version}")
+          built = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in pathlib.Path("dist").iterdir()}
+          for name, digest in sorted(built.items()):
+              print(f"{name}: built {digest}, TestPyPI {files.get(name)}")
+          sys.exit(0 if built == files else "TestPyPI's files are not the build's")
+          EOF
+          for attempt in $(seq 40); do
+            if python -m pip download --quiet --no-deps --only-binary :all: --dest "$RUNNER_TEMP/wheelhouse" \
+                 --index-url https://test.pypi.org/simple/ "poisson-tasks==$version"; then
+              break
+            fi
+            echo "TestPyPI's index does not list $version yet; waiting"
+            sleep 15
+          done
+          cmp "$(ls "$RUNNER_TEMP"/wheelhouse/*.whl)" "$(ls dist/*.whl)"
+      # The wheel alone from the folder the job before filled, its dependencies from PyPI, without
+      # the verifiers extra, into a clean environment.
+      - &install-clean
+        name: Install the wheel in a clean environment
+        run: |
+          python -m venv "$RUNNER_TEMP/clean"
+          "$RUNNER_TEMP/clean/bin/python" -m pip install "$(ls "$RUNNER_TEMP"/wheelhouse/*.whl)"
+          "$RUNNER_TEMP/clean/bin/python" -m pip check
+          cd "$RUNNER_TEMP" && "$RUNNER_TEMP/clean/bin/poisson-tasks" --version | tee -a "$GITHUB_STEP_SUMMARY"
+      # The checks of docs/releasing.md step 11 on the plain install: every command offline,
+      # refusing `run` and `export` with the extra's install line; the first screen in both looks;
+      # and doctor and generate. They place the tokenizer file by hand, as `fetch_encoding` leaves
+      # it, so it is fetched into the checkout first.
+      - &plain-smoke
+        name: The plain install's smoke
+        run: |
+          version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          python -m pip install --quiet tiktoken==0.14.0
+          PYTHONPATH=src python -m poisson_tasks.fetch_encoding
+          tokenizer=src/poisson_tasks/data/o200k_base.tiktoken
+          label="py${{ matrix.python }}"
+          status=0
+          python -I scripts/release/matrix_cell.py --venv "$RUNNER_TEMP/clean" --label "$label" --work "$RUNNER_TEMP/cell" \
+            --fixtures "$PWD" --tokenizer "$tokenizer" --expect-version "$version" --install plain || status=1
+          python -I scripts/release/bare_first_screen.py --venv "$RUNNER_TEMP/clean" --label "$label" \
+            --work "$RUNNER_TEMP/bare" --expect-version "$version" --install plain || status=1
+          python -I scripts/release/smoke_cell.py --venv "$RUNNER_TEMP/clean" --label "$label" --work "$RUNNER_TEMP/smoke" \
+            --tokenizer "$tokenizer" --expect-version "$version" || status=1
+          exit "$status"
+
+  dist-check:
+    name: dist-check, Python ${{ matrix.python }}
+    if: github.event_name != 'push' || github.ref_type != 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - *checkout
+      - *setup-python
+      - *setup-uv
+      - *download-dist
+      - name: The built wheel, where testpypi-check puts TestPyPI's
+        run: |
+          mkdir "$RUNNER_TEMP/wheelhouse"
+          cp dist/*.whl "$RUNNER_TEMP/wheelhouse/"
+      - *install-clean
+      - *plain-smoke
