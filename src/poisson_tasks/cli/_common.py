@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from poisson_tasks import arms, config, providers
+from poisson_tasks._extra_line import PIP_LINE, refusal
 from poisson_tasks.cli import _format
 from poisson_tasks.cli._result import Refusal, Result, Usage
 
@@ -23,9 +24,10 @@ HARNESS_LINE = (
     "the first episode sets up uv with astral.sh's installer unless uv 0.6.10 or later is "
     "already on your PATH, and fetches four packages and their dependencies from PyPI"
 )
-EXTRA_INSTALL = 'pip install "poisson-tasks[verifiers]"'
-"""The install line of the extra that runs a model, exports to verifiers and makes a card from a
-run's traces."""
+EXTRA_INSTALL = PIP_LINE
+"""The plain install line of the extra that runs a model, exports to verifiers and makes a card
+from a run's traces: `pip install "poisson-tasks[verifiers]"`.  A refusal prints the line that
+works in the environment it is printed in, which `poisson_tasks._extra_line` gives."""
 WINDOWS_LINE = (
     "runs need macOS or Linux (the harness uses a POSIX shell); generate, card, verify and "
     "export work here"
@@ -96,14 +98,16 @@ def have_verifiers() -> bool:
 def need_verifiers(ctx: Context, what: str, schema: str) -> None:
     """Refuse `what` (the command as typed, from the verb on) when verifiers is not installed,
     before a key is read, a folder made or a model called: one `error:` line, the extra's
-    install line as the next step, and under `--json` the verb's document, verdict `refused`."""
+    install line as the next step, and under `--json` the verb's document, verdict `refused`.
+    The line is the one that works here: beside `mcp` 2, or on a Python verifiers does not
+    install on, it makes an environment of the extra's own."""
     if have_verifiers():
         return
-    sentence = f"{what} needs verifiers, which this install does not have"
+    sentence, line = refusal(what)
     if ctx.json:
         ctx.shown[:] = [Result(schema=schema, verdict="refused", tone="warn", sentence=sentence,
-                               next=[EXTRA_INSTALL], exit=1)]
-    raise Refusal(sentence, [EXTRA_INSTALL])
+                               next=[line], exit=1)]
+    raise Refusal(sentence, [line])
 
 
 def need_tokenizer(ctx: Context) -> None:

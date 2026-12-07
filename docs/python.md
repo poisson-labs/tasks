@@ -228,6 +228,8 @@ print(own.summary(reading).splitlines()[0])
 2 tools: 0 read, 0 write, 2 not known (treated as write), 0 refused
 ```
 
+To list the tools of an MCP server of yours, `poisson_tasks.mcp_list.list_mcp_tools(command, consent=True)` starts the server once, lists its tools and stops it; it works on either `mcp` major, and returns the bytes `own.read_tools` reads. `poisson_tasks.own.list_mcp_tools` works on `mcp` 1 only.
+
 `own.summary` counts what the file says. The command's summary counts the set after what you declared in `tasks.toml`: `own.apply_effects(reading.toolset, read=[...], write=[...])` is the set it counts, and a tool you declared as a read is a read there.
 
 ## What produced a run

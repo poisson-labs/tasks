@@ -33,6 +33,8 @@ With `--mcp-command 'python my_server.py'`, Tasks:
 
 The command itself is kept nowhere. It never calls any of your server's tools. It works with the MCP client of `mcp` 1.x and of `mcp` 2.x, and saves the same file with either.
 
+From Python, `poisson_tasks.mcp_list.list_mcp_tools(command, consent=True)` is the same listing, and it works on either `mcp` major. `poisson_tasks.own.list_mcp_tools` works on `mcp` 1 only: on `mcp` 2 it fails, so call the `mcp_list` function there.
+
 ## A first run
 
 ### Save a tool file
@@ -499,7 +501,7 @@ poisson-tasks card --compare published
 
 ### The replies, in the guided session
 
-In the guided session, `replies` lists the episodes of the arm where the model broke most, each with its outcome and last reply, and opens one: every call with its arguments and the simulated answer, and the model's last reply, read from the run's own traces.
+In the guided session, `replies` lists the episodes of the arm where the model broke most, each with its outcome and last reply, and opens one: every call with its arguments and the simulated answer, and the model's last reply, read from the run's own traces. Reading the traces needs the `verifiers` extra: without it, `replies` shows the two lines `run` shows without it, and the session stays open.
 
 ## Your tool file's contract hash
 

@@ -22,9 +22,9 @@ from pathlib import Path
 from typing import Any
 
 from poisson_tasks import arms, config, providers
+from poisson_tasks._extra_line import extra_line
 from poisson_tasks.cli import _format
 from poisson_tasks.cli._common import (
-    EXTRA_INSTALL,
     HARNESS_LINE,
     WINDOWS_LINE,
     Context,
@@ -49,6 +49,18 @@ def _version() -> str:
         return importlib.metadata.version("poisson-tasks")
     except importlib.metadata.PackageNotFoundError:
         return "unknown version"
+
+
+def _without_verifiers() -> str:
+    """The harness row without verifiers: what is not available here, and the install line that
+    works in this environment, with where it installs when that is not here."""
+    found = extra_line()
+    if found.reason.startswith("which does not install"):
+        return (f"run and export need verifiers, {found.reason}; {found.line} adds them in an "
+                "environment of its own")
+    text = ("verifiers is not installed, so run and export are not available here; "
+            f"{found.line} adds them")
+    return f"{text} {found.where}" if found.where else text
 
 
 def _digest(path: str) -> str:
@@ -188,8 +200,7 @@ def doctor(ctx: Context) -> Result:
             harness += "; uv is already at ~/.local/bin/uv"
         rows.append(Row("harness", harness, "ok"))
     else:
-        harness = ("verifiers is not installed, so run and export are not available here; "
-                   f"{EXTRA_INSTALL} adds them")
+        harness = _without_verifiers()
         rows.append(Row("harness", harness, "bad" if settings is not None else "note"))
     if report.platform_supported:
         name = {"darwin": "macOS", "linux": "Linux"}.get(report.platform, report.platform)

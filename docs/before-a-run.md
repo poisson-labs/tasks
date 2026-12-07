@@ -80,7 +80,8 @@ A bare `init` is verifiers' command, not this package's; this package's is `pois
 
 verifiers holds `mcp` below 2. In an environment where another package needs `mcp` 2, install the
 plain package there, and the extra in an environment of its own
-(`uv tool install "poisson-tasks[verifiers]"`).
+(`uv tool install "poisson-tasks[verifiers]"`). There, every line that offers the extra (a
+command's refusal, `doctor`'s harness line) gives that command, not the `pip` one.
 
 ## The versions it was tested with
 

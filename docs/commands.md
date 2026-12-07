@@ -91,7 +91,14 @@ error: run needs verifiers, which this install does not have
   next: pip install "poisson-tasks[verifiers]"
 ```
 
-With `--json` it prints the command's document with the verdict `refused`. The guided session shows the same two lines and stays open. verifiers holds `mcp` below 2, so in an environment where another package needs `mcp` 2, install the plain package there and the extra in an environment of its own (`uv tool install "poisson-tasks[verifiers]"`).
+With `--json` it prints the command's document with the verdict `refused`. The guided session shows the same two lines and stays open; so does its `replies` view, which reads a run's traces. verifiers holds `mcp` below 2, so in an environment where another package needs `mcp` 2, install the plain package there and the extra in an environment of its own (`uv tool install "poisson-tasks[verifiers]"`). In such an environment the `next:` line is that command, and the `error:` line says why:
+
+```
+error: run needs verifiers, which this install does not have; it installs in an environment of its own: verifiers needs mcp below 2, and this environment needs mcp 2
+  next: uv tool install "poisson-tasks[verifiers]"
+```
+
+`doctor`'s harness line, the calibration driver and the import error of `poisson_tasks.export` give the same command there.
 
 ## The guided session
 
