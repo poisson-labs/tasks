@@ -196,10 +196,10 @@ options:
   --fetch               fetch the tokenizer file if it is missing (default:
                         ask, then fetch)
   --no-fetch            do not fetch the tokenizer file; the file is still
-                        written, with no estimate
+                        written, with no estimate (default: ask, then fetch)
   --check-key           check the key with one free request (default: ask,
                         then check)
-  --no-check-key        make no network call
+  --no-check-key        make no network call (default: ask, then check)
   --provider NAME       the provider: openai, anthropic, ollama, vllm or
                         openai-compatible (default: openai)
   --model TEXT          the model's name, as the provider spells it (default:
@@ -211,21 +211,26 @@ options:
                         the preset's; no default for openai-compatible)
   --allow-plain-http-key
                         send the key over plain http to another machine
+                        (default: refuse)
   --price I,C,O         the price, dollars per million tokens: input, cached
                         input, output (default: the price table's, for a model
                         it holds; else none)
   --price-read-on DATE  the date the prices were read, as 2026-09-25 (default:
                         none)
-  --no-price            no price: the cap is then in tokens
+  --no-price            no price: the cap is then in tokens (default: the
+                        price table's, for a model it holds; else none)
   --recipe NAME         what to measure: first-look, card or custom, or a
                         recipe your tools reach (default: first-look)
-  --measure NAME        an alias of --recipe, kept for one release
+  --measure NAME        an alias of --recipe, kept for one release (default:
+                        --recipe's)
   --knob NAME           with --recipe custom: depth, distractor, timeouts,
                         ratelimits or baddata (default: depth)
   --levels L,L,…        with --recipe custom: the levels, comma-separated
                         (default: every level of the knob)
-  --controls            with --recipe custom: add the control arms
-  --no-controls         with --recipe custom: no control arms
+  --controls            with --recipe custom: add the control arms (default:
+                        no control arms)
+  --no-controls         with --recipe custom: no control arms (default: no
+                        control arms)
   --strictness NAME     with --recipe custom: strict or leaky (default:
                         strict)
   --tasks-per-level N   how many tasks per level (default: 10)
@@ -350,11 +355,11 @@ options:
   --levels L,L,…        with --knob: the levels, comma-separated (default:
                         every level)
   --controls            with --knob: add the control arms (default: no)
-  --no-controls         with --knob: no control arms
+  --no-controls         with --knob: no control arms (default: no)
   --tasks-per-level N   how many tasks per level, the published seeds' first N
                         (default: 10, or the settings file's)
   --seeds S,S,…         the tasks' seeds, comma-separated, instead of --tasks-
-                        per-level
+                        per-level (default: none)
   --strictness NAME     strict or leaky (default: strict, or the settings
                         file's)
   --generator-version V
@@ -365,10 +370,11 @@ options:
   --print               write the tasks to stdout as JSON Lines instead of
                         files; not with --json (default: write files)
   --show                print one task in full, with one arm; writes nothing
+                        (default: write files)
   --task N              with --show: the task's place in the plan, counting
                         from 1 (default: 1)
   --seed S              with --show: one of the plan's seeds, instead of
-                        --task
+                        --task (default: none)
   --force               write over files already there (default: refuse)
 
 examples:
@@ -445,14 +451,15 @@ options:
                    writing it to the log (default: the log only)
   --yes            start without asking (default: ask)
   --dry-run        print the plan and exit 0; the free key check still runs
-                   unless --offline
-  --offline        skip the key check; only with --dry-run
+                   unless --offline (default: run)
+  --offline        skip the key check; only with --dry-run (default: check the
+                   key)
   --spend-cap USD  stop at this many dollars, for this run (default: the
                    settings file's)
   --token-cap N    stop at this many tokens, for this run (default: the
                    settings file's)
   --again          start a second run of the same plan instead of resuming or
-                   reporting it complete
+                   reporting it complete (default: resume or report)
   --run NAME       resume or report the run folder of that name (default: the
                    plan's own)
   --concurrency N  how many episodes run at once (default: the settings
@@ -530,17 +537,20 @@ options:
   --debug             on an unexpected failure, print the traceback as well as
                       writing it to the log (default: the log only)
   --print             print the whole card document after the summary
+                      (default: the summary only)
   --published [NAME]  recompute a card shipped with the package from its
                       records, by the model's short name (gpt-5-nano or
                       qwen3-8b), or every one (default: the run's card)
   --page              write the one page for every published card, plus this
-                      run's card when it was measured the same way
+                      run's card when it was measured the same way (default:
+                      no page)
   --out FILE          with --page: where to write it (default: calibration.md)
   --compare WHAT      put this run's card beside the published ones (--compare
                       published) or beside another run's (--compare OTHER_RUN)
+                      (default: none)
   --check PATH        recompute a card folder, or a calibration bundle .zip,
                       from its records and compare it with its artifact; exit
-                      4 on any difference
+                      4 on any difference (default: none)
   --force             write over a card already there (default: refuse)
 
 examples:
@@ -609,15 +619,16 @@ options:
   --task N           the task's place in the plan, counting from 1: the
                      settings file's seeds, or the published sixty (default:
                      1)
-  --seed S           one of the plan's seeds, instead of --task
+  --seed S           one of the plan's seeds, instead of --task (default:
+                     none)
   --tasks FILE       a file generate wrote; --task N counts in it (default:
                      none)
   --self-check       check the task's own answers: the reference solution and
-                     each wrong one
+                     each wrong one (default: off)
   --transcript FILE  your agent's attempt, in one of the three forms (default:
                      none)
   --hit-turn-limit   the attempt was cut off by a turn limit, when the form
-                     cannot say
+                     cannot say (default: it was not)
 
 examples:
   poisson-tasks verify --arm depth:d3 --task 7 --self-check
@@ -732,9 +743,11 @@ options:
                   writing it to the log (default: the log only)
   --fix           fetch the tokenizer file when it is missing, the one thing
                   doctor changes (default: report only)
-  --yes           with --fix: fetch without asking
-  --offline       skip the key check, so no socket is opened
+  --yes           with --fix: fetch without asking (default: ask)
+  --offline       skip the key check, so no socket is opened (default: check
+                  the key)
   --show-command  print the init --yes command that writes this settings file
+                  (default: off)
 
 examples:
   poisson-tasks doctor

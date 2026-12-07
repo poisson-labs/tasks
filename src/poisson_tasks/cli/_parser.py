@@ -130,11 +130,21 @@ _OWN_METAVARS = {"--own-file": "PATH", "--own-format": "NAME", "--own-name": "NA
                  "--own-flow": "FROM.FIELD:TO.PARAM"}
 
 
+_SWITCH_DEFAULTS: dict[str, str] = {
+    "--allow-plain-http-key": "refuse",
+    "--no-price": "the price table's, for a model it holds; else none",
+    "--controls": "no control arms",
+    "--no-controls": "no control arms",
+}
+"""What happens without each of init's switches.  A negative switch names its positive's
+default."""
+
+
 def _default_words(flag: Any) -> str:
     if flag.flag in config.INIT_FLAG_ALIASES:
-        return ""
+        return f" (default: {config.INIT_FLAG_ALIASES[flag.flag]}'s)"
     if flag.type == "switch":
-        return ""
+        return f" (default: {_SWITCH_DEFAULTS[flag.flag]})"
     if flag.flag == "--own-name":
         return " (default: the file's name)"
     if flag.flag.startswith("--own-"):
@@ -270,11 +280,11 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
                    help="fetch the tokenizer file if it is missing (default: ask, then fetch)")
     p.add_argument("--no-fetch", dest="fetch", action="store_false",
                    help="do not fetch the tokenizer file; the file is still written, with no "
-                        "estimate")
+                        "estimate (default: ask, then fetch)")
     p.add_argument("--check-key", dest="check_key", action="store_true", default=None,
                    help="check the key with one free request (default: ask, then check)")
     p.add_argument("--no-check-key", dest="check_key", action="store_false",
-                   help="make no network call")
+                   help="make no network call (default: ask, then check)")
     _add_setting_flags(p)
     p.set_defaults(settings=[])
 
@@ -298,12 +308,13 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
     p.add_argument("--controls", dest="controls", action="store_true", default=None,
                    help="with --knob: add the control arms (default: no)")
     p.add_argument("--no-controls", dest="controls", action="store_false",
-                   help="with --knob: no control arms")
+                   help="with --knob: no control arms (default: no)")
     p.add_argument("--tasks-per-level", metavar="N", type=int, default=None,
                    help="how many tasks per level, the published seeds' first N (default: 10, or "
                         "the settings file's)")
     p.add_argument("--seeds", metavar="S,S,…", default=None,
-                   help="the tasks' seeds, comma-separated, instead of --tasks-per-level")
+                   help="the tasks' seeds, comma-separated, instead of --tasks-per-level "
+                        "(default: none)")
     p.add_argument("--strictness", metavar="NAME", default=None,
                    help="strict or leaky (default: strict, or the settings file's)")
     p.add_argument("--generator-version", metavar="V", default=None,
@@ -315,11 +326,12 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
                    help="write the tasks to stdout as JSON Lines instead of files; not with "
                         "--json (default: write files)")
     p.add_argument("--show", action="store_true",
-                   help="print one task in full, with one arm; writes nothing")
+                   help="print one task in full, with one arm; writes nothing (default: write "
+                        "files)")
     p.add_argument("--task", metavar="N", type=int, default=None,
                    help="with --show: the task's place in the plan, counting from 1 (default: 1)")
     p.add_argument("--seed", metavar="S", type=int, default=None,
-                   help="with --show: one of the plan's seeds, instead of --task")
+                   help="with --show: one of the plan's seeds, instead of --task (default: none)")
     p.add_argument("--force", action="store_true",
                    help="write over files already there (default: refuse)")
 
@@ -334,16 +346,16 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
     p.add_argument("--yes", action="store_true", help="start without asking (default: ask)")
     p.add_argument("--dry-run", action="store_true",
                    help="print the plan and exit 0; the free key check still runs unless "
-                        "--offline")
+                        "--offline (default: run)")
     p.add_argument("--offline", action="store_true",
-                   help="skip the key check; only with --dry-run")
+                   help="skip the key check; only with --dry-run (default: check the key)")
     p.add_argument("--spend-cap", metavar="USD", type=float, default=None,
                    help="stop at this many dollars, for this run (default: the settings file's)")
     p.add_argument("--token-cap", metavar="N", type=int, default=None,
                    help="stop at this many tokens, for this run (default: the settings file's)")
     p.add_argument("--again", action="store_true",
                    help="start a second run of the same plan instead of resuming or reporting "
-                        "it complete")
+                        "it complete (default: resume or report)")
     p.add_argument("--run", metavar="NAME", default=None,
                    help="resume or report the run folder of that name (default: the plan's own)")
     p.add_argument("--concurrency", metavar="N", type=int, default=None,
@@ -363,21 +375,23 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
     p.add_argument("run", metavar="RUN", nargs="?", default=None,
                    help="a run folder (default: the settings file's newest run)")
     p.add_argument("--print", action="store_true",
-                   help="print the whole card document after the summary")
+                   help="print the whole card document after the summary (default: the summary "
+                        "only)")
     p.add_argument("--published", metavar="NAME", nargs="?", const="", default=None,
                    help=f"recompute a card shipped with the package from its records, by the "
                         f"model's short name ({listed}), or every one (default: the run's card)")
     p.add_argument("--page", action="store_true",
                    help="write the one page for every published card, plus this run's card "
-                        "when it was measured the same way")
+                        "when it was measured the same way (default: no page)")
     p.add_argument("--out", metavar="FILE", default=None,
                    help="with --page: where to write it (default: calibration.md)")
     p.add_argument("--compare", metavar="WHAT", default=None,
                    help="put this run's card beside the published ones (--compare published) "
-                        "or beside another run's (--compare OTHER_RUN)")
+                        "or beside another run's (--compare OTHER_RUN) (default: none)")
     p.add_argument("--check", metavar="PATH", default=None,
                    help="recompute a card folder, or a calibration bundle .zip, from its records "
-                        "and compare it with its artifact; exit 4 on any difference")
+                        "and compare it with its artifact; exit 4 on any difference (default: "
+                        "none)")
     p.add_argument("--force", action="store_true",
                    help="write over a card already there (default: refuse)")
 
@@ -398,15 +412,17 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
                    help="the task's place in the plan, counting from 1: the settings file's "
                         "seeds, or the published sixty (default: 1)")
     p.add_argument("--seed", metavar="S", type=int, default=None,
-                   help="one of the plan's seeds, instead of --task")
+                   help="one of the plan's seeds, instead of --task (default: none)")
     p.add_argument("--tasks", metavar="FILE", default=None,
                    help="a file generate wrote; --task N counts in it (default: none)")
     p.add_argument("--self-check", action="store_true",
-                   help="check the task's own answers: the reference solution and each wrong one")
+                   help="check the task's own answers: the reference solution and each wrong one "
+                        "(default: off)")
     p.add_argument("--transcript", metavar="FILE", default=None,
                    help="your agent's attempt, in one of the three forms (default: none)")
     p.add_argument("--hit-turn-limit", action="store_true",
-                   help="the attempt was cut off by a turn limit, when the form cannot say")
+                   help="the attempt was cut off by a turn limit, when the form cannot say "
+                        "(default: it was not)")
 
     p = verb(
         "export", "write the configs another runner reads",
@@ -435,9 +451,10 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
                    help="fetch the tokenizer file when it is missing, the one thing doctor "
                         "changes (default: report only)")
     p.add_argument("--yes", action="store_true",
-                   help="with --fix: fetch without asking")
+                   help="with --fix: fetch without asking (default: ask)")
     p.add_argument("--offline", action="store_true",
-                   help="skip the key check, so no socket is opened")
+                   help="skip the key check, so no socket is opened (default: check the key)")
     p.add_argument("--show-command", action="store_true",
-                   help="print the init --yes command that writes this settings file")
+                   help="print the init --yes command that writes this settings file (default: "
+                        "off)")
     return parser
