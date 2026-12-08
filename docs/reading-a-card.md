@@ -58,7 +58,7 @@ Neither `baddata` nor `lagged` adds a verdict: what catches a model that trusts 
 
 ### Experimental dials
 
-Six dials are experimental, for one of two reasons, and a card that includes one says so with the reason, in one line each under what it does not claim. The distractor knob (`distractor`, the decoy-tools dial) does not make tasks harder on either published model (below), so it is **not a difficulty setting** for current models, and the export's help for the arm option says so; its levels stay available. The `timeouts`, `ratelimits` and `landed` dials, added in 0.3.0, and the `baddata` and `lagged` dials, added in 0.4.0, have not been measured on any model yet; a later release measures them. The same word with the same reason is in `doctor`'s rows on your own tools, in `init`'s choices, and as `experimental` in `card --json` and `doctor --json`.
+Six dials are experimental, for one of two reasons, and a card that includes one says so with the reason, in one line each under what it does not claim. The distractor knob (`distractor`, the decoy-tools dial) does not make tasks harder on either published model (below), so it is **not a difficulty setting** for current models, and the export's help for the arm option says so; its levels stay available. The `timeouts`, `ratelimits` and `landed` dials, added in 0.3.0, and the `baddata` and `lagged` dials, added in 0.4.0, have not been measured on any model yet. The same word with the same reason is in `doctor`'s rows on your own tools, in `init`'s choices, and as `experimental` in `card --json` and `doctor --json`.
 
 ### The other tables
 

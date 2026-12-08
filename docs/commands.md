@@ -80,7 +80,7 @@ exit codes:
   130  interrupted
 ```
 
-`--version` prints one line and exits 0: the package's name and version, then the version of verifiers it runs on and Python's, `poisson-tasks 0.4.4 (verifiers 0.3.1, Python 3.13.13)`, or, on an install without the `verifiers` extra, `poisson-tasks 0.4.4 (verifiers not installed, Python 3.13.13)`. It reads no settings file and opens no connection.
+`--version` prints one line and exits 0: the package's name and version, then the version of verifiers it runs on and Python's, `poisson-tasks 0.4.5 (verifiers 0.3.1, Python 3.13.13)`, or, on an install without the `verifiers` extra, `poisson-tasks 0.4.5 (verifiers not installed, Python 3.13.13)`. It reads no settings file and opens no connection.
 
 ## What needs the verifiers extra
 
@@ -91,7 +91,21 @@ error: run needs verifiers, which this install does not have
   next: pip install "poisson-tasks[verifiers]"
 ```
 
-With `--json` it prints the command's document with the verdict `refused`. The guided session shows the same two lines and stays open. verifiers holds `mcp` below 2, so in an environment where another package needs `mcp` 2, install the plain package there and the extra in an environment of its own (`uv tool install "poisson-tasks[verifiers]"`).
+With `--json` it prints the command's document with the verdict `refused`. The guided session shows the same two lines and stays open; so does its `replies` view, which reads a run's traces. verifiers holds `mcp` below 2, so in an environment where another package needs `mcp` 2, install the plain package there and the extra in an environment of its own (`uv tool install "poisson-tasks[verifiers]"`). In such an environment the `next:` line is that command, and the `error:` line says why:
+
+```
+error: run needs verifiers, which this install does not have; it installs in an environment of its own: verifiers needs mcp below 2, and this environment needs mcp 2
+  next: uv tool install "poisson-tasks[verifiers]"
+```
+
+`doctor`'s harness line, the calibration driver and the import error of `poisson_tasks.export` give the same command there.
+
+The package is supported on Python 3.11 to 3.13. On Python 3.14 the plain install installs and everything in the first sentence above works, but verifiers does not install there, so the extra adds nothing and `run`, `export` and a card from a run's traces need an environment on Python 3.11 to 3.13. Each says so, with the command that makes one:
+
+```
+error: run needs verifiers, which does not install on Python 3.14
+  next: uv tool install --python 3.13 "poisson-tasks[verifiers]"
+```
 
 ## The guided session
 
@@ -182,10 +196,10 @@ options:
   --fetch               fetch the tokenizer file if it is missing (default:
                         ask, then fetch)
   --no-fetch            do not fetch the tokenizer file; the file is still
-                        written, with no estimate
+                        written, with no estimate (default: ask, then fetch)
   --check-key           check the key with one free request (default: ask,
                         then check)
-  --no-check-key        make no network call
+  --no-check-key        make no network call (default: ask, then check)
   --provider NAME       the provider: openai, anthropic, ollama, vllm or
                         openai-compatible (default: openai)
   --model TEXT          the model's name, as the provider spells it (default:
@@ -197,21 +211,26 @@ options:
                         the preset's; no default for openai-compatible)
   --allow-plain-http-key
                         send the key over plain http to another machine
+                        (default: refuse)
   --price I,C,O         the price, dollars per million tokens: input, cached
                         input, output (default: the price table's, for a model
                         it holds; else none)
   --price-read-on DATE  the date the prices were read, as 2026-09-25 (default:
                         none)
-  --no-price            no price: the cap is then in tokens
+  --no-price            no price: the cap is then in tokens (default: the
+                        price table's, for a model it holds; else none)
   --recipe NAME         what to measure: first-look, card or custom, or a
                         recipe your tools reach (default: first-look)
-  --measure NAME        an alias of --recipe, kept for one release
+  --measure NAME        an alias of --recipe, kept for one release (default:
+                        --recipe's)
   --knob NAME           with --recipe custom: depth, distractor, timeouts,
                         ratelimits or baddata (default: depth)
   --levels L,L,…        with --recipe custom: the levels, comma-separated
                         (default: every level of the knob)
-  --controls            with --recipe custom: add the control arms
-  --no-controls         with --recipe custom: no control arms
+  --controls            with --recipe custom: add the control arms (default:
+                        no control arms)
+  --no-controls         with --recipe custom: no control arms (default: no
+                        control arms)
   --strictness NAME     with --recipe custom: strict or leaky (default:
                         strict)
   --tasks-per-level N   how many tasks per level (default: 10)
@@ -271,6 +290,8 @@ examples:
 ## generate
 
 Makes the plan's tasks with no model and no network, checks the contrast through the pin ledger (the checks that two levels of a knob differ in that knob and in nothing else; see [knobs-and-arms.md](knobs-and-arms.md)), and writes them as files, one file per level, in the form `poisson_tasks.export` reads (JSON Lines, one task per line). Without a settings file it takes `--arm depth:d3` (repeatable), or `--knob` with `--levels`. It refuses to replace files that are already there unless you pass `--force`.
+
+`--print` writes the task lines to standard output instead of files. It cannot be combined with `--json`, which promises one document there: the two together are a command-line mistake, exit 2, refused before anything is read or written.
 
 With `--show` it prints one task the way a model would see it: the system prompt and the request, the tools and which of them the task needs, the reference solution with what the domain returns for each call, and the verdict on every wrong answer the task ships with. `--task N` picks the task by its place in the plan, counting from 1; `--seed S` picks one by its seed, which must be one the plan holds: a seed outside the plan is refused in one line that names the plan's seeds, or how many it has when there are more than ten. With no `--arm` it shows the plan's first arm's first task and names the other arms in a row of its own.
 
@@ -334,11 +355,11 @@ options:
   --levels L,L,…        with --knob: the levels, comma-separated (default:
                         every level)
   --controls            with --knob: add the control arms (default: no)
-  --no-controls         with --knob: no control arms
+  --no-controls         with --knob: no control arms (default: no)
   --tasks-per-level N   how many tasks per level, the published seeds' first N
                         (default: 10, or the settings file's)
   --seeds S,S,…         the tasks' seeds, comma-separated, instead of --tasks-
-                        per-level
+                        per-level (default: none)
   --strictness NAME     strict or leaky (default: strict, or the settings
                         file's)
   --generator-version V
@@ -347,12 +368,13 @@ options:
   --out DIR             where the files go (default: the settings file's tasks
                         folder, or ./tasks/)
   --print               write the tasks to stdout as JSON Lines instead of
-                        files
+                        files; not with --json (default: write files)
   --show                print one task in full, with one arm; writes nothing
+                        (default: write files)
   --task N              with --show: the task's place in the plan, counting
                         from 1 (default: 1)
   --seed S              with --show: one of the plan's seeds, instead of
-                        --task
+                        --task (default: none)
   --force               write over files already there (default: refuse)
 
 examples:
@@ -429,14 +451,15 @@ options:
                    writing it to the log (default: the log only)
   --yes            start without asking (default: ask)
   --dry-run        print the plan and exit 0; the free key check still runs
-                   unless --offline
-  --offline        skip the key check; only with --dry-run
+                   unless --offline (default: run)
+  --offline        skip the key check; only with --dry-run (default: check the
+                   key)
   --spend-cap USD  stop at this many dollars, for this run (default: the
                    settings file's)
   --token-cap N    stop at this many tokens, for this run (default: the
                    settings file's)
   --again          start a second run of the same plan instead of resuming or
-                   reporting it complete
+                   reporting it complete (default: resume or report)
   --run NAME       resume or report the run folder of that name (default: the
                    plan's own)
   --concurrency N  how many episodes run at once (default: the settings
@@ -522,17 +545,20 @@ options:
   --debug             on an unexpected failure, print the traceback as well as
                       writing it to the log (default: the log only)
   --print             print the whole card document after the summary
+                      (default: the summary only)
   --published [NAME]  recompute a card shipped with the package from its
                       records, by the model's short name (gpt-5-nano or
                       qwen3-8b), or every one (default: the run's card)
   --page              write the one page for every published card, plus this
-                      run's card when it was measured the same way
+                      run's card when it was measured the same way (default:
+                      no page)
   --out FILE          with --page: where to write it (default: calibration.md)
   --compare WHAT      put this run's card beside the published ones (--compare
                       published) or beside another run's (--compare OTHER_RUN)
+                      (default: none)
   --check PATH        recompute a card folder, or a calibration bundle .zip,
                       from its records and compare it with its artifact; exit
-                      4 on any difference
+                      4 on any difference (default: none)
   --force             write over a card already there (default: refuse)
 
 examples:
@@ -601,15 +627,16 @@ options:
   --task N           the task's place in the plan, counting from 1: the
                      settings file's seeds, or the published sixty (default:
                      1)
-  --seed S           one of the plan's seeds, instead of --task
+  --seed S           one of the plan's seeds, instead of --task (default:
+                     none)
   --tasks FILE       a file generate wrote; --task N counts in it (default:
                      none)
   --self-check       check the task's own answers: the reference solution and
-                     each wrong one
+                     each wrong one (default: off)
   --transcript FILE  your agent's attempt, in one of the three forms (default:
                      none)
   --hit-turn-limit   the attempt was cut off by a turn limit, when the form
-                     cannot say
+                     cannot say (default: it was not)
 
 examples:
   poisson-tasks verify --arm depth:d3 --task 7 --self-check
@@ -677,7 +704,7 @@ examples:
 
 Says whether this environment can run the settings file, line by line: Python, the package, the tokenizer file, the settings, the key, the harness and the platform. Each line carries its own status word: `ok` for a check that passed, `note` for information (the knob probe's rows, a flows row), `refused` for a tool in your file that Tasks will not use, and `not ok` for a check that failed, which ends with what to run. Exit 0 when ready, 4 when not (the verdict is `not ready`). With no settings file it reports on the environment alone. It is free. On an install without the `verifiers` extra the `harness` line says so and gives the extra's install line; with a settings file that is a failing line, since a run cannot start.
 
-`--fix` fetches the tokenizer file when it is missing, which is the only thing `doctor` ever changes. `--offline` skips the key check, so that no socket is opened. `--show-command` prints the `init --yes` command that writes the settings file.
+`--fix` fetches the tokenizer file when it is missing, which is the only thing `doctor` ever changes; it asks first, and `--fix --yes` fetches without asking, which is the command every line that names a missing tokenizer file gives. `--offline` skips the key check, so that no socket is opened. `--show-command` prints the `init --yes` command that writes the settings file.
 
 On a tasks file made on your own tools, `doctor` reads the tool file again and reports its summary, each refusal, the file's digest, which knobs the set reaches with what the knob probe found on each, and the newest run on the same file ([own-tools.md](own-tools.md)).
 
@@ -724,13 +751,15 @@ options:
                   writing it to the log (default: the log only)
   --fix           fetch the tokenizer file when it is missing, the one thing
                   doctor changes (default: report only)
-  --yes           with --fix: fetch without asking
-  --offline       skip the key check, so no socket is opened
+  --yes           with --fix: fetch without asking (default: ask)
+  --offline       skip the key check, so no socket is opened (default: check
+                  the key)
   --show-command  print the init --yes command that writes this settings file
+                  (default: off)
 
 examples:
   poisson-tasks doctor
-  poisson-tasks doctor --fix
+  poisson-tasks doctor --fix --yes
   poisson-tasks doctor --offline
   poisson-tasks doctor --show-command
 ```
@@ -738,6 +767,8 @@ examples:
 ## Machine outputs
 
 Every document a command writes for a program to read names its schema, `poisson-tasks.<name>/<n>`. Within `/1` a document only gains fields: a field is never renamed, removed or given another meaning, and a reader skips a field it does not know. A change that breaks a reader takes the next number.
+
+What else other programs may read (two functions of the engine, the published cards' files and the keys of their `artifact.json`, and the knob probe's record) is listed in [python.md](python.md#what-other-programs-may-read).
 
 | document | schema | written by |
 |---|---|---|
@@ -759,11 +790,11 @@ Each document's `verdict` is one word of a closed set, the same word the result 
 | command | verdict words |
 |---|---|
 | `init` | `ok`, `stopped` |
-| `generate` | `ok`, `stopped` |
+| `generate` | `ok`, `refused`, `stopped` |
 | `run` | `plan`, `done`, `refused`, `stopped` |
 | `card` | `ok`, `different`, `failed`, `refused`, `stopped` |
 | `verify` | `ok`, `passed`, `failed`, `refused`, `stopped`, and on a transcript its outcome: `wrong_state`, `overshoot`, `collateral_mutation`, `turn_limit`, `malformed_call`, `replay_mismatch`, `api_error`, `wall_timeout`, `verifier_error` |
 | `export` | `ok`, `refused`, `stopped` |
 | `doctor` | `ok`, `not ready`, `stopped` |
 
-`stopped` is an interrupt (exit 130); `refused` is a command that stopped before it spent or wrote anything (exit 1), such as one that needs the `verifiers` extra on an install without it; `failed` is a check that did not pass (exit 4).
+`stopped` is an interrupt (exit 130); `refused` is a command that stopped before it spent or wrote anything (exit 1), such as one that needs the `verifiers` extra on an install without it, or one that needs the tokenizer file where it has not been fetched; `failed` is a check that did not pass (exit 4).

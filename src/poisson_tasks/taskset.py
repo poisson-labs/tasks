@@ -42,15 +42,25 @@ from __future__ import annotations
 
 from typing import Any as _Any
 
-import verifiers.v1 as _vf
+# Without the `verifiers` extra this import fails.  The error stays a missing `verifiers`, and
+# says how to install the extra in this environment and that reading task lines needs none
+# (`poisson_tasks.task_lines`).  Any other missing module is raised as it is.
+try:
+    import verifiers.v1 as _vf
+except ModuleNotFoundError as _missing:
+    if _missing.name != "verifiers":
+        raise
+    from poisson_tasks._extra_line import missing_verifiers as _missing_verifiers
+
+    raise _missing_verifiers(__name__) from None
 
 from poisson_tasks.export import MEASURED_HARNESS as _MEASURED_HARNESS
 from poisson_tasks.export import ExportTaskset
+from poisson_tasks.task_lines import MAX_MODEL_CALLS
 
 __all__ = ["ExportTaskset", "PoissonTasksEnvConfig", "PoissonTasksEnv", "MAX_MODEL_CALLS"]
-
-MAX_MODEL_CALLS = 32
-"""The pinned turn limit: four times the deepest task's minimum (the module docstring)."""
+# `MAX_MODEL_CALLS` is the pinned turn limit (the module docstring).  It is defined in
+# `poisson_tasks.task_lines`, which needs no verifiers, and is the same object here.
 
 
 class PoissonTasksEnvConfig(_vf.SingleAgentEnvConfig):

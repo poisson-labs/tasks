@@ -58,8 +58,9 @@ arm's drop too); the probe used 60 tasks and 2 attempts per arm.
 | `baddata` | how little a read that answers "ok" and is wrong gives away; the same read made again is right | 0, 1, 2, 3 | **Experimental.** Not measured on any model yet; added in 0.4.0 |
 | `lagged` | whether the first read after a write still shows the record as it was, so believing it means writing twice; on your own tools | 0, 1 | **Experimental.** Not measured on any model yet; added in 0.4.0 |
 
-"Available · retested in v2" means that a later release measures those four dials again, on
-current models; until then they work, but are not shown to make tasks harder. "Cannot tell"
+"Available · retested in v2" is the label of the four dials the knob probe measured on both
+models and that did not ship, because none bit on either model (the table's last column): they
+work, but are not shown to make tasks harder. "Cannot tell"
 means a drop of 0.15 could not show: the dial's base level passed less than 0.15 of the time on
 that model. The probe's own table, with every contrast and its interval, is in
 [What the knob probe measured](#what-the-knob-probe-measured) below.
@@ -367,7 +368,7 @@ interval.
 
 `faults`, `history` and `shape` shipped (`arms.SHIPPED_KNOBS`), and the recipes that measure
 them are offered. The other four did not ship, and are labelled *Available · retested in v2*:
-a later release measures them again, on current models, and until then they work but are not
+the knob probe measured each on both models and none bit on either, so they work but are not
 shown to make tasks harder.
 
 Every knob stays in the generator and on the command line, and its arms work whether or not it

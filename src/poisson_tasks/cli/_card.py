@@ -59,7 +59,7 @@ def card(ctx: Context) -> Result:
         if args.published not in names:
             listed = _format.words(names, "or") if names else "none in this install"
             raise Usage(f'"{args.published}" is not a published card; the names are {listed}')
-    need_tokenizer(ctx)
+    need_tokenizer(ctx, SCHEMA)
     if args.published is not None:
         return _published(ctx)
     if args.check is not None:

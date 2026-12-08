@@ -10,7 +10,7 @@ Tool-use tasks with a known right answer, generated on your machine, and a card 
 
 Each task asks a model to move one record of a small mock ledger up a ladder of stages, using only the tools it is given. Every task is generated with its own checker, so a run is scored exactly, with no judge model. Poisson Tasks is one of the open-source tools from [Poisson Labs](https://poissonlabs.ai).
 
-**1. Install it.** Needs Python 3.11 to 3.13; check with `python3 --version` (python.org has one, and so does `uv python install 3.13`).
+**1. Install it.** Needs Python 3.11 to 3.13 (on 3.14 the package installs, without the extra that runs a model); check with `python3 --version` (python.org has one, and so does `uv python install 3.13`).
 
 <!-- docs-check: skip reason="installs the published package from PyPI; the check installs the wheel built from the commit instead" -->
 ```bash
@@ -52,7 +52,7 @@ poisson-tasks run
 poisson-tasks card
 ```
 
-Python 3.11 to 3.13, on macOS or Linux. A first run against `gpt-6-luna` is 30 episodes and costs about three cents.
+Python 3.11 to 3.13, on macOS or Linux. On Python 3.14 `pip install poisson-tasks` installs and makes tasks, checks them and reads cards; `run`, `export` and a card from a run's traces need verifiers, which installs on 3.11 to 3.13, so they need an environment on one of those (`uv tool install --python 3.13 "poisson-tasks[verifiers]"`). A first run against `gpt-6-luna` is 30 episodes and costs about three cents.
 
 ---
 
@@ -137,7 +137,7 @@ poisson-tasks generate --arm block:k32 --show
 
 Two cards ship inside the package, for `gpt-5-nano` and `Qwen3-8B`: depth and the decoy-tools dial at every level, with their control arms, at 60 tasks per level and 5 attempts each, 4,200 episodes a card.
 
-**Both were measured on an earlier build of the generator**, so in this release `card --published` reads each *not current*, and a card from your own run is not set beside them (`card --compare published` says so in one line). A later release measures them again on the current generator. [published-cards.md](https://github.com/poisson-labs/tasks/blob/main/docs/published-cards.md) says what they show and where the two models agree, and [calibration.md](https://github.com/poisson-labs/tasks/blob/main/docs/calibration.md) holds both in full.
+**Both were measured on an earlier build of the generator**, so in this release `card --published` reads each *not current*, and a card from your own run is not set beside them (`card --compare published` says so in one line). [published-cards.md](https://github.com/poisson-labs/tasks/blob/main/docs/published-cards.md) says what they show and where the two models agree, and [calibration.md](https://github.com/poisson-labs/tasks/blob/main/docs/calibration.md) holds both in full.
 
 ## The commands
 
