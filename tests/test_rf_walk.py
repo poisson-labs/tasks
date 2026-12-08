@@ -84,8 +84,12 @@ def error_lines(call: Any) -> list[str]:
     return [line for line in call.err.splitlines() if line.startswith("error: ")]
 
 
-def the_error(err: str) -> str:
-    lines = [line for line in err.splitlines() if line.startswith("error: ")]
+def the_error(err: str, dialogue: bool = False) -> str:
+    """The text of stderr's one `error:` line.  In a dialogue the questions are on stderr and a
+    terminal's answer ends the line a question left open; these answers echo nothing, so the
+    `error:` follows the last prompt on its line."""
+    lines = [line[line.index("error: "):] for line in err.splitlines()
+             if line.startswith("error: ") or (dialogue and " error: " in line)]
     assert len(lines) == 1, err
     return lines[0].removeprefix("error: ")
 
@@ -159,7 +163,7 @@ def test_rf_i14_1_under_json_the_refusal_is_one_document(
         assert document.get("next", []) == next_commands(pair.text.out), document
         return
     assert document["verdict"] == "refused", document
-    assert document["sentence"] == the_error(data.err), (document, data.err)
+    assert document["sentence"] == the_error(data.err, row.stdin is not None), (document, data.err)
     following = next_commands(data.err)
     if following:
         assert document.get("next") == following, (document, data.err)

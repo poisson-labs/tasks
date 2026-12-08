@@ -25,7 +25,7 @@ from typing import Any
 import pytest
 
 from tests.fd5_support import World, invoke, strict_json, world
-from tests.rf_support import WALK, Row, resolved, run_row
+from tests.rf_support import WALK, Row, _empty, resolved, run_row
 
 __all__ = ["world"]
 
@@ -43,6 +43,8 @@ def the_plan(row: Row, world: World, monkeypatch: pytest.MonkeyPatch,
     from tests.rf_support import RowWorld
 
     rw = RowWorld(world, monkeypatch, request)
+    for folder in (world.work, world.home, world.tmp):
+        _empty(folder)
     row.prepare(rw)
     ran = invoke(["run", "--dry-run", "--offline", "--json"], prog="poisson-tasks",
                  monkeypatch=monkeypatch, check=False)
