@@ -199,8 +199,7 @@ def test_a_questions_note_keeps_its_indent_in_the_pretty_look(
 ) -> None:
     """`init`'s third question and its note on the published card (the hands-on check's F6)."""
     hint = ("This one has a published card. It was measured on an earlier build of the "
-            "generator, so a card from your run cannot be read beside it in this release; a "
-            "later release measures it again on the current generator.")
+            "generator, so a card from your run cannot be read beside it.")
     held = io.StringIO()
     from rich.console import Console
 

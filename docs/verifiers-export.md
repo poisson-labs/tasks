@@ -5,8 +5,9 @@ v1 taskset: the task data, the task with its reward, the tool server, and a fini
 over a declared list of seeds. Everything on this page is against `verifiers==0.3.1`, which
 is the version the package's `verifiers` extra pins: install it with
 `pip install "poisson-tasks[verifiers]"`. Without the extra, importing `poisson_tasks.export` or
-`poisson_tasks.taskset` fails for want of verifiers, and `export` and `run` refuse with that
-install line.
+`poisson_tasks.taskset` fails for want of verifiers, with an error that gives the install line
+and names `poisson_tasks.task_lines`, the module that reads and writes task lines with no extra;
+`export` and `run` refuse with that install line.
 
 **The taskset id is `poisson-tasks`.** It is the distribution's name, and verifiers resolves
 it to the package itself, which exports the taskset and its environment. `import

@@ -30,7 +30,17 @@ from collections.abc import Iterator as _Iterator
 from pathlib import Path as _Path
 from typing import Any as _Any
 
-import verifiers.v1 as _vf
+# Without the `verifiers` extra this import fails.  The error stays a missing `verifiers`, and
+# says how to install the extra in this environment and that reading task lines needs none
+# (`poisson_tasks.task_lines`).  Any other missing module is raised as it is.
+try:
+    import verifiers.v1 as _vf
+except ModuleNotFoundError as _missing:
+    if _missing.name != "verifiers":
+        raise
+    from poisson_tasks._extra_line import missing_verifiers as _missing_verifiers
+
+    raise _missing_verifiers(__name__) from None
 from mcp.server.fastmcp import FastMCP as _FastMCP
 from mcp.server.fastmcp.tools import Tool as _Tool
 from mcp.types import CallToolResult as _CallToolResult

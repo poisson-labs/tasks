@@ -916,8 +916,16 @@ class Session:
     def word_replies(self, rest: str) -> None:
         """One arm's episodes with their outcomes and the model's last reply, then one episode's
         turns: each call with its arguments and the simulated answer, and the last reply."""
-        from poisson_tasks.cli._common import arm_folder
+        from poisson_tasks.cli._common import arm_folder, have_verifiers
 
+        if not have_verifiers():
+            # The view reads a run's traces through verifiers.  Without it the view refuses as a
+            # verb does, in the same two lines, and the session stays at its prompt.
+            from poisson_tasks._extra_line import refusal
+
+            sentence, line = refusal("replies")
+            self.ui.error(sentence, [line])
+            return
         folder = self.folder()
         run = self._newest(folder, rest)
         if run is None:

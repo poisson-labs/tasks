@@ -174,8 +174,10 @@ def test_lr_6_the_only_exact_pins_are_tiktoken_and_verifiers(built_wheel: Path) 
 
 
 def test_lr_6_python_stays_3_11_to_3_13(built_wheel: Path) -> None:
+    """The classifiers name 3.11 to 3.13; `Requires-Python` has no upper bound, since verifiers
+    0.3.1's bound sits on the extra as a marker."""
     meta = metadata(built_wheel)
-    assert SpecifierSet(meta["Requires-Python"]) == SpecifierSet(">=3.11,<3.14")
+    assert SpecifierSet(meta["Requires-Python"]) == SpecifierSet(">=3.11")
     versions = sorted(c.rsplit(" :: ", 1)[1] for c in meta.get_all("Classifier") or []
                       if c.startswith("Programming Language :: Python :: 3."))
     assert versions == ["3.11", "3.12", "3.13"], versions

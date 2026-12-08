@@ -281,7 +281,7 @@ def init(ctx: Context) -> Result:
                                      "estimate"))
     else:
         rows.append(Row("tokenizer", "not fetched, so the plan's estimate cannot be shown; "
-                                     f"{ctx.command('doctor', '--fix', settings=False)} "
+                                     f"{ctx.command('doctor', '--fix', '--yes', settings=False)} "
                                      "fetches it"))
     rows.append(Row("key", _key_words(made, found, check)))
     unsent = _unsent_words(made)

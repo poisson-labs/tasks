@@ -33,6 +33,7 @@ from poisson_tasks.tasks import VerifierSpec as _VerifierSpec
 from poisson_tasks.tasks import verify as _verify
 
 __all__ = [
+    "MAX_MODEL_CALLS",
     "MEASURED_HARNESS",
     "TaskLine",
     "OwnTaskLine",
@@ -42,6 +43,11 @@ __all__ = [
     "_data_from_bundle",
     "_own_data_from_bundle",
 ]
+
+MAX_MODEL_CALLS = 32
+"""The model calls a run allows per episode: four times the deepest task's minimum (eight, at
+`depth:d8`).  Defined here, where reading it needs no `verifiers`; `poisson_tasks.taskset` pins
+it as the env's turn limit, and the calibration driver and the knob probe read it from there."""
 
 MEASURED_HARNESS = "null"
 """X9: the harness every pinned measurement was made under.  `docs/verifiers-export.md`
