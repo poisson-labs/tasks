@@ -2,6 +2,36 @@
 
 All notable changes to Poisson Tasks.
 
+## 0.4.5 (2026-12-08)
+
+Every task id, both generator hashes and the published cards are 0.4.4's.
+
+### Installing
+
+- **The package installs on Python 3.14 (#90).** It asked for Python below 3.14 because verifiers 0.3.1 does, so on 3.14 `pip install poisson-tasks` found no version. The limit now sits on the `verifiers` extra alone (`verifiers==0.3.1; python_version < '3.14'`): on 3.14 the plain install installs, and making tasks, checking them and reading cards work there. `run`, `export --to verifiers` and a card from a run's traces need verifiers, which does not install on 3.14, so there they refuse with `error: run needs verifiers, which does not install on Python 3.14` and `next: uv tool install --python 3.13 "poisson-tasks[verifiers]"`, and `doctor`'s harness line says the same. The supported Pythons are still 3.11 to 3.13. On 3.14 the help is printed without colour, as on 3.13.
+- **The extra's install line is one that works where it is printed (#91).** Where another installed package needs `mcp` 2, `pip install "poisson-tasks[verifiers]"` cannot work: verifiers holds `mcp` below 2. There a command that needs the extra now prints `uv tool install "poisson-tasks[verifiers]"` as its `next:` line, and its `error:` line says why (`it installs in an environment of its own: verifiers needs mcp below 2, and this environment needs mcp 2`). `doctor`'s harness line, the calibration driver and the import error below give the same line. A plain environment where nothing else needs `mcp` keeps `pip install "poisson-tasks[verifiers]"`.
+- **`anyio`'s floor is 4.7 (#95).** It was 4.5, which no install reaches: `sse-starlette`, which `mcp` brings, asks for 4.7.
+
+### Fixes
+
+- **`generate --print --json` is refused, exit 2 (#87).** `--print` writes task lines to standard output and `--json` promises one document there; together they printed task lines. Now: `error: --print and --json cannot be used together: --print writes task lines to stdout, and --json one document`, before anything is read or written.
+- **A missing tokenizer file under `--json` prints the command's document (#92).** `generate`, `run`, `card`, `verify` and `export` printed nothing on standard output when the tokenizer file was not fetched. They now print their document with the verdict `refused`, exit 1, as they do for a missing extra; `generate`'s verdicts are `ok`, `refused` and `stopped`. Every line that names the missing file now gives `poisson-tasks doctor --fix --yes`, which fetches it without asking; the text output is otherwise unchanged.
+- **The guided session's `replies` view refuses without the extra (#93).** On an install without verifiers, in a folder holding a run with traces, it ended the session with an unexpected failure. It now prints `error: replies needs verifiers, which this install does not have` and the install line, and the session stays open.
+- **Importing `poisson_tasks.export`, `poisson_tasks.own.export` or `poisson_tasks.taskset` without the extra says what to do (#96).** The `ModuleNotFoundError` now names the install line for this environment and says that `poisson_tasks.task_lines`, which needs no extra, reads the task lines `generate` writes.
+- **The run limit reads without the extra (#94).** `poisson_tasks.task_lines.MAX_MODEL_CALLS` (32) is defined there; `poisson_tasks.taskset.MAX_MODEL_CALLS` is the same value.
+- **Every option's help states its default (#88).** 25 options of `init`, `generate`, `run`, `card`, `verify` and `doctor` said nothing of theirs.
+- **Nothing promises that a later release measures the published cards again (#89).** A card measured on the current generator, and `init`'s note on the published cards, said a later release would; they now say only that such a card cannot be read beside the published ones, because the generators differ. The "Available · retested in v2" label stays.
+
+### Docs
+
+- `docs/python.md` lists what other programs may read from the package ("What other programs may read"): two functions of the engine, the published cards' files and the keys of their `artifact.json`, and the knob probe's record. `docs/commands.md`'s "Machine outputs" links to it.
+- `docs/python.md` and `docs/own-tools.md` name `poisson_tasks.mcp_list.list_mcp_tools` as the way to list a server's tools on either `mcp` major; `poisson_tasks.own.list_mcp_tools` works on `mcp` 1 only.
+- `docs/before-a-run.md` says where the tokenizer file goes and how to fetch it once into a read-only install (`python -m poisson_tasks.fetch_encoding`). README and `docs/commands.md` say what works on Python 3.14.
+
+### Tests
+
+- New tests hold each change above, with the hashed generator files, the engine hash, `generate --print`'s lines and both published cards held to 0.4.4's. The source-distribution check now compares the wheel with 0.4.4's. The list of tests that need the extra names the three cases of the guided session's Ctrl-C test.
+
 ## 0.4.4 (2026-12-06)
 
 Every task id, both generator hashes and the published cards are 0.4.3's. The wheel changes in two modules, `runs.py` and `calibration.py`.
