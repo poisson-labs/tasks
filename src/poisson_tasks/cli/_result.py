@@ -3,7 +3,7 @@
 Every verb builds one `Result`: the verdict word, its sentence, the detail (rows, bullets, a
 command to copy, the card's levels, a document's parts) and the next commands.  The plain and
 the pretty renderers print it; `--json` is `as_json()`.  A problem is raised: a `Refusal`
-(nothing spent or written, exit 1) or a `Usage` error (the command line is wrong, exit 2).
+(nothing spent, exit 1) or a `Usage` error (the command line is wrong, exit 2).
 """
 
 from __future__ import annotations
@@ -94,7 +94,7 @@ class Result:
 
 
 class Refusal(Exception):
-    """An `error:` line: nothing was spent or written.  Exit 1."""
+    """An `error:` line: nothing was spent.  Exit 1."""
 
     def __init__(self, message: str, next: Sequence[str] = ()) -> None:
         super().__init__(message)
