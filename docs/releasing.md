@@ -267,7 +267,7 @@ if ! gh release view vX.Y.Z --repo poisson-labs/tasks > /dev/null 2>&1; then ech
 - [ ] **PyPI** (`python -I scripts/release/readback_pypi.py X.Y.Z <evidence> <wheel sha256> <sdist sha256>`):
   `/pypi/poisson-tasks/json` and `/X.Y.Z/json` answer 200; the
   latest version is `X.Y.Z`; the release holds a wheel and an sdist with the names, sizes and
-  sha256 of step 4, neither yanked; `Requires-Python` is `<3.14,>=3.11` and the description is
+  sha256 of step 4, neither yanked; `Requires-Python` is `>=3.11` and the description is
   `text/markdown`.
 - [ ] **GitHub**: the tag on `origin` is the local tag object; the release is published, not a
   draft or a prerelease; its two assets, downloaded, have the build's sha256; its body is the
