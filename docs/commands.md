@@ -80,7 +80,7 @@ exit codes:
   130  interrupted
 ```
 
-`--version` prints one line and exits 0: the package's name and version, then the version of verifiers it runs on and Python's, `poisson-tasks 0.4.4 (verifiers 0.3.1, Python 3.13.13)`, or, on an install without the `verifiers` extra, `poisson-tasks 0.4.4 (verifiers not installed, Python 3.13.13)`. It reads no settings file and opens no connection.
+`--version` prints one line and exits 0: the package's name and version, then the version of verifiers it runs on and Python's, `poisson-tasks 0.4.5 (verifiers 0.3.1, Python 3.13.13)`, or, on an install without the `verifiers` extra, `poisson-tasks 0.4.5 (verifiers not installed, Python 3.13.13)`. It reads no settings file and opens no connection.
 
 ## What needs the verifiers extra
 
