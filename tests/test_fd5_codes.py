@@ -11,7 +11,9 @@ The invariants, from rules L3, L4, L9, L11 and L13 of `docs/cli-look.md` and the
   is one of the verb's;
 - every `next:` command starts with the prog under test;
 - with `--json`, stdout is one strict JSON document whose first key is `schema`, then
-  `verdict` and `sentence` (rule L9), equal to the text's verdict line, with the same exit code.
+  `verdict` and `sentence` (rule L9), with the same exit code: on a success, equal to the text's
+  verdict line; on a refusal (exit 1), the verdict `refused` and the sentence of the text's
+  `error:` line.
 
 The mistakes round of the run's design is in the corpus where it needs no model: a typo in an arm
 (as a flag and in the file), an empty seed list (both ways) and no key.  A refused key, Ctrl-C and
@@ -24,9 +26,11 @@ Shapes decided here
 The same value in the settings file is a refusal: exit 1 (the exit-code table's two rows, and so
 for init's flags).
 
-**2. `--json` and a refusal.** When the text form prints nothing on stdout (an `error:` line
-only), `--json` prints nothing on stdout either; errors stay on stderr in text (L9).  When the text
-form prints a verdict line, `--json` prints one document.  For `run`, whose text prints the plan's
+**2. `--json` and a refusal.** A refusal (exit 1) prints one document under `--json`: the
+command's, with the verdict `refused`, its `sentence` the text's `error:` line and its `next` the
+text's `next:` lines (left out when there are none); the `error:` line and its `next:` lines stay
+on stderr in text (L9).  A wrong command line (exit 2) prints nothing on stdout.  When the text
+form prints a verdict line, `--json` prints one document; for `run`, whose text prints the plan's
 verdict line before the run's, the document's verdict is the last verdict line's.
 
 **3. A refusal is one `error:` line**, with `next:` lines after it where there is a next step.
@@ -50,6 +54,7 @@ from tests.fd5_support import (
     error_lines,
     invoke,
     json_keys,
+    next_commands,
     prog,
     providers,
     strict_json,
@@ -211,7 +216,7 @@ def test_fd5_9_json_is_one_strict_document_with_the_texts_verdict_and_code(
     problems = [problem for problem in conformance(data, None)
                 if not problem.startswith("stdout")]
     assert not problems, problems
-    if not text.out:
+    if case.code == 2:
         assert data.out == "", data
         return
     document = strict_json(data.out)
@@ -219,6 +224,17 @@ def test_fd5_9_json_is_one_strict_document_with_the_texts_verdict_and_code(
     assert json_keys(data.out)[:3] == ["schema", "verdict", "sentence"], data.out[:200]
     assert isinstance(document["schema"], str) and document["schema"].strip()
     assert case.verb is not None
+    if case.code == 1:
+        errors = error_lines(text)
+        assert len(errors) == 1, text
+        assert (document["verdict"], document["sentence"]) == (
+            "refused", errors[0].removeprefix("error: ")), (document, errors)
+        following = next_commands(text.err)
+        if following:
+            assert document.get("next") == following, (document, following)
+        else:
+            assert "next" not in document, document
+        return
     found = verdict_lines(text.out, case.verb)
     assert found, text
     word, sentence = found[-1]

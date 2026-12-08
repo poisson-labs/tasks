@@ -14,12 +14,12 @@ What each test holds:
   `.git/info/exclude`, as a working checkout has them), lists none of the three.  The files are
   made in the copy only, never in this checkout;
 - S2: the wheel built from that copy has the same files, each with the same bytes, as the wheel
-  built from the 0.4.4 release commit; the dist-info folder's version, `METADATA`'s `Version`
+  built from the 0.4.5 release commit; the dist-info folder's version, `METADATA`'s `Version`
   line and `RECORD` (which hashes `METADATA`) are compared with the version taken out.  The
-  modules changed on purpose since 0.4.4 (`CHANGED_SINCE_RELEASE`), the one module added
-  (`ADDED_SINCE_RELEASE`) and their `RECORD` lines are left out of the comparison, and so are
-  `METADATA`'s lines this release changes on purpose (`METADATA_CHANGED`) and its body, which is
-  the README;
+  modules added or changed on purpose since 0.4.5 (`CHANGED_SINCE_RELEASE`, with the one module
+  added, `ADDED_SINCE_RELEASE`) and their `RECORD` lines are left out of the comparison, and so
+  are `METADATA`'s lines this release changes on purpose (`METADATA_CHANGED`: none, this release
+  changes no requirement) and its body, which is the README;
 - S3: `.gitignore` names the three paths: `git check-ignore`, with no exclude file and no global
   ignore file, finds each ignored by it.
 
@@ -41,39 +41,26 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[1]
-RELEASED = "abcc701"
-"""The 0.4.4 release commit (tag v0.4.4): the wheel the change must not move.  Fetching a commit
+RELEASED = "01ae413"
+"""The 0.4.5 release commit (tag v0.4.5): the wheel the change must not move.  Fetching a commit
 from a remote takes its full name."""
-RELEASED_FULL = "abcc701d8ea7c6d87a48294973a2972fd33be14f"
+RELEASED_FULL = "01ae4137cac3c2cdedab7ef34924337177048a69"
 AGENT_FILES = ("CLAUDE.md", "AGENTS.md", ".githooks/commit-msg")
 CHANGED_SINCE_RELEASE = (
-    # export's import error names the extra's working install line and task_lines
-    "poisson_tasks/export.py", "poisson_tasks/own/export.py", "poisson_tasks/taskset.py",
-    # MAX_MODEL_CALLS defined once, in task_lines, and imported where it was read
-    "poisson_tasks/task_lines.py", "poisson_tasks/knob_probe.py",
-    "poisson_tasks/calibration_run.py",
-    # every help option states its default; --print with --json refuses; no colour on 3.14
-    "poisson_tasks/cli/_parser.py", "poisson_tasks/cli/_generate.py",
-    # the extra's install line from one place, and the tokenizer refusal under --json
-    "poisson_tasks/cli/_common.py", "poisson_tasks/cli/_doctor.py",
-    "poisson_tasks/cli/_session.py", "poisson_tasks/_driver_args.py",
-    "poisson_tasks/cli/_run.py", "poisson_tasks/cli/_card.py", "poisson_tasks/cli/_export.py",
-    "poisson_tasks/cli/_verify.py",
-    # no promise that a later release measures the cards again
-    "poisson_tasks/calibration.py", "poisson_tasks/cli/_init.py", "poisson_tasks/arms.py",
+    # the Prove example, run from the installed package
+    "poisson_tasks/prove_example.py",
+    # a refusal under --json prints the command's document
+    "poisson_tasks/cli/__init__.py", "poisson_tasks/cli/_common.py",
+    # the help's exit-code row and the Refusal docstring say what an exit 1 writes
+    "poisson_tasks/cli/_parser.py", "poisson_tasks/cli/_result.py",
 )
-"""The wheel's files this release may change on purpose since 0.4.4.  S2 compares every other
-file, so a change anywhere else (a hashed generator module above all) fails it."""
-ADDED_SINCE_RELEASE = re.compile(r"^poisson_tasks/_?[a-z][a-z0-9_]*\.py$")
-"""The one module this release may add: the extra's install line, in a module of its own at the
-package's top, outside `cli`.  At most one added file may match; any other added file fails S2."""
-METADATA_CHANGED = (
-    rb"(?m)^Requires-Python: .*$",
-    rb"(?m)^Requires-Dist: anyio\b.*$",
-    rb"(?m)^Requires-Dist: verifiers\b.*$",
-)
-"""`METADATA`'s lines this release changes on purpose: no Python ceiling, the marker on the
-verifiers extra, and anyio's floor.  Taken out of both wheels before they are compared."""
+"""The wheel's files this release may add or change on purpose since 0.4.5.  S2 compares every
+other file, so a change anywhere else (a hashed generator module above all) fails it."""
+ADDED_SINCE_RELEASE = re.compile(r"^poisson_tasks/prove_example\.py$")
+"""The one module this release adds: the Prove example, in the package.  Any other added file
+fails S2."""
+METADATA_CHANGED: tuple[bytes, ...] = ()
+"""`METADATA`'s lines this release changes on purpose, beside `Version`: none."""
 
 needs_tools = pytest.mark.skipif(
     shutil.which("uv") is None or shutil.which("git") is None
@@ -109,7 +96,7 @@ def _copy_tracked(into: Path) -> Path:
 
 
 def _released_tree(into: Path) -> Path:
-    """The 0.4.4 release commit's files, from `git archive`.  A shallow clone (a CI checkout) does
+    """The 0.4.5 release commit's files, from `git archive`.  A shallow clone (a CI checkout) does
     not hold that commit; it is fetched from the remote first, and where it cannot be, the test is
     skipped."""
     held = subprocess.run(["git", "cat-file", "-e", f"{RELEASED}^{{commit}}"], cwd=REPO,
@@ -118,7 +105,7 @@ def _released_tree(into: Path) -> Path:
         fetched = subprocess.run(["git", "fetch", "--depth=1", "origin", RELEASED_FULL], cwd=REPO,
                                  capture_output=True, text=True, check=False, timeout=300)
         if fetched.returncode != 0:
-            pytest.skip(f"the 0.4.4 release commit {RELEASED} is not in this checkout and "
+            pytest.skip(f"the 0.4.5 release commit {RELEASED} is not in this checkout and "
                         f"cannot be fetched: {fetched.stderr.strip()[-300:]}")
     into.mkdir(parents=True)
     archive = subprocess.run(["git", "archive", RELEASED], cwd=REPO, capture_output=True,
