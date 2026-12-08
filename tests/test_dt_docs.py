@@ -16,7 +16,12 @@ The invariants:
   `poisson-tasks.<doc>/<n>`) that appears in `README.md` and `docs/` at 0.4.5 still appears
   somewhere in them (`tests/fixtures/dt/names-0.4.5.json`, read from 0.4.5's pages with
   `names_in` below);
-- **I2.4** every relative link and heading anchor in `README.md` and `docs/` resolves.
+- **I2.4** every relative link and heading anchor in `README.md` and `docs/` resolves;
+- **I2.2** (the calibration page) `docs/calibration.md` is `card --page`'s output, the published cards
+  as the renderer writes them, and it is not tightened in this release: it stays byte for byte
+  0.4.5's and gets no docs-check block.  Its two pins, `tests/test_cal_combined_card.py` (the page
+  equals the rendering) and `tests/test_fd4_pending_published_page.py` (its sha256), are rerun
+  unedited.
 
 Every docs-check block on the three pages runs and matches in the docs check from the wheel
 (`scripts/docs_blocks.py`, in `ci.yml`); the tests that pin text on these pages are rerun, edited
@@ -48,6 +53,8 @@ PAGES = {
 RUN_LIMIT = 250
 SECTION_LIMIT = 400
 NAMES_045 = Path(__file__).with_name("fixtures") / "dt" / "names-0.4.5.json"
+CALIBRATION_045 = "12bd406be5d91e48aa38cb2e81a19e442b2fc8d0fbb9d9e8d857ef5e1060cbaa"
+"""sha256 of `docs/calibration.md` at 0.4.5."""
 
 LIST_ITEM = re.compile(r"^\s*([-*+]|\d+\.)\s")
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
@@ -249,3 +256,23 @@ def test_dt_i2_4_every_relative_link_and_anchor_in_the_docs_resolves() -> None:
                     broken.append(f"{where} (no such heading)")
     assert checked > 50, checked
     assert broken == [], broken
+
+
+# ---------------------------------------------------------------------------
+# I2.2: the calibration page stays as it is
+# ---------------------------------------------------------------------------
+
+
+def test_dt_i2_2_the_calibration_page_is_0_4_5s_byte_for_byte() -> None:
+    import hashlib
+
+    data = (REPO / "docs" / "calibration.md").read_bytes()
+    assert hashlib.sha256(data).hexdigest() == CALIBRATION_045
+
+
+def test_dt_i2_2_the_calibration_page_has_no_docs_check_block() -> None:
+    from tests.test_fd6_docs import blocks_of
+
+    text = read("docs/calibration.md")
+    assert "docs-check" not in text
+    assert [block for block in blocks_of(text) if block.marker is not None] == []
