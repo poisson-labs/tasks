@@ -1,20 +1,27 @@
-"""No task moves in a 0.4.x patch: the files every task id is hashed from, the task lines
-`generate` prints and the published cards are 0.4.4's, frozen as tests.
+"""No task moves by accident: the files every task id is hashed from, the task lines `generate`
+prints and the published cards are generator 4's (the package's default generator version),
+frozen as tests.
 
 Three hashes reach every task id, each computed over file bytes: the built-in generator hash over
 `tasks.py`, `surface.py` and `knobs.py`; the own-tools generator hash over the fourteen modules
 `own.generator.HASHED_MODULES` names; and the engine hash over the vocabulary table
 `data/vocabulary-v2.json`, which every built-in bundle carries into its task id.  A patch on the
-0.4 line keeps every one of those files byte for byte, so every task id, both generator hashes,
-the engine hash and the published cards stay as 0.4.4 made them.
+0.4 line keeps every one of those files byte for byte at 0.4.4's.  On this branch generator 4
+changed five of them on purpose (`tasks.py`, `surface.py`, `knobs.py`, `own/generator.py`,
+`own/simulator.py`), so the literals below are generator 4's: a change to any of the files, the
+task lines or the published cards that is not made on purpose fails one of these tests, and one
+made on purpose re-pins them in the same change.
 
-- G2.1: the fourteen hashed modules and the vocabulary table hold 0.4.4's bytes (their SHA-256,
-  read at the v0.4.4 tag, written here as literals), and the engine hash is 0.4.4's;
+- G2.1: the fourteen hashed modules and the vocabulary table hold generator 4's bytes (their
+  SHA-256, written here as literals), and the engine hash is the one 0.4.4 and generator 4
+  share;
 - G2.2: `generate --arm depth:d1 --tasks-per-level 2 --print` on the built-in tasks, and
-  `generate --print` on the acme-support MCP tool list with its two flows, print 0.4.4's lines
-  byte for byte (`tests/fixtures/cm/`, each made at v0.4.4);
-- G2.3: `card --published` reads both published cards as at 0.4.4: the same verdicts and
-  document, and each card rebuilt from its records gives the committed artifact's bytes.
+  `generate --print` on the acme-support MCP tool list with its two flows, print generator 4's
+  lines byte for byte (`tests/fixtures/cm/`, each made with generator 4; they differ from 0.4.4's
+  only in `task_id`, `generator_hash` and the pinned hash, N12);
+- G2.3: `card --published` reads both published cards as at 0.4.4: the same verdicts, and the
+  document with the archive of earlier generators' cards (empty until the new cards are filed);
+  each card rebuilt from its records gives the committed artifact's bytes.
 
 These hold today and guard the release: a change to a hashed file, or to anything that shapes a
 task line or a published card, fails one of them.
@@ -41,24 +48,25 @@ PROG = "poisson-tasks"
 RELEASED_BYTES = {
     "__init__.py": "aa9e3358ffcb7de3ddaf015def386921e961ddc0d35d71220d546cbc68b6c303",
     "engine.py": "5ae0ae984b960cf52fe9691141ff05f63a2df33bdcbcc767330c0f0177aaa725",
-    "knobs.py": "06e40b2279dd581a27362c010ace60b02cb502d91fb26cf5b7c6d3fd8070ae04",
+    "knobs.py": "48b83261df1e4a3d226d16fa96932f91b2fb44ea5d84173ed15d2b2e0baef910",
     "own/__init__.py": "09793180c0cbdb0ea7165e60ea3ea5fdbeb55bda6d2eb67412ac368a41faa1dd",
     "own/_readers.py": "412e7342bea94c6c9a2459606edeb8b3680258ed1ddfebc5db5373f69d3a7fd7",
     "own/_schema.py": "dac53fda488024e157773ddd327b54a120b23d767e780a4cc7e43f0b8a3f1683",
     "own/_server.py": "3eb5b30519a83b37b5ba8f1b7106203ff97cf08be6c27a9a125d548821b01884",
     "own/_types.py": "1936a7563e78da8a2a03e913c8a22b7af9890a3ad2bbbb2b5324bf179d0cf728",
-    "own/generator.py": "a2bebc0012ec32f57af833543f151d3911a20730a9c6ee42c5e0adc8b1cb3700",
-    "own/simulator.py": "d577f71107b3f084680b9827a50d820c12a9de27cb4d8a77c1c511af4370dbda",
+    "own/generator.py": "8b6d898ff60431218281dac659df0cd67f3c1aa035048b4b7fcd63e3b7a59b51",
+    "own/simulator.py": "5a4ed9d0efc4ae6838ad603b2bac98daa0112e9b12879ed8c89ff42ff1b55f82",
     "own/verdict.py": "eb543fc1b5d4c9db91f31ab700cd3971c73c4dab4298fc869b1f4e27a0646196",
-    "surface.py": "3e9c70d218e8d30df7c9a9fd5f927283839a73ce7f259919d20b73327c4cc946",
-    "tasks.py": "5f142258832fc7c190f93665d96330595dccc03f01c85b6e3ece9c281c32af37",
+    "surface.py": "cbbc9f6b526464e4610c855b6f18d76a199b1dd50f35be3526805fd94f84a15d",
+    "tasks.py": "5b45ffc72da1d5183ec5760d4f89a7f995a87a493b85adeaa2000d9b11a09e51",
     "tokenizer.py": "48f251001885588962ca7e48837cb83d721c9b5fc2717b243abd1137361fce10",
     "data/vocabulary-v2.json": "9f3a8c4f4711574e947ec8b3396ff552c9b7aa730fbb5d565db4f10776653037",
 }
-"""Each file's SHA-256 at v0.4.4 (`git show v0.4.4:src/poisson_tasks/<path> | shasum -a 256`)."""
+"""Each file's SHA-256 with generator 4 (`shasum -a 256 src/poisson_tasks/<path>`).  At v0.4.4
+five differ: the generator change to the spread dial's answers moved them."""
 
 ENGINE_HASH = "03ade70a2fb8c7dbd9369fef45f1e3dac9b409b8965cdf79ad372a80a5ab640c"
-"""`engine.engine_hash(engine.EngineSpec.load())` at v0.4.4."""
+"""`engine.engine_hash(engine.EngineSpec.load())`, as at v0.4.4."""
 
 PUBLISHED = {
     "gpt-5-nano": ("gpt-5-nano-2025-08-07",
@@ -76,8 +84,10 @@ PUBLISHED_DOCUMENT = {
         "gpt-5-nano": {"identical": True, "current": False, "records": 4200},
         "qwen3-8b": {"identical": True, "current": False, "records": 4200},
     },
+    "archive": {},
 }
-"""`card --published --json` at v0.4.4."""
+"""`card --published --json`: v0.4.4's document, and the archive, empty until the new cards are
+filed."""
 
 PUBLISHED_TEXT = [
     "ok  every published card rebuilds from its records byte for byte",
@@ -100,7 +110,7 @@ def sha256(data: bytes) -> str:
 
 def test_cm_g2_1_the_hashed_files_are_the_released_bytes() -> None:
     """The fourteen modules the own-tools generator hashes (the built-in generator's three among
-    them) and the vocabulary table the engine hash reads hold 0.4.4's bytes."""
+    them) and the vocabulary table the engine hash reads hold generator 4's bytes."""
     from poisson_tasks.own import generator
 
     paths = set()
@@ -112,7 +122,7 @@ def test_cm_g2_1_the_hashed_files_are_the_released_bytes() -> None:
         paths ^ set(RELEASED_BYTES))
     moved = {path: sha256((PACKAGE / path).read_bytes()) for path in RELEASED_BYTES
              if sha256((PACKAGE / path).read_bytes()) != RELEASED_BYTES[path]}
-    assert moved == {}, f"changed since 0.4.4: {sorted(moved)}"
+    assert moved == {}, f"changed: {sorted(moved)}"
 
 
 def test_cm_g2_1_the_built_in_generator_hashes_three_of_them() -> None:
@@ -148,7 +158,7 @@ def test_cm_g2_2_generate_print_on_your_own_tools_is_the_released_lines(
     world: World, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The settings file `init` wrote at 0.4.4 for the acme-support MCP tool list, with its two
-    flows and two tasks a level, read as it is."""
+    flows and two tasks a level, read as it is, gives generator 4's lines."""
     shutil.copy2(FIXTURES / "own" / "tasks.toml", world.work / "tasks.toml")
     shutil.copy2(Path(__file__).with_name("fixtures") / "o1" / "acme-mcp-tools-list.json",
                  world.work / "tools.json")
