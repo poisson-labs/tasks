@@ -21,7 +21,9 @@ The invariants:
   `raise Refusal(...)` by file and enclosing function, with its count per function, and it equals
   the walk's table; a site added without a row fails;
 - **I14.3 text unchanged**: each row run without `--json`, from the same start, exits with the
-  same code and writes stderr byte for byte as the `--json` run; its stdout is empty for a raise
+  same code and writes stderr byte for byte as the `--json` run, but for the `--json` that a
+  `next:` line repeats when it is the command as typed (`echoed_json_out`: a program running
+  under `--json` is given its next command with `--json` too); its stdout is empty for a raise
   row, but for `run`'s three refusals after the plan (the plan's text alone, one verdict line,
   `plan`), the caught site (opens with the verdict line `different`) and the two endings (the
   verdict line the document carries; no `error:` line);
@@ -38,6 +40,7 @@ site, so the row fails there).
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from typing import Any
 
@@ -80,6 +83,16 @@ def run(row: Row, world: World, monkeypatch: pytest.MonkeyPatch, request: Any,
     return run_row(resolved(row, world), world, monkeypatch, request, forms=forms)
 
 
+NEXT_LINE = re.compile(r"^(\s*next:\s.*?)(?<=\s)--json(?=\s|$) ?(.*)$")
+
+
+def echoed_json_out(err: str) -> str:
+    """`err` with the one `--json` taken out of each `next:` line that repeats it: the command as
+    typed, which a `--json` run carries into its next command.  Nothing else is changed."""
+    return "\n".join(NEXT_LINE.sub(lambda m: (m.group(1) + m.group(2)).rstrip(), line)
+                     for line in err.split("\n"))
+
+
 def error_lines(call: Any) -> list[str]:
     return [line for line in call.err.splitlines() if line.startswith("error: ")]
 
@@ -97,6 +110,19 @@ def the_error(err: str, dialogue: bool = False) -> str:
 # ---------------------------------------------------------------------------
 # I14.2: the walk's table is the code's
 # ---------------------------------------------------------------------------
+
+
+def test_rf_i14_3_only_the_echoed_json_is_taken_out_of_a_next_line() -> None:
+    """The control for the comparison: the echoed `--json` goes, and nothing else does."""
+    echoed = ("error: t/x.jsonl is already there; pass --force to write it again\n"
+              "  next: poisson-tasks generate --out t --json --force\n")
+    assert echoed_json_out(echoed) == echoed.replace(" --json", "")
+    assert echoed_json_out("  next: poisson-tasks run --json\n") == "  next: poisson-tasks run\n"
+    for kept in ("error: --json and --print cannot be used together\n",
+                 "  next: poisson-tasks run --jsonl\n",
+                 "  next: poisson-tasks run --x --json-extra\n"):
+        assert echoed_json_out(kept) == kept
+    assert echoed_json_out("  next: poisson-tasks run --json --yes\n") != "  next: poisson-tasks run\n"
 
 
 def test_rf_i14_2_every_raise_refusal_in_the_commands_has_exactly_one_walk_row() -> None:
@@ -184,7 +210,7 @@ def test_rf_i14_3_without_json_the_same_call_exits_the_same_and_writes_the_same_
     text, data = pair.text, pair.json
     assert not site_held(row, text), (site_held(row, text), str(text))
     assert text.code == data.code, (str(text), str(data))
-    assert text.err == data.err, (text.err, data.err)
+    assert text.err == echoed_json_out(data.err), (text.err, data.err)
     if row.ending is not None:
         assert not error_lines(text), text
         words = [line.split("  ", 1)[0] for line in text.out.splitlines()
