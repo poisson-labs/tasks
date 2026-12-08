@@ -20,9 +20,10 @@
 #   (scripts/release/matrix_cell.py, bare_first_screen.py and smoke_cell.py).
 #
 # By hand (workflow_dispatch), on a branch or a tag: check (the signature and the tag's version
-# on a tag only), build and python-3-14 as above, then dist-check, which runs testpypi-check's
-# installs and smoke from the built files instead of from TestPyPI. Nothing is uploaded. This
-# rehearses a release branch's head before its tag is pushed.
+# on a tag only; on a branch an undated section for a later version may come before the
+# version's own, as on main), build and python-3-14 as above, then dist-check, which runs
+# testpypi-check's installs and smoke from the built files instead of from TestPyPI. Nothing is
+# uploaded. This rehearses a release branch's head before its tag is pushed.
 #
 # TestPyPI is reached by trusted publishing (an OIDC token, asked for only by the testpypi job,
 # only in the environment `testpypi`), or by an API token, when the environment holds the secret
@@ -82,6 +83,17 @@ jobs:
           version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
           heading=$(grep -m1 '^## ' CHANGELOG.md)
           echo "pyproject.toml: $version; CHANGELOG: $heading; ref: $GITHUB_REF_TYPE $GITHUB_REF_NAME"
+          # On a branch, an undated section for a later version may come first, as main's
+          # unreleased work does above the newest release it holds; then the next section is the
+          # one that has to name the version. A tag always needs its own section first.
+          if [ "$GITHUB_REF_TYPE" != tag ]; then
+            later=$(printf '%s\n' "$heading" | sed -n 's/^## \([0-9][0-9.]*\)$/\1/p')
+            if [ -n "$later" ] && [ "$later" != "$version" ] \
+                && [ "$(printf '%s\n%s\n' "$version" "$later" | sort -V | tail -1)" = "$later" ]; then
+              heading=$(grep '^## ' CHANGELOG.md | sed -n 2p)
+              echo "unreleased $later above; the next section: $heading"
+            fi
+          fi
           case "$heading" in
             "## $version ("*) ;;
             *) echo "::error::the CHANGELOG's first section is \"$heading\", not $version"; exit 1 ;;
