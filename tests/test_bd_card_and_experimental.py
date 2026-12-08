@@ -90,7 +90,11 @@ from tests.test_o2_cli import QUIET, invoke, work  # noqa: F401 - the fixture is
 from tests.test_o2d_b2 import BASE
 
 # Shape 4: measured on `main` at `acc3144`.
-TIMEOUTS_CARD_ON_0_3_3 = "ae045fd8ff0977cf27216a32d80b56ededd31db25a128c9a9f40ea504a4bb7b7"
+# Retrofitted for 0.4.5: the timeouts card's line saying it cannot be read beside the published
+# cards no longer says a later release measures them (`tests/test_fx_later_release.py`), so its
+# digest is re-pinned to the reworded line; every other byte of the card is 0.4.4's.  The landed
+# card carries no such line and keeps its digest.
+TIMEOUTS_CARD_ON_0_3_3 = "c3704c546563b4e1ce74fc79d607c7293d4a9dc86750c0fb3f4db2dad11a65cf"
 LANDED_CARD_ON_0_3_3 = "d44475e136ff3c663a233751b357ac4c717e37c27420f0ea05b0962d07ccc96c"
 
 
