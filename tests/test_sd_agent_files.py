@@ -144,11 +144,7 @@ def _wheel_files(wheel: Path) -> dict[str, bytes]:
             name = _VERSIONED.sub(r"\1-VERSION\2", info.filename)
             data = archive.read(info)
             if name.endswith(".dist-info/METADATA"):
-                # the header fields only: the body is the README, which the docs tests hold
-                data = data.split(b"\n\n", 1)[0]
                 data = re.sub(rb"(?m)^Version: .*$", b"Version: VERSION", data)
-                for line in METADATA_CHANGED:
-                    data = re.sub(line, b"", data)
             elif name.endswith(".dist-info/RECORD"):
                 lines = []
                 for line in data.decode("utf-8").splitlines():
