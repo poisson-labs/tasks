@@ -11,7 +11,9 @@ nowhere else.  It then runs the route `docs/prove.md` documents -- the example, 
 real `poisson-prove sweep` processes on the built-in tasks driven by the scripted reference
 policy, and a `diff` -- reads the stored episodes back, runs the real `poisson-prove` command on
 the files the example wrote, and finally uninstalls Prove and checks that Tasks still imports and
-that the adapter is refused with the extra's name.
+that the adapter is refused with the extra's name.  The example is run twice: the repository's
+file (`--example`), and the command the wheel ships, `python -m poisson_tasks.prove_example`, in
+a folder that holds no file of the repository, which must print the same lines.
 
 **No local Prove, anywhere.**  Every child runs with a scrubbed environment: no `PYTHONPATH`,
 `VIRTUAL_ENV` or `PIP_*` setting the caller had, pip pointed at pypi.org, a home of its own, and
@@ -50,6 +52,10 @@ MAX_MDE = "0.99"
 the run is about the plumbing and its outcome is known in advance."""
 
 REFUSAL = 'pip install "poisson-tasks[prove]"'
+
+PACKAGED = "poisson_tasks.prove_example"
+"""The example as the wheel ships it, run as `python -m`."""
+RUN_ID = re.compile(r"\b\d{8}T\d{6}Z-[0-9a-f]{4}\b")
 
 failures: list[str] = []
 total = 0
@@ -99,6 +105,12 @@ def run(argv: list[str], env: dict[str, str], cwd: Path, timeout: int = 1800
 
 def tail(text: str, lines: int = 25) -> str:
     return "\n".join(text.strip().splitlines()[-lines:])
+
+
+def printed(text: str, store: Path) -> list[str]:
+    """What the example printed, with its store's path and Prove's run ids taken out."""
+    return [RUN_ID.sub("<run id>", line.rstrip())
+            for line in text.replace(str(store), "<store>").splitlines()]
 
 
 def probe(py: Path, env: dict[str, str], cwd: Path, code: str) -> dict[str, object]:
@@ -267,6 +279,18 @@ def main() -> int:
     (work / "example.log").write_text(ran.stdout + "\n--- stderr\n" + ran.stderr, encoding="utf-8")
     check(ran.returncode == 0, "the example exits 0", tail(ran.stdout + ran.stderr))
     print(tail(ran.stdout, 14))
+
+    # The same example as the wheel ships it, with its default store, in a folder of its own.
+    packaged_cwd = work / "packaged"
+    packaged_cwd.mkdir()
+    packaged = run([str(py), "-m", PACKAGED], env, packaged_cwd, timeout=1800)
+    (work / "packaged.log").write_text(packaged.stdout + "\n--- stderr\n" + packaged.stderr, encoding="utf-8")
+    check(packaged.returncode == 0 and (packaged_cwd / "example-store" / "registration.toml").is_file(),
+          f"python -m {PACKAGED} exits 0 and writes ./example-store in the folder it is run from",
+          tail(packaged.stdout + packaged.stderr))
+    check(printed(packaged.stdout, Path("example-store")) == printed(ran.stdout, example_store),
+          "the packaged command prints what the repository's file prints, paths and run ids aside",
+          tail(packaged.stdout))
 
     runs_dir = example_store / "runs"
     stored = probe(py, env, cwd, STORE.replace("sys.argv[1]", repr(str(runs_dir)))) if runs_dir.is_dir() else {}

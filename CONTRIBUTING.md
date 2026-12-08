@@ -105,7 +105,7 @@ python3.11 -m venv <wheel venv>
 .venv/bin/python scripts/docs_blocks.py --venv <wheel venv>
 ```
 
-It prints each block's exit and each output block's lines that differ, and exits 1 when any block did not hold.
+It prints each block's exit and each output block's lines that differ, and exits 1 when any block did not hold. A block that runs the packaged Prove example (`python -m poisson_tasks.prove_example`) runs when the wheel's venv holds Prove, as CI's plain-install job's does, and is listed and not run when it does not.
 
 ## Words in the docs
 

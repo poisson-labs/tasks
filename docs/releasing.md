@@ -162,7 +162,8 @@ built-in tasks and the Petstore tool file, each in the coloured look and in `--p
   traces.
 - [ ] The Prove route runs from the wheel and from PyPI alone (`scripts/release/prove_e2e.py`): a
   fresh environment takes the wheel with its `prove` extra, so `poisson-prove` comes from
-  pypi.org; the example and the real `poisson-prove` command then run the built-in tasks under
+  pypi.org; the example (the repository's file, and `python -m poisson_tasks.prove_example` in a
+  folder of its own) and the real `poisson-prove` command then run the built-in tasks under
   the scripted policy and read the episodes back, with no local Prove on the path; and with
   `poisson-prove` uninstalled the package still imports and the adapter is refused naming the
   extra. It ends `PROVE E2E OK`.
