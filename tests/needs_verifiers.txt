@@ -821,6 +821,9 @@ tests/test_pv_pending_records.py::test_pv_7_a_segment_with_nothing_owed_writes_n
 tests/test_pv_pending_records.py::test_pv_8_a_torn_last_line_is_dropped_when_the_record_is_read
 tests/test_pv_records.py
 tests/test_rf_after_plan.py
+tests/test_rf_main_routes.py::test_rf_main_a_retired_generator_label_is_one_document_under_json[built-in-1-run]
+tests/test_rf_main_routes.py::test_rf_main_a_retired_generator_label_is_one_document_under_json[built-in-2-card]
+tests/test_rf_main_routes.py::test_rf_main_card_page_over_version_2_cards_onto_a_page_that_is_there
 tests/test_rf_usage.py::test_rf_i14_4_under_json_a_wrong_command_line_prints_nothing_on_stdout[_card.py:_run_card#1]
 tests/test_rf_usage.py::test_rf_i14_4_under_json_a_wrong_command_line_prints_nothing_on_stdout[_run.py:run#1]
 tests/test_rf_walk.py::test_rf_i14_1_under_json_the_refusal_is_one_document[_card.py-_compare_runs-1]
