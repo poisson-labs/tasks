@@ -41,6 +41,29 @@ All notable changes to Poisson Tasks.
 - **The reading is held by tests written before it was built** (`tests/test_d2_*.py`): every section of a card on made-up records, the rule case by case with each reason, the outcome rebuilt byte for byte, the block the status file gains, the labels under made-up measurements, the archive moved in a copy and still rebuilding, the wheel that carries it, the comparison's answers, and that no rendered line says a dial did not move without its interval and the 0.15 bound.
 - **Existing tests were edited, each in its own commit**, where one read a card's folder at its old path, held the status file's digest whole, typed a dial's "experimental" reason, or held the words of the line a card says when it cannot be read beside the published cards.
 
+## 0.4.6 (2026-12-09)
+
+Every task id, both generator hashes and the published cards are 0.4.4's.
+
+### Fixes
+
+- **A refusal under `--json` prints the command's document (#100).** With `--json`, most refusals (exit 1) printed nothing on standard output, so a program had only the `error:` line on standard error to go by. Every refusal now prints the command's document with the verdict `refused`: its `sentence` is the `error:` line's and its `next` holds the `next:` lines. A refusal after `run` has shown its plan keeps the plan's figures in the document. A wrong command line (exit 2) still prints nothing on standard output, and the text output is unchanged. `init` and `doctor` gain the verdict `refused`.
+- **The help and the docs say what a refusal can leave behind.** They said an exit 1 writes nothing. A refused card writes its records, `card/episodes.jsonl`, and `init` keeps the tokenizer file it fetched and the `tools.mcp.json` that `--mcp-command` listed before it refused. `--help`'s exit-code table and `docs/commands.md` now say so, and so do its lines on Ctrl-C in `init`. What the commands do is unchanged.
+
+### New
+
+- **The Prove example runs from the installed package (#104).** `python -m poisson_tasks.prove_example`, from an install with the `prove` extra (`pip install "poisson-tasks[prove]"`), runs the depth knob's arms through Prove with the scripted reference policy and reads the episodes back, with no checkout of this repository. It writes under `./example-store` in the current folder (`--store DIR` to choose another), calls no model and opens no connection once the tokenizer file is fetched. Without Prove it refuses with `next: pip install "poisson-tasks[prove]"` before it writes anything. `examples/prove_sweep/run.py` runs the same module and prints what it printed.
+
+### Docs
+
+- **The README, `docs/knobs-and-arms.md` and `docs/own-tools.md` are about a tenth shorter (#105).** What went is repetition. Every option, name and schema they listed is still in the docs, and the dial tables are unchanged.
+- `docs/prove.md` leads with the packaged example, and `docs/python.md` lists it.
+- The release checklist's PyPI read-back expects `Requires-Python` `>=3.11`, the range since 0.4.5.
+
+### Tests
+
+- New tests hold each change above: every refusal reached under `--json` and compared with the same command's text, a wrong command line still printing nothing, the packaged example's output against the 0.4.5 script's, the three pages' lengths and the names they keep, and the read-back's expected range against `pyproject.toml`. The hashed generator files, the engine hash and both published cards are still held to 0.4.4's.
+
 ## 0.4.5 (2026-12-08)
 
 Every task id, both generator hashes and the published cards are 0.4.4's.

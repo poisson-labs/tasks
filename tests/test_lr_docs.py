@@ -6,8 +6,8 @@ The invariants.
   `produced_by.json`'s, `poisson-tasks.artifact/1` and `poisson-tasks.tallies/1`; and per command
   the verdict words its result can carry (the literals of its module, `tasks.OUTCOMES` for
   `verify`, the answers of `card --compare`, `doctor`'s, `stopped` for an interrupt, and `refused`
-  for the four commands that need the `verifiers` extra).  It says a document only gains fields
-  within `/1`.
+  for every command, since each refusal under `--json` prints the command's document with that
+  verdict).  It says a document only gains fields within `/1`.
 - **LR.25** (the docs half; the blocks from the wheel are `tests/test_lr_lanes.py`'s) the README's
   first run installs `pip install "poisson-tasks[verifiers]"` and says the plain install makes and
   checks tasks and reads cards; the README's first line, the PyPI summary and `--help`'s
@@ -57,7 +57,6 @@ from tests.lr_support import (
 )
 
 VERBS = ("init", "generate", "run", "card", "verify", "export", "doctor")
-NEEDS_THE_EXTRA = ("run", "export", "card", "verify")
 FIRST_LINE = ("Generates seeded tasks and simulated tools from your OpenAI tools file, MCP tool "
               "list or OpenAPI spec.")
 SCHEMA_NAME = re.compile(r"poisson-tasks\.[a-z][a-z-]*/\d+")
@@ -167,21 +166,11 @@ def code_verdicts() -> dict[str, set[str]]:
              for verb in VERBS}
     words["verify"] |= set(OUTCOMES)
     words["card"] |= compare_answers()
-    for verb in NEEDS_THE_EXTRA:
-        words[verb].add("refused")
+    # Every command refuses (exit 1), and under `--json` a refusal prints the command's document
+    # with the verdict `refused`.
     for verb in VERBS:
-        if calls(PACKAGE / "cli" / f"_{verb}.py", "need_tokenizer"):
-            words[verb].add("refused")
+        words[verb].add("refused")
     return words
-
-
-def calls(path: Path, function: str) -> bool:
-    """Whether the module at `path` calls `function` by its bare name: `need_tokenizer`, which sits
-    in `cli/_common.py` and refuses with the verb's document, verdict `refused`, under `--json`
-    when the tokenizer file is missing."""
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    return any(isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
-               and node.func.id == function for node in ast.walk(tree))
 
 
 # ---------------------------------------------------------------------------
@@ -291,12 +280,13 @@ def changelog_section(version: str) -> str:
     return text[match.start(): end if end > 0 else len(text)]
 
 
-def test_lr_26_the_changelogs_0_4_5_section_is_first_and_above_0_4_4s() -> None:
+def test_lr_26_the_changelogs_0_4_6_section_is_first_and_above_0_4_5s() -> None:
     # Retrofitted for 0.4.4: the newest section is 0.4.4, with 0.4.3 and 0.4.2 below it.
     # Retrofitted for 0.4.5: the newest section is 0.4.5, with 0.4.4 and 0.4.3 below it.
+    # Retrofitted for 0.4.6: the newest section is 0.4.6, with 0.4.5 and 0.4.4 below it.
     text = read("CHANGELOG.md")
     headings = re.findall(r"^## (\d+\.\d+\.\d+) \(", text, re.MULTILINE)
-    assert headings[:3] == ["0.4.5", "0.4.4", "0.4.3"], headings[:4]
+    assert headings[:3] == ["0.4.6", "0.4.5", "0.4.4"], headings[:4]
 
 
 @pytest.mark.parametrize("fact", [

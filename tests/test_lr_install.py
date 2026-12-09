@@ -7,8 +7,9 @@ The invariants.
   a floor with no ceiling but `tiktoken`'s exact pin; `verifiers` appears only under
   `extra == "verifiers"`, as `==0.3.1`, alone in that extra; the `prove` extra is unchanged
   (`poisson-prove>=0.1.0`); the only exact pins are `tiktoken` and `verifiers`; `Requires-Python`
-  stays `>=3.11,<3.14` and the classifiers name 3.11, 3.12 and 3.13.  `mcp` is admitted on both
-  majors: its floor is on 1.x, so the extra's mcp 1.30.0 and the lab's 2.3 both satisfy it.
+  is `>=3.11`, with no upper bound, and the classifiers name 3.11, 3.12 and 3.13.  `mcp` is
+  admitted on both majors: its floor is on 1.x, so the extra's mcp 1.30.0 and the lab's 2.3 both
+  satisfy it.
 - **LR.7** every third-party module imported anywhere under `src/` is declared: the plain list's
   modules anywhere; `poisson_prove` only in the Prove route's adapter; `verifiers` (and mcp 1's
   `mcp.server.fastmcp`) only in the modules only the extra's commands import (`export`,
