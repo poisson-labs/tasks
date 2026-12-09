@@ -10,7 +10,8 @@ Prove could not use the Prove route.  These tests hold what 0.3.1 says instead:
 - **Prove stays optional.**  Nothing the package imports on its own path reaches the adapter or
   Prove: every other module imports with `poisson_prove` unavailable, and importing the adapter
   then is refused with a message that names the extra, `poisson-tasks[prove]`, and says nothing
-  of a checkout.
+  of a checkout.  The packaged Prove example, `poisson_tasks.prove_example`, runs Prove and so
+  names it, but imports the adapter only inside a function and never imports Prove itself.
 - **The extra is real.**  `pyproject.toml` declares a `prove` extra that depends on
   `poisson-prove`; the `dev` extra and the base dependencies do not, so the suite without Prove
   stays a suite without it; the built wheel carries the extra in its metadata; the old comment
@@ -111,11 +112,50 @@ def test_pi1_3_the_control_the_check_sees_a_wrong_import() -> None:
 # ---------------------------------------------------------------------------
 
 
+PROVE_EXAMPLE = SRC / "poisson_tasks" / "prove_example.py"
+
+
+def module_level_imports(tree: ast.Module) -> list[tuple[str, tuple[str, ...], int]]:
+    """The imports a module runs when it is imported: every import outside a function's or a
+    lambda's body (a class body, an `if` or a `try` at the top still counts)."""
+    found: list[tuple[str, tuple[str, ...], int]] = []
+    pending: list[ast.AST] = list(tree.body)
+    while pending:
+        node = pending.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            continue
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            found += imported_roots(node)
+        pending.extend(ast.iter_child_nodes(node))
+    return found
+
+
+def check_the_packaged_prove_example(source: str) -> None:
+    """`python -m poisson_tasks.prove_example` runs Prove, as the repository's example script
+    always did: it imports the adapter inside `main()`, refusing with the extra's install line
+    when Prove is missing, and runs Prove's command as `python -m poisson_prove` in a child
+    process.  So it may name both, but importing it must still reach neither: no import of
+    Prove anywhere in it, no import machinery a string could hide one in, and the adapter
+    imported only inside a function."""
+    tree = ast.parse(source)
+    for module, _names, _level in imported_roots(tree):
+        assert module.split(".")[0] not in (NEW_NAME, OLD_NAME), f"prove_example.py imports {module}"
+        assert module != "importlib" and not module.startswith("importlib."), module
+    assert not [n for n in ast.walk(tree)
+                if isinstance(n, ast.Name) and n.id == "__import__"], "prove_example.py calls __import__"
+    for module, names, level in module_level_imports(tree):
+        assert not (level == 0 and module == "poisson_tasks.adapter"), "the adapter, at module level"
+        assert not (level > 0 and (module == "adapter" or "adapter" in names)), "the adapter, at module level"
+
+
 def test_pi2_1_no_module_but_the_adapter_imports_prove_or_the_adapter() -> None:
     for path in source_modules():
         if path == ADAPTER:
             continue
         source = path.read_text(encoding="utf-8")
+        if path == PROVE_EXAMPLE:
+            check_the_packaged_prove_example(source)
+            continue
         for module, names, level in imported_roots(ast.parse(source)):
             root = module.split(".")[0]
             assert root not in (NEW_NAME, OLD_NAME), f"{path.name} imports {module}"
@@ -123,6 +163,27 @@ def test_pi2_1_no_module_but_the_adapter_imports_prove_or_the_adapter() -> None:
             assert not (level > 0 and (module == "adapter" or "adapter" in names)), path.name
         assert NEW_NAME not in source, f"{path.name} names {NEW_NAME}, so a string import could hide there"
 
+
+
+def test_pi2_1_the_control_the_packaged_example_s_rule_sees_a_wrong_import() -> None:
+    """The control for the packaged example's rule: the adapter at module level (bare, under a
+    `try`, or relative), an import of Prove inside a function, and a string import are each
+    refused; the adapter inside `main()` is not."""
+    check_the_packaged_prove_example(
+        "def main():\n    from poisson_tasks.adapter import load_registry\n")
+    for wrong in (
+        "from poisson_tasks.adapter import load_registry\n",
+        "try:\n    from poisson_tasks.adapter import load_registry\nexcept ImportError:\n    pass\n",
+        "from . import adapter\n",
+        "def main():\n    import poisson_prove\n",
+        "import importlib\n",
+        "def main():\n    __import__('poisson_prove')\n",
+    ):
+        try:
+            check_the_packaged_prove_example(wrong)
+        except AssertionError:
+            continue
+        raise AssertionError(f"the rule did not see: {wrong!r}")
 
 def test_pi2_2_every_module_but_the_adapter_imports_with_prove_unavailable_and_the_adapter_is_refused(
     tmp_path: Path,
