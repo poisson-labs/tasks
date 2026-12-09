@@ -12,6 +12,9 @@ import sys
 import urllib.request
 from pathlib import Path
 
+# The Requires-Python PyPI must show: pyproject.toml's [project] requires-python.
+REQUIRES_PYTHON = ">=3.11"
+
 version, out, want_wheel, want_sdist = sys.argv[1], Path(sys.argv[2]), sys.argv[3], sys.argv[4]
 out.mkdir(parents=True, exist_ok=True)
 ok = True
@@ -51,7 +54,7 @@ print("project_urls:", json.dumps(info["project_urls"]))
 print("author_email:", info["author_email"], "| keywords:", info.get("keywords"))
 print("classifiers:\n  " + "\n  ".join(info["classifiers"]))
 print("requires_dist:\n  " + "\n  ".join(info["requires_dist"]))
-check(info["requires_python"] == "<3.14,>=3.11", "Requires-Python is <3.14,>=3.11")
+check(info["requires_python"] == REQUIRES_PYTHON, f"Requires-Python is {REQUIRES_PYTHON}")
 check(info["description_content_type"] == "text/markdown", "the description is text/markdown")
 print("\nALL READ-BACK CHECKS HELD" if ok else "\nA READ-BACK CHECK FAILED")
 sys.exit(0 if ok else 1)

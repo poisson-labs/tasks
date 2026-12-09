@@ -3,10 +3,12 @@
 
 `main(argv, prog=...)` parses the command line, picks the style, runs the verb and prints its
 result; every command named in any output is rendered from `prog`, never from a literal.
-Problems go to stderr as one `error:` line and exit 1 (refused, nothing spent or written), 2
-(the command line is wrong), 3 (stopped or failed after work started, or an unexpected failure,
-whose traceback goes to a log file the line names), 4 (a check you asked for did not pass) or
-130 (interrupted).  `--json` makes stdout one JSON document with the same exit code.
+Problems go to stderr as one `error:` line and exit 1 (refused, nothing spent), 2 (the command
+line is wrong), 3 (stopped or failed after work started, or an unexpected failure, whose
+traceback goes to a log file the line names), 4 (a check you asked for did not pass) or 130
+(interrupted).  `--json` makes stdout one JSON document with the same exit code: a refusal
+prints the verb's document with the verdict `refused`, and a wrong command line prints nothing
+there.
 
 **Two renderings of one result** (rule L16, decided 2026-10-13): the plain style, text only, is
 the contract; the pretty style, drawn with Rich, runs only when stdout and stderr are both
@@ -247,14 +249,14 @@ def dispatch(ctx: Context) -> int:
         ui.error(wrong.message)
         return 2
     except Refusal as refused:
-        if ctx.json and ctx.shown:
-            ui.json(ctx.shown[0])
+        if ctx.json:
+            ui.json(_refusal_document(ctx, refused))
         ui.error(refused.message, refused.next)
         ctx.refused = refused
         return 1
     except KeyboardInterrupt:
         try:
-            result = Result(schema=f"poisson-tasks.{args.verb}/1", verdict="stopped",
+            result = Result(schema=_SCHEMAS[args.verb], verdict="stopped",
                             tone="warn", sentence="interrupted; nothing was written", exit=130)
             ctx.show(result)
             if ctx.json:
@@ -283,6 +285,39 @@ def dispatch(ctx: Context) -> int:
             sys.stdout.flush()
         except (OSError, ValueError):
             _quiet_broken_pipe()
+
+
+def _refusal_document(ctx: Context, refused: Refusal) -> Result:
+    """The one document a refusal prints under `--json`: the verb's schema, the verdict
+    `refused`, the `error:` line's sentence and its next commands.  A verb that has already
+    built its refused document (`need_verifiers`, `need_tokenizer`) keeps it.  A refusal that
+    follows a result already shown (`run`'s plan) carries that result's data beside it, so the
+    plan's figures are still there to read."""
+    shown = ctx.shown[0] if ctx.shown else None
+    if isinstance(shown, Result) and shown.verdict == "refused":
+        return shown
+    return Result(
+        schema=_SCHEMAS[ctx.args.verb], verdict="refused", tone="warn",
+        sentence=refused.message, next=list(refused.next), exit=1,
+        data=dict(shown.data) if shown is not None else {},
+    )
+
+
+class _Schemas:
+    """Each verb's document schema, the `SCHEMA` constant of its module, so the major a refusal
+    or an interrupt carries is the one the verb's own documents carry."""
+
+    def __getitem__(self, name: str) -> str:
+        from poisson_tasks.cli import _card, _doctor, _export, _generate, _init, _run, _verify
+
+        return {
+            "init": _init.SCHEMA, "generate": _generate.SCHEMA, "run": _run.SCHEMA,
+            "card": _card.SCHEMA, "verify": _verify.SCHEMA, "export": _export.SCHEMA,
+            "doctor": _doctor.SCHEMA,
+        }[name]
+
+
+_SCHEMAS = _Schemas()
 
 
 class _Verbs:

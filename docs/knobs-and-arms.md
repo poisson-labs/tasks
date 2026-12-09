@@ -31,15 +31,12 @@ below.
 
 ### The fourteen at a glance
 
-Each dial is labelled with what the evidence says, and no more. Depth and the decoy-tools dial
-were measured on the two published cards; seven more by a knob probe on the same two models; the
-three added in 0.3.0 (`timeouts`, `ratelimits` and `landed`) and the two added in 0.4.0
-(`baddata` and `lagged`) have not been measured on any model yet, and are experimental until
-they are.
+Each dial is labelled with what the evidence says, and no more; the five added in 0.3.0 and
+0.4.0 are experimental until a model has been measured on them.
 
 "Bites" means a drop of at least 0.15 in strict pass@1 from the dial's lowest level to its
 highest, with a 95% interval that excludes zero (for faults, block and arguments, the control
-arm's drop too); the probe used 60 tasks and 2 attempts per arm.
+arm's drop too).
 
 | dial | varies | levels | what the evidence says |
 |---|---|---|---|
@@ -58,12 +55,10 @@ arm's drop too); the probe used 60 tasks and 2 attempts per arm.
 | `baddata` | how little a read that answers "ok" and is wrong gives away; the same read made again is right | 0, 1, 2, 3 | **Experimental.** Not measured on any model yet; added in 0.4.0 |
 | `lagged` | whether the first read after a write still shows the record as it was, so believing it means writing twice; on your own tools | 0, 1 | **Experimental.** Not measured on any model yet; added in 0.4.0 |
 
-"Available · retested in v2" is the label of the four dials the knob probe measured on both
-models and that did not ship, because none bit on either model (the table's last column): they
-work, but are not shown to make tasks harder. "Cannot tell"
-means a drop of 0.15 could not show: the dial's base level passed less than 0.15 of the time on
-that model. The probe's own table, with every contrast and its interval, is in
-[What the knob probe measured](#what-the-knob-probe-measured) below.
+"Available · retested in v2" labels the four dials the knob probe measured on both models and
+that did not ship, because none bit on either (the table's last column): they work, but are not
+shown to make tasks harder. The probe's own table, with every contrast and its interval, and what
+"cannot tell" means, are in [What the knob probe measured](#what-the-knob-probe-measured) below.
 
 ### Which dials a run reaches
 
@@ -73,10 +68,6 @@ Every dial has tasks, and `--arm` reaches all fourteen:
 ```bash
 poisson-tasks generate --arm block:k32 --show > /dev/null
 ```
-
-`landed` and `lagged` are reached on your own tools, because the built-in ledger refuses a
-repeated stage call and changes nothing, and has no read of a record, so a write that landed has
-no duplicate there to catch and a read that lags a write has nothing to show.
 
 A run reaches the dials through its recipe:
 
@@ -92,14 +83,13 @@ A run reaches the dials through its recipe:
 | similarity, block, arguments and spread | on no recipe a run takes in this release |
 
 On your own tools every dial but the decoy-tools dial is offered, within what your tools can
-support, and two of them, depth and shape, need flows. A flow is a link you declare between two
-of your tools: which field of one tool's answer goes into which argument of the next
-(`--own-flow` to `init`, or `[[own.flow]]` in `tasks.toml`). Tasks will not guess one, so
-without flows depth and shape are listed as unavailable ([own-tools.md](own-tools.md)).
+support. Depth and shape need flows, the links you declare between two of your tools
+(`--own-flow` to `init`, or `[[own.flow]]` in `tasks.toml`): Tasks will not guess one, so
+without flows the two are listed as unavailable ([own-tools.md](own-tools.md)).
 
 ### Depth and the decoy tools
 
-**`depth`** -- how many chained stage calls the goal is away. Levels `1, 2, 3, 5, 8`.
+**`depth`**
 
 - A depth-*d* task needs *d* calls plus a reply turn, and the chain token makes them
   genuinely sequential: no model can skip to the end.
@@ -107,13 +97,12 @@ without flows depth and shape are listed as unavailable ([own-tools.md](own-tool
   also carry the record past the goal; a calibration card reads depth on reaching the goal and
   shows overshoot beside it ([calibration](calibration.md)).
 
-**`distractor`** -- how many of the sixteen tools in the block are irrelevant. Levels
-`0, 2, 4, 8, 14`.
+**`distractor`**
 
 - Every arm needs the same number of calls, so a difference in outcome across these arms is a
   difference in *selection*, not in reasoning depth.
-- **Experimental:** on both calibrated models it does not make tasks harder, so it is not a
-  difficulty setting for current models ([calibration](calibration.md)).
+- **Experimental:** it is not a difficulty setting for current models
+  ([calibration](calibration.md)).
 - A distractor tool is named for its ledger class and stage, so choosing the right tool is
   close to a string match with the class the prompt names.
 
@@ -123,15 +112,19 @@ The seven newer knobs each vary one thing about a small base task: two chained s
 in a sixteen-tool block (shape, which makes four stage calls at every width, varies how
 they are arranged, and its base is its one-chain width).
 
-| knob | varies | levels | arm ids | control arm |
-|---|---|---|---|---|
-| `similarity` | how many digits each lookalike ledger's four-digit number shares, in place, with the target's | `0, 1, 2, 3` | `similarity:s3` | none |
-| `faults` | how many calls on the way answer `unavailable` and must be made again | `0, 1, 2, 4` | `faults:f2` | `faults:f0+len(f4)` |
-| `history` | how many tokens of earlier tool work sit in the conversation | `0, 300, 600, 1200, 2400` | `history:t600` | none |
-| `block` | how many tools are offered | `8, 16, 32, 64` | `block:k32` | `block:k8+len(k64)` |
-| `arguments` | how many values each stage call must carry | `2, 4, 6, 8` | `arguments:a6` | `arguments:a2+len(a8)` |
-| `shape` | how many records four stage calls advance side by side | `1, 2, 4` | `shape:w2` | `shape:w1+len(w4)` |
-| `spread` | how many tool answers the entry code is split across | `1, 2, 4` | `spread:p4` | none |
+What each varies and its levels are in the table at the top (a similarity level counts digits
+of each lookalike ledger's four-digit number, shared in place with the target's); here is an arm
+id of each, and its control arm where it has one:
+
+| knob | arm ids | control arm |
+|---|---|---|
+| `similarity` | `similarity:s3` | none |
+| `faults` | `faults:f2` | `faults:f0+len(f4)` |
+| `history` | `history:t600` | none |
+| `block` | `block:k32` | `block:k8+len(k64)` |
+| `arguments` | `arguments:a6` | `arguments:a2+len(a8)` |
+| `shape` | `shape:w2` | `shape:w1+len(w4)` |
+| `spread` | `spread:p4` | none |
 
 ### Levels outside the candidates
 
@@ -154,19 +147,18 @@ works when made again. Two requests from the launch asked for the other things a
 come back with, and 0.3.0 adds them as three knobs beside it, each the faults design with its
 own status word and its own sentence in the system prompt.
 
-None of the three has been measured on any model yet, so each is **experimental**, and every
-place that names one says so with that reason.
+Each is **experimental** until a model has been measured on it, and every place that names one
+says so.
 
-| knob | varies | levels | arm ids | control arm |
-|---|---|---|---|---|
-| `timeouts` | how many calls on the way time out, nothing having landed, and must be made again | `0, 1, 2, 4` | `timeouts:o2` | `timeouts:o0+len(o4)` |
-| `ratelimits` | how many calls on the way answer `rate_limited` with a retry-after, and must be made again | `0, 1, 2, 4` | `ratelimits:r2` | `ratelimits:r0+len(r4)` |
-| `landed` | whether the write goes through but answers a timeout, so a blind retry is a duplicate | `0, 1` | `landed:l1` | none |
+| knob | arm ids | control arm |
+|---|---|---|
+| `timeouts` | `timeouts:o2` | `timeouts:o0+len(o4)` |
+| `ratelimits` | `ratelimits:r2` | `ratelimits:r0+len(r4)` |
+| `landed` | `landed:l1` | none |
 
 #### What the model sees
 
-What the model sees is one line in each case, the engine's own layout with the knob's word
-in the status field:
+One line in each case, the engine's own layout with the knob's word in the status field:
 
 ```text
 000003 timeout      00000000000000000000000000000000
@@ -209,13 +201,13 @@ target write's arguments ([own-tools.md](own-tools.md)).
 
 Every fault above is loud: a status word says that something went wrong. A comment on the
 launch asked for the quiet kind, a read that answers `ok` with a value that is out of date or
-wrong, and 0.4.0 adds it as two knobs. No model has been measured on either yet, so each is
-**experimental**, and every place that names one says so with that reason.
+wrong, and 0.4.0 adds it as two knobs, each **experimental** until a model has been measured on
+it.
 
-| knob | varies | levels | arm ids | control arm |
-|---|---|---|---|---|
-| `baddata` | how little one read's first, wrong answer gives away; the same read made again is right | `0, 1, 2, 3` | `baddata:b2` | none |
-| `lagged` | whether the first read after a write still shows the record as it was | `0, 1` | `lagged:g1` | none |
+| knob | arm ids | control arm |
+|---|---|---|
+| `baddata` | `baddata:b2` | none |
+| `lagged` | `lagged:g1` | none |
 
 #### `baddata`: the request
 
@@ -255,25 +247,17 @@ Only the exact call counts toward a read's first answer: the same tool with the
 same item and page. A call to that tool with another item or page is another call, and
 leaves the named read's first answer still to come.
 
-The reference solution makes each read once at level 0 and the bad read twice above it, so
-`reference_turns` is 5 at `baddata:b0` and 6 above it.
-
 #### `baddata`: a level is a rung, not a quantity
 
 The faults knob counts how many calls fail. A count
 measures nothing here: a model that does not check fails at one bad answer, and a model that
-does passes at any number of them. So the level is how little the bad answer gives away:
-
-- at 1 the answer itself shows it is for another item;
-- at 2 nothing on it says so;
-- at 3 it also differs from the truth by a single stage.
-
-Nothing promises that a higher level is harder until a model has been measured on it.
+does passes at any number of them. So the level is how little the bad answer gives away, the
+third column of the table above. Nothing promises that a higher level is harder until a model
+has been measured on it.
 
 #### `baddata`: every bad answer heals on the next read
 
-One read's first answer is wrong and every later
-answer to the same call is right; no read is wrong twice. A value that stayed wrong could be
+No read is wrong twice. A value that stayed wrong could be
 caught only with a second source and a rule for which of the two to believe, and this
 release has neither.
 
@@ -299,11 +283,8 @@ answer* ([reading-a-card.md](reading-a-card.md)).
 
 #### `baddata`: no control arm
 
-A control arm separates a knob from the length it adds, and here the
-length cannot explain a drop. A model that trusts the first answer makes exactly level 0's
-calls, with one answer's text different; the one extra read is made only by an episode that
-checks, which is the one that passes. Level 0 is already the control, and `ArmSpec` refuses
-`baddata:b0+len(b3)` saying so:
+A control arm separates a knob from the length it adds, and here length cannot explain a
+drop, so level 0 is already the control. `ArmSpec` refuses `baddata:b0+len(b3)` and says why:
 
 <!-- docs-check: run exit=2 -->
 ```bash
@@ -322,9 +303,8 @@ then a read to check that it took; at level 1 the first read after the write ans
 the write had not landed, and every later read shows it. A model that believes the read
 over the write's own answer writes again, and that is a duplicate.
 
-It is made on your own tools only: the built-in ledger has no read of a record and refuses a
-repeated stage call, so there a read that lags a write has nothing to show and a second write
-nothing to break, and `generate --arm lagged:g1` refuses in one line that says so:
+It is made on your own tools only, and `generate --arm lagged:g1` refuses in one line that
+says why:
 
 <!-- docs-check: run exit=1 -->
 ```bash
@@ -355,10 +335,8 @@ interval.
 
 #### How a knob is read
 
-- A knob **bites** on a model when the interval excludes zero and the drop is at least 0.15;
-  `faults`, `block` and `arguments` need the same drop from their control arm to the top, and
-  `shape` counts either direction, as long as its length control differs from the base by less
-  than 0.15.
+- A knob **bites** on a model as the first table's note defines it; `shape` counts a drop in
+  either direction, as long as its length control differs from the base by less than 0.15.
 - **Cannot tell** replaces "does not bite" where the base arm passed below 0.15 on that model,
   so a drop of 0.15 could not show; a base near 1 can still drop by 0.15, so it is read as it
   came out. It also replaces "top easier" where the top arm passed above 0.85.
@@ -367,11 +345,8 @@ interval.
 #### What shipped
 
 `faults`, `history` and `shape` shipped (`arms.SHIPPED_KNOBS`), and the recipes that measure
-them are offered. The other four did not ship, and are labelled *Available · retested in v2*:
-the knob probe measured each on both models and none bit on either, so they work but are not
-shown to make tasks harder.
-
-Every knob stays in the generator and on the command line, and its arms work whether or not it
+them are offered. The other four did not, and are labelled *Available · retested in v2*. Every
+knob stays in the generator and on the command line, and its arms work whether or not it
 shipped. These are two models, measured once.
 
 #### The table
@@ -522,11 +497,10 @@ Thirty-one rows: N1 to N13, then N19 to N36 for the newer knobs (the three trans
 
 ### Measured and unmeasured rows
 
-N10 and N13 cannot be measured from a bundle -- there is no server and no trace at
-generation time -- so `measure_pins` puts each in `unmeasured` with the reason, rather
-than leaving it out. Every other row is measured on every bundle, whatever its knob, and
-every row is in exactly one of the two, which is what makes "a row nobody checks"
-impossible to write. Which rows a contrast is held to is the "who" column.
+N10 and N13 cannot be measured from a bundle, which has no server and no trace, so
+`measure_pins` puts each in `unmeasured` with the reason rather than leaving it out. Every other
+row is measured on every bundle, whatever its knob, and every row is in exactly one of the two,
+so no row goes unchecked. Which rows a contrast is held to is the "who" column.
 
 ### Violated and reported rows
 
@@ -534,6 +508,6 @@ impossible to write. Which rows a contrast is held to is the "who" column.
 N5 only ever reports, N7 reports on a `shape` contrast, and N29 and N33 report the block's
 growth beside whatever they refuse.
 
-The distinction matters and is why a report lists `violations` and `reported` apart rather
-than one boolean: a block's token count *should* move with the distractor level or the block
-size, so it is a number to record, not a failure.
+That is why a report lists `violations` and `reported` apart rather than one boolean: a
+block's token count *should* move with the distractor level or the block size, so it is a
+number to record, not a failure.

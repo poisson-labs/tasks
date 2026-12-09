@@ -4,20 +4,18 @@
 
 Generates seeded tasks and simulated tools from your OpenAI tools file, MCP tool list or OpenAPI spec.
 
-Tool-use tasks with a known right answer, generated on your machine, and a card that says what each level of difficulty was worth to the model you ran.
+![The first screen of poisson-tasks, drawn in a terminal: the banner, the five steps of a first run and the prompt](https://raw.githubusercontent.com/poisson-labs/tasks/main/docs/images/first-screen.png)
 
-![The first screen of poisson-tasks, drawn in a terminal: the poisson labs tasks banner, the five steps of a first run (set up, one task, the run, the card, what next) and the prompt](https://raw.githubusercontent.com/poisson-labs/tasks/main/docs/images/first-screen.png)
+Each task asks a model to move one record of a small mock ledger up a ladder of stages, using only the tools it is given. Every task is generated on your machine with its own checker, so a run is scored exactly, with no judge model, and a card says what each level of difficulty was worth to the model you ran. Poisson Tasks is one of the open-source tools from [Poisson Labs](https://poissonlabs.ai).
 
-Each task asks a model to move one record of a small mock ledger up a ladder of stages, using only the tools it is given. Every task is generated with its own checker, so a run is scored exactly, with no judge model. Poisson Tasks is one of the open-source tools from [Poisson Labs](https://poissonlabs.ai).
-
-**1. Install it.** Needs Python 3.11 to 3.13 (on 3.14 the package installs, without the extra that runs a model); check with `python3 --version` (python.org has one, and so does `uv python install 3.13`).
+**1. Install it.** Needs Python 3.11 to 3.13; check with `python3 --version` (python.org has one, and so does `uv python install 3.13`).
 
 <!-- docs-check: skip reason="installs the published package from PyPI; the check installs the wheel built from the commit instead" -->
 ```bash
 pip install "poisson-tasks[verifiers]"
 ```
 
-The `verifiers` extra is what runs a model; `pip install poisson-tasks` alone makes tasks, checks them and reads cards. verifiers holds `mcp` below 2, so where another package needs `mcp` 2, install the extra in an environment of its own (`uv tool install "poisson-tasks[verifiers]"`).
+The `verifiers` extra is what runs a model; `pip install poisson-tasks` alone makes tasks, checks them and reads cards. verifiers holds `mcp` below 2: where another package needs `mcp` 2, give the extra an environment of its own (`uv tool install "poisson-tasks[verifiers]"`).
 
 **2. Open it.** `poisson-tasks` with no command opens a guided session in your terminal. Nothing calls a model until you say yes to a run's cost.
 
@@ -26,7 +24,7 @@ The `verifiers` extra is what runs a model; `pip install poisson-tasks` alone ma
 poisson-tasks
 ```
 
-- In a new folder it walks the first run through: what to test (a model on the built-in tasks, or on your own tools), one task to look at, the run with its cost shown before it asks, the card, and what to do next.
+- In a new folder it walks the first run through: what to test (the built-in tasks, or your own tools), one task to look at, the run with its cost shown first, the card, and what next.
 - In a folder already set up it shows where you are and offers the next steps.
 
 **Or run the same steps as commands**, for scripts and CI.
@@ -52,7 +50,7 @@ poisson-tasks run
 poisson-tasks card
 ```
 
-Python 3.11 to 3.13, on macOS or Linux. On Python 3.14 `pip install poisson-tasks` installs and makes tasks, checks them and reads cards; `run`, `export` and a card from a run's traces need verifiers, which installs on 3.11 to 3.13, so they need an environment on one of those (`uv tool install --python 3.13 "poisson-tasks[verifiers]"`). A first run against `gpt-6-luna` is 30 episodes and costs about three cents.
+Python 3.11 to 3.13, on macOS or Linux. On Python 3.14 only the plain install works: `run`, `export` and a card from a run's traces need verifiers, so an environment on 3.11 to 3.13 (`uv tool install --python 3.13 "poisson-tasks[verifiers]"`). A first run against `gpt-6-luna` is 30 episodes and costs about three cents.
 
 ---
 
@@ -62,30 +60,28 @@ Python 3.11 to 3.13, on macOS or Linux. On Python 3.14 `pip install poisson-task
 
 **Agent teams.** Tasks built on your own tools. Bring an OpenAI tools file, an MCP tool list (or an MCP server, started with `--mcp-command`) or an OpenAPI document. Tasks simulates the responses from your schemas, never calls your backend, and the card shows where your setup breaks ([own-tools.md](https://github.com/poisson-labs/tasks/blob/main/docs/own-tools.md); how the responses are made and the contract hash are in [own-tools-reference.md](https://github.com/poisson-labs/tasks/blob/main/docs/own-tools-reference.md)).
 
-Both start the same way: `poisson-tasks` on a terminal, or the commands above. For your own tools, one command sets up a folder, with the file beside `tasks.toml` (the session's setup asks the same, as its first question):
+Both start the same way, above. For your own tools, one command sets up a folder, with the file beside `tasks.toml`:
 
 <!-- docs-check: skip reason="needs your own tools file; docs/own-tools.md runs this step on a sample file" -->
 ```bash
 poisson-tasks init --own-file <your file>
 ```
 
-If you ran the built-in tasks first and want your own tools next, `poisson-tasks init --force` asks its questions again, keeping the old `tasks.toml` as `tasks.toml.bak`, or run `poisson-tasks init` in a new folder.
-
 ## Reading the card
 
 For each level of each knob you ran, a card says what the level was worth to the model:
 
-- strict pass@1 with its 95% interval, leaky pass@1, how often the model carried the record past the goal, and what an episode cost;
-- the model, where it was served and what produced the run, so a change between two cards can be traced to a changed tool contract or generator rather than the model;
-- what it does not claim: it is one model's result on these tasks, and ranks no models.
+- strict pass@1 with its 95% interval, leaky pass@1, how often the model carried the record past the goal, and an episode's cost;
+- the model, where it was served and what produced the run, so a change between two cards can be traced to a changed tool contract or generator;
+- what it does not claim: one model's result on these tasks, ranking no models.
 
-It refuses to publish at all when more than 10% of the attempts at a level made no tool call, because that measures whether the model starts, not how hard the level is. [reading-a-card.md](https://github.com/poisson-labs/tasks/blob/main/docs/reading-a-card.md) explains every column and every line a card can carry.
+It refuses to publish when more than 10% of the attempts at a level made no tool call, because that measures whether the model starts, not how hard the level is. [reading-a-card.md](https://github.com/poisson-labs/tasks/blob/main/docs/reading-a-card.md) explains every column and every line a card can carry.
 
 ## What a first run costs, and what it writes
 
-`run` prints its estimate before it asks. A first look is 30 episodes against `gpt-6-luna`: about three cents. Every run has a finite cap, by default the larger of $1.00 and twice the estimate, rounded up to a whole dollar.
+A first look is 30 episodes against `gpt-6-luna`: about three cents. Every run has a finite cap, by default the larger of $1.00 and twice the estimate, rounded up to a whole dollar.
 
-`init` and `run` write only to the folder you work in, apart from a short list:
+`init` and `run` write only to the folder you work in, apart from:
 
 - the tokenizer file, fetched once into the installed package;
 - uv, for the harness: with uv 0.6.10 or later already on your `PATH`, the installer is not fetched and your uv is left as it is; without one, uv's installer from astral.sh puts one in `~/.local/bin`;
@@ -97,9 +93,9 @@ A run sends your key to your model's endpoint and nowhere else, and uploads noth
 
 ![The task poisson-tasks generate --arm depth:d3 --show prints, drawn in a terminal](https://raw.githubusercontent.com/poisson-labs/tasks/main/docs/images/generate-show.png)
 
-A task moves one record of a mock ledger up a fixed ladder of eight stages, with a block of sixteen tools. One call moves one record one stage, and every call after the first carries the token the previous call returned, so a task that is *d* stages deep takes at least *d* calls whatever the model already knows.
+The ladder has eight fixed stages, and the block sixteen tools. One call moves one record one stage, and every call after the first carries the token the previous call returned, so a task *d* stages deep takes at least *d* calls whatever the model already knows.
 
-The verdict on an episode is one of ten labels, and every episode is judged strict (the record ends exactly at the goal, nothing else moved, and the model ended with a reply) and leaky (reaching the goal is enough) at once. Generation makes no model calls and no network calls, and is byte-identical across runs, processes and platforms. [the-task.md](https://github.com/poisson-labs/tasks/blob/main/docs/the-task.md) has the domain and the verdicts.
+Every episode gets one of ten verdict labels, and is judged strict (the record ends exactly at the goal, nothing else moved, and the model ended with a reply) and leaky (reaching the goal is enough) at once. Generation makes no model or network call, and is byte-identical across runs, processes and platforms. [the-task.md](https://github.com/poisson-labs/tasks/blob/main/docs/the-task.md) has the domain and the verdicts.
 
 ## The dials
 
@@ -131,7 +127,7 @@ There are fourteen dials. Each is labelled with what the evidence says, and no m
 poisson-tasks generate --arm block:k32 --show
 ```
 
-[knobs-and-arms.md](https://github.com/poisson-labs/tasks/blob/main/docs/knobs-and-arms.md) has each dial's levels and its full evidence, which recipes reach which dial, what a dial needs on your own tools, the probe's table with every contrast and its interval, and three things about how the probe ran that you should know.
+[knobs-and-arms.md](https://github.com/poisson-labs/tasks/blob/main/docs/knobs-and-arms.md) has each dial's levels and full evidence, which recipes reach which dial, what a dial needs on your own tools, and the probe's table with three things about how it ran.
 
 ## The published cards
 
@@ -141,12 +137,9 @@ Two cards ship inside the package, for `gpt-5-nano` and `Qwen3-8B`: depth and th
 
 ## The commands
 
-`poisson-tasks` is one command with seven verbs:
+`poisson-tasks` is one command with seven verbs. `init`, `run` and `card` are the first run above; the others:
 
-- `poisson-tasks init`: ask what to test, and write `tasks.toml`; spends nothing.
-- `poisson-tasks generate`: make the plan's tasks with no model and no network, or show one task in full.
-- `poisson-tasks run`: show the plan and its cost, ask, then run the tasks against the model.
-- `poisson-tasks card`: build the card from a run, or rebuild the published cards, or compare two runs.
+- `poisson-tasks generate`: make the plan's tasks, or show one task in full.
 - `poisson-tasks verify`: judge an answer with the task's own verifier, with no model. In this release it refuses tasks made on your own tools, which verify does not judge on its own yet: a run's card judges every episode on them, by replay.
 - `poisson-tasks export`: write the configs another runner reads (verifiers).
 - `poisson-tasks doctor`: say whether this environment is ready, and what to do if not.
@@ -155,23 +148,23 @@ Every verb ends the same way: a result line first, problems on standard error, a
 
 ## From Python, and under verifiers yourself
 
-Making, judging and reading tasks from Python needs only `pip install poisson-tasks`; the taskset verifiers loads (`poisson_tasks.taskset`) and the export need the `verifiers` extra.
+From Python, the plain install makes, judges and reads tasks; the taskset verifiers loads (`poisson_tasks.taskset`) and the export need the `verifiers` extra.
 
-- [python.md](https://github.com/poisson-labs/tasks/blob/main/docs/python.md): everything the command does is a library. It shows how to make a task, judge an answer, check a contrast, rebuild a published card and read your own tools, and points to three short programs in the repository's `examples` folder as source to read.
-- [verifiers-export.md](https://github.com/poisson-labs/tasks/blob/main/docs/verifiers-export.md): running the tasks under verifiers' own `eval`, with the taskset's id, the signals it reports, the harness the numbers were measured under, and why `eval` has to be run by its path.
+- [python.md](https://github.com/poisson-labs/tasks/blob/main/docs/python.md): everything the command does is a library: make a task, judge an answer, check a contrast, rebuild a published card, read your own tools. Four short example programs are source to read.
+- [verifiers-export.md](https://github.com/poisson-labs/tasks/blob/main/docs/verifiers-export.md): running the tasks under verifiers' own `eval`: the taskset's id, the signals it reports, the harness the numbers were measured under, and why `eval` is run by its path.
 
 ## What is not claimed
 
-1. **No dial is claimed to work across models beyond the table above.** Two models from two families were measured; a level's number is one model's, and none is claimed for a model that has not been run.
-2. **The command has not been run against every provider for real.** The test suite runs it against stand-in servers that speak the APIs of OpenAI, Anthropic, Ollama and vLLM, not against the real services; the published cards were measured against OpenAI's API (`gpt-5-nano`) and a vLLM server (`Qwen3-8B`) through the same harness. A first run against a provider is worth a small cap.
-3. **A model you serve yourself is recorded as the server reports it**, not as a pinned serving stack; the card says how the model was served is not recorded.
+1. **No dial is claimed to work across models beyond the table above.** Two models from two families were measured, and a level's number is one model's.
+2. **The command has not been run against every provider for real.** The tests run it against stand-in servers that speak the APIs of OpenAI, Anthropic, Ollama and vLLM; the published cards were measured against OpenAI's API (`gpt-5-nano`) and a vLLM server (`Qwen3-8B`) through the same harness. A first run against a provider is worth a small cap.
+3. **A model you serve yourself is recorded as the server reports it**, not as a pinned serving stack, and the card says so.
 4. **Windows is not supported.** `run` refuses there, because the harness uses a POSIX shell.
 
 ## Contributing
 
 Anyone can open an [issue](https://github.com/poisson-labs/tasks/issues). Pull requests come from invited collaborators; to help, open an issue first.
 
-[CONTRIBUTING.md](https://github.com/poisson-labs/tasks/blob/main/CONTRIBUTING.md) covers setting up a checkout, the tests and the rules the repository keeps. The changes are in [CHANGELOG.md](https://github.com/poisson-labs/tasks/blob/main/CHANGELOG.md), and the third-party material is itemised in [NOTICE](https://github.com/poisson-labs/tasks/blob/main/NOTICE).
+[CONTRIBUTING.md](https://github.com/poisson-labs/tasks/blob/main/CONTRIBUTING.md) covers setting up a checkout, the tests and the rules the repository keeps. The changes are in [CHANGELOG.md](https://github.com/poisson-labs/tasks/blob/main/CHANGELOG.md).
 
 ## Citation
 

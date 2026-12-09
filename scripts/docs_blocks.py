@@ -26,6 +26,10 @@ the output block after it: one that runs a model (`run`, `export`, `card` on a r
 imports the export or the taskset, or runs `doctor` where the output it shows has the extra's
 `harness ... ok` line.  Every other block runs, so the plain install is checked on each page.
 
+A block that runs the packaged Prove example (`python -m poisson_tasks.prove_example`) needs
+Prove, which is an optional extra: it runs when VENV holds `poisson_prove`, and is listed and not
+run when it does not.
+
 Prints a transcript, writes it to `--out` too when given, and exits 0 only when every block held.
 """
 
@@ -152,7 +156,20 @@ def needs_the_extra(block: Block, following: Block | None) -> bool:
             and shows and following is not None and HARNESS_OK.search(following.body) is not None)
 
 
-def run_page(page: Path, venv: Path, report: list[str], install: str = "verifiers") -> int:
+NEEDS_PROVE = re.compile(r"\bpoisson_tasks\.prove_example\b")
+"""A block body that needs Prove: the packaged example, which starts Prove's own command."""
+
+
+def holds_prove(venv: Path) -> bool:
+    """Whether VENV can import `poisson_prove`."""
+    return subprocess.run([str(venv / "bin" / "python"), "-I", "-c",
+                           "import importlib.util, sys; "
+                           "sys.exit(importlib.util.find_spec('poisson_prove') is None)"],
+                          capture_output=True, check=False).returncode == 0
+
+
+def run_page(page: Path, venv: Path, report: list[str], install: str = "verifiers",
+             prove: bool = True) -> int:
     blocks: list[Block] = blocks_of(page.read_text("utf-8"), page)
     work = Path(tempfile.mkdtemp(prefix="docs-blocks-"))
     (work / ".home").mkdir()
@@ -173,8 +190,8 @@ def run_page(page: Path, venv: Path, report: list[str], install: str = "verifier
         for at, block in enumerate(blocks):
             marker = block.marker or ""
             if marker == "output" and skipping:
-                report.append(f"  output block at line {block.line}: its run needs the verifiers "
-                              "extra")
+                report.append(f"  output block at line {block.line}: its run was not run in "
+                              "this install")
                 skipping = False
                 continue
             skipping = False
@@ -184,6 +201,13 @@ def run_page(page: Path, venv: Path, report: list[str], install: str = "verifier
                 first = block.body.strip().splitlines()[0][:100]
                 report.append(f"  line {block.line} [{marker}] {first}: needs the verifiers "
                               "extra, so it runs from that install")
+                skipping = True
+                last_out = None
+                continue
+            if not prove and RUN.match(marker) and NEEDS_PROVE.search(block.body):
+                first = block.body.strip().splitlines()[0][:100]
+                report.append(f"  line {block.line} [{marker}] {first}: needs Prove, which this "
+                              "install does not hold, so it runs from one that does")
                 skipping = True
                 last_out = None
                 continue
@@ -268,7 +292,8 @@ def main(argv: list[str] | None = None) -> int:
     venv = args.venv.resolve()
     pages = [page.resolve() for page in args.pages] or default_pages()
     report = [f"poisson_tasks from {place_tokenizer(venv, args.tokenizer)}", ""]
-    failures = sum(run_page(page, venv, report, args.install) for page in pages)
+    prove = holds_prove(venv)
+    failures = sum(run_page(page, venv, report, args.install, prove) for page in pages)
     ran = sum(line.startswith("  run at line") for line in report)
     compared = sum(line.startswith("  output block at line") for line in report)
     report.append(f"{len(pages)} pages, {ran} run blocks, {compared} output blocks, "
