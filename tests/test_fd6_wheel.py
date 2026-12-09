@@ -5,8 +5,9 @@ package:
 - the wheel carries the `poisson-tasks` console script, `poisson_tasks/py.typed`,
   `knob_status.json` and `poisson_tasks/cards/<both card folders>/`, byte for byte what the
   checkout keeps in `calibration/`; it carries no `*.tiktoken`, no `examples/`, no `tests/`;
-- it claims Python 3.11 to 3.13 (`>=3.11,<3.14`, matching verifiers 0.3.1) on macOS and
-  Linux, and no other version or system;
+- it claims Python 3.11 to 3.13 in its classifiers, with `Requires-Python` `>=3.11` and no
+  upper bound (verifiers 0.3.1's bound sits on the extra as a marker), on macOS and Linux, and
+  no other version or system;
 - **a shared name**: the module `poisson_tasks/cards.py` and the data folder `poisson_tasks/cards/`
   share a name.  The module wins an import while the folder holds no `__init__.py`, and the wheel
   holds no Python file in it, so the two cannot collide;

@@ -4,9 +4,7 @@ Bring the tool definitions you already have, and Tasks makes tasks on those tool
 
 This page is for teams that build an agent. If you train models, [the README](https://github.com/poisson-labs/tasks/blob/main/README.md) is the place to start.
 
-**What the result measures.** Tasks never calls your backend. Every response your tools give in an episode is made by Tasks' simulator, shaped by your schemas. So a result on your tools measures how a model chooses, fills in, sequences and recovers with tools that look like yours.
-
-It does not measure whether your real tools' outputs are understandable, whether your backend's errors are recoverable, or whether your app works. The card says so first.
+**What the result measures.** Tasks never calls your backend: every response in an episode is made by Tasks' simulator, shaped by your schemas. So a result measures how a model chooses, fills in, sequences and recovers with tools that look like yours, and not whether your real tools' outputs are understandable, your backend's errors recoverable, or your app works. The card says so first.
 
 ## What you can bring
 
@@ -25,13 +23,13 @@ It does not measure whether your real tools' outputs are understandable, whether
 poisson-tasks init --yes --own-file tools.mcp.json --mcp-command 'python my_server.py'
 ```
 
-With `--mcp-command 'python my_server.py'`, Tasks:
+With `--mcp-command`, Tasks:
 
 - starts your server once, with your consent (`--yes` is the consent), only to list its tools;
 - writes them to `tools.mcp.json` beside `tasks.toml`;
 - stops the server.
 
-The command itself is kept nowhere. It never calls any of your server's tools. It works with the MCP client of `mcp` 1.x and of `mcp` 2.x, and saves the same file with either.
+The command is kept nowhere, and none of your server's tools is ever called. It works with the MCP client of `mcp` 1.x and of `mcp` 2.x, and saves the same file with either.
 
 From Python, `poisson_tasks.mcp_list.list_mcp_tools(command, consent=True)` is the same listing, and it works on either `mcp` major. `poisson_tasks.own.list_mcp_tools` works on `mcp` 1 only: on `mcp` 2 it fails, so call the `mcp_list` function there.
 
@@ -94,8 +92,7 @@ next: poisson-tasks run
 
 The first lines are the summary of your file: how many tools, how many read and write, how many Tasks could not use, and the file's digest.
 
-- The read and write counts are of your set as you declared it. The three tools named with `--own-read` count as reads, and the two that nothing has said anything about stay "not known (treated as write)".
-- A tool Tasks cannot use is refused in one line, and the rest of the set still runs.
+- The read and write counts are of your set as you declared it: the three tools named with `--own-read` count as reads, and the two nothing was said about stay "not known (treated as write)".
 - The digest goes into every task's id, so a task is a pure function of your file's bytes, the arm and the seed.
 
 What `init` wrote for your tools is the `[own]` table of `tasks.toml`, with the flow as an `[[own.flow]]` table:
@@ -126,11 +123,11 @@ param = "order_id"
 
 ### Check the set with `doctor`
 
-`doctor` reads the file again and reports the same summary, each refusal, which dials your set reaches, and what the knob probe found for each on the built-in tasks:
+`doctor` reads the file again and reports the same summary, each refusal and which dials your set reaches. It also prints a note per dial, left out here by `grep`: what the knob probe found for it on the built-in tasks, or that it is experimental, no model having been measured on it yet.
 
 <!-- docs-check: run fixture -->
 ```bash
-poisson-tasks doctor --offline
+poisson-tasks doctor --offline | grep -v ' note '
 ```
 <!-- docs-check: output -->
 ```
@@ -143,41 +140,17 @@ ok  this environment is ready to run tasks.toml
   tools       ok      5 tools: 3 read, 0 write, 2 not known (treated as write), 0 refused in tools.json
   file        ok      file: an OpenAI tools file, sha256 bf34e029e3fa609162c90e8709251c32db608d8aa0afd1f23432d500bd007ece
   knobs       ok      faults, history, depth, shape, similarity, arguments, spread, timeouts, ratelimits, landed, baddata and lagged reach a level on this set; faults, history, depth and shape shipped and lead the recipes
-  faults      note    the knob probe's status on the built-in tasks: does not bite on gpt-5-nano; bites on Qwen3-8B
-  history     note    the knob probe's status on the built-in tasks: bites on gpt-5-nano; bites on Qwen3-8B
-  depth       note    measured on the published cards, not by the knob probe
-  shape       note    the knob probe's status on the built-in tasks: does not bite on gpt-5-nano; bites on Qwen3-8B
-  similarity  note    the knob probe's status on the built-in tasks: does not bite on gpt-5-nano; does not bite on Qwen3-8B
-  arguments   note    the knob probe's status on the built-in tasks: does not bite on gpt-5-nano; does not bite on Qwen3-8B
-  spread      note    the knob probe's status on the built-in tasks: top easier on gpt-5-nano; cannot tell on Qwen3-8B
-  timeouts    note    experimental: no model has been measured on it yet, not on the published cards and not by the knob probe
-  ratelimits  note    experimental: no model has been measured on it yet, not on the published cards and not by the knob probe
-  landed      note    experimental: no model has been measured on it yet, not on the published cards and not by the knob probe
-  baddata     note    experimental: no model has been measured on it yet, not on the published cards and not by the knob probe
-  lagged      note    experimental: no model has been measured on it yet, not on the published cards and not by the knob probe
   harness     ok      …
   platform    ok      …
 ```
 
 ### Make the tasks and look at the plan
 
-Neither command sends anything:
+Neither command sends anything. `generate` writes the tasks, and says that there is no pin ledger on your tools: each arm's tasks differ in the knob's level alone by the generator's own construction, with no built-in table to hold fixed.
 
 <!-- docs-check: run -->
 ```bash
-poisson-tasks generate
-```
-<!-- docs-check: output -->
-```
-ok  generated 20 tasks: depth at 1 and 2, 10 tasks each, no model and no network
-  pin ledger  none on your tools: each arm's tasks differ in the knob's level alone by the generator's own construction, and there is no built-in table to hold fixed
-  your tools  acme, 5 tools from tools.json; the responses are simulated from your schemas, and your backend is never called
-  wrote       tasks/depth-d1.jsonl (10 tasks), tasks/depth-d2.jsonl (10 tasks)
-next: poisson-tasks run
-```
-
-<!-- docs-check: run -->
-```bash
+poisson-tasks generate > /dev/null
 poisson-tasks run --dry-run --offline
 ```
 <!-- docs-check: output -->
@@ -195,9 +168,7 @@ plan  20 episodes against gpt-6-luna: about $0.007, and the run stops at $1.00
 
 ### Run it and read the card
 
-`run` and `card` then work as they do on the built-in tasks ([commands.md](commands.md)): `run` asks, runs every episode against your model and stops at the cap, and `card` says what each level was worth.
-
-The plan's estimate scales the published card's per-call figures by the size of your tool block, so it is a rough guide, and the cap is what holds.
+`run` and `card` then work as they do on the built-in tasks ([commands.md](commands.md)).
 
 ## What Tasks refuses
 
@@ -230,14 +201,12 @@ A stray write is a side effect, and a stray read is not, so Tasks has to know. M
 
 A tool whose effect is unknown is treated as a write (an extra call to it counts against the model) until you say otherwise:
 
-- `read = ["get_order"]` and `write = [...]` in `tasks.toml`, as in the `[own]` table above;
+- `read = ["get_order"]` and `write = [...]` in `tasks.toml`;
 - or `--own-read` and `--own-write` to `init`, which asks once when it is run with questions.
-
-The summary `init` and `doctor` print counts what you declared, and what you answered to that question, as well as what the file says: three tools declared as reads read `3 read`, and what is left is `not known`.
 
 ## How the responses are made
 
-Every answer in an episode comes from Tasks' simulator, made from your schemas with no clock, no randomness but a keyed draw, and no network. [own-tools-reference.md](own-tools-reference.md#how-the-responses-are-made) has every rule: the answers to calls, reads and writes, the errors in each format's idiom, the store, and the reads on the bad-data dials.
+Tasks' simulator makes every answer from your schemas with no clock, no randomness but a keyed draw, and no network. [own-tools-reference.md](own-tools-reference.md#how-the-responses-are-made) has every rule: the answers to calls, reads and writes, the errors in each format's idiom, the store, and the reads on the bad-data dials.
 
 ## A task on your tools, and how it is checked
 
@@ -249,7 +218,7 @@ Every answer in an episode comes from Tasks' simulator, made from your schemas w
 | read then call | read a value with one of your read tools and use it in the write call | a read tool with an argument, and a write tool |
 | flow | follow a chain of your tools where an output feeds the next input, as you declared | flows in `tasks.toml` |
 
-A flow task on the first run's tools, at depth 2, follows the declared link from `get_order`'s `id` into `refund_order`'s `order_id`:
+A flow task on the first run's tools, at depth 2, follows the declared link:
 
 <!-- docs-check: run -->
 ```bash
@@ -303,43 +272,42 @@ A free-text value is stated and not checked. On the arguments dial the number of
 
 ## The dials on your tools
 
-All the dials are offered on your tools, within what each set can support, whether or not the knob probe showed them to bite; the recipes lead with the ones it did.
+Every dial is offered on your tools, within what each set can support, whether or not the knob probe showed it to bite; the recipes lead with the ones it did. Where a row names no levels, they are the dial's own ([knobs-and-arms.md](knobs-and-arms.md)).
 
-The probe ran on the built-in tasks and two models, so the statuses `doctor` prints beside each dial are about those, not about your tools; the card on your tools measures your tools.
+The probe ran on the built-in tasks and two models, so the statuses `doctor` prints beside each dial are about those; the card on your tools measures your tools.
 
 | dial | how it is applied to your tools | what it needs |
 |---|---|---|
-| `similarity` | lookalikes are copies of the target tool scoped to other accounts: the same name and description with a different four-digit number, and the request names the account | a tool that can be a target; levels 0, 1, 2, 3 |
-| `faults` | planned `unavailable` answers in your format's error idiom; the same call then works | none; levels 0, 1, 2, 4 |
-| `history` | seeded calls to your read tools totalling a number of tokens | a read tool; levels 0, 300, 600, 1200, 2400 |
+| `similarity` | lookalikes are copies of the target tool scoped to other accounts: the same name and description with a different four-digit number, and the request names the account | a tool that can be a target |
+| `faults` | planned `unavailable` answers in your format's error idiom; the same call then works | none |
+| `history` | seeded calls to your read tools totalling a number of tokens | a read tool |
 | `block` | blocks drawn from your tools only, the target always present | levels of 8, 16, 32, 64 tools that your set reaches |
 | `arguments` | how many of the target tool's own parameters the request states and the verifier checks | levels from 2 (or the target's required count) to 8 (or its count of checkable parameters) |
 | `spread` | a target value split across the answers of 1, 2 or 4 named reads | a read that takes a checkable argument |
 | `depth` | the chain follows your declared output-to-input links | flows; levels up to your longest declared chain |
 | `shape` | chains of your declared links run in sequence or side by side | one declared chain whose first call takes a checkable argument |
-| `timeouts` | planned `timeout` answers in your format's error idiom; the same call then works | none; levels 0, 1, 2, 4; experimental |
-| `ratelimits` | planned `rate_limited` answers with a retry-after of one second; the same call then works | none; levels 0, 1, 2, 4; experimental |
-| `landed` | the first call to the target goes through and answers a timeout, so a blind retry is a second, duplicate write; the reference is the one call and a reply | a read that takes one of the target write's arguments and whose answer can show one of them (the argument it was read by counts), so the model can check whether the write landed; levels 0, 1; experimental |
+| `timeouts` | planned `timeout` answers in your format's error idiom; the same call then works | none; experimental |
+| `ratelimits` | planned `rate_limited` answers with a retry-after of one second; the same call then works | none; experimental |
+| `landed` | the first call to the target goes through and answers a timeout, so a blind retry is a second, duplicate write; the reference is the one call and a reply | a read that takes one of the target write's arguments and whose answer can show one of them (the argument it was read by counts), so the model can check whether the write landed; experimental |
 | `baddata` | one argument of the target write is carried in a read's answer, and above level 0 that read's first answer is wrong; the same read made again is right | a read with a checkable argument, and a write with a checkable argument that the read's answer has a field for; levels 0, 1, 2, 3, or 0, 2, 3 on a set whose answers cannot name what they were asked for; experimental |
-| `lagged` | the request is the write and a read that checks it; at level 1 the first read after the write answers as if it had not landed | a read that takes one of the target write's arguments and whose answer shows another of them; levels 0, 1; experimental |
+| `lagged` | the request is the write and a read that checks it; at level 1 the first read after the write answers as if it had not landed | a read that takes one of the target write's arguments and whose answer shows another of them; experimental |
 
 ### What is not offered, and what is experimental
 
 - The decoy-tools dial (`distractor`) is not offered on your tools, and no dial has a control arm there.
 - The three dials added in 0.3.0 and the two added in 0.4.0 are experimental, no model having been measured on them yet, and `doctor` and `init` say so beside each.
-- On a set that has a write to target but no read taking one of its arguments, both say in one line why `landed` is not offered.
-- Since 0.4.0 `landed` also needs that read's answer to be able to show one of the write's arguments: a read that answers the same before the write and after it tells a model nothing.
+- Where a set has a write to target but no such read for `landed`, both say in one line why it is not offered. Since 0.4.0 the read's answer must be able to show one of the write's arguments: a read that answers the same before the write and after it tells a model nothing.
 
 ### Flows, for depth and shape
 
-A flow is a link you declare from one tool's output field into another tool's input, such as the `id` that `get_order` returns into `refund_order`'s `order_id`. Declare it either way:
+A flow is a link you declare from one tool's output field into another tool's input, such as the `id` that `get_order` returns into `refund_order`'s `order_id`. Declare it either way, as the first run above did:
 
-- `--own-flow get_order.id:refund_order.order_id` to `init`, as in the first run above;
-- or `[[own.flow]]` in `tasks.toml`, as `init` wrote it there.
+- `--own-flow get_order.id:refund_order.order_id` to `init`;
+- or `[[own.flow]]` in `tasks.toml`.
 
 Tasks will not guess one. Without flows, depth and shape are listed as unavailable, and `init` says so in a note that names both ways to declare one.
 
-In the guided session (a bare `poisson-tasks` on a terminal), the `flow` step asks which tool's output, which field, into which tool and which input. It writes the flow through `init --force` with the file's own settings, keeping the old `tasks.toml` as `tasks.toml.bak`.
+In the guided session, the `flow` step asks which tool's output, which field, into which tool and which input, and writes the flow through `init --force`, keeping the old `tasks.toml` as `tasks.toml.bak`.
 
 ### The two bad-data dials
 
@@ -349,7 +317,7 @@ In the guided session (a bare `poisson-tasks` on a terminal), the `flow` step as
 
 A `baddata` request leaves one argument of the write unstated and says which read's answer holds it, and in which field. The write waits on that read: made first, it answers `not_ready`.
 
-At level 0 the read is truthful. Above it the read's first answer is wrong and the same read made again is right:
+At level 0 the read is truthful; above it, its first answer is wrong:
 
 | level | the first answer shows |
 |---|---|
@@ -431,11 +399,11 @@ On both dials a read costs nothing, and reading until two answers in a row agree
 
 #### What a set needs for each
 
-In the words `init` warns with and `doctor` notes (under the rows `carrier read`, `named key` and `showing read`):
+`init` warns, and `doctor` notes under the rows `carrier read`, `named key` and `showing read`, when a set falls short:
 
-- "baddata is not offered on this set. Bad data needs a read whose answer holds a value a write then takes, so baddata needs a read tool with a checkable argument and a write with a checkable argument that read's answer has a field for. This set has none."
-- "baddata has no level 1 on this set. Level 1 of baddata needs a read whose answer names what it was asked for. This set's answers do not, so it reaches 0, 2 and 3." The Petstore example document is such a set: none of its reads returns a field named as the argument it was read by.
-- "lagged is not offered on this set. A read that lags a write can only be told from a write that failed if a later read shows the write, so lagged needs a read tool that takes one of the target write's arguments and whose answer shows another of them. This set has none." A read with no output schema can show a whole write; a read with one needs a field named as another of the write's arguments.
+- "baddata is not offered on this set": it needs a read tool with a checkable argument, and a write with a checkable argument that the read's answer has a field for.
+- "baddata has no level 1 on this set": level 1 needs a read whose answer names what it was asked for; without one the set reaches 0, 2 and 3. The Petstore example document is such a set: none of its reads returns a field named as the argument it was read by.
+- "lagged is not offered on this set": it needs a read tool that takes one of the target write's arguments and whose answer shows another of them, or a lagging read could not be told from a write that failed. A read with no output schema can show a whole write; a read with one needs a field named as another of the write's arguments.
 
 ## The settings for your tools
 
@@ -463,18 +431,17 @@ Beside `[own]`:
 
 "Measured on your tools (acme, 5 tools from an OpenAI tools file), with responses simulated from your schemas. Your backend was never called."
 
-Then each dial's table against its first level, and beside it what the knob probe found for that dial on the built-in tasks, with the plain statement that the probe's statuses come from those tasks on two models, not from your tools. For a dial the probe did not run and no model has been measured on, the line says it is experimental and why.
+Then each dial's table against its first level, and beside it what the knob probe found for that dial on the built-in tasks, said plainly to be about those tasks on two models and not your tools. A dial no model has been measured on is marked experimental, with the reason.
 
 ### The columns only a card on your tools has
 
-- Every table on a card of your tools has a *duplicate writes* column, the share of scored attempts in which an accepted write repeated an earlier one.
-- A table of the `landed` dial has *retried after a landed timeout* beside it.
-- A table of the faults, timeouts or ratelimits dials has *gave up after a fault*.
-- A card that holds the `baddata` or `lagged` dial ends every table with two more:
-  - *acted on bad data*: the share of scored attempts that received the bad answer and then sent its value in an accepted write to the target (on `lagged`, made the target write again after the lagging read);
-  - *read again after a bad answer*: the share that called that read again before their next write.
+Every table on a card of your tools has a *duplicate writes* column. Three dials add their own:
 
-None of the five gates the card.
+- a `landed` table has *retried after a landed timeout* beside it;
+- a faults, timeouts or ratelimits table has *gave up after a fault*;
+- a card that holds `baddata` or `lagged` ends every table with *acted on bad data* and *read again after a bad answer*.
+
+None of the five gates the card; [reading-a-card.md](reading-a-card.md) says what each counts.
 
 ### What it does not claim
 
@@ -495,9 +462,7 @@ The card's result names its run (the folder, the dollars spent, episodes kept of
 poisson-tasks card --compare published
 ```
 
-`poisson-tasks card --compare published` reads the card already written (no `--force` needed), prints that verdict in one line, `different  ...`, and writes `card/compare.md`. That file holds your card beside the published card of the same model when one measured it, each whole and pooling nothing; the command prints neither card.
-
-`card` never suggests the comparison on your tools, since the verdict is already on the screen.
+`poisson-tasks card --compare published` reads the card already written (no `--force` needed), prints that verdict in one line, `different  ...`, and writes `card/compare.md`: your card beside the published card of the same model when one measured it, each whole and pooling nothing. The command prints neither card, and `card` never suggests the comparison on your tools, since the verdict is already on the screen.
 
 ### The replies, in the guided session
 

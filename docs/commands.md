@@ -11,13 +11,13 @@ The first line a verb prints on standard output is a verdict line: a word, two s
 | code | meaning |
 |---|---|
 | 0 | Done: the result is printed, whatever it says. |
-| 1 | Refused: nothing was spent or written. |
+| 1 | Refused: nothing was spent. Nothing was written either, except in two cases: `card` on a run whose card the gates refuse writes the attempts' records, `card/episodes.jsonl`; and `init` keeps the tokenizer file it fetched and the `tools.mcp.json` that `--mcp-command` listed before it refused. |
 | 2 | The command line is wrong. |
 | 3 | Stopped or failed after work started; what was kept is printed. |
 | 4 | A check you asked for did not pass: `verify` did not give `passed`, `doctor` found the environment not ready, `card --check` or `card --published` found a card that does not rebuild. |
 | 130 | Interrupted with Ctrl-C. |
 
-`--json` prints the result as one JSON document on standard output (its first key, `schema`, names the document), with the same exit code. Errors stay on standard error, in text.
+`--json` prints the result as one JSON document on standard output (its first key, `schema`, names the document), with the same exit code. A refusal (exit 1) prints the command's document with the verdict `refused`, its `sentence` the `error:` line's and its `next` the `next:` lines; a wrong command line (exit 2) prints nothing on standard output. Errors stay on standard error, in text.
 
 ## Two renderings
 
@@ -73,14 +73,15 @@ examples:
 
 exit codes:
   0    done: the result is printed, whatever it says
-  1    refused: nothing was spent or written
+  1    refused: nothing was spent; nothing was written, except a refused
+       card's records and the files init fetched or listed first
   2    the command line is wrong
   3    stopped or failed after work started; what was kept is printed
   4    a check you asked for did not pass
   130  interrupted
 ```
 
-`--version` prints one line and exits 0: the package's name and version, then the version of verifiers it runs on and Python's, `poisson-tasks 0.4.5 (verifiers 0.3.1, Python 3.13.13)`, or, on an install without the `verifiers` extra, `poisson-tasks 0.4.5 (verifiers not installed, Python 3.13.13)`. It reads no settings file and opens no connection.
+`--version` prints one line and exits 0: the package's name and version, then the version of verifiers it runs on and Python's, `poisson-tasks 0.4.6 (verifiers 0.3.1, Python 3.13.13)`, or, on an install without the `verifiers` extra, `poisson-tasks 0.4.6 (verifiers not installed, Python 3.13.13)`. It reads no settings file and opens no connection.
 
 ## What needs the verifiers extra
 
@@ -120,7 +121,7 @@ The prompt takes a step's number (Enter is step 1) or a word: `run`, `again`, `c
 
 Every action is one of the seven verbs' command lines, run through the same parser and verb as the command, so what it writes is byte for byte what that command writes from a shell; under its result the session prints `same as  <the command>`, dim. The exception is reading a card that is built: `card`, and the step that offers it, draw the run's `card/card.md` as it stands, run no verb and write nothing, so they print no `same as`; a run with no card has one built by `card`, and a card the run has gone on from (it was made from what ran, and the run has finished since) is built again, with `--force`. Nothing calls a model until you answer yes at `run`'s own question, and the session never passes `--yes` to `run`. The home screen, the card view, `task`, `runs`, `settings`, `replies`, `more` and `flow` open no socket; `check` runs `doctor --offline` and then offers the key check as a step.
 
-Ctrl-C at a question inside a step stops that step as the command does (nothing written) and the session returns to its prompt; during a run it is the run's own interrupt, and step 1 is then the resume; at the prompt it clears the line, and twice on an empty line it leaves. `quit` and Ctrl-D leave the same way. Leaving at the prompt exits 0. An unexpected failure inside an action is its one `error:` line, and the session stays open; one in the session itself exits 3.
+Ctrl-C at a question inside a step stops that step as the command does and the session returns to its prompt (in `init`, `tasks.toml` is not written, and a tokenizer file it fetched or a `tools.mcp.json` it listed stays); during a run it is the run's own interrupt, and step 1 is then the resume; at the prompt it clears the line, and twice on an empty line it leaves. `quit` and Ctrl-D leave the same way. Leaving at the prompt exits 0. An unexpected failure inside an action is its one `error:` line, and the session stays open; one in the session itself exits 3.
 
 On a terminal with `--plain`, `NO_COLOR` or `TERM=dumb` the session opens in the plain look: numbered menus answered by typing, a plain prompt, no escape sequence, the same facts in the same order. Under `NO_COLOR` the banner is its text alone; with `--plain`, with `TERM=dumb`, or below 26 columns, it is the one line `Poisson Labs  tasks <version>`.
 
@@ -130,7 +131,7 @@ Asks what to test (a model on the built-in tasks, or on your own tools), which m
 
 The providers are `openai`, `anthropic` (through its OpenAI-compatible endpoint), `ollama`, `vllm` and `openai-compatible` (any endpoint that speaks the OpenAI chat API). Measuring tasks on your own tools, an OpenAI tools file, an MCP tool list or an OpenAPI document, is the first question's second answer, after which `init` asks for the file before any recipe; [own-tools.md](own-tools.md) describes it. `init --force` keeps the file it replaces as `tasks.toml.bak` and says so.
 
-`init` refuses to replace a `tasks.toml` that is already there unless you pass `--force`, and refuses to ask questions when standard input is not a terminal (pass `--yes` and the answers as options). Ctrl-C at any question writes nothing.
+`init` refuses to replace a `tasks.toml` that is already there unless you pass `--force`, and refuses to ask questions when standard input is not a terminal (pass `--yes` and the answers as options). Ctrl-C at any question leaves `tasks.toml` unwritten; a tokenizer file `init` fetched, or a `tools.mcp.json` that `--mcp-command` listed, stays.
 
 A setup with no questions, for a script or a second machine:
 
@@ -477,7 +478,7 @@ examples:
 
 Builds the card from a run folder (which needs the `verifiers` extra, as `run` does): a line for every level (strict pass@1 with its 95% interval, leaky pass@1, overshoot, and the tasks and attempts behind them), what the card means, and what it does not claim. It writes `card.md`, `artifact.json`, `episodes.jsonl` and `tallies.json` into the run's `card/` folder, and refuses to replace a card that is already there unless you pass `--force`. [reading-a-card.md](reading-a-card.md) explains every column.
 
-A card from a run that was stopped is built from what ran, and every level that did not finish is marked. A level where more than 10% of attempts made no tool call is not published, and neither is its card: it would measure whether the model starts, not how hard the level is. A level where more than 2% of attempts failed for a reason that is not the model's refuses the card the same way. That refusal exits 1, says that those attempts answered in text instead of calling a tool, names each level's `traces.jsonl` in the run folder, where the replies are, and ends with the command that shows the task they answered.
+A card from a run that was stopped is built from what ran, and every level that did not finish is marked. A level where more than 10% of attempts made no tool call is not published, and neither is its card: it would measure whether the model starts, not how hard the level is. A level where more than 2% of attempts failed for a reason that is not the model's refuses the card the same way. That refusal exits 1, says that those attempts answered in text instead of calling a tool, names each level's `traces.jsonl` in the run folder, where the replies are, and ends with the command that shows the task they answered. It writes only the attempts' records, `card/episodes.jsonl`; the guided session reads that file to show the run's card as refused.
 
 `--published` rebuilds the cards that ship with the package from their own records, checks each against its stored artifact byte for byte, and says whether it is current for this install. It lists the current cards first and then, under an `archive` row, the cards an earlier generator measured, once a release keeps those apart; `--json` carries the two as `cards` and `archive`. It is free. `--check PATH` does the same for a card folder or a calibration bundle `.zip`; exit 4 means a difference. `--page` writes the one page for every published card. The result names its run in a `run` row (the folder, the dollars spent from its ledger, episodes kept of total) and, when there is something to say, how it stands beside the published cards in one row: on the built-in tasks under a model a published card measured, whether it can be set beside the current cards and, when it cannot, why (`the generators differ: ...`, or the seed lists or the attempts that differ); on your own tools, `different tasks, so none of its figures reads against theirs`.
 
@@ -789,12 +790,12 @@ Each document's `verdict` is one word of a closed set, the same word the result 
 
 | command | verdict words |
 |---|---|
-| `init` | `ok`, `stopped` |
+| `init` | `ok`, `refused`, `stopped` |
 | `generate` | `ok`, `refused`, `stopped` |
 | `run` | `plan`, `done`, `refused`, `stopped` |
 | `card` | `ok`, `different`, `failed`, `refused`, `stopped` |
 | `verify` | `ok`, `passed`, `failed`, `refused`, `stopped`, and on a transcript its outcome: `wrong_state`, `overshoot`, `collateral_mutation`, `turn_limit`, `malformed_call`, `replay_mismatch`, `api_error`, `wall_timeout`, `verifier_error` |
 | `export` | `ok`, `refused`, `stopped` |
-| `doctor` | `ok`, `not ready`, `stopped` |
+| `doctor` | `ok`, `not ready`, `refused`, `stopped` |
 
-`stopped` is an interrupt (exit 130); `refused` is a command that stopped before it spent or wrote anything (exit 1), such as one that needs the `verifiers` extra on an install without it, or one that needs the tokenizer file where it has not been fetched; `failed` is a check that did not pass (exit 4).
+`stopped` is an interrupt (exit 130); `refused` is a command that stopped before it spent anything (exit 1), and wrote nothing but the files the exit-code table names, such as one that needs the `verifiers` extra on an install without it, or one that needs the tokenizer file where it has not been fetched; `failed` is a check that did not pass (exit 4).
