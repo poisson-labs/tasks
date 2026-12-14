@@ -14,10 +14,10 @@ What each test holds:
   `.git/info/exclude`, as a working checkout has them), lists none of the three.  The files are
   made in the copy only, never in this checkout;
 - S2: the wheel built from that copy has the same files, each with the same bytes, as the wheel
-  built from the 0.4.5 release commit; the dist-info folder's version, `METADATA`'s `Version`
+  built from the 0.4.6 release commit; the dist-info folder's version, `METADATA`'s `Version`
   line and `RECORD` (which hashes `METADATA`) are compared with the version taken out.  The
-  modules added or changed on purpose since 0.4.5 (`CHANGED_SINCE_RELEASE`, with the one module
-  added, `ADDED_SINCE_RELEASE`) and their `RECORD` lines are left out of the comparison, and so
+  modules changed on purpose since 0.4.6 (`CHANGED_SINCE_RELEASE`; no module is added,
+  `ADDED_SINCE_RELEASE`) and their `RECORD` lines are left out of the comparison, and so
   are `METADATA`'s lines this release changes on purpose (`METADATA_CHANGED`: none, this release
   changes no requirement) and its body, which is the README;
 - S3: `.gitignore` names the three paths: `git check-ignore`, with no exclude file and no global
@@ -41,28 +41,31 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[1]
-RELEASED = "01ae413"
-"""The 0.4.5 release commit (tag v0.4.5): the wheel the change must not move.  Fetching a commit
+RELEASED = "3787d46"
+"""The 0.4.6 release commit (tag v0.4.6): the wheel the change must not move.  Fetching a commit
 from a remote takes its full name."""
-RELEASED_FULL = "01ae4137cac3c2cdedab7ef34924337177048a69"
+RELEASED_FULL = "3787d46c52d8713d875839ddf6f878c8bddcb375"
 AGENT_FILES = ("CLAUDE.md", "AGENTS.md", ".githooks/commit-msg")
 CHANGED_SINCE_RELEASE = (
-    # the Prove example, run from the installed package
-    "poisson_tasks/prove_example.py",
     # one refusal for an MCP server that is gone, whichever exception reports it
     "poisson_tasks/mcp_list.py",
-    # a refusal under --json prints the command's document
-    "poisson_tasks/cli/__init__.py", "poisson_tasks/cli/_common.py",
-    # the help's exit-code row and the Refusal docstring say what an exit 1 writes
-    "poisson_tasks/cli/_parser.py", "poisson_tasks/cli/_result.py",
+    # the command's document on an unexpected failure under --json
+    "poisson_tasks/cli/__init__.py",
     # a Ctrl-C stop's sentence, and the declared price printed as written
     "poisson_tasks/cli/_init.py", "poisson_tasks/cli/_session.py",
+    # comments and docstrings only: plain wording, rules named by docs/cli-look.md's numbers
+    "poisson_tasks/_open_files.py", "poisson_tasks/arms.py", "poisson_tasks/calibration.py",
+    "poisson_tasks/cli/_banner.py", "poisson_tasks/cli/_common.py", "poisson_tasks/cli/_doctor.py",
+    "poisson_tasks/cli/_format.py", "poisson_tasks/cli/_generate.py",
+    "poisson_tasks/cli/_parser.py", "poisson_tasks/cli/_plain.py", "poisson_tasks/cli/_pretty.py",
+    "poisson_tasks/cli/_run.py", "poisson_tasks/config.py", "poisson_tasks/own/card.py",
+    "poisson_tasks/own/export.py", "poisson_tasks/own/recipes.py", "poisson_tasks/runs.py",
+    "poisson_tasks_own/__init__.py",
 )
-"""The wheel's files this release may add or change on purpose since 0.4.5.  S2 compares every
-other file, so a change anywhere else (a hashed generator module above all) fails it."""
-ADDED_SINCE_RELEASE = re.compile(r"^poisson_tasks/prove_example\.py$")
-"""The one module this release adds: the Prove example, in the package.  Any other added file
-fails S2."""
+"""The wheel's files this release may change on purpose since 0.4.6.  S2 compares every other
+file, so a change anywhere else (a hashed generator module above all) fails it."""
+ADDED_SINCE_RELEASE = re.compile(r"(?!)")
+"""The modules this release adds: none, so any added file fails S2."""
 METADATA_CHANGED: tuple[bytes, ...] = ()
 """`METADATA`'s lines this release changes on purpose, beside `Version`: none."""
 
@@ -100,7 +103,7 @@ def _copy_tracked(into: Path) -> Path:
 
 
 def _released_tree(into: Path) -> Path:
-    """The 0.4.5 release commit's files, from `git archive`.  A shallow clone (a CI checkout) does
+    """The 0.4.6 release commit's files, from `git archive`.  A shallow clone (a CI checkout) does
     not hold that commit; it is fetched from the remote first, and where it cannot be, the test is
     skipped."""
     held = subprocess.run(["git", "cat-file", "-e", f"{RELEASED}^{{commit}}"], cwd=REPO,
@@ -109,7 +112,7 @@ def _released_tree(into: Path) -> Path:
         fetched = subprocess.run(["git", "fetch", "--depth=1", "origin", RELEASED_FULL], cwd=REPO,
                                  capture_output=True, text=True, check=False, timeout=300)
         if fetched.returncode != 0:
-            pytest.skip(f"the 0.4.5 release commit {RELEASED} is not in this checkout and "
+            pytest.skip(f"the 0.4.6 release commit {RELEASED} is not in this checkout and "
                         f"cannot be fetched: {fetched.stderr.strip()[-300:]}")
     into.mkdir(parents=True)
     archive = subprocess.run(["git", "archive", RELEASED], cwd=REPO, capture_output=True,
