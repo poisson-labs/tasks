@@ -257,7 +257,7 @@ def dispatch(ctx: Context) -> int:
     except KeyboardInterrupt:
         try:
             result = Result(schema=_SCHEMAS[args.verb], verdict="stopped",
-                            tone="warn", sentence="interrupted; nothing was written", exit=130)
+                            tone="warn", sentence="interrupted: nothing was written", exit=130)
             ctx.show(result)
             if ctx.json:
                 ui.json(result)
