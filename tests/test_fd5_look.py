@@ -1,9 +1,9 @@
 """The pretty style and what it may not change, frozen as tests before it is built.
 
-Decided 2026-10-13, for every part of the look: the pretty style is the standard look, drawn with
-Rich, with questionary for `init`'s two menus; the plain style is the contract every other
-`test_fd5_*` test pins, and rule L16 is replaced.  Tasks' part only.
-- **L16, the conformance test**: each invocation of a corpus is run both ways.  Piped,
+For every part of the look: the pretty style is the standard look, drawn with Rich, with
+questionary for `init`'s two menus; the plain style is the contract every other `test_fd5_*`
+test pins (`docs/cli-look.md`, rule 16).  Tasks' part only.
+- **Rule 16, the conformance test**: each invocation of a corpus is run both ways.  Piped,
   the pretty build equals the plain build byte for byte.  In a pseudo-terminal, with escape
   sequences removed, the first line carries the same verdict word and sentence, and the exit
   code matches.  `--json` is identical.
@@ -16,10 +16,10 @@ Rich, with questionary for `init`'s two menus; the plain style is the contract e
   piped output stays one line per fact.
 - **questionary draws the menus**: `init`'s two menus are questionary's in the pretty style, and the
   file they write is the one `init --yes` writes.
-- **L16's colours**: green for `ok`, `done` and `passed`; yellow for `stopped`, `refused` and
+- **Rule 16's colours**: green for `ok`, `done` and `passed`; yellow for `stopped`, `refused` and
   `note:`; red for `error:` and `not ready`; a neutral verdict bold with no colour; a number
   never coloured; only the terminal's named colours.
-- **L16**: a command printed for the user to copy is never hard-wrapped.
+- **Rule 16**: a command printed for the user to copy is never hard-wrapped.
 - **A wide table**: a table too wide for the terminal moves a unit every cell repeats into its
   header, with nothing dropped.
 - **Item 24**: the equivalent `init --yes` command is printed broken before its flags with
