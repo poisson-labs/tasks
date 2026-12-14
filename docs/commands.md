@@ -17,7 +17,7 @@ The first line a verb prints on standard output is a verdict line: a word, two s
 | 4 | A check you asked for did not pass: `verify` did not give `passed`, `doctor` found the environment not ready, `card --check` or `card --published` found a card that does not rebuild. |
 | 130 | Interrupted with Ctrl-C. |
 
-`--json` prints the result as one JSON document on standard output (its first key, `schema`, names the document), with the same exit code. A refusal (exit 1) prints the command's document with the verdict `refused`, its `sentence` the `error:` line's and its `next` the `next:` lines; a wrong command line (exit 2) prints nothing on standard output. Errors stay on standard error, in text.
+`--json` prints the result as one JSON document on standard output (its first key, `schema`, names the document), with the same exit code. A refusal (exit 1) prints the command's document with the verdict `refused`, its `sentence` the `error:` line's and its `next` the `next:` lines; an unexpected failure (exit 3) prints the command's document with the verdict `stopped`, its `sentence` the `error:` line's, which names the log file; a wrong command line (exit 2) prints nothing on standard output. Errors stay on standard error, in text.
 
 ## Two renderings
 
@@ -790,4 +790,4 @@ Each document's `verdict` is one word of a closed set, the same word the result 
 | `export` | `ok`, `refused`, `stopped` |
 | `doctor` | `ok`, `not ready`, `refused`, `stopped` |
 
-`stopped` is an interrupt (exit 130); `refused` is a command that stopped before it spent anything (exit 1), and wrote nothing but the files the exit-code table names, such as one that needs the `verifiers` extra on an install without it, or one that needs the tokenizer file where it has not been fetched; `failed` is a check that did not pass (exit 4).
+`stopped` is an interrupt (exit 130) or a stop after work started (exit 3), an unexpected failure among them; `refused` is a command that stopped before it spent anything (exit 1), and wrote nothing but the files the exit-code table names, such as one that needs the `verifiers` extra on an install without it, or one that needs the tokenizer file where it has not been fetched; `failed` is a check that did not pass (exit 4).
