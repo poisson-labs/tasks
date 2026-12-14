@@ -12,7 +12,9 @@
 # The `python` input picks the Python every job runs on, 3.11 (the default), 3.12 or 3.13, so the
 # whole suite runs on each supported Python by one dispatch apiece:
 # `gh workflow run suite.yml --ref <branch> -f python=3.13`. Each test run prints the reason of
-# every skipped test (`-rs`), so a run's skip count can be placed reason by reason.
+# every skipped test (`-rs`), so a run's skip count can be placed reason by reason, and the time
+# of every test, setup and teardown that took a second or more (`--durations=0
+# --durations-min=1.0`), so the shard table can be balanced by file from an ordinary run.
 #
 # A `floors` job, on a 3.11 dispatch, installs every requirement at the lowest version
 # pyproject.toml allows (`uv pip install --resolution lowest-direct`), once with the verifiers
@@ -171,7 +173,7 @@ jobs:
           [ "${#args[@]}" -gt 0 ] || { echo "shard $SHARD has no pytest arguments"; exit 1; }
           echo "shard $SHARD of $SHARD_COUNT: ${args[*]}"
           status=0
-          python -m pytest -q -rs --durations=25 "${args[@]}" || status=$?
+          python -m pytest -q -rs --durations=0 --durations-min=1.0 "${args[@]}" || status=$?
           [ "$status" -eq 1 ] || exit "$status"
           failed=$(python -c "import json; print(*json.load(open('.pytest_cache/v/cache/lastfailed')), sep='\n')")
           count=$(printf '%s\n' "$failed" | grep -c .)
