@@ -1,5 +1,5 @@
 """The pretty style: the same facts in the same order as the plain style, drawn with Rich, with
-questionary for `init`'s two menus (rule L16, decided 2026-10-13).
+questionary for `init`'s two menus (`docs/cli-look.md`, rule 16).
 
 Colour has four meanings and no others: green, the command did what was asked (`ok`, `done`,
 `passed`); yellow, it stopped short or cannot say (`stopped`, `refused`, `note:`); red, an

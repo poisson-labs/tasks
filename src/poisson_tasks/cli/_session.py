@@ -274,8 +274,8 @@ class Session:
 
     @property
     def console(self) -> Any:
-        """The session's own console, at the colour depth the terminal declares (as decided
-        for the banner: the chrome's cobalt steps down as the banner's does)."""
+        """The session's own console, at the colour depth the terminal declares (as for the
+        banner: the chrome's cobalt steps down as the banner's does)."""
         if self._console is None:
             from rich.console import Console
 

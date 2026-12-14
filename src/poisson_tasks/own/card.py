@@ -10,7 +10,7 @@ with no delta.  A knob "made your tasks harder" when a level is called different
 under the two-clause rule with a lower rate.  The near-duplicate census reports the
 closest pair of names by edit distance over the longer length and the closest pair of
 descriptions by one less the share of words in common, descriptively.  Every knob stays
-available on own tools (decided 2026-10-13 23:26): each carries its measured
+available on own tools: each carries its measured
 status on each probe model, read only from `arms.knob_status()` (`probe_statuses`), and the card
 states it beside its own per-set table with `PROBE_SENTENCE`, which says the statuses come from
 the built-in tasks on two models while the table is measured on the user's own tools.

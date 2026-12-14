@@ -10,7 +10,7 @@ traceback goes to a log file the line names), 4 (a check you asked for did not p
 prints the verb's document with the verdict `refused`, an unexpected failure prints it with the
 verdict `stopped` and the `error:` line's words, and a wrong command line prints nothing there.
 
-**Two renderings of one result** (rule L16, decided 2026-10-13): the plain style, text only, is
+**Two renderings of one result** (`docs/cli-look.md`, rule 16): the plain style, text only, is
 the contract; the pretty style, drawn with Rich, runs only when stdout and stderr are both
 terminals, `NO_COLOR` is unset or empty, `CI` is unset, `TERM` is not `dumb`, stdout is UTF-8,
 and neither `--json` nor `--plain` was given, and only when Rich can be imported.

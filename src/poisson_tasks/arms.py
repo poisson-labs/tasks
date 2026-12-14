@@ -43,9 +43,8 @@ __all__ = [
 ]
 
 # "1" from 0.1.0, when the seven knobs changed the generator and every task id moved; "2" from
-# 0.3.0, when the three transport-fault knobs changed it again (decided 2026-10-29), so that
-# one label names one generator; "3" from 0.4.0, when the two stale-data knobs changed it a third
-# time (ruled 2026-11-04).
+# 0.3.0, when the three transport-fault knobs changed it again, so that one label names one
+# generator; "3" from 0.4.0, when the two stale-data knobs changed it a third time.
 DEFAULT_GENERATOR_VERSION = "3"
 
 # The knobs that are experimental, each with the reason in words: the one place the six are

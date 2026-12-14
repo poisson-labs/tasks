@@ -5,7 +5,7 @@ The built-in export's task data mirrors the built-in bundle's fields and has now
 tool file, its toolset builds its state from the engine, and its reward goes through
 `tasks.verify`; so own tools have a task data class, a task, a taskset and a toolset of their
 own.  The taskset's id is `poisson-tasks-own`, the second top-level module of the wheel
-(`poisson_tasks_own`; decided 2026-10-13): verifiers 0.3.1 finds a taskset by a top-level
+(`poisson_tasks_own`): verifiers 0.3.1 finds a taskset by a top-level
 module only.  Its config carries `own`, the tool file's settings as a resolved plan carries them
 (`file`, `format`, `name`, `read`, `write`, `intents`, `flows`, `file_digest`), the arm and the
 seeds; it loads one task per seed in the declared order, and refuses a file whose bytes no longer

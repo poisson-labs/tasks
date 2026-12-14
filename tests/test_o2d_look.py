@@ -1,4 +1,4 @@
-"""The command's own-tools invocations under rule L16: each run both ways.
+"""The command's own-tools invocations under `docs/cli-look.md`'s rule 16: each run both ways.
 
 The command's look conformance (`tests/test_fd5_look.py`) holds a corpus of invocations to the one
 switch between the plain and the pretty style: piped, the pretty build equals the plain build byte

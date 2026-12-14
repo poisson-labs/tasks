@@ -280,7 +280,7 @@ def run(ctx: Context) -> Result:
                   "source": estimate.source, "same_model": estimate.same_model},
               "cap": {"spend_usd": caps["spend_usd"], "tokens": caps["tokens"]}},
     )
-    # the cap against the estimate, before the question (rule L7)
+    # the cap against the estimate, before the question (`docs/cli-look.md`, rule 7)
     over: str | None = None
     if caps["spend_usd"] is not None and expected_dollars is not None:
         if (spent_dollars or 0.0) + expected_dollars > float(caps["spend_usd"]):
