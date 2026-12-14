@@ -49,6 +49,8 @@ AGENT_FILES = ("CLAUDE.md", "AGENTS.md", ".githooks/commit-msg")
 CHANGED_SINCE_RELEASE = (
     # the Prove example, run from the installed package
     "poisson_tasks/prove_example.py",
+    # one refusal for an MCP server that is gone, whichever exception reports it
+    "poisson_tasks/mcp_list.py",
     # a refusal under --json prints the command's document
     "poisson_tasks/cli/__init__.py", "poisson_tasks/cli/_common.py",
     # the help's exit-code row and the Refusal docstring say what an exit 1 writes

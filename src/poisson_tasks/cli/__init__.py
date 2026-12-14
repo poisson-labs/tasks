@@ -7,8 +7,8 @@ Problems go to stderr as one `error:` line and exit 1 (refused, nothing spent), 
 line is wrong), 3 (stopped or failed after work started, or an unexpected failure, whose
 traceback goes to a log file the line names), 4 (a check you asked for did not pass) or 130
 (interrupted).  `--json` makes stdout one JSON document with the same exit code: a refusal
-prints the verb's document with the verdict `refused`, and a wrong command line prints nothing
-there.
+prints the verb's document with the verdict `refused`, an unexpected failure prints it with the
+verdict `stopped` and the `error:` line's words, and a wrong command line prints nothing there.
 
 **Two renderings of one result** (rule L16, decided 2026-10-13): the plain style, text only, is
 the contract; the pretty style, drawn with Rich, runs only when stdout and stderr are both
@@ -272,8 +272,15 @@ def dispatch(ctx: Context) -> int:
             _quiet_broken_pipe()
             return 0
         path = _log_failure(prog, error)
-        ui.error(f"an unexpected failure inside {prog} ({type(error).__name__}); the details "
-                 f"are in {path}")
+        message = (f"an unexpected failure inside {prog} ({type(error).__name__}); the details "
+                   f"are in {path}")
+        if ctx.json:
+            try:
+                ui.json(Result(schema=_SCHEMAS[args.verb], verdict="stopped", tone="warn",
+                               sentence=message, exit=3))
+            except (OSError, ValueError):
+                _quiet_broken_pipe()
+        ui.error(message)
         if args.debug:
             sys.stderr.write("".join(traceback.format_exception(type(error), error,
                                                                 error.__traceback__)))
