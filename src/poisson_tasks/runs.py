@@ -74,7 +74,7 @@ harness environment (`_harness_environment`).
 
 **The uv the harness runs on**: verifiers 0.3.1's bootstrap ensures the *latest* uv before the
 first episode of every process, and with pip kept out of the user site (`PIP_REQUIRE_VIRTUALENV`,
-decided 2026-10-02, so that its branch does not depend on the first `pip` on the `PATH`) that
+so that its branch does not depend on the first `pip` on the `PATH`) that
 meant astral's installer was fetched on every run, with a uv already installed, and replaced it.
 For the run's length the bootstrap is the same text with a guard in front of it
 (`guard_uv_bootstrap`): a uv that takes `--script` in `uv sync` and in `uv python find`, the two
@@ -85,7 +85,7 @@ later is what a run uses when it finds it, and the plan's `harness` line says so
 **A plan on the user's own tools** runs the same way: its eval config
 names the taskset `poisson-tasks-own` and carries the plan's `own` whole, its `plan.json` holds
 `own`, its task hashes are the own export's, and its estimate scales the published card's
-per-call figures by each task's block over the built-in block (decided 2026-10-13).
+per-call figures by each task's block over the built-in block.
 """
 
 from __future__ import annotations
@@ -182,7 +182,7 @@ class Estimate:
 
 
 def _published() -> dict[str, Path]:
-    """The published cards' folders by their short names (decided 2026-10-03), as
+    """The published cards' folders by their short names, as
     `cards.published()` lists them."""
     return {card.name: card.folder for card in cards.published()}
 
@@ -305,7 +305,7 @@ def estimate(plan: Plan, *, reference: str | None = None) -> Estimate:
 def _own_estimate(
     plan: Plan, name: str, records: Sequence[Any], rates: Mapping[str, float] | None, episodes: int
 ) -> Estimate:
-    """The estimate of a plan on the user's own tools (decided 2026-10-13): per model call, the
+    """The estimate of a plan on the user's own tools: per model call, the
     published card's mean figures over all its records (prompt, cached input and completion tokens,
     each summed and divided by the card's model calls); per task, its reference turns (the reference
     calls and the reply) times those figures, the prompt and the cached input scaled by the task's

@@ -64,7 +64,7 @@ class Context:
 
     def command(self, *words: str, settings: bool = True) -> str:
         """`<prog> <words>`, carrying `--config` as the user gave it when the command reads the
-        settings file (rule L13; a next command finds the user's file)."""
+        settings file, so a `next:` command finds the user's file (`docs/cli-look.md`, rule 13)."""
         argv = [*shlex.split(self.prog), *words]
         if settings and self.config_given:
             argv += ["--config", self.config_path]

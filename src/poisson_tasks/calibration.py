@@ -1974,7 +1974,7 @@ def render_document(
         lines += ["", f"### {knob}", "", header, rule]
         lines += [_level_row(cell, k_values, extra) for cell in rows]
     if not own:
-        # Own tools have no control arms (decided 2026-10-13).
+        # Own tools have no control arms.
         lines += [
             "",
             INSTRUMENT_TABLE_HEADING,
@@ -2097,7 +2097,7 @@ def render_document(
         said = _own_card.bite(rows_against_first)
         lines += [f"- {line}" for line in said.values()] or [
             "- No knob has two levels on this card, so none is read against its first."]
-        # Every knob stays available on own tools (decided 2026-10-13 23:26); each carries the
+        # Every knob stays available on own tools; each carries the
         # knob probe's status on each probe model, said apart from the per-set table above.
         knobs_here = list(dict.fromkeys(
             spec.knob for cell in artifact.cells

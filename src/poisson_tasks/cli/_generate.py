@@ -292,8 +292,8 @@ def generate(ctx: Context) -> Result:
 
 
 def task_name(arm_id: str, place: int | None, seed: int) -> str:
-    """How a task is named everywhere: by its arm and its place, and its seed (decided
-    2026-10-03); by the arm and the seed alone for a seed the user chose."""
+    """How a task is named everywhere: by its arm and its place, and its seed; by the arm and
+    the seed alone for a seed the user chose."""
     if place is None:
         return f"{arm_id} seed {seed}"
     return f"{arm_id} task {place} (seed {seed})"
