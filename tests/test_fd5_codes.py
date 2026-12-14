@@ -1,6 +1,6 @@
 """Exit codes, the shape of what the command prints, and `--json`, over a corpus: frozen as tests.
 
-The invariants, from rules L3, L4, L9, L11 and L13 of `docs/cli-look.md` and the exit codes:
+The invariants, from rules 3, 4, 9, 11 and 13 of `docs/cli-look.md` and the exit codes:
 - each case of the corpus, an argv and a fixture state, exits with its code: 0 done, 1
   refused, 2 the command line is wrong, 4 a check that did not pass;
 - every stderr line is `error: …`, `note: …`, or a continuation or progress line
@@ -11,7 +11,7 @@ The invariants, from rules L3, L4, L9, L11 and L13 of `docs/cli-look.md` and the
   is one of the verb's;
 - every `next:` command starts with the prog under test;
 - with `--json`, stdout is one strict JSON document whose first key is `schema`, then
-  `verdict` and `sentence` (rule L9), with the same exit code: on a success, equal to the text's
+  `verdict` and `sentence` (rule 9), with the same exit code: on a success, equal to the text's
   verdict line; on a refusal (exit 1), the verdict `refused` and the sentence of the text's
   `error:` line.
 
@@ -29,7 +29,7 @@ for init's flags).
 **2. `--json` and a refusal.** A refusal (exit 1) prints one document under `--json`: the
 command's, with the verdict `refused`, its `sentence` the text's `error:` line and its `next` the
 text's `next:` lines (left out when there are none); the `error:` line and its `next:` lines stay
-on stderr in text (L9).  A wrong command line (exit 2) prints nothing on stdout.  When the text
+on stderr in text (rule 9).  A wrong command line (exit 2) prints nothing on stdout.  When the text
 form prints a verdict line, `--json` prints one document; for `run`, whose text prints the plan's
 verdict line before the run's, the document's verdict is the last verdict line's.
 

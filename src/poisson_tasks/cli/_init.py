@@ -151,7 +151,7 @@ def _stopped(ctx: Context, fetched: bool) -> Stopped:
     tail = " (the tokenizer file was fetched, and stays)" if fetched else ""
     return Stopped(Result(
         schema=SCHEMA, verdict="stopped", tone="warn",
-        sentence=f"setup interrupted; {ctx.config_path} was not written{tail}", exit=130,
+        sentence=f"interrupted: {ctx.config_path} was not written{tail}", exit=130,
     ))
 
 

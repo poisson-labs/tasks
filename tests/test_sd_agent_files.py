@@ -55,6 +55,8 @@ CHANGED_SINCE_RELEASE = (
     "poisson_tasks/cli/__init__.py", "poisson_tasks/cli/_common.py",
     # the help's exit-code row and the Refusal docstring say what an exit 1 writes
     "poisson_tasks/cli/_parser.py", "poisson_tasks/cli/_result.py",
+    # a Ctrl-C stop's sentence, and the declared price printed as written
+    "poisson_tasks/cli/_init.py", "poisson_tasks/cli/_session.py",
 )
 """The wheel's files this release may add or change on purpose since 0.4.5.  S2 compares every
 other file, so a change anywhere else (a hashed generator module above all) fails it."""
