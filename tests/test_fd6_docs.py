@@ -4,8 +4,8 @@
   `card` lines, in that order, then the platform line.  Every link in the README, images included,
   is an absolute `https` link, because the README is the PyPI page too.  The two kinds of user are
   named right after the first screen.
-- **Plain words.**  The README, `docs/` (but the three standards, `repo-hygiene.md`,
-  `cli-look.md` and `releasing.md`), `CHANGELOG.md` and the text of a card carry no internal
+- **Plain words.**  The README, `docs/` (but the standards, `repo-hygiene.md`, `cli-look.md`,
+  `cli-look-notes.md` and `releasing.md`), `CHANGELOG.md` and the text of a card carry no internal
   identifier: the pattern of `tests/test_cal_plain_words.py` (`tests.helpers.INTERNAL`, which
   those frozen tests are not edited for) and the other kinds `OTHER` names.  The pin ledger's row ids stand only beside
   their names: in the ledger table of `docs/knobs-and-arms.md`, or after the word "row".
@@ -60,9 +60,10 @@ DOCS = REPO / "docs"
 README = REPO / "README.md"
 CHANGELOG = REPO / "CHANGELOG.md"
 CONTRIBUTING = REPO / "CONTRIBUTING.md"
-STANDARDS = ("repo-hygiene.md", "cli-look.md", "releasing.md")
+STANDARDS = ("repo-hygiene.md", "cli-look.md", "cli-look-notes.md", "releasing.md")
 DOC_SET = {
-    "before-a-run.md", "calibration.md", "cli-look.md", "commands.md", "config.md", "knobs-and-arms.md",
+    "before-a-run.md", "calibration.md", "cli-look.md", "cli-look-notes.md", "commands.md",
+    "config.md", "knobs-and-arms.md",
     "own-tools.md", "own-tools-reference.md", "prove.md", "published-cards.md", "python.md", "reading-a-card.md",
     "releasing.md", "repo-hygiene.md", "the-task.md", "verifiers-export.md",
 }
@@ -76,7 +77,7 @@ def checked_files() -> list[Path]:
 
 
 def user_files() -> list[Path]:
-    """What a user reads: the README, `docs/` but the three standards, and the changelog."""
+    """What a user reads: the README, `docs/` but the standards, and the changelog."""
     return [README, *sorted(p for p in DOCS.glob("*.md") if p.name not in STANDARDS), CHANGELOG]
 
 
