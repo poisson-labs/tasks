@@ -548,11 +548,11 @@ def test_fd6_9_no_entry_of_the_unreleased_section_is_repeated() -> None:
 
 def test_fd6_10_cli_look_is_the_look_in_words_that_fit_each_tool() -> None:
     text = (DOCS / "cli-look.md").read_text("utf-8")
-    for needle in ("exit code", "standard error", "next:", "--json", "NO_COLOR", "Ctrl-C", "130",
+    for needle in ("exit code", "stderr", "next:", "--json", "NO_COLOR", "Ctrl-C", "130",
                    "<tool>"):
         assert needle in text, needle
     for rule in range(1, 17):
-        assert re.search(rf"\*\*L{rule}\.", text), f"L{rule}"
+        assert re.search(rf"^{rule}\. \*\*", text, re.M), f"rule {rule}"
     for code in ("0", "1", "2", "3", "4", "130"):
         assert re.search(rf"^\| {code} \|", text, re.M), code
     assert not re.search(r"poisson-(?:tasks|trace|prove)|proofload|Tasks|Trace|Prove\b", text)
