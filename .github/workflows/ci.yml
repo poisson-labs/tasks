@@ -4,7 +4,8 @@
 # the package allows, so a new release of any dependency is met there before a user meets it. A
 # third job, on Python 3.11 and 3.13, runs the plain install, with no verifiers, beside mcp 2. Each job first checks that Prove is, or is not, importable, so a
 # job's name always says what it ran against. It runs ruff, mypy, the two generator hashes, the
-# digest and published-content tests, and a wheel built from the tree, installed fresh and
+# digest and published-content tests, the card and packaging guards (in the jobs with the
+# verifiers extra), and a wheel built from the tree, installed fresh and
 # started on a terminal; the job without Prove then runs the docs' marked blocks from that
 # wheel. The whole suite takes over an hour, so it runs in suite.yml, on demand.
 #
@@ -134,6 +135,18 @@ jobs:
             cat "$RUNNER_TEMP/$shard.log"
           done
           exit "$failed"
+      # Tests that hold what a release changes beside the code (a stored card's bytes, a printed
+      # line, where a module lives in the wheel). They are quick, so they run here as well as in
+      # the whole suite, and a change that moves one is red on its pull request:
+      #   tests/test_bd_card_and_experimental.py: a stored 0.3 card's bytes and the experimental knobs;
+      #   tests/test_pi_prove_import.py: the Prove import, the `prove` extra, the wheel's metadata.
+      - &release-guards
+        name: Card and packaging guards
+        env:
+          HYPOTHESIS_PROFILE: ci
+        run: >-
+          python -m pytest -q -p no:cacheprovider --durations=0 --durations-min=1.0
+          tests/test_bd_card_and_experimental.py tests/test_pi_prove_import.py
       - &build-wheel
         name: Build the wheel
         run: |
@@ -288,6 +301,7 @@ jobs:
         run: mypy
       - *generator-hashes
       - *digest-tests
+      - *release-guards
       - *build-wheel
       # The wheel with its extra, so Prove comes from PyPI as a user gets it.
       - name: Install the wheel in a fresh environment

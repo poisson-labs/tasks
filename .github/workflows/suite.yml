@@ -5,14 +5,16 @@
 # reported as skipped. Each job first checks what it was installed with, so a job's name always
 # says what it ran against. The suite takes over an hour on a laptop and over two on a GitHub
 # runner, so pushes and pull requests run the fast lane in ci.yml instead, and here the suite is
-# cut into eight shards that run side by side, in each variant. It runs only when asked, from
+# cut into ten shards that run side by side, in each variant. It runs only when asked, from
 # the Actions tab or `gh workflow run suite.yml`, not on a schedule: a run is about 450
 # runner-minutes.
 #
 # The `python` input picks the Python every job runs on, 3.11 (the default), 3.12 or 3.13, so the
 # whole suite runs on each supported Python by one dispatch apiece:
 # `gh workflow run suite.yml --ref <branch> -f python=3.13`. Each test run prints the reason of
-# every skipped test (`-rs`), so a run's skip count can be placed reason by reason.
+# every skipped test (`-rs`), so a run's skip count can be placed reason by reason, and the time
+# of every test, setup and teardown that took a second or more (`--durations=0
+# --durations-min=1.0`), so the shard table can be balanced by file from an ordinary run.
 #
 # A `floors` job, on a 3.11 dispatch, installs every requirement at the lowest version
 # pyproject.toml allows (`uv pip install --resolution lowest-direct`), once with the verifiers
@@ -32,6 +34,10 @@
 # minutes of tests per shard on a laptop. A runner took 117 minutes for the 78 the laptop took,
 # 1.5 times as long, and its slowest stretches 2.4 times as long, so a shard is a quarter of an
 # hour to 25 minutes there, and its timeout is 60.
+#
+# Shards 8 and 9 were split out of `rest` on 2026-12-14, from the per-file times of a whole-suite
+# run on Python 3.11 (`--durations` above): `rest` had grown to 48 minutes of tests on a runner
+# without Prove, 32 with it. Each of the three now holds about 16 minutes there.
 #
 # Third-party actions are pinned to a commit, with the release it is in beside it. The steps
 # the jobs share are written once, in the first job that has them, and repeated in the others
@@ -71,7 +77,16 @@ env:
        tests/test_fd5_card.py tests/test_o2_verdict.py
     7: tests/test_fd3_cap.py tests/test_fd5_look.py tests/test_fd4_card.py tests/test_nofile.py
        tests/test_o1_mcp_command.py
-    8: rest
+    8: tests/test_k4_kind.py tests/test_px_prove_example.py tests/test_rf_walk.py
+       tests/test_pi_e2e.py tests/test_pi_range.py tests/test_bd_builtin.py
+       tests/test_fd5_pending_owed_done_line.py tests/test_f2_kept.py
+       tests/test_fx_run_reaps_children.py tests/test_k9_rule.py tests/test_fd3_estimate.py
+       tests/test_fd5_codes.py
+    9: tests/test_fd4_claims.py tests/test_k5_fixed.py tests/test_fd3_config.py tests/test_bd_own.py
+       tests/test_cal_colab_env.py tests/test_k9_pending_resume.py
+       tests/test_pv_pending_followups.py tests/test_run_refusals.py tests/test_pv_records.py
+       tests/test_fx_layout.py tests/test_cal_qwen_install_fix.py tests/test_fx_drive_settle.py
+    10: rest
 
 jobs:
   without-prove:
@@ -82,7 +97,7 @@ jobs:
       # A red shard does not stop the others, so one run shows every red test.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     defaults:
       run:
         # `bash`, so a command on the left of a pipe that fails fails the step.
@@ -171,7 +186,7 @@ jobs:
           [ "${#args[@]}" -gt 0 ] || { echo "shard $SHARD has no pytest arguments"; exit 1; }
           echo "shard $SHARD of $SHARD_COUNT: ${args[*]}"
           status=0
-          python -m pytest -q -rs --durations=25 "${args[@]}" || status=$?
+          python -m pytest -q -rs --durations=0 --durations-min=1.0 "${args[@]}" || status=$?
           [ "$status" -eq 1 ] || exit "$status"
           failed=$(python -c "import json; print(*json.load(open('.pytest_cache/v/cache/lastfailed')), sep='\n')")
           count=$(printf '%s\n' "$failed" | grep -c .)
