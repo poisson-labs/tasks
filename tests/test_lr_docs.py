@@ -130,6 +130,8 @@ def schema_constant(path: Path) -> str:
 def code_schemas() -> set[str]:
     found = {schema_constant(PACKAGE / "cli" / f"_{verb}.py") for verb in VERBS}
     found.add(schema_constant(PACKAGE / "provenance.py"))
+    # Retrofitted for 0.6.0: an attempt's transcript names its schema too.
+    found.add(schema_constant(PACKAGE / "transcripts.py"))
     return found | {ARTIFACT_SCHEMA, TALLIES_SCHEMA}
 
 
@@ -184,7 +186,7 @@ def machine_outputs() -> str:
 
 def test_lr_19_the_code_reads_as_the_docs_table_expects() -> None:
     """The scan itself: what it finds in the code today, so a scan that finds nothing fails."""
-    assert len(code_schemas()) == 10, code_schemas()
+    assert len(code_schemas()) == 11, code_schemas()
     words = code_verdicts()
     assert words["doctor"] >= {"ok", "not ready"} and words["run"] >= {"plan", "done"}
     assert words["card"] >= {"ok", "different", "refused"}
