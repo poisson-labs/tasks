@@ -58,7 +58,7 @@ passed
 
 `poisson_tasks.outcomes.describe(label)` gives each label's plain sentence, the one `verify` and the cards print.
 
-`poisson-tasks verify` does the same from the command line, with a task's own answers or an attempt of yours ([commands.md](commands.md) has its refusals). In this release it refuses tasks made on your own tools, which verify does not judge on its own yet: a run's card judges those, by replay.
+`poisson-tasks verify` does the same from the command line, with a task's own answers or an attempt of yours ([commands.md](commands.md) has its refusals). It judges tasks made on your own tools too, by replaying the calls through the simulator.
 
 ## Arms by their id
 
@@ -231,6 +231,97 @@ print(own.summary(reading).splitlines()[0])
 To list the tools of an MCP server of yours, `poisson_tasks.mcp_list.list_mcp_tools(command, consent=True)` starts the server once, lists its tools and stops it; it works on either `mcp` major, and returns the bytes `own.read_tools` reads. `poisson_tasks.own.list_mcp_tools` works on `mcp` 1 only.
 
 `own.summary` counts what the file says. The command's summary counts the set after what you declared in `tasks.toml`: `own.apply_effects(reading.toolset, read=[...], write=[...])` is the set it counts, and a tool you declared as a read is a read there.
+
+## Your own agent on your own tools
+
+`poisson_tasks.agent_session` runs your own agent on tasks made from your own tools, in your own tests, whatever it is built with. `poisson_tasks.agent_session.load_tasks(config="tasks.toml")` gives the tasks of a settings file that has an `[own]` table, the ones `poisson-tasks generate` writes, arm by arm. `poisson_tasks.agent_session.ToolSession(task)` is one attempt at one of them: it hands the agent the request and the tools, answers each call from the simulator, and judges the attempt as a run does. Your backend is never called, no model is, and neither the `verifiers` extra nor an MCP server is needed.
+
+With a set of tools and the settings `init` writes for them:
+
+<!-- docs-check: run -->
+```bash
+cat > orders.json <<'EOF'
+[
+  {"type": "function", "function": {
+    "name": "get_order", "description": "Look up one order by its id.",
+    "parameters": {"type": "object", "required": ["order_id"], "properties": {
+      "order_id": {"type": "string", "minLength": 6, "maxLength": 6}}}}},
+  {"type": "function", "function": {
+    "name": "refund_order", "description": "Refund part or all of an order.",
+    "parameters": {"type": "object", "required": ["order_id", "amount"], "properties": {
+      "order_id": {"type": "string", "minLength": 6, "maxLength": 6},
+      "amount": {"type": "number", "minimum": 0}}}}}
+]
+EOF
+poisson-tasks init --yes --no-check-key --config orders.toml --own-file orders.json --own-read get_order --own-flow get_order.id:refund_order.order_id --recipe custom --knob depth --levels 1,2 --tasks-per-level 2 > /dev/null
+```
+
+a test of the agent is a loop, or a pytest test parametrized over `load_tasks()`. The agent here plays the task's reference solution; yours reads the messages and calls the tools:
+
+<!-- docs-check: run -->
+```python
+from poisson_tasks.agent_session import ToolSession, load_tasks
+
+
+def my_agent(task, messages, tools, call):
+    for name, arguments in task.reference_calls:
+        answer = call(name, arguments)
+        assert not answer["is_error"], answer["text"]
+    return "Done."
+
+
+for task in load_tasks("orders.toml"):
+    session = ToolSession(task)
+    reply = my_agent(task, session.messages, session.tools_openai(), session.call)
+    print(session.task_name, session.finish(reply).label)
+```
+<!-- docs-check: output -->
+```
+depth:d1 seed 13553586 passed
+depth:d1 seed 27616517 passed
+depth:d2 seed 13553586 passed
+depth:d2 seed 27616517 passed
+```
+
+A session holds:
+
+| member | what it is |
+|---|---|
+| `system_prompt`, `request` | the system text and the request, as text |
+| `messages` | the chat messages the attempt opens with, without the system text: one user message, and on a `history` task above level 0 the earlier tool calls and answers after it |
+| `tools_openai()` | the tools in order, as `{"type": "function", "function": {"name", "description", "parameters"}}` |
+| `tools_mcp()` | the same tools as `{"name", "description", "inputSchema"}` |
+| `call(name, arguments)` | answers one call with `{"text", "structured", "is_error"}`; `arguments` is the object, not its JSON text |
+| `finish(reply)` | ends the attempt and gives its verdict; `None` or blank text is no reply |
+| `transcript()` | the attempt so far, as the object `poisson-tasks verify --transcript` reads ([commands.md](commands.md#verify)) |
+| `task_name`, `max_calls` | what the attempt is called (by default the arm and the seed), and how many tool calls it may make (32 unless `ToolSession(task, max_calls=N)` says otherwise) |
+
+Nothing the agent does raises while the attempt is under way. A tool the task does not have, and arguments that are not a JSON object, are answered with an error the agent can read, and count against it as they do in a run. A call past `max_calls` is answered `call limit reached: ...` and is not part of the attempt. Calls from several threads are taken one at a time. After `finish`, `call` and a second `finish` raise `RuntimeError`.
+
+Importing the module needs nothing fetched. Without the tokenizer file, `load_tasks` and `ToolSession` raise `FileNotFoundError`, which names the command that fetches it; settings with no `[own]` table are a `ValueError`.
+
+A task is a `poisson_tasks.agent_session.OwnBundle` and the verdict a `poisson_tasks.agent_session.Verdict`. Of each, these attributes are promised, and no others:
+
+### A task: `OwnBundle`
+
+| attribute | what it is |
+|---|---|
+| `task_id` | the task's id; two equal ids are the same task |
+| `arm_id`, `seed` | the arm and the seed that made it |
+| `strictness` | `strict`, or `leaky`, which also passes an attempt that reached the goal with a side effect |
+| `set_name`, `source_format` | your tool set's name, and the format its file was read as |
+| `system_prompt`, `request` | what the model is told |
+| `tools` | the tools, each with its name, description and parameters |
+| `reference_calls`, `reference_observations` | one correct solution, and what each of its calls is answered |
+| `negative_controls` | the wrong answers the task ships with, by a name that opens with the outcome each earns |
+
+### What `finish` gives: `Verdict`
+
+| attribute | what it is |
+|---|---|
+| `label` | the outcome under the task's own strictness: `passed`, `malformed_call`, `turn_limit`, `wrong_state`, `collateral_mutation`, or `verifier_error` for an attempt that ended with neither a reply nor the limit |
+| `strict_label` | the outcome a strict task gives |
+| `leaky_pass` | whether the goal was reached, with a side effect or without |
 
 ## What produced a run
 
