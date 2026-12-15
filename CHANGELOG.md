@@ -32,6 +32,12 @@ All notable changes to Poisson Tasks.
 - **The line on a card that cannot be read beside the published cards no longer promises a later release.** It reads "It cannot be read beside the published cards: the generators differ, so its tasks are not the tasks they measured." `init`'s note on a model with a published card lost the same promise.
 - **`card --page` writes the page of the new cards** once they are the published ones: each card whole, then gpt-5-nano's last run in a section of its own, with its depth levels checked against its earlier card, seed for seed.
 
+### The drivers and the price, on any install
+
+- **`python -m poisson_tasks.card_run --help` prints its help without the verifiers extra**, and so does each step's, with exit 0. It used to refuse, because the check for verifiers came before the command line was read. A mistaken command line is answered the same way, with exit 2. A run still needs the extra, and is still refused in two lines without it.
+- **`python -m poisson_tasks.measurement analyze` reads filed cards on the plain install.** It ended in a traceback there, because the models and the generator hash it reads were in modules that import verifiers. They are now in `poisson_tasks.card_models`, and `card_run` and `calibration_run` keep every name they had.
+- **`init` writes the price you give it as you typed it.** `--price 0.050,0.00001,0.40`, and the same answer to the price question, were saved in `tasks.toml` as `0.05`, `1e-05` and `0.4`; they are now saved as `0.050`, `0.00001` and `0.40`, and the guided session's `settings` view and `doctor --show-command` print them so. They are the same numbers, so no run, estimate or record changes. A figure TOML has no such spelling for, such as `.5`, is saved as the number it is.
+
 ### Tests
 
 - **The fix is held by tests written before it was built** (`tests/test_g4_*.py`): what each of the four answers says at every level and every card seed on both splits, the request's sentence and that nothing else of the request moved, the six calls, the join that passes and the joins that keep filler and do not, the same on each example set of your own tools, the two labels and the refusals, and that no other dial's tasks moved. Both generator hashes are recorded again at their new values, with spread's content digests.
