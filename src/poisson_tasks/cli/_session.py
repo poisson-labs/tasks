@@ -37,7 +37,7 @@ HELP = {
     "more": "the whole card, by section",
     "replies": "the model's replies in a run, one episode at a time",
     "task": "look at one task; task 3 for the third, task d3 for the arm whose id ends d3",
-    "verify": "check one task's own answers (built-in tasks only)",
+    "verify": "check one task's own answers",
     "runs": "every run in this folder",
     "settings": "what tasks.toml says, in words",
     "setup": "set up again; the old tasks.toml is kept as tasks.toml.bak",
@@ -138,8 +138,8 @@ def card_reading(folder: Any) -> tuple[Sequence[tuple[str, float]], str]:
 
 def steps_for(folder: Any) -> list[Step]:
     """The steps for a folder's state, by the action table, at most five.  A step is offered
-    only when its verb accepts this folder: `verify` never on your own tools, `again` only after
-    a finished run, `flow` and `replies` on your own tools, `run` not on Windows."""
+    only when its verb accepts this folder: `again` only after a finished run, `flow` and
+    `replies` on your own tools, `run` not on Windows."""
     from poisson_tasks.cli._common import is_windows
 
     check = Step("Check this environment", "check", ["doctor", "--offline"])
@@ -819,13 +819,8 @@ class Session:
         return next((arm for arm in self._arms() if arm.endswith(end)), None)
 
     def word_verify(self, rest: str) -> None:
-        folder = self.folder()
-        if folder.settings is None:
+        if self.folder().settings is None:
             self.write("  there is no tasks.toml here yet; setup writes one", "yellow")
-            return
-        if folder.settings.own is not None:
-            self.write("  verify judges the built-in tasks only; on your own tools a run's card "
-                       "judges every episode", "yellow")
             return
         self.act(["verify", "--self-check", "--arm", self._arms()[0], "--task", "1"])
 
