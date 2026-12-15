@@ -67,7 +67,7 @@ from tests.c2_support import (
 )
 
 CONFIG_MARK = "# Configuration: the only cell to edit."
-# Retrofitted 2026-11-18, ruled yes by Taylor in the build session: in the order the design runs
+# Retrofitted 2026-11-18, to match what a build reports: in the order the design runs
 # them, faults before history among the tops.  The rig's design is `small_design(arms=RIG_ARMS)`,
 # which is in that order, so the list as first written (history before faults) could not equal
 # the arms any build reports.
