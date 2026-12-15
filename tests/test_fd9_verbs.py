@@ -238,32 +238,37 @@ def test_fd9_18_g13_generate_show_without_an_arm_shows_the_first_arms_first_task
     assert any(all(arm in row for arm in arms[1:]) for row in rows), rows
 
 
-@needs_uv
 @pytest.mark.parametrize("state", ["B", "E", "E without a run"])
 def test_fd9_18_g13_verify_with_nothing_to_judge_names_a_complete_command(
     state: str, states: States, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """On the built-in tasks, `verify --self-check --arm <first arm> --task 1`, which passes; on
-    your own tools, `card` when a run exists, else `generate --show`.  Red before the build: no
-    `next:` line."""
-    work = here(states, "E" if state.startswith("E") else state, world)
-    if state == "E without a run":
-        shutil.rmtree(work / "runs")
-    if state == "B":
-        from poisson_tasks.knobs import arm_id
+    """`verify --self-check --arm <first arm> --task 1`, which passes, on the built-in tasks and on
+    your own tools alike.  Red before the build: no `next:` line.
 
-        first = arm_id(plan_of(work / "tasks.toml").arms[0])
-        ran = invoke(["verify"], prog=PROG, monkeypatch=monkeypatch, check=False)
-        want = f"{PROG} verify --self-check --arm {first} --task 1"
+    Retrofitted for 0.6.0, when `verify` judges tasks on your own tools: there it was refused, and
+    the next step was `card` when a run existed, else `generate --show`.  The own-tools folder is
+    now written here, with the run folder's `plan.json` for a run, so no case needs a model."""
+    if state == "B":
+        here(states, "B", world)
     else:
-        ran = invoke(["verify", "--self-check", "--arm", "faults:f0", "--task", "1"], prog=PROG,
-                     monkeypatch=monkeypatch, check=False)
-        want = f"{PROG} card" if state == "E" else f"{PROG} generate --show"
+        shutil.copy(PETSTORE, world.work / "petstore.json")
+        write_config(world.work / "tasks.toml", fixture_flags(
+            "http://127.0.0.1:9/v1", model=PUBLISHED_MODEL, recipe="error-recovery",
+            tasks_per_level=1, extra=["--own-file", "petstore.json"]))
+        if state == "E":
+            (world.work / "runs" / "first").mkdir(parents=True)
+            (world.work / "runs" / "first" / "plan.json").write_text("{}\n", encoding="utf-8")
+    from poisson_tasks import config
+    from poisson_tasks.knobs import arm_id
+
+    plan = config.resolve_plan(config.load_config(world.work / "tasks.toml"), root=world.work)
+    first = arm_id(plan.arms[0])
+    want = f"{PROG} verify --self-check --arm {first} --task 1"
+    ran = invoke(["verify"], prog=PROG, monkeypatch=monkeypatch, check=False)
     assert ran.code in (1, 2), ran
     assert next_commands(ran.err) == [want], ran
-    if state == "B":
-        again = invoke(strip_prog(shlex.split(want), PROG), prog=PROG, monkeypatch=monkeypatch)
-        assert again.code == 0, again
+    again = invoke(strip_prog(shlex.split(want), PROG), prog=PROG, monkeypatch=monkeypatch)
+    assert again.code == 0, again
 
 
 @needs_uv

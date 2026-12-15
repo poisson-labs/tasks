@@ -12,8 +12,9 @@
 - **The card's no-call refusal says where the replies are and what to do next**: it names each
   refused level's traces file in the run folder, and ends with a `next:` command.
 - **`export` says its commands spend with no cap**, in the line right above them.
-- **`verify --arm` in a folder on your own tools refuses in one line**, as `verify --tasks` refuses an
-  own-tools tasks file (decided 2026-10-20): it used to judge a task on the built-in table.
+- **`verify --arm` in a folder on your own tools judges a task on your tools**, never one on the
+  built-in table, and refuses a seed the plan does not hold in one line.  (Retrofitted for 0.6.0:
+  until then it refused every task on your own tools.)
 """
 
 from __future__ import annotations
@@ -123,14 +124,25 @@ def test_export_says_its_commands_spend_with_no_cap_right_above_them(
     assert "money" in above and "no cap" in above, ran.out
 
 
-def test_verify_by_arm_in_a_folder_on_your_own_tools_refuses_in_one_line(
+def test_verify_by_arm_in_a_folder_on_your_own_tools_judges_the_plans_task(
     work: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _petstore_folder(work, monkeypatch)
-    for argv in (["--arm", "faults:f1", "--task", "1"], ["--arm", "faults:f1", "--seed", "7"]):
-        ran = invoke_here(["verify", "--self-check", *argv], monkeypatch)
-        assert ran.code == 1 and ran.out == "", ran
-        # Retrofitted with the guided session: the one line is followed by its `next:`.
-        lines = ran.err.splitlines()
-        assert lines[0].startswith("error: ") and len(lines) == 2, ran
-        assert lines[1].strip().startswith("next: "), ran
+    plan = config.resolve_plan(config.load_config(work / "tasks.toml"), root=work)
+    arm = next(arm for arm in plan.arms if arm_id(arm) == "faults:f1")
+    seed = plan.seeds[0]
+    ran = invoke_here(["verify", "--self-check", "--arm", "faults:f1", "--task", "1"], monkeypatch)
+    assert ran.code == 0 and ran.err == "", ran
+    assert ran.out.startswith(f"ok  faults:f1 task 1 (seed {seed})"), ran
+    made = runs.own_bundles(plan, arm, (seed,))[0]
+    shown = invoke_here(["verify", "--self-check", "--arm", "faults:f1", "--task", "1", "--json"],
+                        monkeypatch)
+    assert made.task_id in shown.out, shown
+
+    assert 7 not in plan.seeds
+    ran = invoke_here(["verify", "--self-check", "--arm", "faults:f1", "--seed", "7"], monkeypatch)
+    assert ran.code == 1 and ran.out == "", ran
+    # The one line may be followed by its `next:`.
+    lines = ran.err.splitlines()
+    assert lines[0].startswith("error: ") and "seed" in lines[0], ran
+    assert len(lines) == 1 or (len(lines) == 2 and lines[1].strip().startswith("next: ")), ran

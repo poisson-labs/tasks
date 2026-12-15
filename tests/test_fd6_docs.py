@@ -19,8 +19,8 @@
 - **The dials.**  Every dial is in the README with the status the evidence gives it, read from
   `poisson_tasks.arms.knob_status()` and the published cards; the decoy-tools dial is experimental;
   similarity, block, arguments and spread are "Available · retested in v2".
-- **`verify`.**  Everywhere `verify` is documented, the docs say that in this release it refuses a
-  tasks file made on your own tools, in one line.
+- **`verify`.**  No page that documents `verify` says it refuses a task made on your own tools.
+  (Retrofitted for 0.6.0, when `verify` began to judge them: every page said it did.)
 - **The changelog.**  The changelog has one section for the release, headed with the version
   `pyproject.toml` declares and its date, which names the front door, own tools part two and the
   knob probe, and no entry in it is repeated.  (Retrofitted for the 0.1.0 release: the section
@@ -417,20 +417,22 @@ def test_the_readme_never_calls_a_dial_that_did_not_bite_harder_than_the_evidenc
 # ---------------------------------------------------------------------------
 
 OWN_REFUSAL = "which verify does not judge on its own yet"
+"""What `verify` said of a task on your own tools until 0.6.0, when it began to judge them."""
 
 
-def test_the_refusal_the_docs_quote_is_the_one_the_command_prints() -> None:
-    source = (REPO / "src" / "poisson_tasks" / "cli" / "_verify.py").read_text("utf-8")
-    joined = re.sub(r'"\s*\n\s*f?"', "", source)  # adjacent string literals are one string
-    assert f"holds tasks on your own tools, {OWN_REFUSAL}: a run's card judges every episode" in joined
+def test_the_command_no_longer_holds_the_refusal_of_your_own_tools_tasks() -> None:
+    for path in sorted((REPO / "src" / "poisson_tasks").rglob("*.py")):
+        # adjacent string literals are one string
+        joined = re.sub(r'"\s*\n\s*f?"', "", path.read_text("utf-8"))
+        assert OWN_REFUSAL not in " ".join(joined.split()), path.name
 
 
-def test_everywhere_verify_is_documented_the_docs_say_it_refuses_an_own_tasks_file() -> None:
+def test_everywhere_verify_is_documented_no_page_says_it_refuses_your_own_tools_tasks() -> None:
     documented = [p for p in [README, *sorted(DOCS.glob("*.md"))]
                   if "poisson-tasks verify" in p.read_text("utf-8") and p.name != "cli-look.md"]
     assert {p.name for p in documented} >= {"README.md", "commands.md", "own-tools.md"}
-    missing = [p.name for p in documented if OWN_REFUSAL not in " ".join(p.read_text("utf-8").split())]
-    assert missing == []
+    refusing = [p.name for p in documented if OWN_REFUSAL in " ".join(p.read_text("utf-8").split())]
+    assert refusing == []
 
 
 # ---------------------------------------------------------------------------

@@ -140,10 +140,11 @@ def test_rf_i14_2_every_raise_refusal_in_the_commands_has_exactly_one_walk_row()
     assert per_row == per_function
 
 
-def test_rf_i14_2_the_scan_counts_68_sites_at_this_release() -> None:
+def test_rf_i14_2_the_scan_counts_67_sites_at_this_release() -> None:
     """The count the walk was written against: a change to it is a change to the table, row by
-    row, never to this number alone."""
-    assert len(sites()) == 68, [str(site) for site in sites()]
+    row, never to this number alone.  (68 until 0.6.0: `verify`'s two refusals of tasks on your own
+    tools went, and one joined, `--reply` for a transcript that ends with a reply.)"""
+    assert len(sites()) == 67, [str(site) for site in sites()]
 
 
 def test_rf_i14_2_the_walk_has_the_two_exit_1_endings_that_are_not_a_raise() -> None:
