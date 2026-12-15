@@ -23,7 +23,7 @@ and the matching pending files do not name, this file does:
   a knob the set does not reach is the library's refusal, exit 2, with nothing written.
 - `generate`, `export`, `run --dry-run` and `verify` on an own settings file: the files hold own
   wire rows, the eval configs name the own taskset, the plan names your tools, and `verify`
-  refuses an own tasks file in one line.
+  judges an own tasks file (retrofitted for 0.6.0: it refused one in one line).
 """
 
 from __future__ import annotations
@@ -459,16 +459,15 @@ def test_export_names_the_own_taskset_and_run_dry_run_names_your_tools(
     assert "your tools" in dry.out and "never called" in dry.out
 
 
-def test_verify_refuses_an_own_tasks_file_in_one_line(
+def test_verify_judges_an_own_tasks_file(
     work: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _settled(work, monkeypatch, "--recipe", "custom", "--knob", "faults", "--levels", "2")
     assert invoke(["generate"], monkeypatch).code == 0
     ran = invoke(["verify", "--tasks", "tasks/faults-f2.jsonl", "--task", "1", "--self-check"],
                  monkeypatch)
-    assert ran.code == 1, ran
-    assert len([line for line in ran.err.splitlines() if line.startswith("error:")]) == 1
-    assert "your own tools" in ran.err
+    assert ran.code == 0 and ran.err == "", ran
+    assert ran.out.startswith("ok  faults:f2 task 1 "), ran
 
 
 def test_the_cli_reads_the_tool_file_beside_the_settings_file_not_the_working_folder(
