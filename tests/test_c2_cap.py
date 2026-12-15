@@ -3,7 +3,7 @@
 The design: a spend cap stops a run between episodes with every finished arm standing; run again
 with a raised cap it goes on; and the arm order means a stop costs middle levels and own-tools
 arms before any decision pair.  If a cap stops a run, the arms finished stand and the run
-resumes with the cap Taylor raises.
+resumes with the raised cap.
 
 The plan's line names `run --resume`.  The run engine has no such flag: a run started again in
 its folder resumes what is owed, and a cap given then is the folder's cap from then on.  That is
