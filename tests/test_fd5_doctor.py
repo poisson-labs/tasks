@@ -1,6 +1,6 @@
 """`doctor`, frozen as tests.
 
-The invariant is `doctor`'s (decided 2026-10-04, which brings `fetch_tokenizer` here).  What needs a
+The invariant is `doctor`'s, `fetch_tokenizer` included.  What needs a
 copy of the package (the tokenizer missing, `--fix`, a site-packages the user cannot write) is in
 `tests/test_fd5_fresh.py`.
 - exit 0 when the environment is ready, verdict `ok`; exit 4 when it is not, verdict `not ready`,
@@ -11,7 +11,7 @@ copy of the package (the tokenizer missing, `--fix`, a site-packages the user ca
   (`config.equivalent_init_command`), and refuses, with the library's text, a file no
   init command writes;
 - the `package` line names the folder the package was imported from, and a `note:` line warns
-  when that folder is outside the running environment (rule L4: a warning
+  when that folder is outside the running environment (`docs/cli-look.md`, rule 4: a warning
   is `note:`);
 - `fetch_tokenizer` returns the tokenizer file's path, and with the file in place fetches nothing.
 

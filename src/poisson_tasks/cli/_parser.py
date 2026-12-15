@@ -1,10 +1,10 @@
 """The command's parser: seven verbs, help a stranger can act on, abbreviations refused.
 
-Every verb's help gives a description, help on every argument and at least one example that
-starts with the prog (rule L2).  Building the parser imports no module that needs the tokenizer
-file or `verifiers`, so `--help` works in any environment.  `init`'s settings flags are the
-library's own table (`config.INIT_FLAGS`), each recorded in the order it was typed and handed
-to the library as typed, so a value the library refuses is refused in the library's words.
+Every verb's help gives a description, help on every argument and at least one example that starts
+with the prog (`docs/cli-look.md`, rule 2).  Building the parser imports no module that needs the
+tokenizer file or `verifiers`, so `--help` works in any environment.  `init`'s settings flags are
+the library's own table (`config.INIT_FLAGS`), each recorded in the order it was typed and handed to
+the library as typed, so a value the library refuses is refused in the library's words.
 """
 
 from __future__ import annotations

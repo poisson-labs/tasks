@@ -39,8 +39,8 @@ whether or not the key is set; a run that would send something refuses a key tha
 **2. The `next:` command after the cap carries `--spend-cap` (or `--token-cap`) with a higher
 cap**, and run as printed it resumes the same folder.
 
-**3. A plan expected to cost more than its cap is refused before the question** (decided 2026-10-13;
-rule L7): exit 1, the plan on screen, one `error:` line, and a `next:` command carrying a cap that
+**3. A plan expected to cost more than its cap is refused before the question** (`docs/cli-look.md`,
+rule 7): exit 1, the plan on screen, one `error:` line, and a `next:` command carrying a cap that
 would let it finish, the larger of $1.00 and twice the estimate rounded up to a whole dollar
 (`init`'s default cap rule).  So the two cap tests below run a plan whose estimate is under its cap
 and whose measured spend is not (`over_estimate_design`); they set the cap below the first episode's
@@ -142,7 +142,7 @@ def over_estimate_design(base_url: str) -> tuple[list[str], float]:
     3, one at a time, priced on cached input alone, of which the fixture reports more per call
     (400 tokens) than the published card's records average per episode; so the estimate, read
     from those records, stays under the cap, and the fixture's measured spend passes it after
-    the two depth-1 episodes (decided 2026-10-13).  The test checks both."""
+    the two depth-1 episodes.  The test checks both."""
     cap = 0.10
     flags = fixture_flags(base_url, levels="1,3", tasks_per_level=2, concurrency=1,
                           spend_cap=cap,
@@ -181,7 +181,7 @@ def test_fd5_19_every_episode_ran_is_done_exit_0_and_the_next_step_is_the_card(
     assert fixture.calls() == 2 * 2
     assert scored_tasks(plan, folders[0]) == planned_tasks(plan)
     assert next_commands(ran.out)[-1] == f"{prog} card"
-    # the leak rule (decided 2026-10-12): twelve characters of the key's secret part nowhere in
+    # the leak rule: twelve characters of the key's secret part nowhere in
     # the output or the folder, four nowhere in `run.log`
     assert_clean(ran, "run", folders[0])
 
@@ -314,7 +314,7 @@ def test_fd5_19_nothing_happening_stops_with_exit_3_quoting_run_log(
         quoted = [index for index, line in enumerate(log) if line in ran.out]
         assert len(quoted) >= 2, (ran.out, log[-8:])
         assert any(b == a + 1 for a, b in zip(quoted, quoted[1:])), "no run of the log is quoted"
-        # the leak rule (decided 2026-10-12): the lines quoted from `run.log` can carry the key, so
+        # the leak rule: the lines quoted from `run.log` can carry the key, so
         # they hold no four characters of its secret part; the rest of the output no twelve
         assert_clean(ran, "run", quoted=[log[index] for index in quoted])
         assert fixture.calls() == 0
@@ -334,7 +334,7 @@ def test_fd5_4_a_run_in_a_process_of_its_own_says_nothing_raw_on_stderr(
     """The whole of a run's stderr, read from the process's own descriptor: the harness's
     bootstrap, verifiers' log records and anything else written there are held to the look,
     and no file the run wrote holds the key.  The plan is leaky, an arm no published card
-    measured that way, so the library warns, and the warning is a `note:` line (rule L4)."""
+    measured that way, so the library warns, and the warning is a `note:` line (`docs/cli-look.md`, rule 4)."""
     stubs = stub_bin(tmp_path_factory.mktemp("quiet-pip"))
     write_config(world.work / "tasks.toml",
                  fixture_flags(fixture.base_url, tasks_per_level=2,
@@ -344,7 +344,7 @@ def test_fd5_4_a_run_in_a_process_of_its_own_says_nothing_raw_on_stderr(
     assert ran.code == 0, ran
     assert last_verdict(ran.out)[0] == "done", ran
     assert ran.record["ended"] == "returned", ran.record
-    # the leak rule (decided 2026-10-12): every file of every run folder, traces included, holds no
+    # the leak rule: every file of every run folder, traces included, holds no
     # twelve characters of the key's secret part, and `run.log` no four
     assert_clean(ran, "run", world.work / "runs")
     assert [line for line in ran.err_lines if line.startswith("note: ")], ran
@@ -477,7 +477,7 @@ def test_fd5_19_an_estimate_above_the_cap_is_refused_before_the_question(
     harness_env: Path, fixture: FixtureModel, prog: str, world: World,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The cap before the question (decided 2026-10-13; rule L7): the published cards' design at the
+    """The cap before the question (`docs/cli-look.md`, rule 7): the published cards' design at the
     fixture's prices is expected to cost more than a $1.00 cap, so the run is refused before it
     asks: the plan stays on screen, exit 1, nothing is sent to the model, no folder is made, no
     question is read, and the `next:` command carries a cap that would let it finish (`init`'s

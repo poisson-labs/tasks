@@ -85,6 +85,27 @@ def _home_words(path: Path) -> str:
         return str(path.resolve())
 
 
+def _price_as_written(path: Path, price: Any) -> tuple[str, str, str]:
+    """The model's three price figures as the settings file writes them (`0.050` stays
+    `0.050`, `1e-5` stays `1e-5`): a rate a person declared is printed as they wrote it.  The
+    figures read back as numbers only if the file cannot be read again."""
+    import tomllib
+    from decimal import Decimal
+
+    names = ("input", "cached_input", "output")
+    try:
+        table = tomllib.loads(path.read_text(encoding="utf-8"), parse_float=str)
+        written = table["model"]["price"]
+        figures = tuple(str(written[name]) for name in names)
+        if all(float(figure) == float(getattr(price, name))
+               for figure, name in zip(figures, names, strict=True)):
+            return figures[0], figures[1], figures[2]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    shown = [f"{Decimal(repr(float(getattr(price, name)))).normalize():f}" for name in names]
+    return shown[0], shown[1], shown[2]
+
+
 def _relative(path: Path) -> str:
     try:
         return os.path.relpath(path)
@@ -253,8 +274,8 @@ class Session:
 
     @property
     def console(self) -> Any:
-        """The session's own console, at the colour depth the terminal declares (as decided
-        for the banner: the chrome's cobalt steps down as the banner's does)."""
+        """The session's own console, at the colour depth the terminal declares (as for the
+        banner: the chrome's cobalt steps down as the banner's does)."""
         if self._console is None:
             from rich.console import Console
 
@@ -1064,9 +1085,10 @@ class Session:
         rows = [("model", f"{model.name} at {host_of(model.base_url)}, key in "
                           f"{model.api_key_env or 'none'}")]
         if model.price is not None:
-            rows.append(("price", f"${model.price.input} input, ${model.price.cached_input} "
-                                  f"cached input, ${model.price.output} output per million "
-                                  f"tokens, read {model.price.read_on}"))
+            figures = _price_as_written(Path(self.config_path), model.price)
+            rows.append(("price", f"${figures[0]} input, ${figures[1]} cached input, "
+                                  f"${figures[2]} output per million tokens, read "
+                                  f"{model.price.read_on}"))
         rows.append(("measure", config_words(settings)))
         decoding = settings.decoding
         limits = settings.limits

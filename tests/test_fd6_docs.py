@@ -4,8 +4,8 @@
   `card` lines, in that order, then the platform line.  Every link in the README, images included,
   is an absolute `https` link, because the README is the PyPI page too.  The two kinds of user are
   named right after the first screen.
-- **Plain words.**  The README, `docs/` (but the three standards, `repo-hygiene.md`,
-  `cli-look.md` and `releasing.md`), `CHANGELOG.md` and the text of a card carry no internal
+- **Plain words.**  The README, `docs/` (but the standards, `repo-hygiene.md`, `cli-look.md`,
+  `cli-look-notes.md` and `releasing.md`), `CHANGELOG.md` and the text of a card carry no internal
   identifier: the pattern of `tests/test_cal_plain_words.py` (`tests.helpers.INTERNAL`, which
   those frozen tests are not edited for) and the other kinds `OTHER` names.  The pin ledger's row ids stand only beside
   their names: in the ledger table of `docs/knobs-and-arms.md`, or after the word "row".
@@ -60,9 +60,10 @@ DOCS = REPO / "docs"
 README = REPO / "README.md"
 CHANGELOG = REPO / "CHANGELOG.md"
 CONTRIBUTING = REPO / "CONTRIBUTING.md"
-STANDARDS = ("repo-hygiene.md", "cli-look.md", "releasing.md")
+STANDARDS = ("repo-hygiene.md", "cli-look.md", "cli-look-notes.md", "releasing.md")
 DOC_SET = {
-    "before-a-run.md", "calibration.md", "cli-look.md", "commands.md", "config.md", "knobs-and-arms.md",
+    "before-a-run.md", "calibration.md", "cli-look.md", "cli-look-notes.md", "commands.md",
+    "config.md", "knobs-and-arms.md",
     "own-tools.md", "own-tools-reference.md", "prove.md", "published-cards.md", "python.md", "reading-a-card.md",
     "releasing.md", "repo-hygiene.md", "the-task.md", "verifiers-export.md",
 }
@@ -76,7 +77,7 @@ def checked_files() -> list[Path]:
 
 
 def user_files() -> list[Path]:
-    """What a user reads: the README, `docs/` but the three standards, and the changelog."""
+    """What a user reads: the README, `docs/` but the standards, and the changelog."""
     return [README, *sorted(p for p in DOCS.glob("*.md") if p.name not in STANDARDS), CHANGELOG]
 
 
@@ -548,11 +549,11 @@ def test_fd6_9_no_entry_of_the_unreleased_section_is_repeated() -> None:
 
 def test_fd6_10_cli_look_is_the_look_in_words_that_fit_each_tool() -> None:
     text = (DOCS / "cli-look.md").read_text("utf-8")
-    for needle in ("exit code", "standard error", "next:", "--json", "NO_COLOR", "Ctrl-C", "130",
+    for needle in ("exit code", "stderr", "next:", "--json", "NO_COLOR", "Ctrl-C", "130",
                    "<tool>"):
         assert needle in text, needle
     for rule in range(1, 17):
-        assert re.search(rf"\*\*L{rule}\.", text), f"L{rule}"
+        assert re.search(rf"^{rule}\. \*\*", text, re.M), f"rule {rule}"
     for code in ("0", "1", "2", "3", "4", "130"):
         assert re.search(rf"^\| {code} \|", text, re.M), code
     assert not re.search(r"poisson-(?:tasks|trace|prove)|proofload|Tasks|Trace|Prove\b", text)
