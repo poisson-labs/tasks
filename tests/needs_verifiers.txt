@@ -920,3 +920,7 @@ tests/test_scripts_help_and_errors.py::test_a_bad_argument_gets_one_line_naming_
 tests/test_tg_m4_export.py
 tests/test_tg_m5_bridge.py
 tests/test_tg_m5_standalone.py
+tests/test_ty_own_verify.py::test_ty1_6_with_verifiers_a_traces_row_on_your_tools_is_judged[depth:d2]
+tests/test_ty_own_verify.py::test_ty1_6_with_verifiers_a_traces_row_on_your_tools_is_judged[faults:f2]
+tests/test_ty_own_verify.py::test_ty1_6_with_verifiers_a_traces_row_on_your_tools_is_judged[similarity:s2]
+tests/test_ty_own_verify.py::test_ty1_7_reply_ends_a_traces_row

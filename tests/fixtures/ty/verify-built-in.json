@@ -1,0 +1,920 @@
+[
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d1",
+   "--task",
+   "2",
+   "--self-check"
+  ],
+  "code": 0,
+  "out": "ok  depth:d1 task 2 (seed 27616517): the reference solution passes and each of the 7 wrong answers earns its outcome\n  reference solution       passed under both strictnesses (1 tool call)\n  wrong_state              wrong_state · The model stopped with the record in a state that is not the goal.\n  turn_limit               turn_limit · The model used every model call it was allowed before it finished.\n  collateral_mutation      collateral_mutation · The model reached the goal but also changed something the task did not ask for.\n  overshoot                overshoot · The model reached the goal and then kept changing the record past it.\n  malformed_call_clause_2  malformed_call · The model wrote a tool call the harness could not read.\n  malformed_call_clause_3  malformed_call · The model wrote a tool call the harness could not read.\n  malformed_call_clause_4  malformed_call · The model wrote a tool call the harness could not read.\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--task",
+   "2",
+   "--self-check"
+  ],
+  "code": 0,
+  "out": "ok  depth:d3 task 2 (seed 27616517): the reference solution passes and each of the 7 wrong answers earns its outcome\n  reference solution       passed under both strictnesses (3 tool calls)\n  wrong_state              wrong_state · The model stopped with the record in a state that is not the goal.\n  turn_limit               turn_limit · The model used every model call it was allowed before it finished.\n  collateral_mutation      collateral_mutation · The model reached the goal but also changed something the task did not ask for.\n  overshoot                overshoot · The model reached the goal and then kept changing the record past it.\n  malformed_call_clause_2  malformed_call · The model wrote a tool call the harness could not read.\n  malformed_call_clause_3  malformed_call · The model wrote a tool call the harness could not read.\n  malformed_call_clause_4  malformed_call · The model wrote a tool call the harness could not read.\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d8",
+   "--task",
+   "2",
+   "--self-check"
+  ],
+  "code": 0,
+  "out": "ok  depth:d8 task 2 (seed 27616517): the reference solution passes and each of the 6 wrong answers earns its outcome\n  reference solution       passed under both strictnesses (8 tool calls)\n  wrong_state              wrong_state · The model stopped with the record in a state that is not the goal.\n  turn_limit               turn_limit · The model used every model call it was allowed before it finished.\n  collateral_mutation      collateral_mutation · The model reached the goal but also changed something the task did not ask for.\n  malformed_call_clause_2  malformed_call · The model wrote a tool call the harness could not read.\n  malformed_call_clause_3  malformed_call · The model wrote a tool call the harness could not read.\n  malformed_call_clause_4  malformed_call · The model wrote a tool call the harness could not read.\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "distractor:r4@k16",
+   "--task",
+   "2",
+   "--self-check"
+  ],
+  "code": 0,
+  "out": "ok  distractor:r4@k16 task 2 (seed 27616517): the reference solution passes and each of the 6 wrong answers earns its outcome\n  reference solution       passed under both strictnesses (2 tool calls)\n  wrong_state              wrong_state · The model stopped with the record in a state that is not the goal.\n  turn_limit               turn_limit · The model used every model call it was allowed before it finished.\n  collateral_mutation      collateral_mutation · The model reached the goal but also changed something the task did not ask for.\n  malformed_call_clause_2  malformed_call · The model wrote a tool call the harness could not read.\n  malformed_call_clause_3  malformed_call · The model wrote a tool call the harness could not read.\n  malformed_call_clause_4  malformed_call · The model wrote a tool call the harness could not read.\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "block:k20",
+   "--task",
+   "2",
+   "--self-check"
+  ],
+  "code": 0,
+  "out": "ok  block:k20 task 2 (seed 27616517): the reference solution passes and each of the 6 wrong answers earns its outcome\n  reference solution       passed under both strictnesses (2 tool calls)\n  wrong_state              wrong_state · The model stopped with the record in a state that is not the goal.\n  turn_limit               turn_limit · The model used every model call it was allowed before it finished.\n  collateral_mutation      collateral_mutation · The model reached the goal but also changed something the task did not ask for.\n  malformed_call_clause_2  malformed_call · The model wrote a tool call the harness could not read.\n  malformed_call_clause_3  malformed_call · The model wrote a tool call the harness could not read.\n  malformed_call_clause_4  malformed_call · The model wrote a tool call the harness could not read.\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "history:t300",
+   "--task",
+   "2",
+   "--self-check"
+  ],
+  "code": 0,
+  "out": "ok  history:t300 task 2 (seed 27616517): the reference solution passes and each of the 6 wrong answers earns its outcome\n  reference solution       passed under both strictnesses (2 tool calls)\n  wrong_state              wrong_state · The model stopped with the record in a state that is not the goal.\n  turn_limit               turn_limit · The model used every model call it was allowed before it finished.\n  collateral_mutation      collateral_mutation · The model reached the goal but also changed something the task did not ask for.\n  malformed_call_clause_2  malformed_call · The model wrote a tool call the harness could not read.\n  malformed_call_clause_3  malformed_call · The model wrote a tool call the harness could not read.\n  malformed_call_clause_4  malformed_call · The model wrote a tool call the harness could not read.\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "faults:f2",
+   "--task",
+   "2",
+   "--self-check"
+  ],
+  "code": 0,
+  "out": "ok  faults:f2 task 2 (seed 27616517): the reference solution passes and each of the 6 wrong answers earns its outcome\n  reference solution       passed under both strictnesses (4 tool calls)\n  wrong_state              wrong_state · The model stopped with the record in a state that is not the goal.\n  turn_limit               turn_limit · The model used every model call it was allowed before it finished.\n  collateral_mutation      collateral_mutation · The model reached the goal but also changed something the task did not ask for.\n  malformed_call_clause_2  malformed_call · The model wrote a tool call the harness could not read.\n  malformed_call_clause_3  malformed_call · The model wrote a tool call the harness could not read.\n  malformed_call_clause_4  malformed_call · The model wrote a tool call the harness could not read.\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "timeouts:o2",
+   "--task",
+   "2",
+   "--self-check"
+  ],
+  "code": 0,
+  "out": "ok  timeouts:o2 task 2 (seed 27616517): the reference solution passes and each of the 6 wrong answers earns its outcome\n  reference solution       passed under both strictnesses (4 tool calls)\n  wrong_state              wrong_state · The model stopped with the record in a state that is not the goal.\n  turn_limit               turn_limit · The model used every model call it was allowed before it finished.\n  collateral_mutation      collateral_mutation · The model reached the goal but also changed something the task did not ask for.\n  malformed_call_clause_2  malformed_call · The model wrote a tool call the harness could not read.\n  malformed_call_clause_3  malformed_call · The model wrote a tool call the harness could not read.\n  malformed_call_clause_4  malformed_call · The model wrote a tool call the harness could not read.\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "ratelimits:r2",
+   "--task",
+   "2",
+   "--self-check"
+  ],
+  "code": 0,
+  "out": "ok  ratelimits:r2 task 2 (seed 27616517): the reference solution passes and each of the 6 wrong answers earns its outcome\n  reference solution       passed under both strictnesses (4 tool calls)\n  wrong_state              wrong_state · The model stopped with the record in a state that is not the goal.\n  turn_limit               turn_limit · The model used every model call it was allowed before it finished.\n  collateral_mutation      collateral_mutation · The model reached the goal but also changed something the task did not ask for.\n  malformed_call_clause_2  malformed_call · The model wrote a tool call the harness could not read.\n  malformed_call_clause_3  malformed_call · The model wrote a tool call the harness could not read.\n  malformed_call_clause_4  malformed_call · The model wrote a tool call the harness could not read.\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "arguments:a2",
+   "--task",
+   "2",
+   "--self-check"
+  ],
+  "code": 0,
+  "out": "ok  arguments:a2 task 2 (seed 27616517): the reference solution passes and each of the 6 wrong answers earns its outcome\n  reference solution       passed under both strictnesses (2 tool calls)\n  wrong_state              wrong_state · The model stopped with the record in a state that is not the goal.\n  turn_limit               turn_limit · The model used every model call it was allowed before it finished.\n  collateral_mutation      collateral_mutation · The model reached the goal but also changed something the task did not ask for.\n  malformed_call_clause_2  malformed_call · The model wrote a tool call the harness could not read.\n  malformed_call_clause_3  malformed_call · The model wrote a tool call the harness could not read.\n  malformed_call_clause_4  malformed_call · The model wrote a tool call the harness could not read.\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "shape:w2",
+   "--task",
+   "2",
+   "--self-check"
+  ],
+  "code": 0,
+  "out": "ok  shape:w2 task 2 (seed 27616517): the reference solution passes and each of the 5 wrong answers earns its outcome\n  reference solution       passed under both strictnesses (4 tool calls)\n  wrong_state              wrong_state · The model stopped with the record in a state that is not the goal.\n  turn_limit               turn_limit · The model used every model call it was allowed before it finished.\n  malformed_call_clause_2  malformed_call · The model wrote a tool call the harness could not read.\n  malformed_call_clause_3  malformed_call · The model wrote a tool call the harness could not read.\n  malformed_call_clause_4  malformed_call · The model wrote a tool call the harness could not read.\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "spread:p2",
+   "--task",
+   "2",
+   "--self-check"
+  ],
+  "code": 0,
+  "out": "ok  spread:p2 task 2 (seed 27616517): the reference solution passes and each of the 6 wrong answers earns its outcome\n  reference solution       passed under both strictnesses (6 tool calls)\n  wrong_state              wrong_state · The model stopped with the record in a state that is not the goal.\n  turn_limit               turn_limit · The model used every model call it was allowed before it finished.\n  collateral_mutation      collateral_mutation · The model reached the goal but also changed something the task did not ask for.\n  malformed_call_clause_2  malformed_call · The model wrote a tool call the harness could not read.\n  malformed_call_clause_3  malformed_call · The model wrote a tool call the harness could not read.\n  malformed_call_clause_4  malformed_call · The model wrote a tool call the harness could not read.\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--seed",
+   "13553586",
+   "--self-check"
+  ],
+  "code": 0,
+  "out": "ok  depth:d3 seed 13553586: the reference solution passes and each of the 7 wrong answers earns its outcome\n  reference solution       passed under both strictnesses (3 tool calls)\n  wrong_state              wrong_state · The model stopped with the record in a state that is not the goal.\n  turn_limit               turn_limit · The model used every model call it was allowed before it finished.\n  collateral_mutation      collateral_mutation · The model reached the goal but also changed something the task did not ask for.\n  overshoot                overshoot · The model reached the goal and then kept changing the record past it.\n  malformed_call_clause_2  malformed_call · The model wrote a tool call the harness could not read.\n  malformed_call_clause_3  malformed_call · The model wrote a tool call the harness could not read.\n  malformed_call_clause_4  malformed_call · The model wrote a tool call the harness could not read.\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--seed",
+   "404",
+   "--self-check"
+  ],
+  "code": 1,
+  "out": "",
+  "err": "error: --seed 404 is not a seed of this plan, which has 60 seeds; --task N picks one by its place, 1 to 60\n"
+ },
+ {
+  "argv": [
+   "verify",
+   "--tasks",
+   "depth-d3.jsonl",
+   "--task",
+   "2",
+   "--self-check"
+  ],
+  "code": 0,
+  "out": "ok  depth:d3 task 2 (seed 27616517): the reference solution passes and each of the 7 wrong answers earns its outcome\n  reference solution       passed under both strictnesses (3 tool calls)\n  wrong_state              wrong_state · The model stopped with the record in a state that is not the goal.\n  turn_limit               turn_limit · The model used every model call it was allowed before it finished.\n  collateral_mutation      collateral_mutation · The model reached the goal but also changed something the task did not ask for.\n  overshoot                overshoot · The model reached the goal and then kept changing the record past it.\n  malformed_call_clause_2  malformed_call · The model wrote a tool call the harness could not read.\n  malformed_call_clause_3  malformed_call · The model wrote a tool call the harness could not read.\n  malformed_call_clause_4  malformed_call · The model wrote a tool call the harness could not read.\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--task",
+   "2",
+   "--transcript",
+   "passed-chat.json"
+  ],
+  "code": 0,
+  "out": "passed  depth:d3 task 2 (seed 27616517): The model reached the goal exactly and stopped there.\n  verdict     strict  passed · leaky  passed · tool calls 3 · records changed 3\n  transcript  passed-chat.json, read as OpenAI chat messages\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--task",
+   "2",
+   "--transcript",
+   "passed-turns.json"
+  ],
+  "code": 0,
+  "out": "passed  depth:d3 task 2 (seed 27616517): The model reached the goal exactly and stopped there.\n  verdict     strict  passed · leaky  passed · tool calls 3 · records changed 3\n  transcript  passed-turns.json, read as this tool's own turns\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--task",
+   "2",
+   "--transcript",
+   "wrong-chat.json"
+  ],
+  "code": 4,
+  "out": "wrong_state  depth:d3 task 2 (seed 27616517): The model stopped with the record in a state that is not the goal.\n  verdict     strict  wrong_state · leaky  not passed · tool calls 2 · records changed 3\n  transcript  wrong-chat.json, read as OpenAI chat messages\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--task",
+   "2",
+   "--transcript",
+   "wrong-turns.json"
+  ],
+  "code": 4,
+  "out": "wrong_state  depth:d3 task 2 (seed 27616517): The model stopped with the record in a state that is not the goal.\n  verdict     strict  wrong_state · leaky  not passed · tool calls 2 · records changed 3\n  transcript  wrong-turns.json, read as this tool's own turns\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--task",
+   "2",
+   "--transcript",
+   "overshot-chat.json"
+  ],
+  "code": 4,
+  "out": "overshoot  depth:d3 task 2 (seed 27616517): The model reached the goal and then kept changing the record past it.\n  verdict     strict  overshoot · leaky  passed · tool calls 4 · records changed 3\n  transcript  overshot-chat.json, read as OpenAI chat messages\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--task",
+   "2",
+   "--transcript",
+   "overshot-turns.json"
+  ],
+  "code": 4,
+  "out": "overshoot  depth:d3 task 2 (seed 27616517): The model reached the goal and then kept changing the record past it.\n  verdict     strict  overshoot · leaky  passed · tool calls 4 · records changed 3\n  transcript  overshot-turns.json, read as this tool's own turns\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--task",
+   "2",
+   "--transcript",
+   "cut-chat.json"
+  ],
+  "code": 4,
+  "out": "verifier_error  depth:d3 task 2 (seed 27616517): The verifier could not judge the attempt, so it was not scored.\n  verdict     strict  verifier_error · leaky  not passed · tool calls 2 · records changed 3\n  transcript  cut-chat.json, read as OpenAI chat messages\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--task",
+   "2",
+   "--transcript",
+   "cut-turns.json"
+  ],
+  "code": 4,
+  "out": "verifier_error  depth:d3 task 2 (seed 27616517): The verifier could not judge the attempt, so it was not scored.\n  verdict     strict  verifier_error · leaky  not passed · tool calls 2 · records changed 3\n  transcript  cut-turns.json, read as this tool's own turns\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--task",
+   "2",
+   "--transcript",
+   "malformed-chat.json"
+  ],
+  "code": 4,
+  "out": "malformed_call  depth:d3 task 2 (seed 27616517): The model wrote a tool call the harness could not read.\n  verdict     strict  malformed_call · leaky  not passed · tool calls 1 · records changed 0\n  transcript  malformed-chat.json, read as OpenAI chat messages\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--task",
+   "2",
+   "--transcript",
+   "malformed-turns.json"
+  ],
+  "code": 4,
+  "out": "malformed_call  depth:d3 task 2 (seed 27616517): The model wrote a tool call the harness could not read.\n  verdict     strict  malformed_call · leaky  not passed · tool calls 1 · records changed 0\n  transcript  malformed-turns.json, read as this tool's own turns\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--task",
+   "2",
+   "--transcript",
+   "cut-turns.json",
+   "--hit-turn-limit"
+  ],
+  "code": 4,
+  "out": "turn_limit  depth:d3 task 2 (seed 27616517): The model used every model call it was allowed before it finished.\n  verdict     strict  turn_limit · leaky  not passed · tool calls 2 · records changed 3\n  transcript  cut-turns.json, read as this tool's own turns\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify"
+  ],
+  "code": 1,
+  "out": "",
+  "err": "error: say what to judge: --self-check, or --transcript FILE\n"
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3"
+  ],
+  "code": 1,
+  "out": "",
+  "err": "error: say what to judge: --self-check, or --transcript FILE\n"
+ },
+ {
+  "argv": [
+   "verify",
+   "--self-check"
+  ],
+  "code": 1,
+  "out": "",
+  "err": "error: name the task: --arm ID with --task N or --seed S, or --tasks FILE\n"
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--task",
+   "61",
+   "--self-check"
+  ],
+  "code": 1,
+  "out": "",
+  "err": "error: --task 61 is out of range: the plan has 60 tasks per level, counted from 1\n"
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--task",
+   "1",
+   "--seed",
+   "404",
+   "--self-check"
+  ],
+  "code": 2,
+  "out": "",
+  "err": "error: --task counts in the plan and --seed names one of its seeds; give one\n"
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--self-check",
+   "--transcript",
+   "passed-turns.json"
+  ],
+  "code": 2,
+  "out": "",
+  "err": "error: --self-check judges the task's own answers and --transcript an attempt; give one\n"
+ },
+ {
+  "argv": [
+   "verify",
+   "--tasks",
+   "depth-d3.jsonl",
+   "--task",
+   "9",
+   "--self-check"
+  ],
+  "code": 1,
+  "out": "",
+  "err": "error: --task 9 is out of range: depth-d3.jsonl holds 2 tasks, counted from 1\n"
+ },
+ {
+  "argv": [
+   "verify",
+   "--tasks",
+   "nowhere.jsonl",
+   "--self-check"
+  ],
+  "code": 1,
+  "out": "",
+  "err": "error: there is no file at nowhere.jsonl\n"
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d1",
+   "--task",
+   "2",
+   "--self-check",
+   "--json"
+  ],
+  "code": 0,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"ok\",\n  \"sentence\": \"depth:d1 task 2 (seed 27616517): the reference solution passes and each of the 7 wrong answers earns its outcome\",\n  \"task\": \"depth:d1 task 2 (seed 27616517)\",\n  \"task_id\": \"c8a171ba1e7b9fa06b7a61478dbca00050b932aac4bb920f1d0ee05df8a622af\",\n  \"holds\": true,\n  \"reference\": \"passed\",\n  \"wrong_answers\": {\n    \"wrong_state\": \"wrong_state\",\n    \"turn_limit\": \"turn_limit\",\n    \"collateral_mutation\": \"collateral_mutation\",\n    \"overshoot\": \"overshoot\",\n    \"malformed_call_clause_2\": \"malformed_call\",\n    \"malformed_call_clause_3\": \"malformed_call\",\n    \"malformed_call_clause_4\": \"malformed_call\"\n  },\n  \"meaning\": {\n    \"wrong_state\": \"The model stopped with the record in a state that is not the goal.\",\n    \"turn_limit\": \"The model used every model call it was allowed before it finished.\",\n    \"collateral_mutation\": \"The model reached the goal but also changed something the task did not ask for.\",\n    \"overshoot\": \"The model reached the goal and then kept changing the record past it.\",\n    \"malformed_call_clause_2\": \"The model wrote a tool call the harness could not read.\",\n    \"malformed_call_clause_3\": \"The model wrote a tool call the harness could not read.\",\n    \"malformed_call_clause_4\": \"The model wrote a tool call the harness could not read.\"\n  }\n}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--task",
+   "2",
+   "--self-check",
+   "--json"
+  ],
+  "code": 0,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"ok\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): the reference solution passes and each of the 7 wrong answers earns its outcome\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"holds\": true,\n  \"reference\": \"passed\",\n  \"wrong_answers\": {\n    \"wrong_state\": \"wrong_state\",\n    \"turn_limit\": \"turn_limit\",\n    \"collateral_mutation\": \"collateral_mutation\",\n    \"overshoot\": \"overshoot\",\n    \"malformed_call_clause_2\": \"malformed_call\",\n    \"malformed_call_clause_3\": \"malformed_call\",\n    \"malformed_call_clause_4\": \"malformed_call\"\n  },\n  \"meaning\": {\n    \"wrong_state\": \"The model stopped with the record in a state that is not the goal.\",\n    \"turn_limit\": \"The model used every model call it was allowed before it finished.\",\n    \"collateral_mutation\": \"The model reached the goal but also changed something the task did not ask for.\",\n    \"overshoot\": \"The model reached the goal and then kept changing the record past it.\",\n    \"malformed_call_clause_2\": \"The model wrote a tool call the harness could not read.\",\n    \"malformed_call_clause_3\": \"The model wrote a tool call the harness could not read.\",\n    \"malformed_call_clause_4\": \"The model wrote a tool call the harness could not read.\"\n  }\n}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d8",
+   "--task",
+   "2",
+   "--self-check",
+   "--json"
+  ],
+  "code": 0,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"ok\",\n  \"sentence\": \"depth:d8 task 2 (seed 27616517): the reference solution passes and each of the 6 wrong answers earns its outcome\",\n  \"task\": \"depth:d8 task 2 (seed 27616517)\",\n  \"task_id\": \"a9d14533fa2eede1e8938df9346df03df128930856a54dc2868d1c7dc6f550af\",\n  \"holds\": true,\n  \"reference\": \"passed\",\n  \"wrong_answers\": {\n    \"wrong_state\": \"wrong_state\",\n    \"turn_limit\": \"turn_limit\",\n    \"collateral_mutation\": \"collateral_mutation\",\n    \"malformed_call_clause_2\": \"malformed_call\",\n    \"malformed_call_clause_3\": \"malformed_call\",\n    \"malformed_call_clause_4\": \"malformed_call\"\n  },\n  \"meaning\": {\n    \"wrong_state\": \"The model stopped with the record in a state that is not the goal.\",\n    \"turn_limit\": \"The model used every model call it was allowed before it finished.\",\n    \"collateral_mutation\": \"The model reached the goal but also changed something the task did not ask for.\",\n    \"malformed_call_clause_2\": \"The model wrote a tool call the harness could not read.\",\n    \"malformed_call_clause_3\": \"The model wrote a tool call the harness could not read.\",\n    \"malformed_call_clause_4\": \"The model wrote a tool call the harness could not read.\"\n  }\n}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "distractor:r4@k16",
+   "--task",
+   "2",
+   "--self-check",
+   "--json"
+  ],
+  "code": 0,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"ok\",\n  \"sentence\": \"distractor:r4@k16 task 2 (seed 27616517): the reference solution passes and each of the 6 wrong answers earns its outcome\",\n  \"task\": \"distractor:r4@k16 task 2 (seed 27616517)\",\n  \"task_id\": \"f6c8c535901349f4336e61cfc22917965ac4b2872744781fe2229b10806c9ce1\",\n  \"holds\": true,\n  \"reference\": \"passed\",\n  \"wrong_answers\": {\n    \"wrong_state\": \"wrong_state\",\n    \"turn_limit\": \"turn_limit\",\n    \"collateral_mutation\": \"collateral_mutation\",\n    \"malformed_call_clause_2\": \"malformed_call\",\n    \"malformed_call_clause_3\": \"malformed_call\",\n    \"malformed_call_clause_4\": \"malformed_call\"\n  },\n  \"meaning\": {\n    \"wrong_state\": \"The model stopped with the record in a state that is not the goal.\",\n    \"turn_limit\": \"The model used every model call it was allowed before it finished.\",\n    \"collateral_mutation\": \"The model reached the goal but also changed something the task did not ask for.\",\n    \"malformed_call_clause_2\": \"The model wrote a tool call the harness could not read.\",\n    \"malformed_call_clause_3\": \"The model wrote a tool call the harness could not read.\",\n    \"malformed_call_clause_4\": \"The model wrote a tool call the harness could not read.\"\n  }\n}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "block:k20",
+   "--task",
+   "2",
+   "--self-check",
+   "--json"
+  ],
+  "code": 0,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"ok\",\n  \"sentence\": \"block:k20 task 2 (seed 27616517): the reference solution passes and each of the 6 wrong answers earns its outcome\",\n  \"task\": \"block:k20 task 2 (seed 27616517)\",\n  \"task_id\": \"92ee9763093901b7236a01387111de9dc9bbf7acac4bd5571782a65da0384a05\",\n  \"holds\": true,\n  \"reference\": \"passed\",\n  \"wrong_answers\": {\n    \"wrong_state\": \"wrong_state\",\n    \"turn_limit\": \"turn_limit\",\n    \"collateral_mutation\": \"collateral_mutation\",\n    \"malformed_call_clause_2\": \"malformed_call\",\n    \"malformed_call_clause_3\": \"malformed_call\",\n    \"malformed_call_clause_4\": \"malformed_call\"\n  },\n  \"meaning\": {\n    \"wrong_state\": \"The model stopped with the record in a state that is not the goal.\",\n    \"turn_limit\": \"The model used every model call it was allowed before it finished.\",\n    \"collateral_mutation\": \"The model reached the goal but also changed something the task did not ask for.\",\n    \"malformed_call_clause_2\": \"The model wrote a tool call the harness could not read.\",\n    \"malformed_call_clause_3\": \"The model wrote a tool call the harness could not read.\",\n    \"malformed_call_clause_4\": \"The model wrote a tool call the harness could not read.\"\n  }\n}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "history:t300",
+   "--task",
+   "2",
+   "--self-check",
+   "--json"
+  ],
+  "code": 0,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"ok\",\n  \"sentence\": \"history:t300 task 2 (seed 27616517): the reference solution passes and each of the 6 wrong answers earns its outcome\",\n  \"task\": \"history:t300 task 2 (seed 27616517)\",\n  \"task_id\": \"8fc2eee5784fb167d78c1f1dbac25e87c83f6e71b934c5ef4c1a4bc7aa3773b9\",\n  \"holds\": true,\n  \"reference\": \"passed\",\n  \"wrong_answers\": {\n    \"wrong_state\": \"wrong_state\",\n    \"turn_limit\": \"turn_limit\",\n    \"collateral_mutation\": \"collateral_mutation\",\n    \"malformed_call_clause_2\": \"malformed_call\",\n    \"malformed_call_clause_3\": \"malformed_call\",\n    \"malformed_call_clause_4\": \"malformed_call\"\n  },\n  \"meaning\": {\n    \"wrong_state\": \"The model stopped with the record in a state that is not the goal.\",\n    \"turn_limit\": \"The model used every model call it was allowed before it finished.\",\n    \"collateral_mutation\": \"The model reached the goal but also changed something the task did not ask for.\",\n    \"malformed_call_clause_2\": \"The model wrote a tool call the harness could not read.\",\n    \"malformed_call_clause_3\": \"The model wrote a tool call the harness could not read.\",\n    \"malformed_call_clause_4\": \"The model wrote a tool call the harness could not read.\"\n  }\n}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "faults:f2",
+   "--task",
+   "2",
+   "--self-check",
+   "--json"
+  ],
+  "code": 0,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"ok\",\n  \"sentence\": \"faults:f2 task 2 (seed 27616517): the reference solution passes and each of the 6 wrong answers earns its outcome\",\n  \"task\": \"faults:f2 task 2 (seed 27616517)\",\n  \"task_id\": \"790f5a0637630aed27efe229055f0ae68b806f003383c3a5e48bdcd24fdf70fa\",\n  \"holds\": true,\n  \"reference\": \"passed\",\n  \"wrong_answers\": {\n    \"wrong_state\": \"wrong_state\",\n    \"turn_limit\": \"turn_limit\",\n    \"collateral_mutation\": \"collateral_mutation\",\n    \"malformed_call_clause_2\": \"malformed_call\",\n    \"malformed_call_clause_3\": \"malformed_call\",\n    \"malformed_call_clause_4\": \"malformed_call\"\n  },\n  \"meaning\": {\n    \"wrong_state\": \"The model stopped with the record in a state that is not the goal.\",\n    \"turn_limit\": \"The model used every model call it was allowed before it finished.\",\n    \"collateral_mutation\": \"The model reached the goal but also changed something the task did not ask for.\",\n    \"malformed_call_clause_2\": \"The model wrote a tool call the harness could not read.\",\n    \"malformed_call_clause_3\": \"The model wrote a tool call the harness could not read.\",\n    \"malformed_call_clause_4\": \"The model wrote a tool call the harness could not read.\"\n  }\n}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "timeouts:o2",
+   "--task",
+   "2",
+   "--self-check",
+   "--json"
+  ],
+  "code": 0,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"ok\",\n  \"sentence\": \"timeouts:o2 task 2 (seed 27616517): the reference solution passes and each of the 6 wrong answers earns its outcome\",\n  \"task\": \"timeouts:o2 task 2 (seed 27616517)\",\n  \"task_id\": \"8eab68c9eafb6a3c6fdd20fc75590cde426a1adc80c03fa2a625e7f4e961bef9\",\n  \"holds\": true,\n  \"reference\": \"passed\",\n  \"wrong_answers\": {\n    \"wrong_state\": \"wrong_state\",\n    \"turn_limit\": \"turn_limit\",\n    \"collateral_mutation\": \"collateral_mutation\",\n    \"malformed_call_clause_2\": \"malformed_call\",\n    \"malformed_call_clause_3\": \"malformed_call\",\n    \"malformed_call_clause_4\": \"malformed_call\"\n  },\n  \"meaning\": {\n    \"wrong_state\": \"The model stopped with the record in a state that is not the goal.\",\n    \"turn_limit\": \"The model used every model call it was allowed before it finished.\",\n    \"collateral_mutation\": \"The model reached the goal but also changed something the task did not ask for.\",\n    \"malformed_call_clause_2\": \"The model wrote a tool call the harness could not read.\",\n    \"malformed_call_clause_3\": \"The model wrote a tool call the harness could not read.\",\n    \"malformed_call_clause_4\": \"The model wrote a tool call the harness could not read.\"\n  }\n}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "ratelimits:r2",
+   "--task",
+   "2",
+   "--self-check",
+   "--json"
+  ],
+  "code": 0,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"ok\",\n  \"sentence\": \"ratelimits:r2 task 2 (seed 27616517): the reference solution passes and each of the 6 wrong answers earns its outcome\",\n  \"task\": \"ratelimits:r2 task 2 (seed 27616517)\",\n  \"task_id\": \"2b424f84fa0c08d9a8a7be875c1764635a653ac1f89fa45087ef4d04d300f222\",\n  \"holds\": true,\n  \"reference\": \"passed\",\n  \"wrong_answers\": {\n    \"wrong_state\": \"wrong_state\",\n    \"turn_limit\": \"turn_limit\",\n    \"collateral_mutation\": \"collateral_mutation\",\n    \"malformed_call_clause_2\": \"malformed_call\",\n    \"malformed_call_clause_3\": \"malformed_call\",\n    \"malformed_call_clause_4\": \"malformed_call\"\n  },\n  \"meaning\": {\n    \"wrong_state\": \"The model stopped with the record in a state that is not the goal.\",\n    \"turn_limit\": \"The model used every model call it was allowed before it finished.\",\n    \"collateral_mutation\": \"The model reached the goal but also changed something the task did not ask for.\",\n    \"malformed_call_clause_2\": \"The model wrote a tool call the harness could not read.\",\n    \"malformed_call_clause_3\": \"The model wrote a tool call the harness could not read.\",\n    \"malformed_call_clause_4\": \"The model wrote a tool call the harness could not read.\"\n  }\n}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "arguments:a2",
+   "--task",
+   "2",
+   "--self-check",
+   "--json"
+  ],
+  "code": 0,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"ok\",\n  \"sentence\": \"arguments:a2 task 2 (seed 27616517): the reference solution passes and each of the 6 wrong answers earns its outcome\",\n  \"task\": \"arguments:a2 task 2 (seed 27616517)\",\n  \"task_id\": \"8da2a23d19e70be81632853b8d44b53c66ba5d215f310b8806a895d3779fefbf\",\n  \"holds\": true,\n  \"reference\": \"passed\",\n  \"wrong_answers\": {\n    \"wrong_state\": \"wrong_state\",\n    \"turn_limit\": \"turn_limit\",\n    \"collateral_mutation\": \"collateral_mutation\",\n    \"malformed_call_clause_2\": \"malformed_call\",\n    \"malformed_call_clause_3\": \"malformed_call\",\n    \"malformed_call_clause_4\": \"malformed_call\"\n  },\n  \"meaning\": {\n    \"wrong_state\": \"The model stopped with the record in a state that is not the goal.\",\n    \"turn_limit\": \"The model used every model call it was allowed before it finished.\",\n    \"collateral_mutation\": \"The model reached the goal but also changed something the task did not ask for.\",\n    \"malformed_call_clause_2\": \"The model wrote a tool call the harness could not read.\",\n    \"malformed_call_clause_3\": \"The model wrote a tool call the harness could not read.\",\n    \"malformed_call_clause_4\": \"The model wrote a tool call the harness could not read.\"\n  }\n}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "shape:w2",
+   "--task",
+   "2",
+   "--self-check",
+   "--json"
+  ],
+  "code": 0,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"ok\",\n  \"sentence\": \"shape:w2 task 2 (seed 27616517): the reference solution passes and each of the 5 wrong answers earns its outcome\",\n  \"task\": \"shape:w2 task 2 (seed 27616517)\",\n  \"task_id\": \"70755bb7317177047c3cd793f682a65e20916f90220a60667e4f181beff91bda\",\n  \"holds\": true,\n  \"reference\": \"passed\",\n  \"wrong_answers\": {\n    \"wrong_state\": \"wrong_state\",\n    \"turn_limit\": \"turn_limit\",\n    \"malformed_call_clause_2\": \"malformed_call\",\n    \"malformed_call_clause_3\": \"malformed_call\",\n    \"malformed_call_clause_4\": \"malformed_call\"\n  },\n  \"meaning\": {\n    \"wrong_state\": \"The model stopped with the record in a state that is not the goal.\",\n    \"turn_limit\": \"The model used every model call it was allowed before it finished.\",\n    \"malformed_call_clause_2\": \"The model wrote a tool call the harness could not read.\",\n    \"malformed_call_clause_3\": \"The model wrote a tool call the harness could not read.\",\n    \"malformed_call_clause_4\": \"The model wrote a tool call the harness could not read.\"\n  }\n}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "spread:p2",
+   "--task",
+   "2",
+   "--self-check",
+   "--json"
+  ],
+  "code": 0,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"ok\",\n  \"sentence\": \"spread:p2 task 2 (seed 27616517): the reference solution passes and each of the 6 wrong answers earns its outcome\",\n  \"task\": \"spread:p2 task 2 (seed 27616517)\",\n  \"task_id\": \"b842cf57359f632d50fbd901f9e98d6506935b75aa74645803278411e3f6904c\",\n  \"holds\": true,\n  \"reference\": \"passed\",\n  \"wrong_answers\": {\n    \"wrong_state\": \"wrong_state\",\n    \"turn_limit\": \"turn_limit\",\n    \"collateral_mutation\": \"collateral_mutation\",\n    \"malformed_call_clause_2\": \"malformed_call\",\n    \"malformed_call_clause_3\": \"malformed_call\",\n    \"malformed_call_clause_4\": \"malformed_call\"\n  },\n  \"meaning\": {\n    \"wrong_state\": \"The model stopped with the record in a state that is not the goal.\",\n    \"turn_limit\": \"The model used every model call it was allowed before it finished.\",\n    \"collateral_mutation\": \"The model reached the goal but also changed something the task did not ask for.\",\n    \"malformed_call_clause_2\": \"The model wrote a tool call the harness could not read.\",\n    \"malformed_call_clause_3\": \"The model wrote a tool call the harness could not read.\",\n    \"malformed_call_clause_4\": \"The model wrote a tool call the harness could not read.\"\n  }\n}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--seed",
+   "13553586",
+   "--self-check",
+   "--json"
+  ],
+  "code": 0,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"ok\",\n  \"sentence\": \"depth:d3 seed 13553586: the reference solution passes and each of the 7 wrong answers earns its outcome\",\n  \"task\": \"depth:d3 seed 13553586\",\n  \"task_id\": \"ef13922b96c542eb2370c7b93da7346ccf9175510c9daa043564e701b456b63a\",\n  \"holds\": true,\n  \"reference\": \"passed\",\n  \"wrong_answers\": {\n    \"wrong_state\": \"wrong_state\",\n    \"turn_limit\": \"turn_limit\",\n    \"collateral_mutation\": \"collateral_mutation\",\n    \"overshoot\": \"overshoot\",\n    \"malformed_call_clause_2\": \"malformed_call\",\n    \"malformed_call_clause_3\": \"malformed_call\",\n    \"malformed_call_clause_4\": \"malformed_call\"\n  },\n  \"meaning\": {\n    \"wrong_state\": \"The model stopped with the record in a state that is not the goal.\",\n    \"turn_limit\": \"The model used every model call it was allowed before it finished.\",\n    \"collateral_mutation\": \"The model reached the goal but also changed something the task did not ask for.\",\n    \"overshoot\": \"The model reached the goal and then kept changing the record past it.\",\n    \"malformed_call_clause_2\": \"The model wrote a tool call the harness could not read.\",\n    \"malformed_call_clause_3\": \"The model wrote a tool call the harness could not read.\",\n    \"malformed_call_clause_4\": \"The model wrote a tool call the harness could not read.\"\n  }\n}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--seed",
+   "404",
+   "--self-check",
+   "--json"
+  ],
+  "code": 1,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"refused\",\n  \"sentence\": \"--seed 404 is not a seed of this plan, which has 60 seeds; --task N picks one by its place, 1 to 60\"\n}\n",
+  "err": "error: --seed 404 is not a seed of this plan, which has 60 seeds; --task N picks one by its place, 1 to 60\n"
+ },
+ {
+  "argv": [
+   "verify",
+   "--tasks",
+   "depth-d3.jsonl",
+   "--task",
+   "2",
+   "--self-check",
+   "--json"
+  ],
+  "code": 0,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"ok\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): the reference solution passes and each of the 7 wrong answers earns its outcome\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"holds\": true,\n  \"reference\": \"passed\",\n  \"wrong_answers\": {\n    \"wrong_state\": \"wrong_state\",\n    \"turn_limit\": \"turn_limit\",\n    \"collateral_mutation\": \"collateral_mutation\",\n    \"overshoot\": \"overshoot\",\n    \"malformed_call_clause_2\": \"malformed_call\",\n    \"malformed_call_clause_3\": \"malformed_call\",\n    \"malformed_call_clause_4\": \"malformed_call\"\n  },\n  \"meaning\": {\n    \"wrong_state\": \"The model stopped with the record in a state that is not the goal.\",\n    \"turn_limit\": \"The model used every model call it was allowed before it finished.\",\n    \"collateral_mutation\": \"The model reached the goal but also changed something the task did not ask for.\",\n    \"overshoot\": \"The model reached the goal and then kept changing the record past it.\",\n    \"malformed_call_clause_2\": \"The model wrote a tool call the harness could not read.\",\n    \"malformed_call_clause_3\": \"The model wrote a tool call the harness could not read.\",\n    \"malformed_call_clause_4\": \"The model wrote a tool call the harness could not read.\"\n  }\n}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--task",
+   "2",
+   "--transcript",
+   "passed-chat.json",
+   "--json"
+  ],
+  "code": 0,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"passed\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The model reached the goal exactly and stopped there.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"passed\",\n  \"strict\": \"passed\",\n  \"leaky\": true,\n  \"tool_calls\": 3,\n  \"records_changed\": 3,\n  \"form\": \"openai\"\n}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--task",
+   "2",
+   "--transcript",
+   "passed-turns.json",
+   "--json"
+  ],
+  "code": 0,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"passed\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The model reached the goal exactly and stopped there.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"passed\",\n  \"strict\": \"passed\",\n  \"leaky\": true,\n  \"tool_calls\": 3,\n  \"records_changed\": 3,\n  \"form\": \"turns\"\n}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--task",
+   "2",
+   "--transcript",
+   "wrong-chat.json",
+   "--json"
+  ],
+  "code": 4,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"wrong_state\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The model stopped with the record in a state that is not the goal.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"wrong_state\",\n  \"strict\": \"wrong_state\",\n  \"leaky\": false,\n  \"tool_calls\": 2,\n  \"records_changed\": 3,\n  \"form\": \"openai\"\n}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--task",
+   "2",
+   "--transcript",
+   "wrong-turns.json",
+   "--json"
+  ],
+  "code": 4,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"wrong_state\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The model stopped with the record in a state that is not the goal.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"wrong_state\",\n  \"strict\": \"wrong_state\",\n  \"leaky\": false,\n  \"tool_calls\": 2,\n  \"records_changed\": 3,\n  \"form\": \"turns\"\n}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--task",
+   "2",
+   "--transcript",
+   "overshot-chat.json",
+   "--json"
+  ],
+  "code": 4,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"overshoot\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The model reached the goal and then kept changing the record past it.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"overshoot\",\n  \"strict\": \"overshoot\",\n  \"leaky\": true,\n  \"tool_calls\": 4,\n  \"records_changed\": 3,\n  \"form\": \"openai\"\n}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--task",
+   "2",
+   "--transcript",
+   "overshot-turns.json",
+   "--json"
+  ],
+  "code": 4,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"overshoot\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The model reached the goal and then kept changing the record past it.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"overshoot\",\n  \"strict\": \"overshoot\",\n  \"leaky\": true,\n  \"tool_calls\": 4,\n  \"records_changed\": 3,\n  \"form\": \"turns\"\n}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--task",
+   "2",
+   "--transcript",
+   "cut-chat.json",
+   "--json"
+  ],
+  "code": 4,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"verifier_error\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The verifier could not judge the attempt, so it was not scored.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"verifier_error\",\n  \"strict\": \"verifier_error\",\n  \"leaky\": false,\n  \"tool_calls\": 2,\n  \"records_changed\": 3,\n  \"form\": \"openai\"\n}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--task",
+   "2",
+   "--transcript",
+   "cut-turns.json",
+   "--json"
+  ],
+  "code": 4,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"verifier_error\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The verifier could not judge the attempt, so it was not scored.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"verifier_error\",\n  \"strict\": \"verifier_error\",\n  \"leaky\": false,\n  \"tool_calls\": 2,\n  \"records_changed\": 3,\n  \"form\": \"turns\"\n}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--task",
+   "2",
+   "--transcript",
+   "malformed-chat.json",
+   "--json"
+  ],
+  "code": 4,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"malformed_call\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The model wrote a tool call the harness could not read.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"malformed_call\",\n  \"strict\": \"malformed_call\",\n  \"leaky\": false,\n  \"tool_calls\": 1,\n  \"records_changed\": 0,\n  \"form\": \"openai\"\n}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--task",
+   "2",
+   "--transcript",
+   "malformed-turns.json",
+   "--json"
+  ],
+  "code": 4,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"malformed_call\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The model wrote a tool call the harness could not read.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"malformed_call\",\n  \"strict\": \"malformed_call\",\n  \"leaky\": false,\n  \"tool_calls\": 1,\n  \"records_changed\": 0,\n  \"form\": \"turns\"\n}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--task",
+   "2",
+   "--transcript",
+   "cut-turns.json",
+   "--hit-turn-limit",
+   "--json"
+  ],
+  "code": 4,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"turn_limit\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The model used every model call it was allowed before it finished.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"turn_limit\",\n  \"strict\": \"turn_limit\",\n  \"leaky\": false,\n  \"tool_calls\": 2,\n  \"records_changed\": 3,\n  \"form\": \"turns\"\n}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "verify",
+   "--json"
+  ],
+  "code": 1,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"refused\",\n  \"sentence\": \"say what to judge: --self-check, or --transcript FILE\"\n}\n",
+  "err": "error: say what to judge: --self-check, or --transcript FILE\n"
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--json"
+  ],
+  "code": 1,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"refused\",\n  \"sentence\": \"say what to judge: --self-check, or --transcript FILE\"\n}\n",
+  "err": "error: say what to judge: --self-check, or --transcript FILE\n"
+ },
+ {
+  "argv": [
+   "verify",
+   "--self-check",
+   "--json"
+  ],
+  "code": 1,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"refused\",\n  \"sentence\": \"name the task: --arm ID with --task N or --seed S, or --tasks FILE\"\n}\n",
+  "err": "error: name the task: --arm ID with --task N or --seed S, or --tasks FILE\n"
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--task",
+   "61",
+   "--self-check",
+   "--json"
+  ],
+  "code": 1,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"refused\",\n  \"sentence\": \"--task 61 is out of range: the plan has 60 tasks per level, counted from 1\"\n}\n",
+  "err": "error: --task 61 is out of range: the plan has 60 tasks per level, counted from 1\n"
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--task",
+   "1",
+   "--seed",
+   "404",
+   "--self-check",
+   "--json"
+  ],
+  "code": 2,
+  "out": "",
+  "err": "error: --task counts in the plan and --seed names one of its seeds; give one\n"
+ },
+ {
+  "argv": [
+   "verify",
+   "--arm",
+   "depth:d3",
+   "--self-check",
+   "--transcript",
+   "passed-turns.json",
+   "--json"
+  ],
+  "code": 2,
+  "out": "",
+  "err": "error: --self-check judges the task's own answers and --transcript an attempt; give one\n"
+ },
+ {
+  "argv": [
+   "verify",
+   "--tasks",
+   "depth-d3.jsonl",
+   "--task",
+   "9",
+   "--self-check",
+   "--json"
+  ],
+  "code": 1,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"refused\",\n  \"sentence\": \"--task 9 is out of range: depth-d3.jsonl holds 2 tasks, counted from 1\"\n}\n",
+  "err": "error: --task 9 is out of range: depth-d3.jsonl holds 2 tasks, counted from 1\n"
+ },
+ {
+  "argv": [
+   "verify",
+   "--tasks",
+   "nowhere.jsonl",
+   "--self-check",
+   "--json"
+  ],
+  "code": 1,
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"refused\",\n  \"sentence\": \"there is no file at nowhere.jsonl\"\n}\n",
+  "err": "error: there is no file at nowhere.jsonl\n"
+ }
+]
