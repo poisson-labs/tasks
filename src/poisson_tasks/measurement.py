@@ -67,6 +67,7 @@ from collections.abc import Sequence as _Sequence
 from typing import Any as _Any
 
 from poisson_tasks import calibration as _cal
+from poisson_tasks import card_models as _models
 from poisson_tasks import cards as _cards
 from poisson_tasks.arms import MEASURED_KNOBS as _MEASURED_KNOBS
 from poisson_tasks.arms import loses_experimental as _loses_experimental
@@ -481,11 +482,8 @@ def replication(
 def _registered() -> list[str]:
     """The three current models, in the order the outcome lists them: the hosted cards' models
     as the run's table has them, then the open model at its pinned revision."""
-    from poisson_tasks import calibration_run as _run
-    from poisson_tasks import card_run as _card
-
-    hosted = [model for model, row in _card.MODELS.items() if row.role == "card"]
-    return [*hosted, _run.QWEN3_8_27B.served_name]
+    hosted = [model for model, row in _models.MODELS.items() if row.role == "card"]
+    return [*hosted, _models.OPEN_MODEL]
 
 
 def _by_arm(rows: _Sequence[_cal.EpisodeRecord]) -> dict[str, list[_cal.EpisodeRecord]]:
@@ -534,10 +532,8 @@ def analyze(root: _pathlib.Path) -> dict[str, _Any]:
     no card filed reads "cannot tell", "not run", on every dial.  A card of a model that is not
     one of the three, or made on another generator than the frozen one, is refused
     (`ValueError`)."""
-    from poisson_tasks import card_run as _card
-
     root = _pathlib.Path(root)
-    generator = _card.FROZEN_GENERATOR_HASH
+    generator = _models.FROZEN_GENERATOR_HASH
     registered = _registered()
 
     def held(base: _pathlib.Path) -> dict[str, dict[str, _Any]]:

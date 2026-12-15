@@ -1,4 +1,4 @@
-"""The Colab driver's command line, and the answers that need nothing heavy.
+"""The run drivers' command lines, and the answers that need nothing heavy.
 
 `python -m poisson_tasks.calibration_run` loads the calibration code, and that loads the
 tokenizer file, which a fresh install does not have until it is fetched.  `--help`, a mistaken
@@ -6,7 +6,8 @@ command line and a bundle that is not one are answered before any of that: when 
 as a program it calls `early()` first, and `early()` exits when it has answered.  So this module
 imports the standard library only, and holds what those answers need: the parser, the names it
 offers, and the check of a bundle's path.  The refusal without verifiers takes the extra's install
-line from `poisson_tasks._extra_line`, which imports the standard library only too.
+line from `poisson_tasks._extra_line`, which imports the standard library only too.  `card_run`,
+the hosted models' driver, is answered the same way: `build_card_run_parser`, `early_card_run`.
 
 **What each step reads.**  The notebook adds one set of options (`--local`, `--durable`,
 `--mirror-interval`, `--design`) to nearly every step, and its cells are frozen, so a step accepts
@@ -24,6 +25,8 @@ from collections.abc import Sequence
 from typing import Any
 
 __all__ = [
+    "CARD_CONCURRENCY",
+    "CARD_MODELS",
     "CARD_V2",
     "DESIGNS",
     "KNOB_PROBE",
@@ -31,8 +34,10 @@ __all__ = [
     "PORT",
     "READS",
     "bundle_refusal",
+    "build_card_run_parser",
     "build_parser",
     "early",
+    "early_card_run",
     "refuse_without_verifiers",
 ]
 
@@ -43,6 +48,11 @@ CARD_V2 = "card-v2"
 DESIGNS: tuple[str, ...] = ("card", KNOB_PROBE, CARD_V2)
 """What a run of the driver measures: the generator-0 calibration card, the knob probe, or the
 version 2 card's design.  `--design` chooses, on every step that takes the run's folders."""
+CARD_MODELS: tuple[str, ...] = ("gpt-6-luna", "claude-haiku-5-5", "gpt-5-nano-2025-08-07")
+"""The hosted models `card_run run --model` takes: the rows of `card_models.MODELS`, named here
+because that table's module loads the tokenizer file."""
+CARD_CONCURRENCY = 16
+"""`card_run run`'s episodes in flight at once unless told otherwise."""
 MANIFEST = "MANIFEST.sha256"
 """The file in a bundle that names every other file and its sha256."""
 
@@ -226,3 +236,48 @@ def early(argv: Sequence[str] | None = None) -> None:
         if sentence is not None:
             print(f"error: {sentence}", file=sys.stderr, flush=True)
             raise SystemExit(1)
+
+
+def build_card_run_parser() -> argparse.ArgumentParser:
+    """`python -m poisson_tasks.card_run`'s command line."""
+    parser = argparse.ArgumentParser(
+        prog="python -m poisson_tasks.card_run",
+        description="The version 2 card's run on a hosted model: phase 1 and the 56 arms under a "
+        "spend cap, a void arm's one re-run, and filing a finished run (see the module "
+        "docstring).",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("run", help="phase 1, then every arm; run again, it goes on")
+    p.add_argument("--model", required=True, choices=CARD_MODELS,
+                   help="the model, a row of the design's table")
+    p.add_argument("--folder", type=pathlib.Path, required=True,
+                   help="the run's folder: its record, both phases, the records, the artifact")
+    p.add_argument("--cap", type=float, required=True,
+                   help="the folder's spend cap, in dollars; a larger one on a later call "
+                        "resumes a run the cap stopped")
+    p.add_argument("--concurrency", type=int, default=CARD_CONCURRENCY,
+                   help=f"episodes in flight at once (default: {CARD_CONCURRENCY})")
+    p.add_argument("--env-file", type=pathlib.Path, default=pathlib.Path(".env"),
+                   help="the file the key is read from (default: .env)")
+    p.add_argument("--key-var", default=None,
+                   help="the variable whose line in that file holds the key (default: the "
+                        "provider's own, OPENAI_API_KEY or ANTHROPIC_API_KEY)")
+    p.add_argument("--base-url", default=None, help=argparse.SUPPRESS)
+    p = sub.add_parser("rerun-void", help="set a void arm aside for its one re-run")
+    p.add_argument("--folder", type=pathlib.Path, required=True)
+    p.add_argument("--arm", required=True)
+    p.add_argument("--cause", required=True,
+                   help="what failed: the server, the key or the provider")
+    p = sub.add_parser("artifact", help="write a run folder's artifact.json again; runs nothing")
+    p.add_argument("--folder", type=pathlib.Path, required=True)
+    p = sub.add_parser("file", help="copy a finished run's card files under a calibration folder")
+    p.add_argument("--folder", type=pathlib.Path, required=True)
+    p.add_argument("--into", type=pathlib.Path, required=True,
+                   help="the calibration folder; a bridge record goes under its bridge/")
+    return parser
+
+
+def early_card_run(argv: Sequence[str] | None = None) -> None:
+    """Answer `card_run`'s `--help` and a mistaken command line as argparse does (exit 0 and exit
+    2), with nothing heavy loaded; return when the command has to run."""
+    build_card_run_parser().parse_args(list(sys.argv[1:] if argv is None else argv))
