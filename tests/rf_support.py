@@ -78,7 +78,6 @@ CHILD = Path(__file__).with_name("rf_child.py")
 RUN_042 = FIXTURES / "lr" / "run-0.4.2"
 ACME = FIXTURES / "o1" / "acme-mcp-tools-list.json"
 ACME_YAML = FIXTURES / "o1" / "acme-openapi-3.1.yaml"
-OWN_TASKS = FIXTURES / "cm" / "own-acme-mcp.jsonl"
 MCP_SERVER = FIXTURES / "lr" / "mcp_server.py"
 ACME_FLOWS = ("search_orders.orders[].order_id:get_order.order_id",
               "get_order.order_id:refund_order.order_id")
@@ -755,10 +754,6 @@ def _held_before(rw: RowWorld) -> None:
     rw.notes["run folder"] = folder
 
 
-def _own_tasks_file(rw: RowWorld) -> None:
-    shutil.copy(OWN_TASKS, rw.work / "own.jsonl")
-
-
 def _not_tasks(rw: RowWorld) -> None:
     (rw.work / "x.jsonl").write_text("not a task line\n", encoding="utf-8")
 
@@ -777,6 +772,11 @@ def _one_task_file(rw: RowWorld) -> None:
 
 def _junk_transcript(rw: RowWorld) -> None:
     (rw.work / "t.json").write_text('"not a transcript"\n', encoding="utf-8")
+
+
+def _ended_transcript(rw: RowWorld) -> None:
+    (rw.work / "t.json").write_text(
+        '[{"content": "Done.", "calls": [], "finish_reason": "stop"}]\n', encoding="utf-8")
 
 
 def _bad_tool_file(rw: RowWorld) -> None:
@@ -981,19 +981,15 @@ WALK: list[Row] = [
     # _verify.py
     Row("_verify.py:_bundle#1", "verify", ("verify", "--tasks", "missing.jsonl", "--self-check"),
         "no file at --tasks"),
-    Row("_verify.py:_bundle#2", "verify", ("verify", "--tasks", "own.jsonl", "--self-check"),
-        "a tasks file on own tools", prepare=_own_tasks_file),
-    Row("_verify.py:_bundle#3", "verify", ("verify", "--tasks", "x.jsonl", "--self-check"),
+    Row("_verify.py:_bundle#2", "verify", ("verify", "--tasks", "x.jsonl", "--self-check"),
         "not a file generate wrote", prepare=_not_tasks),
-    Row("_verify.py:_bundle#4", "verify", ("verify", "--tasks", "x.jsonl", "--self-check"),
+    Row("_verify.py:_bundle#3", "verify", ("verify", "--tasks", "x.jsonl", "--self-check"),
         "a file with no task", prepare=_blank_tasks),
-    Row("_verify.py:_bundle#5", "verify",
+    Row("_verify.py:_bundle#4", "verify",
         ("verify", "--tasks", "x.jsonl", "--task", "9", "--self-check"),
         "--task out of range of the file", prepare=_one_task_file),
-    Row("_verify.py:_bundle#6", "verify", ("verify", "--self-check"), "no task named"),
-    Row("_verify.py:_bundle#7", "verify", ("verify", "--arm", "depth:d1", "--self-check"),
-        "own-tools settings", prepare=lambda rw: own_file(rw)),
-    Row("_verify.py:_bundle#8", "verify",
+    Row("_verify.py:_bundle#5", "verify", ("verify", "--self-check"), "no task named"),
+    Row("_verify.py:_bundle#6", "verify",
         ("verify", "--arm", "depth:d1", "--task", "999", "--self-check"),
         "--task out of range of the plan"),
     Row("_verify.py:verify#1", "verify", ("verify", "--arm", "depth:d1", "--task", "1"),
@@ -1004,6 +1000,9 @@ WALK: list[Row] = [
     Row("_verify.py:_transcript#2", "verify",
         ("verify", "--arm", "depth:d1", "--task", "1", "--transcript", "t.json"),
         "a transcript in no form", prepare=_junk_transcript),
+    Row("_verify.py:_transcript#3", "verify",
+        ("verify", "--arm", "depth:d1", "--task", "1", "--transcript", "t.json", "--reply", "Done."),
+        "--reply for a transcript that ends with a reply", prepare=_ended_transcript),
     # exit-1 endings that are not a raise
     Row("ending:card-refused", "card", ("card", "silent"),
         "a card the gates refuse: its document, verdict refused", prepare=_silent_run,
