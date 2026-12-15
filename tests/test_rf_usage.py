@@ -109,7 +109,11 @@ CORPUS = [
                                   "--self-check"), "--tasks with --arm"),
     Case("_verify.py:_bundle#2", ("verify", "--arm", "depth:d1", "--task", "1", "--seed", "2",
                                   "--self-check"), "--task with --seed"),
-    Case("_verify.py:verify#1", ("verify", "--arm", "depth:d1", "--self-check",
+    Case("_verify.py:verify#1", ("verify", "--arm", "depth:d1", "--self-check", "--reply",
+                                 "Done."), "--reply without --transcript"),
+    Case("_verify.py:verify#2", ("verify", "--arm", "depth:d1", "--transcript", "t.json",
+                                 "--reply", " "), "--reply with blank text"),
+    Case("_verify.py:verify#3", ("verify", "--arm", "depth:d1", "--self-check",
                                  "--transcript", "t.json"), "--self-check with --transcript"),
     Case("_parser.py:error#1", ("doctor", "--nope"), "an unknown option"),
     Case("parser:abbreviated", ("doctor", "--off"), "an abbreviated option"),
@@ -127,7 +131,7 @@ def test_rf_i14_4_every_raise_usage_in_the_commands_has_a_case() -> None:
                    and ":" in case.site and not case.site.startswith("parser"))
     assert cased == scanned, {"no case": sorted(set(scanned) - set(cased)),
                               "no site": sorted(set(cased) - set(scanned))}
-    assert len([s for s in scanned if not s.startswith("_parser.py")]) == 22, scanned
+    assert len([s for s in scanned if not s.startswith("_parser.py")]) == 24, scanned
 
 
 RUN = [case for case in CORPUS if case.unreachable is None]
