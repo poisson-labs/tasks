@@ -4,14 +4,14 @@
 design "is set by Session B2a from the measured throughput of its own phase 1 (no fixed figure
 is written here)", and the plan says "its wall-clock budget is set from phase 1's measured
 throughput".  The build session has no GPU, so the only phase 1 it can measure is against a fake
-model, whose pace says nothing about Qwen3.8-27B on an A100 or an H100.  Taylor's cap for this
+model, whose pace says nothing about Qwen3.8-27B on an A100 or an H100.  The cap for this
 run is in Colab units (300 on an A100, or the H100 equivalent read in Colab), not in hours.
 
 **Proposed:** the notebook types no hours for `card-v2`.  Phase 1 on Colab writes its measured
 seconds per episode and the hours the 16,800 episodes would take at that pace
 (`tests/test_c2_notebook.py` holds both figures).  The phase 3 cell, when the configuration cell
 gives no hours, passes that projection and a quarter more, read from the durable folder's
-`phase1.json`; the run's session checks the figure against Taylor's units at the rate Colab shows
+`phase1.json`; the run's session checks the figure against the run's units at the rate Colab shows
 before it starts phase 3, and types a smaller one into the configuration cell if the units do
 not cover it.
 **A no** has the build session type a figure for `card-v2` beside the other two, and says which.
