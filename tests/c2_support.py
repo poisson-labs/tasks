@@ -202,7 +202,7 @@ PRICES: dict[str, tuple[float, float, float, str]] = {
 }
 """Dollars per million tokens of input, cached input and output, and the date they were read."""
 CAPS = {NANO: 15.0, LUNA: 50.0, HAIKU: 65.0}
-"""Taylor's caps, 2026-11-15, in dollars."""
+"""Each model's spend cap, in dollars."""
 ENDPOINTS = {
     LUNA: "https://api.openai.com/v1",
     NANO: "https://api.openai.com/v1",
@@ -573,7 +573,7 @@ def card_v2_rig(
             return [*made[:2], command, "--design", DESIGN, *made[3:]]
 
         def run(self, command: str, *extra: str, check: bool = True) -> Any:
-            """Retrofitted 2026-11-18, ruled yes by Taylor in the build session: at the
+            """Retrofitted 2026-11-18, once the rig ran the whole design: at the
             registered size a step is not stopped after the rig's 600 seconds, which the 16,800
             episodes of phase 3 cannot fit in.  At the smaller size the rig's own `run` is used,
             unchanged."""
