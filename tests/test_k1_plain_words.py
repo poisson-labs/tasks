@@ -10,7 +10,7 @@ same holds from now on for `surface.py`, which the generator hash covers too.
 
 The prose rule is the one the engine's, the knobs' and the adapter's prose were cleaned to:
 invariant ids that name a test group stay (E, G, N, X, SF and A1 to A9 and A12), and so does a
-gap-log id, since `gap-log.md` is in the repository; everything else must say what it means.
+`PG-` id, which names one gap in an upstream package; everything else must say what it means.
 String values a user can see are held to the stricter rule `tests/test_plain_words_knobs_adapter.py`
 holds the knobs' and the adapter's to: no invariant id at all.
 """

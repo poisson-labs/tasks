@@ -116,6 +116,7 @@ if __name__ == "__main__":
     refuse_without_verifiers("python -m poisson_tasks.calibration_run")
 
 from poisson_tasks import calibration as _cal  # noqa: E402
+from poisson_tasks import card_models as _models  # noqa: E402
 from poisson_tasks.knobs import ArmSpec as _ArmSpec  # noqa: E402
 from poisson_tasks.knobs import arm_id as _arm_id  # noqa: E402
 from poisson_tasks.tasks import generate as _generate  # noqa: E402
@@ -376,17 +377,17 @@ QWEN3_8B = ServePin(
   distribution.
 """
 
-EXPECTED_GENERATOR_HASH = "98cbd21dc912bed4dbde5398748b832aae4711c2096f0092c296eab77b52eac3"
+EXPECTED_GENERATOR_HASH = _models.FROZEN_GENERATOR_HASH
 """The generator this driver expects the installed package to be: the package's own.  Results
 are only comparable on one generator, so preflight refuses a package whose generator differs."""
-EXPECTED_OWN_GENERATOR_HASH = "f01bcf327965f6c8c5351cc7c985b9e1bf6cf5caacbeb8fbba2cc06215886032"
+EXPECTED_OWN_GENERATOR_HASH = _models.FROZEN_OWN_GENERATOR_HASH
 """The own-tools generator this driver expects, beside the built-in one: a version 2 card's four
 arms on a tool file are made by it, so its preflight refuses a package whose own-tools generator
 differs too."""
 
 QWEN3_8_27B = ServePin(
-    model="Qwen/Qwen3.8-27B-FP8",
-    revision="c3a462cc3d38cf351f3b26cbd763469eeb74ef81",
+    model=_models.OPEN_MODEL_ID,
+    revision=_models.OPEN_MODEL_REVISION,
     vllm_version="0.32.0",
     vllm_wheel_name="vllm-0.32.0+cu129-cp38-abi3-manylinux_2_28_x86_64.whl",
     vllm_wheel_url=(

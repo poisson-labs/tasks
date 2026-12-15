@@ -804,7 +804,7 @@ def test_e5_seq_start_is_an_argument_not_a_scenario_field():
     assert a_rec == b_rec
     # and the audit field, being a seq, moves with seq_start by exactly the offset.
     # tasks.py inherits this: expected_final_state is arm-dependent through seq_start,
-    # or the verdict excludes the audit field. See gap-log entry PG-16.
+    # or the verdict excludes the audit field. This is what PG-16 names.
     assert b_audit - a_audit == 499
     for x, y in zip(a_obs, b_obs):
         assert obs_fields(x)[1:] == obs_fields(y)[1:]

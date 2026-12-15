@@ -3,7 +3,7 @@
 The design: the full version 2 design on `gpt-5-nano-2025-08-07`, before it retires on
 2026-12-11, through the same path as the cards' runs; filed as a bridge record under
 `calibration/bridge/gpt-5-nano-2025-08-07/`, not as a published card, counting toward no dial's
-status; `card --compare published` does not offer it.  Taylor's cap is $15.
+status; `card --compare published` does not offer it.  Its spend cap is $15.
 
 The run here is on a smaller design (`BRIDGE_ARMS`), against the OpenAI-like fake.
 

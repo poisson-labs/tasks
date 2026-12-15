@@ -285,6 +285,34 @@ PRESET_NAMES: tuple[str, ...] = tuple(PRESETS)
 # ---------------------------------------------------------------------------
 
 
+class _Figure(float):
+    """A price's figure as a person wrote it: the number, and its spelling in `written`.
+
+    It is the float in every other way (equal, hashed, printed and saved as JSON alike); only
+    `_as_written` reads the spelling, for the settings file and the command that writes it."""
+
+    written: str
+
+
+_TOML_NUMBER = re.compile(r"[+-]?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")
+
+
+def _figure(text: str) -> float:
+    """The number `text` spells, keeping the spelling where TOML reads it as the same number.
+    Python reads some that TOML does not (`.5`, `5.`, `1_0`): those are the number
+    alone, so the file can always be read back."""
+    figure = _Figure(text)
+    if _TOML_NUMBER.fullmatch(text) is None:
+        return float(figure)
+    figure.written = text
+    return figure
+
+
+def _as_written(value: float) -> str:
+    """A price's figure as it was given, or the number in its shortest form."""
+    return value.written if isinstance(value, _Figure) else repr(value)
+
+
 @dataclasses.dataclass(frozen=True)
 class PriceConfig:
     input: float
@@ -803,10 +831,11 @@ class _Reader:
         allow = False if self.get(key) is _MISSING else self.switch(key, self.get(key))
         price = None
         if self.table("model.price", required=False):
-            figures = {
-                field: self.number(f"model.price.{field}", self.need(f"model.price.{field}"))
-                for field in ("input", "cached_input", "output")
-            }
+            figures = {}
+            for field in ("input", "cached_input", "output"):
+                given = self.need(f"model.price.{field}")
+                number = self.number(f"model.price.{field}", given)
+                figures[field] = given if isinstance(given, _Figure) else number
             price = PriceConfig(read_on=self.read_on(), **figures)
         return ModelConfig(
             provider=provider,
@@ -1190,6 +1219,19 @@ def _package_version() -> str:
 # ---------------------------------------------------------------------------
 
 
+def _keep_price_figures(document: dict[str, Any], text: str) -> None:
+    """Give the price's figures in `document`, the parsed `text`, their spelling in the file, so
+    that the command that writes the file (`equivalent_init_command`) writes the same bytes."""
+    model = document.get("model")
+    price = model.get("price") if isinstance(model, dict) else None
+    if not isinstance(price, dict):
+        return
+    spelled = tomllib.loads(text, parse_float=str)["model"]["price"]
+    for field in ("input", "cached_input", "output"):
+        if _number(price.get(field)):
+            price[field] = _figure(str(spelled[field]))
+
+
 def loads_config(text: str, *, source: str = "tasks.toml") -> ProjectConfig:
     """The config a `tasks.toml`'s text holds, or a `ConfigError` in one line."""
     try:
@@ -1200,6 +1242,7 @@ def loads_config(text: str, *, source: str = "tasks.toml") -> ProjectConfig:
         line = int(at.group(1)) if at else max(len(text.splitlines()), 1)
         problem = re.sub(r" \(at [^()]*\)$", "", said)
         raise ConfigError(f"{source} line {line}: this is not TOML: {problem}", line=line) from None
+    _keep_price_figures(document, text)
     return _Reader(document, name=_name_in_file, source=source, lines=_key_lines(text)).config()
 
 
@@ -1294,9 +1337,9 @@ def dump_config(config: ProjectConfig) -> str:
     if model.price is not None:
         out += [
             _line("[model.price]", "dollars per million tokens, from your provider's price page"),
-            f"input = {_toml(model.price.input)}",
-            f"cached_input = {_toml(model.price.cached_input)}",
-            f"output = {_toml(model.price.output)}",
+            f"input = {_as_written(model.price.input)}",
+            f"cached_input = {_as_written(model.price.cached_input)}",
+            f"output = {_as_written(model.price.output)}",
             _line(f"read_on = {_toml(model.price.read_on)}", "when you read them"),
             "",
         ]
@@ -1618,7 +1661,7 @@ def _price_from_flags(
     else:
         parts = [part.strip() for part in figures.split(",")]
         try:
-            numbers = [float(part) for part in parts]
+            numbers = [_figure(part) for part in parts]
         except ValueError:
             numbers = []
         if len(numbers) != 3:
@@ -1831,7 +1874,7 @@ def equivalent_init_command(config: ProjectConfig, *, prog: str) -> list[str]:
         price = model.price
         command += [
             "--price",
-            joined([repr(price.input), repr(price.cached_input), repr(price.output)]),
+            joined([_as_written(x) for x in (price.input, price.cached_input, price.output)]),
         ]
         command += ["--price-read-on", price.read_on]
         if limits.spend_usd is None:
