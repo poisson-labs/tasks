@@ -41,6 +41,27 @@ All notable changes to Poisson Tasks.
 - **The reading is held by tests written before it was built** (`tests/test_d2_*.py`): every section of a card on made-up records, the rule case by case with each reason, the outcome rebuilt byte for byte, the block the status file gains, the labels under made-up measurements, the archive moved in a copy and still rebuilding, the wheel that carries it, the comparison's answers, and that no rendered line says a dial did not move without its interval and the 0.15 bound.
 - **Existing tests were edited, each in its own commit**, where one read a card's folder at its old path, held the status file's digest whole, typed a dial's "experimental" reason, or held the words of the line a card says when it cannot be read beside the published cards.
 
+## 0.4.7 (2026-12-15)
+
+Every task id, both generator hashes and the published cards are 0.4.4's.
+
+### Fixes
+
+- **An unexpected failure under `--json` prints the command's document (#102).** With `--json`, a failure inside poisson-tasks (exit 3) printed nothing on standard output, so a program had only the `error:` line on standard error to go by. It now prints the command's document with the verdict `stopped`: its `sentence` is the `error:` line's, which names the log file that holds the details. The `error:` line, the exit code and the output without `--json` are unchanged, and a closed pipe still prints nothing.
+- **`init --mcp-command` gives one refusal for a server that goes away (part of #110).** When the server exited or closed the connection before it listed its tools, the refusal ended in whatever the MCP client reported first, `Connection closed` or `BrokenResourceError`, so the same server could give a different line from one run to the next. It now always ends `the server exited or closed the connection before it listed its tools`, with and without `--json`. A real cause reported beside the closed connection still prints its own text.
+- **The Ctrl-C line reads `stopped  interrupted: <what was kept>`.** `generate`, `card`, `verify`, `export` and `doctor` printed `stopped  interrupted; nothing was written`, and `init`'s setup printed `stopped  setup interrupted; tasks.toml was not written`. They now print `stopped  interrupted: nothing was written` and `stopped  interrupted: tasks.toml was not written`, and the `--json` document's `sentence` reads the same. The exit code is still 130.
+- **The guided session's `settings` view prints a declared price as the settings file writes it.** Its `price` row printed each figure as a parsed number, so `0.050` showed as `$0.05`, `0.40` as `$0.4` and `0.00001` as `$1e-05`. It now prints `$0.050`, `$0.40` and `$0.00001`, the figures as `tasks.toml` holds them.
+
+### Docs
+
+- `docs/cli-look.md` is now the command-line rules page every Poisson Labs tool keeps word for word, its rules numbered 1 to 16. The new `docs/cli-look-notes.md` holds what is Tasks' own beside it: `init` saves a price you type as a number in its shortest form, so `0.050` is saved as `0.05`.
+- `docs/commands.md` says what `--json` prints on an unexpected failure, and that `stopped` covers exit 3.
+- Comments and docstrings in the source name the command-line rules by `docs/cli-look.md`'s numbers. No code changed with them.
+
+### Tests
+
+- New tests hold each fix: an unexpected failure in every verb, with and without `--json`; ten shapes of a server that goes away, and real servers that exit, ten times each; the Ctrl-C lines; the declared prices; and `docs/cli-look.md` pinned by its hash. The whole-suite workflow runs in ten shards and prints every test that takes over a second, and the fast lane runs the card and packaging guards. The hashed generator files, the engine hash and both published cards are still held to 0.4.4's.
+
 ## 0.4.6 (2026-12-09)
 
 Every task id, both generator hashes and the published cards are 0.4.4's.

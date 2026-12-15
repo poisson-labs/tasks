@@ -7,7 +7,7 @@ tokenizer file when it is missing, the one thing `doctor` changes; `--offline` o
 `--show-command` prints the `init --yes` command that writes the settings file.  With `[own]`
 in the settings file, the tool file is read again and its summary reported:
 the counts, each refusal, the file's digest, and one line per knob the set reaches, the shipped
-ones first, with the knob probe's status on each model (decided 2026-10-13 23:26), or, for a knob
+ones first, with the knob probe's status on each model, or, for a knob
 that is experimental, the reason `arms.EXPERIMENTAL_KNOBS` gives; one line says why landed is not
 offered on a set with a write to target and no read that can check it; when the newest run of the
 same tool file carries another digest, one line says so, naming both.
@@ -331,7 +331,7 @@ def _own_rows(ctx: Context, settings: Any) -> tuple[list[Row], dict[str, Any]]:
 
 def _last_run(runs_dir: Path, path: str, name: str) -> tuple[Path, str] | None:
     """The newest run folder whose `plan.json` names the same tool file (its set's name and the
-    file's name), and the digest it was made with (decided 2026-10-13)."""
+    file's name), and the digest it was made with."""
     import json
 
     if not runs_dir.is_dir():

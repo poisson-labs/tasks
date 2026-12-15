@@ -166,7 +166,7 @@ def _stopped(ctx: Context, fetched: bool) -> Stopped:
     tail = " (the tokenizer file was fetched, and stays)" if fetched else ""
     return Stopped(Result(
         schema=SCHEMA, verdict="stopped", tone="warn",
-        sentence=f"setup interrupted; {ctx.config_path} was not written{tail}", exit=130,
+        sentence=f"interrupted: {ctx.config_path} was not written{tail}", exit=130,
     ))
 
 
@@ -713,7 +713,7 @@ def _list_server(
 ) -> list[tuple[str, str | None]]:
     """Start the MCP server `--mcp-command` names, once, to list its tools into
     `tools.mcp.json` beside the settings file, and point `--own-file` at that file; the
-    command is kept nowhere (decided 2026-10-13)."""
+    command is kept nowhere."""
     from poisson_tasks import mcp_list, own
 
     command = str(ctx.args.mcp_command)
@@ -747,8 +747,7 @@ def json_tools(listed: bytes) -> list[Any]:
 
 
 def _default_recipe(setup: _OwnSetup) -> str:
-    """The set's default recipe, or a refusal in one line naming what is missing (decided
-    2026-10-13, narrowed at 23:26 that day)."""
+    """The set's default recipe, or a refusal in one line naming what is missing."""
     from poisson_tasks.own import recipes
 
     found = recipes.default_recipe(setup.toolset, flows=setup.flows)

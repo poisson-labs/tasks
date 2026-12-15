@@ -64,7 +64,7 @@ class Context:
 
     def command(self, *words: str, settings: bool = True) -> str:
         """`<prog> <words>`, carrying `--config` as the user gave it when the command reads the
-        settings file (rule L13; a next command finds the user's file)."""
+        settings file, so a `next:` command finds the user's file (`docs/cli-look.md`, rule 13)."""
         argv = [*shlex.split(self.prog), *words]
         if settings and self.config_given:
             argv += ["--config", self.config_path]
@@ -303,7 +303,8 @@ def shown(path: str | os.PathLike[str]) -> str:
 
 
 def refuse_overwrite(paths: Sequence[Path], force: bool, ctx: Context, *argv: str) -> None:
-    """Rule L12: a verb that writes files refuses to overwrite one without `--force`."""
+    """A verb that writes files refuses to overwrite one without `--force` (`docs/cli-look.md`,
+    rule 12)."""
     if force:
         return
     typed = list(ctx.typed) if ctx.typed else list(argv)

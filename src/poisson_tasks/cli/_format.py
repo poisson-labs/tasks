@@ -1,4 +1,4 @@
-"""Numbers and words as rule L10 writes them, the same in both styles."""
+"""Numbers and words as `docs/cli-look.md`'s rule 10 writes them, the same in both styles."""
 
 from __future__ import annotations
 

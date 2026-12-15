@@ -58,7 +58,7 @@ def list_mcp_tools(command: str, *, consent: bool) -> bytes:
         raise
     except Exception as error:
         raise OwnToolsError(
-            f"could not list the tools of `{command}`: {_one_line(error)}", "server"
+            f"could not list the tools of `{command}`: {_cause(error)}", "server"
         ) from None
     return json.dumps({"tools": tools}, sort_keys=True, separators=(",", ":")).encode("utf-8")
 
@@ -123,6 +123,43 @@ def _list(words: list[str]) -> list[Any]:
         return quiet
     result: list[Any] = anyio.run(go, sys.stderr)
     return result
+
+
+GONE = "the server exited or closed the connection before it listed its tools"
+"""The refusal's words for a server that is gone, whichever of the client's tasks noticed first."""
+
+
+def _cause(error: BaseException) -> str:
+    """Why the listing failed, in one line.  When the server's process ends, the client reports
+    it from whichever of its tasks notices first: the reader's `Connection closed` or the
+    writer's `BrokenResourceError`, by timing.  Those reports give one fixed sentence; any other
+    exception among them is the real cause and keeps its own text, whatever their order."""
+    leaves = _leaves(error)
+    causes = [leaf for leaf in leaves if not _is_gone(leaf)]
+    if leaves and not causes:
+        return GONE
+    return _one_line(causes[0] if causes else error)
+
+
+def _leaves(error: BaseException) -> list[BaseException]:
+    """The exceptions inside `error`'s groups, in order; `error` itself when it is not a group."""
+    if isinstance(error, BaseExceptionGroup) and error.exceptions:
+        return [leaf for inner in error.exceptions for leaf in _leaves(inner)]
+    return [error]
+
+
+def _is_gone(error: BaseException) -> bool:
+    """Whether `error` only says the server's end of the connection is gone."""
+    import anyio
+
+    if isinstance(error, (anyio.BrokenResourceError, anyio.ClosedResourceError,
+                          anyio.EndOfStream, BrokenPipeError, ConnectionResetError)):
+        return True
+    try:
+        from mcp.types import CONNECTION_CLOSED
+    except ImportError:  # pragma: no cover - mcp is what raised it
+        return False
+    return getattr(getattr(error, "error", None), "code", None) == CONNECTION_CLOSED
 
 
 def _one_line(error: BaseException) -> str:

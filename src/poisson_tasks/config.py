@@ -919,7 +919,7 @@ class _Reader:
         )
 
     def own_measure(self, preset: str, given: Mapping[str, Any]) -> MeasureConfig:
-        """`custom` beside `[own]` (decided 2026-10-13, and at 23:26 that day for every knob):
+        """`custom` beside `[own]`, for every knob:
         the knob is one of own tools' eight, its levels whole numbers, and there are no control
         arms; whether this set reaches the knob and its levels is the plan's to say."""
         knob = "depth"
@@ -1500,7 +1500,7 @@ OWN_INIT_FLAGS: tuple[InitFlag, ...] = (
     InitFlag("--own-intent", "own.intents", "pairs", None),
     InitFlag("--own-flow", "own.flow", "flows", None),
 )
-"""The own-tools flags, a table of their own beside `INIT_FLAGS` (decided 2026-10-13):
+"""The own-tools flags, a table of their own beside `INIT_FLAGS`:
 `--own-read`, `--own-write`, `--own-intent TOOL=TEXT` and `--own-flow
 FROM.FIELD:TO.PARAM` repeat, each occurrence one entry.  `--mcp-command CMD` is `init`'s own: it
 lists the server's tools into `tools.mcp.json` and sets `--own-file` to that."""
@@ -1968,7 +1968,7 @@ def _own_plan(config: ProjectConfig, root: str | os.PathLike[str] | None) -> tup
 
 
 def _own_arms(config: ProjectConfig, toolset: Any, flows: Any) -> tuple[ArmSpec, ...]:
-    """The arms of the recipe, or of the custom knob, on this set (as decided:
+    """The arms of the recipe, or of the custom knob, on this set:
     a recipe is offered when the set reaches one of its shipped knobs; `card` never; `custom`
     takes any knob the set reaches, at levels it reaches, in the knob's order of levels)."""
     measure = config.measure

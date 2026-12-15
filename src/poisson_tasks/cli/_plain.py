@@ -1,5 +1,5 @@
 """The plain style: text only, no escape sequence, standard library only.  The contract the
-tests and the docs pin (rule L16, decided 2026-10-13).
+tests and the docs pin (`docs/cli-look.md`, rule 16).
 
 It falls back to ASCII when a stream cannot encode the glyphs (`·`, `–`, `×`).  Writing to a
 terminal, it wraps its own long lines at the terminal's width with a hanging indent, never
