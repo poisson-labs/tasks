@@ -44,6 +44,7 @@ import re
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -326,8 +327,11 @@ def test_ty2_5_how_an_attempt_ended_decides_its_outcome() -> None:
     assert play(bundle, [], "Done.")[1].label == "wrong_state"
 
 
-def test_ty2_5_calls_made_from_many_threads_are_taken_one_at_a_time() -> None:
-    """Forty calls from eight threads at a limit of thirty: thirty are recorded, ten refused."""
+@pytest.mark.parametrize("attempt", range(10))
+def test_ty2_5_calls_made_from_many_threads_are_taken_one_at_a_time(attempt: int) -> None:
+    """Forty calls from eight threads at a limit of thirty: thirty are recorded, ten refused.  Each
+    thread gives way to the others at every function call, so that two calls taken at once are two
+    calls past the same count.  Ten attempts, since one can miss the overlap."""
     made = session(task("depth:d1"), max_calls=30)
     gate = threading.Barrier(8)
     said: list[str] = []
@@ -337,8 +341,7 @@ def test_ty2_5_calls_made_from_many_threads_are_taken_one_at_a_time() -> None:
         for _ in range(5):
             said.append(made.call("list_channels", {})["text"])
 
-    interval = sys.getswitchinterval()
-    sys.setswitchinterval(1e-6)
+    threading.setprofile(lambda *_: time.sleep(0.00001))
     try:
         threads = [threading.Thread(target=agent) for _ in range(8)]
         for thread in threads:
@@ -346,7 +349,7 @@ def test_ty2_5_calls_made_from_many_threads_are_taken_one_at_a_time() -> None:
         for thread in threads:
             thread.join(60)
     finally:
-        sys.setswitchinterval(interval)
+        threading.setprofile(None)
     assert len(said) == 40
     assert sum(text.startswith("call limit reached") for text in said) == 10
     assert len(made.transcript()["turns"]) == 30
