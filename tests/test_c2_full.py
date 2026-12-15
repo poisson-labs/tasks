@@ -145,7 +145,7 @@ def test_a_run_stopped_by_its_cap_keeps_every_decision_arm(hosted: dict[str, Any
     assert capped["code"] == 4, capped["out"] + capped["err"]
     status = hosted["capped_status"]
     assert (status["verdict"], status["stop"]) == ("stopped", "spend_cap")
-    # Retrofitted 2026-11-19, ruled yes by Taylor after the full-size run: at the registered
+    # Retrofitted 2026-11-19, after the full-size run: at the registered
     # size the run has 64 episodes in flight, and the run engine's cap is a bound, the cap plus
     # the cost of the calls in flight when it was reached.  So at full size the spend may pass
     # the cap by at most one episode of the costliest arm for each episode in flight; one

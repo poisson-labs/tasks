@@ -55,8 +55,9 @@ examples/**/example-store/
 # `--dry-run` included.
 outputs/
 
-# Devlogs are kept outside the repository (docs/repo-hygiene.md, section 2.7)
+# Devlogs and the gap log are kept outside the repository (docs/repo-hygiene.md, section 2.7)
 devlog.md
+gap-log.md
 
 # Local assistant instruction files and a local commit-message hook. Kept outside the
 # repository; named here and not only in .git/info/exclude, because the sdist is built from this

@@ -184,10 +184,10 @@ def replayed_meta(target: Callable[..., Any], row: Mapping[str, Any]) -> dict[st
     """What the adapter records beside an episode -- the arm, the knob and level, the scenario
     and task ids, the pin record, and the calls the policy actually made.
 
-    Prove's public verbs do not print a stored episode's `meta` (filed as PG-17 in
-    `gap-log.md`), and `inspect` gives the way round that: an episode's cfg and seed, and the
-    target to call with them. A scripted episode is a function of those two, so calling the
-    target again is the stored episode, `meta` included.
+    Prove's public verbs do not print a stored episode's `meta`, and `inspect` gives the way
+    round that: an episode's cfg and seed, and the target to call with them. A scripted episode
+    is a function of those two, so calling the target again is the stored episode, `meta`
+    included.
     """
     return dict(target(row["config"], seed=int(row["seed"])).meta)
 
