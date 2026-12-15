@@ -6,7 +6,7 @@
 # says what it ran against. The suite takes over an hour on a laptop and over four on a GitHub
 # runner, so pushes and pull requests run the fast lane in ci.yml instead, and here the suite is
 # cut into thirteen shards that run side by side, in each variant. It runs only when asked, from
-# the Actions tab or `gh workflow run suite.yml`, not on a schedule: a run is about 600
+# the Actions tab or `gh workflow run suite.yml`, not on a schedule: a run is about 560
 # runner-minutes.
 #
 # The `python` input picks the Python every job runs on, 3.11 (the default), 3.12 or 3.13, so the
@@ -31,16 +31,18 @@
 # and the table name the same shards.
 #
 # The table was balanced on 2026-12-06 from whole-suite runs on GitHub runners, every test's
-# duration summed per file, in the slower of the two variants (about 245 minutes of tests in all).
-# The files in shards 1 to 7 are those of the table before; the tests of the 0.5.0 cards work,
-# whose episodes run real subprocesses, are spread over shards 8 to 12 with the other files of a
-# minute or more; and `rest` holds the rest. Some costs are paid once per shard, by its first
-# test that needs them, not once per file: the finished fake run that tests/c2_support.py makes
-# in `clean_run` (ten to fifteen minutes), and the larger arms tests/k3_support.py caches in
-# `made` (a few minutes). Every file that calls `clean_run` sits in shards 8 to 12, never in
-# `rest`, and test_k4_size.py and test_k5_length.py sit beside test_k4_kind.py and
-# test_k5_fixed.py, which build the same arms. No shard runs more than about 30 minutes of tests,
-# and the timeout is 60. A file that grows past a few minutes is moved out of `rest` by name.
+# duration summed per file, in the slower of the two variants, and shards 8 to 13 again on
+# 2026-12-15 from a run on each Python (up to about 230 minutes of tests in a variant). Some costs
+# are paid once per shard, by its first test that needs them, not once per file: the finished fake
+# run that tests/c2_support.py makes in `clean_run` (ten to fifteen minutes), and the larger arms
+# tests/k3_support.py caches in `made` (a few minutes). Every file that calls `clean_run` sits in
+# shard 8 or 9, so a variant makes that run twice: keep a new file that calls it in one of those
+# two. Shard 8's read both models' runs, shard 9's only gpt-6-luna's. test_c2_full.py and
+# test_c2_cap.py make runs of their own, as long again, so each has a shard with shorter files.
+# test_k4_size.py and test_k5_length.py sit beside test_k4_kind.py and test_k5_fixed.py, which
+# build the same arms. Shard 12 holds the longer files that were in `rest`. No shard runs more
+# than about 30 minutes of tests, and the timeout is 60. A file that grows past a few minutes is
+# moved out of `rest` by name.
 #
 # Third-party actions are pinned to a commit, with the release it is in beside it. The steps
 # the jobs share are written once, in the first job that has them, and repeated in the others
@@ -80,14 +82,18 @@ env:
        tests/test_fd5_card.py tests/test_o2_verdict.py
     7: tests/test_fd3_cap.py tests/test_fd5_look.py tests/test_fd4_card.py tests/test_nofile.py
        tests/test_o1_mcp_command.py
-    8: tests/test_c2_bridge.py tests/test_k4_kind.py tests/test_c2_notebook.py
-       tests/test_d2_compare.py tests/test_k4_size.py
-    9: tests/test_c2_full.py tests/test_fd4_claims.py tests/test_k5_fixed.py
+    8: tests/test_c2_provenance.py tests/test_c2_bridge.py tests/test_c2_records.py
+       tests/test_c2_wire.py tests/test_d2_compare.py tests/test_bd_own.py
+    9: tests/test_d2_archive.py tests/test_c2_phase1.py tests/test_c2_own_fixture.py
+       tests/test_c2_generator.py
+    10: tests/test_c2_full.py tests/test_fd4_claims.py tests/test_k5_fixed.py
        tests/test_d2_outcome.py tests/test_fx_card_wording.py tests/test_k5_length.py
-    10: tests/test_d2_archive.py tests/test_c2_phase1.py
-    11: tests/test_c2_cap.py tests/test_c2_provenance.py
-    12: tests/test_c2_own_fixture.py tests/test_fd3_config.py tests/test_bd_own.py
-       tests/test_c2_records.py tests/test_c2_generator.py tests/test_c2_wire.py
+    11: tests/test_c2_cap.py tests/test_k4_kind.py tests/test_c2_notebook.py tests/test_k4_size.py
+    12: tests/test_px_prove_example.py tests/test_pv_pending_followups.py tests/test_fd3_config.py
+       tests/test_rf_walk.py tests/test_pi_e2e.py tests/test_pi_range.py tests/test_fd4_compare.py
+       tests/test_pv_records.py tests/test_d2_pending_shipped_three.py tests/test_cal_colab_env.py
+       tests/test_d2_words.py tests/test_d2_bridge.py tests/test_k9_pending_resume.py
+       tests/test_rf_main_routes.py tests/test_bd_builtin.py tests/test_k9_rule.py
     13: rest
 
 jobs:
