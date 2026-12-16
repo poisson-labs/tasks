@@ -2,12 +2,13 @@
 
 `--self-check` checks the task's own answers: the reference solution passes under both
 strictnesses and each wrong answer the task ships with earns the outcome it is named for.
-`--transcript FILE` judges an agent's attempt, in one of three forms.  A task is named by its
-arm and its place in the plan (the settings file's seeds, or the published sixty), or by a seed
-the user chose, or counted in a file `generate` wrote.  The verdict word is the outcome label,
-its sentence the library's; exit 0 when the verdict is `passed`, 4 otherwise.  Tasks on the
-user's own tools are not judged here in this release: a tasks file of them, and `--arm` in a
-folder whose settings file has `[own]`, are each refused in one line (exit 1).
+`--transcript FILE` judges an agent's attempt, in one of four forms, and `--reply TEXT` gives the
+final reply of one that holds none.  A task is named by its arm and its place in the plan (the
+settings file's seeds, or the published sixty), or by a seed of that plan, or counted in a file
+`generate` wrote.  The verdict word is the outcome label, its sentence the library's; exit 0 when
+the verdict is `passed`, 4 otherwise.  A task on the user's own tools, from a tasks file or by
+`--arm` in a folder whose settings file has `[own]`, is judged as a run judges it: the calls are
+replayed through the simulator (`own.verdict.verify`).
 """
 
 from __future__ import annotations
@@ -26,11 +27,30 @@ from poisson_tasks.cli._common import (
     refuse_seed_outside_plan,
     resolve,
     settings_exist,
+    settings_root,
 )
-from poisson_tasks.cli._generate import reference_verdict, task_name, wrong_answers
+from poisson_tasks.cli._generate import pick_task, reference_verdict, task_name, wrong_answers
 from poisson_tasks.cli._result import Refusal, Result, Row, Usage
 
 SCHEMA = "poisson-tasks.verify/1"
+
+
+def _task_of(row: Any) -> Any:
+    """The task one line of a tasks file holds: a built-in one, or one on the user's own tools."""
+    from poisson_tasks import task_lines
+
+    if isinstance(row, dict) and {"set_name", "file_digest"} <= set(row):
+        return task_lines.own_bundle_from_data(task_lines.OwnTaskLine.model_validate(row))
+    return task_lines.bundle_from_data(task_lines.TaskLine.model_validate(row))
+
+
+def _own_task(args: Any, plan: Any) -> tuple[Any, str]:
+    """The task `--arm` names on the user's own tools, at the plan's strictness and generator
+    version, and its name."""
+    held = plan.arms[0]
+    spec = arm_from_typed(args.arm, strictness=held.strictness,
+                          generator_version=held.generator_version)
+    return pick_task(plan, spec, args.task, args.seed)
 
 
 def _bundle(ctx: Context) -> tuple[Any, str]:
@@ -45,18 +65,9 @@ def _bundle(ctx: Context) -> tuple[Any, str]:
         path = Path(args.tasks)
         if not path.is_file():
             raise Refusal(f"there is no file at {args.tasks}")
-        from poisson_tasks.task_lines import TaskLine, bundle_from_data
-
         rows = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
         try:
-            first_row = json.loads(rows[0]) if rows else {}
-            if isinstance(first_row, dict) and {"set_name", "file_digest"} <= set(first_row):
-                raise Refusal(
-                    f"{args.tasks} holds tasks on your own tools, which verify does not judge "
-                    "on its own yet: a run's card judges every episode on them, by replay"
-                )
-            bundles = [bundle_from_data(TaskLine.model_validate(json.loads(row)))
-                       for row in rows]
+            bundles = [_task_of(json.loads(row)) for row in rows]
         except ValueError as refused:
             first = str(refused).splitlines()[0]
             raise Refusal(f"{args.tasks} is not a file generate wrote ({first})") from None
@@ -71,18 +82,16 @@ def _bundle(ctx: Context) -> tuple[Any, str]:
     if args.arm is None:
         raise Refusal("name the task: --arm ID with --task N or --seed S, or --tasks FILE",
                       _complete(ctx))
+    if args.task is not None and args.seed is not None:
+        raise Usage("--task counts in the plan and --seed names one of its seeds; give one")
     strictness = "strict"
     version = arms.DEFAULT_GENERATOR_VERSION
     seeds: tuple[int, ...] | None = None
     if settings_exist(ctx) or ctx.config_given:
         settings = load_settings(ctx)
-        if settings.own is not None:
-            raise Refusal(
-                f"{ctx.config_path} puts the tasks on your own tools, which verify does not judge "
-                "on its own yet: a run's card judges every episode on them, by replay",
-                [_own_next(ctx, settings)],
-            )
-        plan = resolve(settings)
+        plan = resolve(settings, settings_root(ctx))
+        if plan.own is not None:
+            return _own_task(args, plan)
         seeds = plan.seeds
         strictness = settings.measure.strictness or "strict"
         if settings.tasks.generator_version is not None:
@@ -94,8 +103,6 @@ def _bundle(ctx: Context) -> tuple[Any, str]:
     if seeds is None:
         seeds = calibration.seed_list()
     if args.seed is not None:
-        if args.task is not None:
-            raise Usage("--task counts in the plan and --seed names one of its seeds; give one")
         refuse_seed_outside_plan(args.seed, seeds)
         return tasks.generate(spec, args.seed), task_name(arm_id, None, args.seed)
     place = 1 if args.task is None else args.task
@@ -106,24 +113,13 @@ def _bundle(ctx: Context) -> tuple[Any, str]:
     return tasks.generate(spec, seed), task_name(arm_id, place, seed)
 
 
-def _own_next(ctx: Context, settings: Any) -> str:
-    """On your own tools: `card` when a run of the plan exists, else `generate --show` (G13)."""
-    runs_dir = Path(ctx.config_path).parent / settings.output.runs
-    ran = runs_dir.is_dir() and any((child / "plan.json").is_file()
-                                    for child in runs_dir.iterdir())
-    return ctx.command("card") if ran else ctx.command("generate", "--show")
-
-
 def _complete(ctx: Context) -> list[str]:
     """A complete command from the plan: the first arm's first task, self-checked (G13)."""
     if not (settings_exist(ctx) or ctx.config_given):
         return []
-    settings = load_settings(ctx)
-    if settings.own is not None:
-        return [_own_next(ctx, settings)]
     from poisson_tasks import knobs
 
-    plan = resolve(settings)
+    plan = resolve(load_settings(ctx), settings_root(ctx))
     return [ctx.command("verify", "--self-check", "--arm", knobs.arm_id(plan.arms[0]),
                         "--task", "1")]
 
@@ -142,6 +138,10 @@ def _traces_row(path: Path) -> bool:
 
 def verify(ctx: Context) -> Result:
     args = ctx.args
+    if args.reply is not None and args.transcript is None:
+        raise Usage("--reply is the final reply of the attempt --transcript names; give both")
+    if args.reply is not None and not args.reply.strip():
+        raise Usage("--reply is the agent's final reply, and the text given is blank")
     if args.transcript is not None and _traces_row(Path(args.transcript)):
         need_verifiers(ctx, "verify --transcript", SCHEMA)
     if not args.self_check and args.transcript is None:
@@ -167,18 +167,17 @@ def _self_check(ctx: Context, bundle: Any, name: str) -> Result:
         f"passed under both strictnesses ({calls})"
         if holds else f"{reference.strict_label} under strict"
         + (", passed" if reference.leaky_pass else ", not passed") + " under leaky"))]
-    for answer_name, label, sentence, as_named in answers:
-        rows.append(Row(answer_name, f"{label}" + ("" if as_named else
-                                                   f", not {answer_name.split('_clause')[0]}")
+    for answer_name, label, sentence, expected in answers:
+        rows.append(Row(answer_name, label + ("" if label == expected else f", not {expected}")
                         + f" · {sentence}"))
-    every = holds and all(as_named for _, _, _, as_named in answers)
+    every = holds and all(label == expected for _, label, _, expected in answers)
     sentence = (f"{name}: the reference solution passes and each of the "
                 f"{_format.plural(len(answers), 'wrong answer')} earns its outcome"
                 if every else
                 f"{name}: the self-check does not hold: " + "; ".join(
                     ([] if holds else [f"the reference solution is {reference.strict_label}"])
-                    + [f"{answer_name} was judged {label}" for answer_name, label, _, as_named
-                       in answers if not as_named]))
+                    + [f"{answer_name} was judged {label}" for answer_name, label, _, expected
+                       in answers if label != expected]))
     return Result(
         schema=SCHEMA, verdict="ok" if every else "failed", tone="good" if every else "bad",
         sentence=sentence, rows=rows, exit=0 if every else 4,
@@ -198,10 +197,21 @@ def _transcript(ctx: Context, bundle: Any, name: str) -> Result:
     if not path.is_file():
         raise Refusal(f"there is no transcript at {args.transcript}")
     try:
-        transcript = transcripts.read_transcript(path.read_text(encoding="utf-8"))
+        transcript = transcripts.read_transcript(
+            path.read_text(encoding="utf-8"), as_written=transcripts.is_own_task(bundle))
     except ValueError as refused:
         raise Refusal(str(refused)) from None
+    if args.reply is not None:
+        try:
+            transcript = transcripts.with_reply(transcript, args.reply)
+        except ValueError:
+            raise Refusal(f"{args.transcript} already ends with a reply, so --reply has nothing "
+                          "to add; judge it without --reply") from None
     limit = True if args.hit_turn_limit else None
+    if (transcript.form == transcripts.OBJECT_FORM and not transcript.ended_with_reply
+            and not transcript.turn_limit_hit and limit is None):
+        ctx.ui.note(f"{args.transcript} records no final reply and no turn limit, so the attempt "
+                    "is judged as it stands; --reply TEXT gives the agent's reply")
     verdict = transcripts.verdict_of(bundle, transcript, turn_limit_hit=limit)
     calls = sum(len(turn.calls) for turn in transcript.turns)
     detail = (f"strict  {verdict.strict_label} · leaky  "
@@ -223,5 +233,6 @@ def _transcript(ctx: Context, bundle: Any, name: str) -> Result:
 
 def _form_words(form: str) -> str:
     return {"openai": "OpenAI chat messages", "traces": "a verifiers traces.jsonl row",
-            "turns": "this tool's own turns"}.get(form, form)
+            "turns": "this tool's own turns",
+            "transcript": "this tool's own turns, in an object"}.get(form, form)
 

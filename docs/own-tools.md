@@ -476,14 +476,14 @@ Every run on your tools records two hashes of your file: the SHA-256 of its byte
 
 ### `verify`
 
-In this release `poisson-tasks verify` refuses tasks made on your own tools, in one line, which verify does not judge on its own yet:
+`poisson-tasks verify` judges a task on your tools as a run does, by replay, with no model:
 
-<!-- docs-check: run exit=1 -->
+<!-- docs-check: run -->
 ```bash
 poisson-tasks verify --self-check --arm depth:d1 --task 1
 ```
 
-A run on your tools is judged by replaying the model's calls through the simulator, and its card reports it ([commands.md](commands.md) gives both refusals).
+`--transcript FILE` judges your own agent's attempt ([commands.md](commands.md#verify)). From Python, use a `ToolSession` ([python.md](python.md#your-own-agent-on-your-own-tools)).
 
 ### `export`
 

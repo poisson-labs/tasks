@@ -401,8 +401,9 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
         "Runs the verifier a task was generated with. With --self-check, the reference solution "
         "passes and each wrong answer the task ships with earns the outcome it is named for. "
         "With --transcript, your own agent's attempt at the task is judged: OpenAI chat "
-        "messages, one row of a verifiers traces.jsonl, or this tool's own turns. Exit 0 when the "
-        "verdict is passed, 4 otherwise.",
+        "messages, one row of a verifiers traces.jsonl, or this tool's own turns, as a list or in "
+        "an object that also says whether the turn limit was hit. Exit 0 when the verdict is "
+        "passed, 4 otherwise.",
         ["verify --arm depth:d3 --task 7 --self-check",
          "verify --arm depth:d3 --task 7 --transcript attempt.json",
          "verify --tasks tasks/depth-d3.jsonl --task 2 --self-check"],
@@ -420,10 +421,13 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
                    help="check the task's own answers: the reference solution and each wrong one "
                         "(default: off)")
     p.add_argument("--transcript", metavar="FILE", default=None,
-                   help="your agent's attempt, in one of the three forms (default: none)")
+                   help="your agent's attempt, in one of those forms (default: none)")
     p.add_argument("--hit-turn-limit", action="store_true",
                    help="the attempt was cut off by a turn limit, when the form cannot say "
                         "(default: it was not)")
+    p.add_argument("--reply", metavar="TEXT", default=None,
+                   help="your agent's final reply, for a transcript that does not hold one "
+                        "(default: none)")
 
     p = verb(
         "export", "write the configs another runner reads",

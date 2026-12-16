@@ -573,11 +573,26 @@ examples:
 
 ## verify
 
-Runs the verifier a task was generated with, with no model. With `--self-check` it checks the task's own answers: the reference solution passes under both strictnesses, and each wrong answer the task ships with earns the outcome it is named for. With `--transcript FILE` it judges your own agent's attempt at the task, in one of three forms (OpenAI chat messages, one row of a verifiers `traces.jsonl`, or this tool's own turns). A task is named by its arm and its place in the plan (`--arm depth:d3 --task 7`), or by one of its seeds (`--seed S`; a seed the plan does not hold is refused), or by a file `generate` wrote (`--tasks FILE`, with `--task N`).
+Runs the verifier a task was generated with, with no model. With `--self-check` it checks the task's own answers: the reference solution passes under both strictnesses, and each wrong answer the task ships with earns the outcome it is named for. With `--transcript FILE` it judges your own agent's attempt at the task, in one of four forms (OpenAI chat messages, one row of a verifiers `traces.jsonl`, or this tool's own turns, as a list or in an object). A task is named by its arm and its place in the plan (`--arm depth:d3 --task 7`), or by one of its seeds (`--seed S`; a seed the plan does not hold is refused), or by a file `generate` wrote (`--tasks FILE`, with `--task N`).
 
 The verdict word is the outcome itself (`passed`, `overshoot`, `wrong_state`, ...). `verify` exits 0 when the verdict is `passed` and 4 otherwise, so a script can gate on it.
 
-In this release `verify` refuses a tasks file made on your own tools, in one line, and exits 1: `error: <file> holds tasks on your own tools, which verify does not judge on its own yet: a run's card judges every episode on them, by replay`. It refuses `--arm` in a folder set up for your own tools the same way, and exits 1: `error: tasks.toml puts the tasks on your own tools, which verify does not judge on its own yet: a run's card judges every episode on them, by replay`. A run on your own tools is judged by that replay, and its card reports it; judging a single own-tools task with `verify` comes in a later release. The `--arm` refusal ends with a `next:` line that is a complete command: `card` when the folder holds a run, else `generate --show`. With nothing to judge, or no task named, `verify` refuses with `next: poisson-tasks verify --self-check --arm <the plan's first arm> --task 1`.
+It judges tasks made on your own tools as it judges the built-in ones, with the verdict a run gives: the attempt's calls are replayed through the simulator ([python.md](python.md#your-own-agent-on-your-own-tools) has a worked example). They come from a tasks file, or by `--arm` in a folder whose settings file has `[own]`: the plan's strictness and its seeds, with the tool file found beside the settings file.
+
+The attempt in this tool's own turns is a JSON list of turns, each with its `content`, its `calls` (a list of `[name, arguments]` pairs) and its `finish_reason`; a last turn with no calls is the final reply. The same turns in an object also say whether the attempt hit its turn limit, and may be none at all:
+
+```json
+{"schema": "poisson-tasks.transcript/1",
+ "turns": [{"content": "", "calls": [["get_order", {"order_id": "weqthd"}]], "finish_reason": "tool_calls"},
+           {"content": "Done.", "calls": [], "finish_reason": "stop"}],
+ "turn_limit_hit": false}
+```
+
+`--hit-turn-limit` says the limit was hit for a form that cannot. `--reply TEXT` gives the agent's final reply for a transcript of any form that does not hold one. It needs `--transcript` and a text that is not blank (exit 2 otherwise), and a transcript that already ends with a reply is refused (exit 1). Without it, an object that holds no reply and did not hit the limit is judged as it stands, which is `verifier_error`, and a `note:` on standard error names the option.
+
+OpenAI chat messages are read in the order of the number each built-in tool's answer opens with. On your own tools an answer may open with any number, so there the calls are read in the order they are written.
+
+The self-check reads the strict outcome of each wrong answer, also on a leaky task, whose own verdict is `passed` for an attempt that reached the goal and changed something more. With nothing to judge, or no task named, `verify` refuses with `next: poisson-tasks verify --self-check --arm <the plan's first arm> --task 1`.
 
 <!-- docs-check: run -->
 ```bash
@@ -605,13 +620,14 @@ poisson-tasks verify --help
 usage: poisson-tasks verify [-h] [--config PATH] [--json] [--plain] [--debug]
                             [--arm ID] [--task N] [--seed S] [--tasks FILE]
                             [--self-check] [--transcript FILE]
-                            [--hit-turn-limit]
+                            [--hit-turn-limit] [--reply TEXT]
 
 Runs the verifier a task was generated with. With --self-check, the reference
 solution passes and each wrong answer the task ships with earns the outcome it
 is named for. With --transcript, your own agent's attempt at the task is
 judged: OpenAI chat messages, one row of a verifiers traces.jsonl, or this
-tool's own turns. Exit 0 when the verdict is passed, 4 otherwise.
+tool's own turns, as a list or in an object that also says whether the turn
+limit was hit. Exit 0 when the verdict is passed, 4 otherwise.
 
 options:
   -h, --help         show this help message and exit
@@ -634,10 +650,12 @@ options:
                      none)
   --self-check       check the task's own answers: the reference solution and
                      each wrong one (default: off)
-  --transcript FILE  your agent's attempt, in one of the three forms (default:
+  --transcript FILE  your agent's attempt, in one of those forms (default:
                      none)
   --hit-turn-limit   the attempt was cut off by a turn limit, when the form
                      cannot say (default: it was not)
+  --reply TEXT       your agent's final reply, for a transcript that does not
+                     hold one (default: none)
 
 examples:
   poisson-tasks verify --arm depth:d3 --task 7 --self-check
@@ -783,6 +801,7 @@ What else other programs may read (two functions of the engine, the published ca
 | `produced_by.json` | `poisson-tasks.produced-by/1` | `export`, beside its configs; `run` writes the same record as each line of a run folder's `produced_by.jsonl` |
 | a card's `artifact.json` | `poisson-tasks.artifact/1` | `card`, when it makes a card; a card made before 0.4.3 names no schema and reads as before |
 | a card's `tallies.json` | `poisson-tasks.tallies/1` | `card`, beside `artifact.json`; a reader skips the key, since every other key is an arm id |
+| an attempt's transcript | `poisson-tasks.transcript/1` | `ToolSession.transcript()` ([python.md](python.md#your-own-agent-on-your-own-tools)), or a program of yours; `verify --transcript` reads it |
 
 A card folder whose `artifact.json` names another schema is refused, naming `poisson-tasks.artifact/1`. The files the schemas do not cover are read by their own rules: `episodes.jsonl` (each line a record, written back as it was read), `card.md` (a page for people), `generate`'s task files (each line a task, as verifiers' taskset reads it) and `export`'s `eval-<arm>.json` (verifiers' own input).
 
