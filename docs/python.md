@@ -260,6 +260,9 @@ a test of the agent is a loop, or a pytest test parametrized over `load_tasks()`
 
 <!-- docs-check: run -->
 ```python
+import json
+from pathlib import Path
+
 from poisson_tasks.agent_session import ToolSession, load_tasks
 
 
@@ -274,6 +277,8 @@ for task in load_tasks("orders.toml"):
     session = ToolSession(task)
     reply = my_agent(task, session.messages, session.tools_openai(), session.call)
     print(session.task_name, session.finish(reply).label)
+
+Path("attempt.json").write_text(json.dumps(session.transcript()), encoding="utf-8")
 ```
 <!-- docs-check: output -->
 ```
@@ -281,6 +286,19 @@ depth:d1 seed 13553586 passed
 depth:d1 seed 27616517 passed
 depth:d2 seed 13553586 passed
 depth:d2 seed 27616517 passed
+```
+
+The last line saves the loop's last attempt, at the second `depth:d2` task. The command line gives it the same verdict:
+
+<!-- docs-check: run -->
+```bash
+poisson-tasks verify --config orders.toml --arm depth:d2 --task 2 --transcript attempt.json
+```
+<!-- docs-check: output -->
+```
+passed  depth:d2 task 2 (seed 27616517): The model reached the goal exactly and stopped there.
+  verdict     strict  passed · leaky  passed · tool calls 2 · records changed 1
+  transcript  attempt.json, read as this tool's own turns, in an object
 ```
 
 A session holds:

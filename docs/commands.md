@@ -577,7 +577,7 @@ Runs the verifier a task was generated with, with no model. With `--self-check` 
 
 The verdict word is the outcome itself (`passed`, `overshoot`, `wrong_state`, ...). `verify` exits 0 when the verdict is `passed` and 4 otherwise, so a script can gate on it.
 
-It judges tasks made on your own tools as it judges the built-in ones, with the verdict a run gives: the attempt's calls are replayed through the simulator ([own-tools.md](own-tools.md#verify) has a worked example). They come from a tasks file, or by `--arm` in a folder whose settings file has `[own]`: the plan's strictness and its seeds, with the tool file found beside the settings file.
+It judges tasks made on your own tools as it judges the built-in ones, with the verdict a run gives: the attempt's calls are replayed through the simulator ([python.md](python.md#your-own-agent-on-your-own-tools) has a worked example). They come from a tasks file, or by `--arm` in a folder whose settings file has `[own]`: the plan's strictness and its seeds, with the tool file found beside the settings file.
 
 The attempt in this tool's own turns is a JSON list of turns, each with its `content`, its `calls` (a list of `[name, arguments]` pairs) and its `finish_reason`; a last turn with no calls is the final reply. The same turns in an object also say whether the attempt hit its turn limit, and may be none at all:
 

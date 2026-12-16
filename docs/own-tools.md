@@ -476,46 +476,14 @@ Every run on your tools records two hashes of your file: the SHA-256 of its byte
 
 ### `verify`
 
-`poisson-tasks verify` judges a task on your tools as a run does, by replaying the calls through the simulator, with no model. `--self-check` checks the task's own answers:
+`poisson-tasks verify` judges a task on your tools as a run does, by replay, with no model:
 
 <!-- docs-check: run -->
 ```bash
 poisson-tasks verify --self-check --arm depth:d1 --task 1
 ```
-<!-- docs-check: output -->
-```
-ok  depth:d1 task 1 (seed 13553586): the reference solution passes and each of the 6 wrong answers earns its outcome
-  reference solution       passed under both strictnesses (1 tool call)
-  wrong_state              wrong_state · The model stopped with the record in a state that is not the goal.
-  turn_limit               turn_limit · The model used every model call it was allowed before it finished.
-  collateral_mutation      collateral_mutation · The model reached the goal but also changed something the task did not ask for.
-  malformed_call_clause_2  malformed_call · The model wrote a tool call the harness could not read.
-  malformed_call_clause_3  malformed_call · The model wrote a tool call the harness could not read.
-  malformed_call_clause_4  malformed_call · The model wrote a tool call the harness could not read.
-```
 
-`--transcript FILE` judges an attempt of your own agent. This one made both calls of the flow task above, and its file holds no final reply, so `--reply` gives it:
-
-<!-- docs-check: run -->
-```bash
-cat > attempt.json <<'EOF'
-{"schema": "poisson-tasks.transcript/1",
- "turns": [
-   {"content": "", "calls": [["get_order", {"order_id": "weqthd"}]], "finish_reason": "tool_calls"},
-   {"content": "", "calls": [["refund_order", {"order_id": "vrywgg", "amount": 48.0, "reason": "other"}]],
-    "finish_reason": "tool_calls"}],
- "turn_limit_hit": false}
-EOF
-poisson-tasks verify --arm depth:d2 --task 1 --transcript attempt.json --reply "Refunded."
-```
-<!-- docs-check: output -->
-```
-passed  depth:d2 task 1 (seed 13553586): The model reached the goal exactly and stopped there.
-  verdict     strict  passed · leaky  passed · tool calls 2 · records changed 1
-  transcript  attempt.json, read as this tool's own turns, in an object
-```
-
-It exits 0 when the verdict is `passed` and 4 otherwise. [commands.md](commands.md#verify) has the forms a transcript takes. To run your agent on a task from Python, with each call answered by the simulator and the verdict at the end, use a `ToolSession` ([python.md](python.md#your-own-agent-on-your-own-tools)).
+`--transcript FILE` judges your own agent's attempt ([commands.md](commands.md#verify)). From Python, use a `ToolSession` ([python.md](python.md#your-own-agent-on-your-own-tools)).
 
 ### `export`
 
