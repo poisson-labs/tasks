@@ -26,7 +26,7 @@ Every task id, both generator hashes and the published cards are 0.4.4's.
 These are in the hashed generator files, which change only with a new generator version; the docs now say so.
 
 - **The `shape` order limit (#140).** On a `shape` arm, two jobs can make the same middle call; that call is taken as the step of the job listed first that has not made it yet, so a correct run that does the jobs in another order can be judged wrong. `docs/own-tools-reference.md`, "Two limits of the judge, for now".
-- **Numbers compared as floats (#138).** On your own tools two integers are taken as equal when they round to the same float, which happens only above 2**53, and an integer argument larger than the largest float, about 1.8 × 10**308, is judged `verifier_error`. Same section.
+- **Numbers compared as floats (#138).** On your own tools two integers are taken as equal when they round to the same float, which happens only above `2**53`, and an integer argument larger than the largest float, about 1.8 × `10**308`, is judged `verifier_error`. Same section.
 - **`ArmSpec`'s levels (#134).** In Python, `ArmSpec` does not check depth and distractor levels yet. `docs/knobs-and-arms.md` says so.
 
 ### Docs
