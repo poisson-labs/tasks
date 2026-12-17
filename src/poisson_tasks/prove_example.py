@@ -40,13 +40,14 @@ import sys
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, NoReturn
 
+from poisson_tasks.cards import PUBLISHED_GENERATOR_VERSION
 from poisson_tasks.knobs import ArmSpec, arm_id
 from poisson_tasks.tasks import OUTCOMES, generate
 
 DEFAULT_STORE = "./example-store"
 EXTRA_LINE = 'pip install "poisson-tasks[prove]"'
 
-GENERATOR_VERSION = "0"  # the version the published cards were measured at
+GENERATOR_VERSION = PUBLISHED_GENERATOR_VERSION  # the version the published cards were measured at
 SLACK = 4  # N16: the turn budget is the turns the arm needs, plus this
 SPLIT = "eval"
 STRICTNESS = "strict"

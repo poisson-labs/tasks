@@ -71,6 +71,7 @@ from mcp.server.fastmcp.tools import Tool as _Tool
 from pydantic import Field as _Field
 from pydantic import model_validator as _model_validator
 
+from poisson_tasks import cards as _cards
 from poisson_tasks import surface as _surface
 from poisson_tasks.arms import _CONTROL_PAIRS, _on_a_published_card
 from poisson_tasks.arms import DEFAULT_GENERATOR_VERSION as _DEFAULT_GENERATOR_VERSION
@@ -177,7 +178,9 @@ def _arm_mapping(arm: _Any) -> dict[str, _Any]:
     is not 1, 2 or 4 is refused when the arm is made, in one line.  A name that is no knob is
     refused by name.
 
-    An arm the generator can make and no published card measured is taken, with one note.
+    An arm the generator can make is taken with one note, which says why its results cannot be
+    read beside the published cards: no card measured it, or, on a card's own arm at the cards'
+    generator version, the cards were measured on an earlier build of the generator.
     """
     if isinstance(arm, str):
         arm = _dc.asdict(_arm_from_id(arm))
@@ -239,24 +242,26 @@ def _arm_mapping(arm: _Any) -> dict[str, _Any]:
     if not isinstance(arm["generator_version"], str):
         raise ValueError(
             f"generator_version {_shown(arm['generator_version'])} is not text; the published "
-            f'cards\' is "{_DEFAULT_GENERATOR_VERSION}"'
+            f'cards\' is "{_cards.PUBLISHED_GENERATOR_VERSION}"'
         )
 
     spec = _ArmSpec(**arm)
-    if not _on_a_published_card(spec):
-        _warnings.warn(_off_the_cards(spec), UserWarning, stacklevel=2)
+    _warnings.warn(_off_the_cards(spec), UserWarning, stacklevel=2)
     return dict(arm)
 
 
 def _off_the_cards(spec: _ArmSpec) -> str:
-    """The note on an arm no published card measured: one line, naming the arm and why."""
+    """The note every arm gets: one line, naming the arm and why no published card covers it as
+    given.  On a card's own arm at the cards' generator version the reason is the build: the
+    cards were measured on an earlier build of the generator, whose tasks have other ids."""
+    version = _cards.PUBLISHED_GENERATOR_VERSION
     plain = _ArmSpec(
         knob=spec.knob,
         level=spec.level,
         control=spec.control,
         strictness="strict",
         split="eval",
-        generator_version=_DEFAULT_GENERATOR_VERSION,
+        generator_version=version,
     )
     reasons = []
     if not _on_a_published_card(plain):
@@ -281,6 +286,11 @@ def _off_the_cards(spec: _ArmSpec) -> str:
         reasons.append(
             f'their tasks are at generator version "{plain.generator_version}" and these are '
             f'at "{spec.generator_version}"'
+        )
+    if not reasons:
+        reasons.append(
+            f'they were measured at generator version "{version}" on an earlier build of the '
+            "generator, whose tasks have other ids than today's"
         )
     return (
         f"no published card covers the arm {_arm_id(spec)} as given here ("
