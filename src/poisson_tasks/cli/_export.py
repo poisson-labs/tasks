@@ -12,6 +12,7 @@ refused before anything is written.
 from __future__ import annotations
 
 import json
+import shlex
 import sysconfig
 from pathlib import Path
 
@@ -98,7 +99,9 @@ def export(ctx: Context) -> Result:
         mapping["output_dir"] = str(folder)
         path.write_text(json.dumps(mapping, indent=2, ensure_ascii=False) + "\n",
                         encoding="utf-8")
-        commands.append(f"{program} @ {shown(path)}")
+        # Quoted as a POSIX shell reads it, so a space in either path does not split it; a
+        # path with nothing to quote prints as it is.
+        commands.append(f"{shlex.quote(str(program))} @ {shlex.quote(shown(path))}")
     record_path.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n",
                            encoding="utf-8")
     return Result(
