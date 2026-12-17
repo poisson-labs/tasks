@@ -22,6 +22,9 @@ a bare integer, as an API that answers a write with the new row's id does.  What
   `mutation_count` metrics are that verdict's, on every arm.  In a whole `run` against the scripted
   reference model (`tests/o2_support.py`), one of whose tasks makes all its calls in one message,
   every episode's recorded reward and metrics, the card's records and the card's figures follow it.
+- **The guided session's replies view lists the calls in the order made.**  On that run, each
+  episode `replies` opens lists every call in the order it was made, each with the answer the tool
+  gave that call.
 - **A run scored out of order by an earlier version is refused by `card`.**  The run recorded in
   `tests/fixtures/cr/own-run-0.4.7/` was made by 0.4.7 against the scripted reference model on
   that set, and scored with its calls reordered by their answers' numbers (`shape` at 1 and 2,
@@ -30,7 +33,8 @@ a bare integer, as an API that answers a write with the new row's id does.  What
   `--json`, and writes no card.  The recording's paths were moved off the machine it was made on;
   `card` reads it as it read the run.
 - **Guards.**  On the acme OpenAPI set as it is, with no answer that is a number, a run's verdict
-  is the verdict on the calls in the order made on every arm, and a whole run's records pass.  A
+  is the verdict on the calls in the order made on every arm, a whole run's records pass and the
+  replies view lists its calls in the order made.  A
   run whose recorded reward disagrees with its verdict for another reason (a reward changed by
   hand) is refused as it is today, naming the episode, and not as a run scored out of order.
 """
@@ -465,6 +469,77 @@ def test_without_number_answers_a_whole_runs_records_pass(runs_made: dict[bool, 
     wrong, judged = figures(runs_made[False])
     assert wrong == [], "\n".join(wrong)
     assert judged and {value[0] for value in judged.values()} == {1.0}, judged
+
+
+# ---------------------------------------------------------------------------
+# the guided session's replies view
+# ---------------------------------------------------------------------------
+
+CALL_LINE = re.compile(r"^  \d+\. ([A-Za-z_]\w*)\((.*)\)$")
+ANSWER_LINE = re.compile(r"^     \u2192 (.*)$")
+
+
+def answered_in_order(trace: dict[str, Any]) -> list[tuple[Call, str]]:
+    """Each sampled call of a written trace in the order made, with the answer the tool gave it."""
+    made: list[tuple[str, Call]] = []
+    answers: dict[str, str] = {}
+    for node in trace["nodes"]:
+        message = node.get("message") or {}
+        if node.get("sampled") and message.get("role") == "assistant":
+            for call in message.get("tool_calls") or []:
+                made.append((call["id"], (call["name"], json.loads(call["arguments"] or "{}"))))
+        elif message.get("role") == "tool":
+            answers.setdefault(str(message.get("tool_call_id")), str(message.get("content")))
+    return [(call, " ".join(answers.get(call_id, "").split())) for call_id, call in made]
+
+
+def replies_view(own_run: OwnRun, episode: int, tmp_path: Path,
+                 monkeypatch: pytest.MonkeyPatch) -> tuple[list[tuple[Call, str | None]], str]:
+    """The calls `replies` lists for the run's `episode`-th episode of its first arm (counted
+    from 1), each with the answer shown under it, and the session's transcript."""
+    from tests.fd9_support import Keys, in_session
+
+    work = tmp_path / "work"
+    shutil.copytree(own_run.work, work)
+    monkeypatch.chdir(work)
+    monkeypatch.setenv("O2_API_KEY", "EMPTY")
+    keys = Keys(["replies"], answer=lambda asked: (
+        str(episode) if asked.question == "Which episode?" else None))
+    session = in_session(keys, monkeypatch, argv=["--plain"])
+    assert session.code == 0, session
+    shown: list[tuple[Call, str | None]] = []
+    for line in session.out.splitlines():
+        if (call := CALL_LINE.match(line)) is not None:
+            shown.append(((call.group(1), json.loads(call.group(2))), None))
+        elif (answer := ANSWER_LINE.match(line)) is not None and shown:
+            shown[-1] = (shown[-1][0], answer.group(1))
+    return shown, session.text
+
+
+def first_arm_traces(own_run: OwnRun) -> list[dict[str, Any]]:
+    first = min(name for name, _ in episodes(own_run.folder))
+    return [trace for name, trace in episodes(own_run.folder) if name == first]
+
+
+@needs_uv
+@pytest.mark.parametrize("numbers", [True, False], ids=["number answers", "no number answers"])
+def test_the_replies_view_lists_the_calls_in_the_order_made_with_their_own_answers(
+    numbers: bool, runs_made: dict[bool, OwnRun], tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`replies` in the guided session, on each episode of the run's first arm (`shape:w1`; the
+    first makes all its calls in one message): the calls in the order made, each with its answer.
+    Without number answers this is a guard."""
+    own_run = runs_made[numbers]
+    traces = first_arm_traces(own_run)
+    assert len(traces) == 2, traces
+    for index, trace in enumerate(traces, start=1):
+        expected = answered_in_order(trace)
+        shown, text = replies_view(own_run, index, tmp_path / f"episode-{index}", monkeypatch)
+        assert [call for call, _ in shown] == [call for call, _ in expected], text
+        assert shown == expected, text
+        if numbers:
+            assert any(answer.isdigit() for _, answer in expected), expected
 
 
 # ---------------------------------------------------------------------------
