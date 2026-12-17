@@ -1621,9 +1621,12 @@ def test_a7_4_a_registry_that_was_loaded_once_is_checked_again_on_the_next_load(
 
 def test_a7_5_the_refusal_surfaces_as_a_target_resolution_failure_before_any_episode(tmp_path):
     """"That surfaces as target resolution failure, before any episode."  Through the real
-    CLI: a registry that raises at import is `cannot resolve --target`, exit 1, and nothing is
+    CLI: a registry that raises at import is refused as a target that cannot be resolved,
+    exit 1, naming the target and giving the stale registration as the cause, and nothing is
     stored — while the same command against the good registry runs (the control, without
-    which a refusal of everything would pass)."""
+    which a refusal of everything would pass).  Prove has worded this refusal two ways
+    (`cannot resolve --target ...` and, newer, `the target ... could not be imported (...)`);
+    either is accepted, since the behaviour is what is held."""
     reg, sha, sealed = pilot_files(tmp_path)
     write_registry(tmp_path, "lock_good", reg, sha, sealed)
     write_registry(tmp_path, "lock_stale", reg, "f" * 64, sealed)
@@ -1633,7 +1636,10 @@ def test_a7_5_the_refusal_surfaces_as_a_target_resolution_failure_before_any_epi
     args = ["sweep", str(sweep_file), "--salt", SALT, "--max-mde", MAX_MDE, "--yes"]
     bad = cli(store, *args, "--target", "lock_stale:reference_depth_d1", mods=tmp_path)
     assert bad.returncode == 1  # retrofitted 2026-11-03 for 0.3.1: Prove exits 1 here; 2 is a usage error
-    assert "cannot resolve --target" in bad.stdout + bad.stderr
+    said = bad.stdout + bad.stderr
+    assert "cannot resolve --target" in said or "could not be imported" in said, said
+    assert "lock_stale:reference_depth_d1" in said, said
+    assert "registry is stale" in said, said
     # Retrofitted 2026-11-03 for 0.3.1: the published Prove writes a `.poisson` marker folder into the
     # store root with the first run; the runs are the folders that are not dot-folders.
     def run_folders() -> list[Path]:
