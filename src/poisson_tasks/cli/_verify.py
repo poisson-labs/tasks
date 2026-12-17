@@ -142,14 +142,16 @@ def _traces_row(path: Path) -> bool:
 
 def verify(ctx: Context) -> Result:
     args = ctx.args
-    if args.transcript is not None and _traces_row(Path(args.transcript)):
-        need_verifiers(ctx, "verify --transcript", SCHEMA)
     if not args.self_check and args.transcript is None:
         raise Refusal("say what to judge: --self-check, or --transcript FILE", _complete(ctx))
     if args.self_check and args.transcript is not None:
         raise Usage("--self-check judges the task's own answers and --transcript an attempt; "
                     "give one")
+    # Before the transcript's form is read: reading it imports `transcripts`, and that imports
+    # the task module, which needs the tokenizer file.
     need_tokenizer(ctx, SCHEMA)
+    if args.transcript is not None and _traces_row(Path(args.transcript)):
+        need_verifiers(ctx, "verify --transcript", SCHEMA)
     bundle, name = _bundle(ctx)
     if args.self_check:
         return _self_check(ctx, bundle, name)
