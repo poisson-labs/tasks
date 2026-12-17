@@ -14,9 +14,9 @@ What each test holds:
   `.git/info/exclude`, as a working checkout has them), lists none of the three.  The files are
   made in the copy only, never in this checkout;
 - S2: the wheel built from that copy has the same files, each with the same bytes, as the wheel
-  built from the 0.4.6 release commit; the dist-info folder's version, `METADATA`'s `Version`
+  built from the 0.4.7 release commit; the dist-info folder's version, `METADATA`'s `Version`
   line and `RECORD` (which hashes `METADATA`) are compared with the version taken out.  The
-  modules changed on purpose since 0.4.6 (`CHANGED_SINCE_RELEASE`; no module is added,
+  modules changed on purpose since 0.4.7 (`CHANGED_SINCE_RELEASE`; no module is added,
   `ADDED_SINCE_RELEASE`) and their `RECORD` lines are left out of the comparison, and so
   are `METADATA`'s lines this release changes on purpose (`METADATA_CHANGED`: none, this release
   changes no requirement) and its body, which is the README;
@@ -41,36 +41,39 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[1]
-RELEASED = "3787d46"
-"""The 0.4.6 release commit (tag v0.4.6): the wheel the change must not move.  Fetching a commit
+RELEASED = "d160f88"
+"""The 0.4.7 release commit (tag v0.4.7): the wheel the change must not move.  Fetching a commit
 from a remote takes its full name."""
-RELEASED_FULL = "3787d46c52d8713d875839ddf6f878c8bddcb375"
+RELEASED_FULL = "d160f887b63129a2266c462f788852c67a76f766"
 AGENT_FILES = ("CLAUDE.md", "AGENTS.md", ".githooks/commit-msg")
 CHANGED_SINCE_RELEASE = (
-    # one refusal for an MCP server that is gone, whichever exception reports it
+    # the Prove adapter replays the calls as the export's tool server answered them
+    "poisson_tasks/adapter.py",
+    # the export's note names the published cards' generator version on every arm
+    "poisson_tasks/cards.py", "poisson_tasks/export.py",
+    # generate's --strictness and arm_from_id take strict or leaky only; the note's version
+    "poisson_tasks/arms.py", "poisson_tasks/cli/_parser.py",
+    # verify's self-check on leaky tasks, a repeated --arm taken once, and verify --transcript
+    # refused without the tokenizer file
+    "poisson_tasks/cli/_generate.py", "poisson_tasks/cli/_verify.py",
+    # export quotes the commands it prints
+    "poisson_tasks/cli/_export.py",
+    # the fetch's wording, its own temporary file, and its help run by path
+    "poisson_tasks/fetch_encoding.py",
+    # listing tools inside a running event loop
     "poisson_tasks/mcp_list.py",
-    # the command's document on an unexpected failure under --json
-    "poisson_tasks/cli/__init__.py",
-    # a Ctrl-C stop's sentence, and the declared price printed as written
-    "poisson_tasks/cli/_init.py", "poisson_tasks/cli/_session.py",
-    # comments and docstrings only: plain wording, rules named by docs/cli-look.md's numbers
-    "poisson_tasks/_open_files.py", "poisson_tasks/arms.py", "poisson_tasks/calibration.py",
-    "poisson_tasks/cli/_banner.py", "poisson_tasks/cli/_common.py", "poisson_tasks/cli/_doctor.py",
-    "poisson_tasks/cli/_format.py", "poisson_tasks/cli/_generate.py",
-    "poisson_tasks/cli/_parser.py", "poisson_tasks/cli/_plain.py", "poisson_tasks/cli/_pretty.py",
-    "poisson_tasks/cli/_run.py", "poisson_tasks/config.py", "poisson_tasks/own/card.py",
-    "poisson_tasks/own/export.py", "poisson_tasks/own/recipes.py", "poisson_tasks/runs.py",
-    "poisson_tasks_own/__init__.py",
-    # 0.4.8's fixes: the Prove adapter's replay, the export's note naming the cards' version, the
-    # fetch's wording and temporary file, produced_by without verifiers, the Prove example without
-    # the tokenizer file, quoted export commands, verify's self-check and tokenizer refusal, and
-    # own-tools calls judged in the order made
-    "poisson_tasks/adapter.py", "poisson_tasks/cards.py", "poisson_tasks/export.py",
-    "poisson_tasks/fetch_encoding.py", "poisson_tasks/prove_example.py",
-    "poisson_tasks/provenance.py", "poisson_tasks/task_lines.py", "poisson_tasks/transcripts.py",
-    "poisson_tasks/cli/_export.py", "poisson_tasks/cli/_verify.py",
+    # the Prove example's help and its refusal without the tokenizer file
+    "poisson_tasks/prove_example.py",
+    # produced_by on an install without verifiers
+    "poisson_tasks/provenance.py",
+    # run keeps the export's note on a card's own arm in run.log
+    "poisson_tasks/runs.py",
+    # own-tools calls judged and shown in the order made; card, run and the guided session's
+    # replies view refuse a run scored out of order
+    "poisson_tasks/calibration.py", "poisson_tasks/own/export.py", "poisson_tasks/task_lines.py",
+    "poisson_tasks/transcripts.py", "poisson_tasks/cli/_run.py", "poisson_tasks/cli/_session.py",
 )
-"""The wheel's files this release may change on purpose since 0.4.6.  S2 compares every other
+"""The wheel's files this release may change on purpose since 0.4.7.  S2 compares every other
 file, so a change anywhere else (a hashed generator module above all) fails it."""
 ADDED_SINCE_RELEASE = re.compile(r"(?!)")
 """The modules this release adds: none, so any added file fails S2."""
@@ -111,7 +114,7 @@ def _copy_tracked(into: Path) -> Path:
 
 
 def _released_tree(into: Path) -> Path:
-    """The 0.4.6 release commit's files, from `git archive`.  A shallow clone (a CI checkout) does
+    """The 0.4.7 release commit's files, from `git archive`.  A shallow clone (a CI checkout) does
     not hold that commit; it is fetched from the remote first, and where it cannot be, the test is
     skipped."""
     held = subprocess.run(["git", "cat-file", "-e", f"{RELEASED}^{{commit}}"], cwd=REPO,
@@ -120,7 +123,7 @@ def _released_tree(into: Path) -> Path:
         fetched = subprocess.run(["git", "fetch", "--depth=1", "origin", RELEASED_FULL], cwd=REPO,
                                  capture_output=True, text=True, check=False, timeout=300)
         if fetched.returncode != 0:
-            pytest.skip(f"the 0.4.6 release commit {RELEASED} is not in this checkout and "
+            pytest.skip(f"the 0.4.7 release commit {RELEASED} is not in this checkout and "
                         f"cannot be fetched: {fetched.stderr.strip()[-300:]}")
     into.mkdir(parents=True)
     archive = subprocess.run(["git", "archive", RELEASED], cwd=REPO, capture_output=True,
