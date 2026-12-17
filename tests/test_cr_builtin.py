@@ -13,8 +13,8 @@ all answer there and not in the bare engine.  What is held:
   under leaky.  On a block arm at 32 and 64 tools the same holds when a read copy is called
   before the reference.
 - **A changed tool message is still a mismatch.**  On every one of those arms, a tool message
-  with one byte changed, at any position in the episode, its first byte or its last, is
-  `replay_mismatch`.
+  with one byte changed, at any position in the episode (its first byte or its last replaced, a
+  space or newline added, a letter's case swapped), is `replay_mismatch`.
 - **A negative slack is refused** with a `ValueError` naming it, as `validate_preregistration`
   refuses one.
 - **Depth and the distractor dial are unchanged** (a guard): the outcome, the turn count, the
@@ -124,6 +124,23 @@ def one_byte_changed(message: str, index: int) -> str:
     return message[:index] + other + message[index + 1:]
 
 
+def changed_by_a_byte(message: str) -> dict[str, str]:
+    """The message changed in one byte, each way a loose comparison could miss: its first or last
+    byte replaced, a space put in place of its first byte, a newline added before or after it, and
+    the case of its first letter swapped."""
+    out = {"first byte": one_byte_changed(message, 0),
+           "last byte": one_byte_changed(message, len(message) - 1),
+           "a space for the first byte": " " + message[1:],
+           "a newline before": "\n" + message,
+           "a newline after": message + "\n"}
+    letters = [index for index, char in enumerate(message) if char.isalpha()]
+    if letters:
+        index = letters[0]
+        out["a letter's case swapped"] = (message[:index] + message[index].swapcase()
+                                          + message[index + 1:])
+    return {name: text for name, text in out.items() if text != message}
+
+
 # ---------------------------------------------------------------------------
 # the adapter's verdict on every built-in arm
 # ---------------------------------------------------------------------------
@@ -182,20 +199,21 @@ def test_a_block_arms_read_copy_called_before_the_reference_still_passes(
 
 @pytest.mark.parametrize("rendered", BUILT_IN)
 def test_a_tool_message_changed_by_one_byte_is_a_replay_mismatch(rendered: str) -> None:
-    """Every tool message of the reference, its first byte or its last changed, makes the
-    episode `replay_mismatch`, on every built-in arm, whatever the tool server answered there
-    (a planned fault, a named read, a stated-values check or the engine)."""
+    """Every tool message of the reference changed by one byte (its first or last replaced, a
+    space or newline added, a letter's case swapped) makes the episode `replay_mismatch`, on
+    every built-in arm, whatever the tool server answered there (a planned fault, a named read, a
+    stated-values check or the engine)."""
     spec = spec_of(rendered)
     bundle = generate(spec, SEEDS[0])
     calls = list(bundle.reference_calls)
     messages = served(bundle, calls)
     for position, message in enumerate(messages):
-        for index in (0, len(message) - 1):
+        for how, text in changed_by_a_byte(message).items():
             changed = list(messages)
-            changed[position] = one_byte_changed(message, index)
+            changed[position] = text
             got = episode(spec, bundle, calls, changed)
             assert got.outcome == "replay_mismatch", (
-                f"{rendered}: message {position} byte {index} changed gave {got.outcome}")
+                f"{rendered}: message {position}, {how}, gave {got.outcome}")
 
 
 @pytest.mark.parametrize("rendered", ["depth:d3", "faults:f1"])

@@ -17,11 +17,11 @@ without the tokenizer file, a repeated `--arm` and a misspelled strictness, froz
   `verify --self-check` prints without the file, which is exit 1, one `error:` line naming the
   tokenizer file, and `next: poisson-tasks doctor --fix --yes`.  The reference is read at run
   time, in a fresh interpreter on a copy of the package without the file.
-- **A repeated `--arm`** is taken once, in the place it was first given: `generate --arm depth:d2
-  --arm depth:d1 --arm depth:d2` prints, writes and counts exactly what `--arm depth:d2 --arm
-  depth:d1` does (the task count in the sentence and in `--json`'s `tasks`, the `files` list, the
-  `wrote` row, the plan's words, `--print`'s lines and `--show`'s row of the plan's other arms), on
-  the built-in tasks and on your own tools.
+- **A repeated `--arm`** is taken once, in the place it was first given: `generate` with three
+  arms and two of them named again after them prints, writes and counts exactly what the three
+  named once do, in two orders of the same three arms (the task count in the sentence and in
+  `--json`'s `tasks`, the `files` list, the `wrote` row, the plan's words, `--print`'s lines and
+  `--show`'s row of the plan's other arms), on the built-in tasks and on your own tools.
 - **A misspelled strictness** is a command-line mistake: `generate --strictness leakey`, with
   `--arm` and with `--knob`, on the built-in tasks and on your own tools, exits 2 with nothing on
   stdout and one `error:` line, the whole of stderr, that names `strict` and `leaky`, with and
@@ -260,8 +260,24 @@ def test_a_transcript_without_the_tokenizer_file_is_refused_as_the_self_check_is
 # a repeated --arm
 # ---------------------------------------------------------------------------
 
-REPEATED = ["--arm", "depth:d2", "--arm", "depth:d1", "--arm", "depth:d2"]
-ONCE = ["--arm", "depth:d2", "--arm", "depth:d1"]
+ORDERS = {"2-3-1": ("depth:d2", "depth:d3", "depth:d1"), "3-1-2": ("depth:d3", "depth:d1", "depth:d2")}
+"""Two orders of the same three arms: a repeat taken once must keep each order as given, which no
+order-free de-duplication can do for both."""
+
+
+def given(arms: tuple[str, ...], repeat: bool) -> list[str]:
+    """`--arm` flags for `arms`, and with `repeat` the second and first given again after them."""
+    named = [*arms, arms[1], arms[0]] if repeat else list(arms)
+    return [word for arm in named for word in ("--arm", arm)]
+
+
+def files_of(arms: tuple[str, ...]) -> list[str]:
+    return [f"tasks/{arm.replace(':', '-')}.jsonl" for arm in arms]
+
+
+def levels_of(arms: tuple[str, ...]) -> str:
+    levels = [arm.split(":d")[1] for arm in arms]
+    return ", ".join(levels[:-1]) + " and " + levels[-1]
 
 
 def _setup(tools: str, work: Path) -> list[str]:
@@ -271,68 +287,77 @@ def _setup(tools: str, work: Path) -> list[str]:
     return ["--tasks-per-level", "2"]
 
 
+@pytest.mark.parametrize("order", list(ORDERS))
 @pytest.mark.parametrize("tools", ["built-in", "own"])
 def test_a_repeated_arm_is_written_counted_and_listed_once(
-    tools: str, world: World, monkeypatch: pytest.MonkeyPatch
+    tools: str, order: str, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    arms = ORDERS[order]
     flags = _setup(tools, world.work)
     folder = world.work / "tasks"
-    ran = call(["generate", *REPEATED, *flags], monkeypatch)
+    ran = call(["generate", *given(arms, True), *flags], monkeypatch)
     assert ran.code == 0, ran
     written = tree(folder)
     shutil.rmtree(folder)
-    once = call(["generate", *ONCE, *flags], monkeypatch)
+    once = call(["generate", *given(arms, False), *flags], monkeypatch)
     assert once.code == 0, once
     assert ran.out == once.out and ran.err == once.err, (str(once), str(ran))
     assert written == tree(folder)
-    assert sorted(written) == ["depth-d1.jsonl", "depth-d2.jsonl"], sorted(written)
-    assert ran.out.count("tasks/depth-d2.jsonl") == 1 and ran.out.count("tasks/depth-d1.jsonl") == 1
-    assert ran.out.index("tasks/depth-d2.jsonl") < ran.out.index("tasks/depth-d1.jsonl"), ran
-    assert ran.first.startswith("ok  generated 4 tasks: depth at 2 and 1,"), ran
+    assert sorted(written) == sorted(path.split("/")[1] for path in files_of(arms)), sorted(written)
+    places = [ran.out.index(path) for path in files_of(arms)]
+    assert [ran.out.count(path) for path in files_of(arms)] == [1, 1, 1], ran
+    assert places == sorted(places), ran
+    assert ran.first.startswith(f"ok  generated 6 tasks: depth at {levels_of(arms)},"), ran
 
 
+@pytest.mark.parametrize("order", list(ORDERS))
 @pytest.mark.parametrize("tools", ["built-in", "own"])
 def test_a_repeated_arm_is_counted_and_listed_once_under_json(
-    tools: str, world: World, monkeypatch: pytest.MonkeyPatch
+    tools: str, order: str, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    arms = ORDERS[order]
     flags = _setup(tools, world.work)
-    code, found = document(["generate", *REPEATED, *flags], monkeypatch)
+    code, found = document(["generate", *given(arms, True), *flags], monkeypatch)
     assert code == 0, found
     shutil.rmtree(world.work / "tasks")
-    code, once = document(["generate", *ONCE, *flags], monkeypatch)
+    code, once = document(["generate", *given(arms, False), *flags], monkeypatch)
     assert found == once, (found, once)
-    assert found["tasks"] == 4, found
-    assert found["files"] == ["tasks/depth-d2.jsonl", "tasks/depth-d1.jsonl"], found
-    assert "depth at 2 and 1," in found["sentence"], found
+    assert found["tasks"] == 6, found
+    assert found["files"] == files_of(arms), found
+    assert f"depth at {levels_of(arms)}," in found["sentence"], found
 
 
+@pytest.mark.parametrize("order", list(ORDERS))
 @pytest.mark.parametrize("tools", ["built-in", "own"])
 def test_a_repeated_arm_prints_each_task_once(
-    tools: str, world: World, monkeypatch: pytest.MonkeyPatch
+    tools: str, order: str, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    arms = ORDERS[order]
     flags = _setup(tools, world.work)
-    ran = call(["generate", *REPEATED, *flags, "--print"], monkeypatch)
-    once = call(["generate", *ONCE, *flags, "--print"], monkeypatch)
+    ran = call(["generate", *given(arms, True), *flags, "--print"], monkeypatch)
+    once = call(["generate", *given(arms, False), *flags, "--print"], monkeypatch)
     assert ran.code == 0 and once.code == 0, (str(ran), str(once))
     assert ran.out == once.out, (str(once), str(ran))
     rows = [json.loads(line) for line in ran.lines]
-    assert len(rows) == 4 and len({line for line in ran.lines}) == 4, ran.lines
+    assert len(rows) == 6 and len(set(ran.lines)) == 6, ran.lines
     assert not (world.work / "tasks").exists()
 
 
+@pytest.mark.parametrize("order", list(ORDERS))
 @pytest.mark.parametrize("tools", ["built-in", "own"])
 def test_a_repeated_arm_is_named_once_among_the_plans_other_arms(
-    tools: str, world: World, monkeypatch: pytest.MonkeyPatch
+    tools: str, order: str, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    arms = ORDERS[order]
     flags = _setup(tools, world.work)
-    ran = call(["generate", *REPEATED, *flags, "--show"], monkeypatch)
-    once = call(["generate", *ONCE, *flags, "--show"], monkeypatch)
+    ran = call(["generate", *given(arms, True), *flags, "--show"], monkeypatch)
+    once = call(["generate", *given(arms, False), *flags, "--show"], monkeypatch)
     assert ran.code == 0 and once.code == 0, (str(ran), str(once))
     assert ran.out == once.out, (str(once), str(ran))
     (row,) = [line for line in ran.lines if line.strip().startswith("the plan's other arms")]
-    assert row.split("the plan's other arms", 1)[1].split() == ["depth:d1", "(--arm", "names",
-                                                                "one)"], row
-    assert ran.first.startswith("ok  depth:d2 task 1 "), ran
+    assert row.split("the plan's other arms", 1)[1].split() == [
+        arms[1], "and", arms[2], "(--arm", "names", "one)"], row
+    assert ran.first.startswith(f"ok  {arms[0]} task 1 "), ran
 
 
 # ---------------------------------------------------------------------------
