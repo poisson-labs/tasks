@@ -73,7 +73,6 @@ def _mcp_major() -> int:
 def _list(words: list[str]) -> list[Any]:
     from datetime import timedelta
 
-    import anyio
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
     from mcp.types import PaginatedRequestParams
@@ -119,10 +118,27 @@ def _list(words: list[str]) -> list[Any]:
         sys.stderr.fileno()
     except (AttributeError, OSError, ValueError):
         with open(os.devnull, "w", encoding="utf-8") as devnull:
-            quiet: list[Any] = anyio.run(go, devnull)
+            quiet: list[Any] = _run(go, devnull)
         return quiet
-    result: list[Any] = anyio.run(go, sys.stderr)
+    result: list[Any] = _run(go, sys.stderr)
     return result
+
+
+def _run(go: Any, errlog: Any) -> Any:
+    """`go(errlog)` run to its end on an event loop of its own.  When a loop already runs in this
+    thread (a notebook's, or a caller's `asyncio.run`), a second cannot start in it, so the
+    listing runs on a worker thread, and its result or its exception comes back here."""
+    import asyncio
+    import concurrent.futures
+
+    import anyio
+
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return anyio.run(go, errlog)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(anyio.run, go, errlog).result()
 
 
 GONE = "the server exited or closed the connection before it listed its tools"
