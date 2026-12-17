@@ -34,7 +34,8 @@ a bare integer, as an API that answers a write with the new row's id does.  What
   `card` reads it as it read the run.
 - **Guards.**  On the acme OpenAPI set as it is, with no answer that is a number, a run's verdict
   is the verdict on the calls in the order made on every arm, a whole run's records pass and the
-  replies view lists its calls in the order made.  A
+  replies view lists its calls in the order made; the reader that view uses still gives a
+  built-in task's calls in the order of their `seq`.  A
   run whose recorded reward disagrees with its verdict for another reason (a reward changed by
   hand) is refused as it is today, naming the episode, and not as a run scored out of order.
 """
@@ -540,6 +541,46 @@ def test_the_replies_view_lists_the_calls_in_the_order_made_with_their_own_answe
         assert shown == expected, text
         if numbers:
             assert any(answer.isdigit() for _, answer in expected), expected
+
+
+@pytest.mark.parametrize("rendered", ["depth:d3", "depth:d8", "distractor:r4@k16"])
+def test_a_built_in_traces_rows_calls_are_still_read_in_the_order_of_their_seq(
+    rendered: str,
+) -> None:
+    """Guard: the reader the replies view uses gives a built-in task's calls, made in one message
+    in reverse, in the order of the `seq` their answers open with, which is the reference's."""
+    import verifiers.v1 as vf
+
+    from poisson_tasks.arms import arm_from_id
+    from poisson_tasks.export import task_from_bundle
+    from poisson_tasks.tasks import generate
+    from poisson_tasks.transcripts import read_transcript
+    from tests.helpers import seeded_nodes
+
+    bundle = generate(arm_from_id(rendered), 404)
+    task = task_from_bundle(bundle)
+    made = list(zip([f"k{index}" for index in range(len(bundle.reference_calls))],
+                    bundle.reference_calls, bundle.reference_observations, strict=True))
+    assert len(made) >= 2
+    backwards = list(reversed(made))
+    nodes = seeded_nodes(task)
+    nodes.append(vf.MessageNode(parent=len(nodes) - 1, sampled=True, message=vf.AssistantMessage(
+        content="", tool_calls=[vf.ToolCall(id=call_id, name=name, arguments=json.dumps(arguments))
+                                for call_id, (name, arguments), _seen in backwards])))
+    for call_id, (name, _arguments), seen in backwards:
+        nodes.append(vf.MessageNode(parent=len(nodes) - 1, sampled=False, message=vf.ToolMessage(
+            tool_call_id=call_id, content=seen, name=name)))
+    nodes.append(vf.MessageNode(parent=len(nodes) - 1, sampled=True,
+                                message=vf.AssistantMessage(content="Done.")))
+    trace = vf.Trace(task=vf.TraceTask(type="ExportTask", data=task.data, key=task.key,
+                                       hash=task.hash),
+                     agent=vf.AgentInfo(config=vf.AgentConfig()), nodes=nodes)
+    row = json.dumps({"ok": True, "traces": [trace.model_dump(mode="json")]})
+    read = read_transcript(row)
+    listed = [call for turn in read.turns for call in turn.calls]
+    assert [(name, dict(arguments)) for name, arguments in listed] == [
+        (name, dict(arguments)) for name, arguments in bundle.reference_calls]
+    assert read.ended_with_reply
 
 
 # ---------------------------------------------------------------------------
