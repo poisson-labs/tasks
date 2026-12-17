@@ -52,5 +52,6 @@ def test_an_arm_off_the_cards_by_any_field_carries_one_note(change: dict[str, An
     said = notes(spec)
     assert len(said) == 1, said
     assert arm_id(spec) in said[0] and "\n" not in said[0], said[0]
-    assert notes(dataclasses.replace(spec, strictness="strict", split="eval",
-                                     generator_version=DEFAULT_GENERATOR_VERSION)) == []
+    back = notes(dataclasses.replace(spec, strictness="strict", split="eval",
+                                     generator_version=DEFAULT_GENERATOR_VERSION))
+    assert len(back) == 1 and 'generator version "0"' in back[0], back

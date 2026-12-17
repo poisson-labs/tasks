@@ -72,7 +72,8 @@ def test_eval_takes_every_history_arm_with_the_one_note_for_an_arm_no_card_cover
     text: str,
 ) -> None:
     """By its id and as the six fields: taken, one note naming the arm, and the tasks it loads are
-    that arm's.  `depth:d3`, a card arm, takes none."""
+    that arm's.  `depth:d3`, a card arm at the
+    package's default version, takes the one note naming the cards' version."""
     spec = arm_from_id(text)
     for given in (arm_id(spec), dataclasses.asdict(spec)):
         config, said = notes(given)
@@ -83,7 +84,7 @@ def test_eval_takes_every_history_arm_with_the_one_note_for_an_arm_no_card_cover
         assert [task.data.arm_id for task in tasks] == [arm_id(spec)] * len(SEEDS)
         assert [task.key for task in tasks] == [generate(spec, seed).task_id for seed in SEEDS]
     _config, said = notes("depth:d3")
-    assert said == []
+    assert len(said) == 1 and 'generator version "0"' in said[0], said
 
 
 @pytest.mark.parametrize("level", OFF_CARD_LEVELS)
