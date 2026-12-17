@@ -61,6 +61,14 @@ CHANGED_SINCE_RELEASE = (
     "poisson_tasks/cli/_run.py", "poisson_tasks/config.py", "poisson_tasks/own/card.py",
     "poisson_tasks/own/export.py", "poisson_tasks/own/recipes.py", "poisson_tasks/runs.py",
     "poisson_tasks_own/__init__.py",
+    # 0.4.8's fixes: the Prove adapter's replay, the export's note naming the cards' version, the
+    # fetch's wording and temporary file, produced_by without verifiers, the Prove example without
+    # the tokenizer file, quoted export commands, verify's self-check and tokenizer refusal, and
+    # own-tools calls judged in the order made
+    "poisson_tasks/adapter.py", "poisson_tasks/cards.py", "poisson_tasks/export.py",
+    "poisson_tasks/fetch_encoding.py", "poisson_tasks/prove_example.py",
+    "poisson_tasks/provenance.py", "poisson_tasks/task_lines.py", "poisson_tasks/transcripts.py",
+    "poisson_tasks/cli/_export.py", "poisson_tasks/cli/_verify.py",
 )
 """The wheel's files this release may change on purpose since 0.4.6.  S2 compares every other
 file, so a change anywhere else (a hashed generator module above all) fails it."""
