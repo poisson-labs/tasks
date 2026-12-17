@@ -3226,6 +3226,11 @@ SCORED_OUT_OF_ORDER = (
 calls sorted by the number their answers open with."""
 
 
+class ScoredOutOfOrder(ValueError):
+    """A run on your own tools an earlier version scored with its calls out of order: its card
+    would be wrong, and resuming it would pay for episodes of a folder no card can be made of."""
+
+
 def _scored_out_of_order(data: _Any, trace: _Any, strict: bool, leaky: bool) -> bool:
     """Whether an own-tools episode's recorded reward is the verdict on its calls sorted by the
     number each answer opens with, the order versions up to 0.4.7 scored a run on your own tools
@@ -3289,7 +3294,7 @@ def _own_record(
                 strict, leaky, label = False, False, _REPLAY_MISMATCH
             elif strict != (label == _PASSED) or leaky != verdict.leaky_pass:
                 if _scored_out_of_order(data, trace, strict, leaky):
-                    raise ValueError(SCORED_OUT_OF_ORDER)
+                    raise ScoredOutOfOrder(SCORED_OUT_OF_ORDER)
                 raise ValueError(
                     f"episode {episode.id}: the recorded reward and the re-read verdict "
                     f"disagree (strict={strict}, leaky={leaky}, label={label!r})"
@@ -3779,6 +3784,24 @@ def _gate(cell: Cell, tally: _Mapping[str, int] | None, prov: Provenance) -> str
     if sum(1 for row in kept if _made_no_call(row)) / len(kept) > prov.no_call_threshold:
         return "no_call"
     return None
+
+
+def refuse_scored_out_of_order(folder: _pathlib.Path) -> None:
+    """Raise `ScoredOutOfOrder` when the run folder `folder` holds an episode on your own tools
+    that an earlier version scored with its calls out of order, read as `card_from_run` reads
+    the episodes; any other disagreement is left for the card to refuse."""
+    folder = _pathlib.Path(folder)
+    plan = _plan_of(folder)
+    for spec in plan.arms:
+        arm_folder = folder / _run_dir_name(spec)
+        if not (arm_folder / TRACES_FILE).exists():
+            continue
+        try:
+            records_from_run(arm_folder, model=str(plan.model.name))
+        except ScoredOutOfOrder:
+            raise
+        except ValueError:
+            continue
 
 
 def card_from_run(

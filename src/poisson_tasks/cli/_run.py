@@ -166,6 +166,17 @@ def run(ctx: Context) -> Result:
         kept, total = _kept_and_total(plan, folder)
         return _done(ctx, plan, folder, kept, total, 0, spent_dollars, spent_tokens)
 
+    # a folder on the user's own tools that an earlier version scored with its calls out of
+    # order can never be carded, so it is not resumed: the episodes left would be paid for,
+    # and it is refused before the endpoint is asked anything
+    if plan.own is not None and folder.status == "resume":
+        from poisson_tasks import calibration
+
+        try:
+            calibration.refuse_scored_out_of_order(Path(folder.path))
+        except calibration.ScoredOutOfOrder as refused:
+            raise Refusal(str(refused)) from None
+
     # the free key check
     key_words = "not checked (--offline)"
     if args.offline:
