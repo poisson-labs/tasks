@@ -345,9 +345,20 @@ def _verify_fn(bundle: Any) -> Any:
     return tasks.verify
 
 
-def wrong_answers(bundle: Any) -> list[tuple[str, str, str, bool]]:
-    """Each wrong answer the task ships with: its name, the label it earns, the sentence for
-    it, and whether that is the outcome it is named for."""
+def outcome_named(name: str) -> str:
+    """The outcome a wrong answer is named for: the longest outcome label its name is, or starts
+    with before a `_` (`malformed_call_clause_2`, `collateral_mutation_lookalike`,
+    `wrong_state_trusted`); a name that holds none is returned as it is."""
+    from poisson_tasks import outcomes
+
+    held = [label for label in outcomes.MEANING if name == label or name.startswith(f"{label}_")]
+    return max(held, key=len, default=name)
+
+
+def wrong_answers(bundle: Any) -> list[tuple[str, str, str, str]]:
+    """Each wrong answer the task ships with: its name, the strict label it earns, the sentence
+    for it, and the outcome it is named for.  The strict label is what the attempt did: a leaky
+    task's own label is `passed` for an attempt that reached the goal and changed more."""
     from poisson_tasks import outcomes, tasks
 
     fmt = tasks.FormatSpec(name="direct", markers=())
@@ -360,8 +371,7 @@ def wrong_answers(bundle: Any) -> list[tuple[str, str, str, bool]]:
         if not limit:
             turns += (tasks.Turn(content="Done.", calls=(), finish_reason="stop"),)
         verdict = verify(bundle, turns, not limit, limit, fmt)
-        expected = name.split("_clause")[0]
-        out.append((name, verdict.label, outcomes.describe(verdict), verdict.label == expected))
+        out.append((name, verdict.strict_label, outcomes.describe(verdict), outcome_named(name)))
     return out
 
 
