@@ -13,7 +13,7 @@ later failure is a model's and not the instrument's.
 It needs Prove installed (`pip install "poisson-tasks[prove]"`), so that `poisson_prove` is
 importable and `python -m poisson_prove` runs. Nothing else, and no network: the tasks are
 generated in process and the policy is a function. Without Prove it refuses in one line, before
-it writes anything.
+it writes anything; without the tokenizer file too, naming the command that fetches it.
 
 Files it writes, under `--store` (default: ./example-store in the current folder, never inside
 the installed package):
@@ -42,10 +42,10 @@ from typing import Any, NoReturn
 
 from poisson_tasks.cards import PUBLISHED_GENERATOR_VERSION
 from poisson_tasks.knobs import ArmSpec, arm_id
-from poisson_tasks.tasks import OUTCOMES, generate
 
 DEFAULT_STORE = "./example-store"
 EXTRA_LINE = 'pip install "poisson-tasks[prove]"'
+FETCH_LINE = "poisson-tasks doctor --fix --yes"
 
 GENERATOR_VERSION = PUBLISHED_GENERATOR_VERSION  # the version the published cards were measured at
 SLACK = 4  # N16: the turn budget is the turns the arm needs, plus this
@@ -109,6 +109,10 @@ def sweep_text(horizon: int) -> str:
     underpowered for the effect you say you want to detect, before it runs anything. At 8
     replicates it will only accept a loose `--max-mde`, which is honest for a run whose
     outcome is known in advance."""
+    # Imported here and not at the top: the task module reads the tokenizer file when it is
+    # imported, and `--help` and a mistaken flag must not need it.
+    from poisson_tasks.tasks import generate
+
     generator_hash = generate(ARMS[0], 0).generator_hash
     return (
         'target_id = "poisson-tasks-example"\n'
@@ -175,6 +179,8 @@ def episodes(store: pathlib.Path, run_id: str) -> list[dict[str, Any]]:
     """
     rows = inspected(store, run_id, PASSED)
     if len(rows) < REPLICATES:
+        from poisson_tasks.tasks import OUTCOMES
+
         for outcome in OUTCOMES:
             if outcome != PASSED:
                 rows.extend(inspected(store, run_id, outcome))
@@ -207,6 +213,25 @@ sweeps, read their episodes back and compare two of them. Every episode should p
 the prove extra, calls no model and opens no connection."""
 
 
+def _refuse(sentence: str, following: str) -> NoReturn:
+    print(f"error: {sentence}", file=sys.stderr)
+    print(f"  next: {following}", file=sys.stderr, flush=True)
+    raise SystemExit(1)
+
+
+def _need_tokenizer() -> None:
+    """Refuse a run whose tokenizer file is absent or not the right file, in the words the
+    commands use, naming the command that fetches it."""
+    from poisson_tasks.providers import environment_report
+
+    report = environment_report()
+    if report.tokenizer == "present":
+        return
+    what = "is not in this environment" if report.tokenizer == "missing" else (
+        "in this environment is not the file the tokenizer needs")
+    _refuse(f"the tokenizer file {what} ({report.tokenizer_path})", FETCH_LINE)
+
+
 def build_parser(prog: str, default_store: pathlib.Path | None = None) -> argparse.ArgumentParser:
     common: dict[str, Any] = {"formatter_class": argparse.RawDescriptionHelpFormatter}
     if "color" in inspect.signature(argparse.ArgumentParser.__init__).parameters:
@@ -227,12 +252,15 @@ def main(argv: Sequence[str] | None = None, *, default_store: pathlib.Path | Non
     where it writes without `--store`: `./example-store` unless a caller keeps its own."""
     parser = build_parser(prog or "python -m poisson_tasks.prove_example", default_store)
     args = parser.parse_args(list(sys.argv[1:] if argv is None else argv))
+    # The adapter imports Prove first and then the task module, which reads the tokenizer file:
+    # without Prove the refusal is Prove's whether or not the file is there.
     try:
         from poisson_tasks.adapter import load_registry
     except ModuleNotFoundError:
-        print("error: Prove is not installed, and this example runs it", file=sys.stderr)
-        print(f"  next: {EXTRA_LINE}", file=sys.stderr, flush=True)
-        raise SystemExit(1) from None
+        _refuse("Prove is not installed, and this example runs it", EXTRA_LINE)
+    except (FileNotFoundError, ValueError):
+        _need_tokenizer()
+        raise
     out: pathlib.Path = args.store
     out.mkdir(parents=True, exist_ok=True)
 
