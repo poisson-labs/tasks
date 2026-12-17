@@ -31,6 +31,7 @@ the export's note on the published cards, and the MCP lister inside a running ev
 
 from __future__ import annotations
 
+import ast
 import asyncio
 import importlib.metadata
 import importlib.util
@@ -373,6 +374,13 @@ def test_the_published_cards_generator_version_is_held_in_one_place() -> None:
     assert held == CARDS_VERSION, held
     assert held != arms.DEFAULT_GENERATOR_VERSION
     assert prove_example.GENERATOR_VERSION == held
+    source = ast.parse(Path(prove_example.__file__).read_text(encoding="utf-8"))
+    (assigned,) = [node.value for node in source.body if isinstance(node, ast.Assign)
+                   and any(isinstance(target, ast.Name) and target.id == "GENERATOR_VERSION"
+                           for target in node.targets)]
+    assert not isinstance(assigned, ast.Constant), (
+        "prove_example.GENERATOR_VERSION is written as a literal, not read from the cards' "
+        "constant")
 
 
 @needs_verifiers
@@ -396,6 +404,19 @@ def test_an_arm_at_the_cards_version_still_gets_a_note_and_no_other_version_for_
     default = arms.DEFAULT_GENERATOR_VERSION
     assert f'their tasks are at generator version "{default}"' not in notes[0], notes
     assert set(VERSION_NAMED.findall(notes[0])) <= {CARDS_VERSION}, notes
+
+
+@needs_verifiers
+@pytest.mark.parametrize("at", ["default", "cards"])
+def test_a_card_arms_note_gives_the_generator_version_as_its_only_reason(at: str) -> None:
+    """On an arm a published card measured (depth at 1, strict, eval), the note names no other
+    reason: neither the knob's levels nor its control arms."""
+    from poisson_tasks import arms
+
+    version = arms.DEFAULT_GENERATOR_VERSION if at == "default" else CARDS_VERSION
+    notes = notes_for(arm_at(version))
+    assert len(notes) == 1, notes
+    assert "they measure" not in notes[0] and "control arms are" not in notes[0], notes
 
 
 @needs_verifiers
