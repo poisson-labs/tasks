@@ -195,6 +195,9 @@ __all__ = [
     "run_cell",
     "RunOutcome",
     "records_from_run",
+    "refuse_scored_out_of_order",
+    "ScoredOutOfOrder",
+    "SCORED_OUT_OF_ORDER",
     # cards for any plan
     "card_from_run",
     "RunCard",
@@ -3218,6 +3221,33 @@ def _is_own_task(dumped: _Mapping[str, _Any]) -> bool:
     return "file_digest" in dumped and "set_name" in dumped and "steps" in dumped
 
 
+SCORED_OUT_OF_ORDER = (
+    "an earlier version of poisson-tasks scored this run with its calls out of order, so its "
+    "card would be wrong: run it again in a new folder"
+)
+"""The refusal of a run on your own tools that poisson-tasks 0.4.7 or earlier scored with the
+calls sorted by the number their answers open with."""
+
+
+class ScoredOutOfOrder(ValueError):
+    """A run on your own tools an earlier version scored with its calls out of order: its card
+    would be wrong, and resuming it would pay for episodes of a folder no card can be made of."""
+
+
+def _scored_out_of_order(data: _Any, trace: _Any, strict: bool, leaky: bool) -> bool:
+    """Whether an own-tools episode's recorded reward is the verdict on its calls sorted by the
+    number each answer opens with, the order versions up to 0.4.7 scored a run on your own tools
+    in, where the verdict on the calls in the order made is another."""
+    from poisson_tasks.export import _ordered_turns
+    from poisson_tasks.own.export import _EXPORT_FORMAT, bundle_from_data
+    from poisson_tasks.own.verdict import verify
+
+    turns, ended_with_reply = _ordered_turns(trace)
+    old = verify(bundle_from_data(data), turns, ended_with_reply,
+                 trace.stop_condition == "max_turns", _EXPORT_FORMAT)
+    return (old.strict_label == _PASSED, old.leaky_pass) == (strict, leaky)
+
+
 def _own_record(
     episode: _Any, dumped: _Mapping[str, _Any], attempts: dict[str, int], model: str
 ) -> EpisodeRecord:
@@ -3266,6 +3296,8 @@ def _own_record(
             if [answer.text for answer in answers] != [content for content, _c in reached]:
                 strict, leaky, label = False, False, _REPLAY_MISMATCH
             elif strict != (label == _PASSED) or leaky != verdict.leaky_pass:
+                if _scored_out_of_order(data, trace, strict, leaky):
+                    raise ScoredOutOfOrder(SCORED_OUT_OF_ORDER)
                 raise ValueError(
                     f"episode {episode.id}: the recorded reward and the re-read verdict "
                     f"disagree (strict={strict}, leaky={leaky}, label={label!r})"
@@ -3755,6 +3787,24 @@ def _gate(cell: Cell, tally: _Mapping[str, int] | None, prov: Provenance) -> str
     if sum(1 for row in kept if _made_no_call(row)) / len(kept) > prov.no_call_threshold:
         return "no_call"
     return None
+
+
+def refuse_scored_out_of_order(folder: _pathlib.Path) -> None:
+    """Raise `ScoredOutOfOrder` when the run folder `folder` holds an episode on your own tools
+    that an earlier version scored with its calls out of order, read as `card_from_run` reads
+    the episodes; any other disagreement is left for the card to refuse."""
+    folder = _pathlib.Path(folder)
+    plan = _plan_of(folder)
+    for spec in plan.arms:
+        arm_folder = folder / _run_dir_name(spec)
+        if not (arm_folder / TRACES_FILE).exists():
+            continue
+        try:
+            records_from_run(arm_folder, model=str(plan.model.name))
+        except ScoredOutOfOrder:
+            raise
+        except ValueError:
+            continue
 
 
 def card_from_run(

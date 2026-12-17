@@ -24,6 +24,7 @@ from collections.abc import Iterable as _Iterable
 from collections.abc import Mapping as _Mapping
 from typing import Any as _Any
 
+from poisson_tasks import cards as _cards
 from poisson_tasks.knobs import ArmSpec as _ArmSpec
 from poisson_tasks.knobs import PinReport as _PinReport
 from poisson_tasks.knobs import _parse_arm_id, _render_arm_id
@@ -70,6 +71,8 @@ _CONTROL_PAIRS: dict[str, tuple[tuple[int, int], ...]] = {
     "distractor": ((0, 8), (2, 14)),
 }
 _CARD_STRICTNESS = "strict"
+# The two strictnesses an arm is judged under, as the settings file spells them.
+_STRICTNESSES = ("strict", "leaky")
 _CARD_SPLIT = "eval"
 
 
@@ -86,8 +89,13 @@ def arm_from_id(
     caller's.  It is read with the parser `check_pins` uses, and then must render back to itself,
     so only the ids `knobs.arm_id` writes are taken: that parser also reads `depth:d03` and
     `distractor:r4@k8`, and neither is an arm's id.  The level is not judged here; `depth:d4`
-    is a well-formed id, and whether an arm at that level may run is the caller's to say.
+    is a well-formed id, and whether an arm at that level may run is the caller's to say.  A
+    strictness other than `strict` or `leaky` is refused, as the settings file refuses it.
     """
+    if strictness not in _STRICTNESSES:
+        raise ValueError(
+            f"{strictness!r} is not a strictness: an arm's strictness is strict or leaky"
+        )
     if not isinstance(arm_id, str):
         raise ValueError(f"an arm id is text such as depth:d3; got {type(arm_id).__name__}")
     try:
@@ -143,7 +151,8 @@ def _with_nearest(arm_id: str, text: str) -> str:
 
 
 def _on_a_published_card(spec: _ArmSpec) -> bool:
-    """Whether `spec` is one of the published cards' fourteen arms, as the cards measured it.
+    """Whether `spec` is one of the published cards' fourteen arms, as the cards measured it, at
+    the generator version they were measured at (`cards.PUBLISHED_GENERATOR_VERSION`).
 
     The cards' knobs are the table's; an arm of any other knob, similarity's first, is on no
     card at any level.
@@ -151,7 +160,7 @@ def _on_a_published_card(spec: _ArmSpec) -> bool:
     if (spec.strictness, spec.split, spec.generator_version) != (
         _CARD_STRICTNESS,
         _CARD_SPLIT,
-        DEFAULT_GENERATOR_VERSION,
+        _cards.PUBLISHED_GENERATOR_VERSION,
     ):
         return False
     if spec.knob not in _CONTROL_PAIRS:

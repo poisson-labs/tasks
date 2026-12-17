@@ -963,7 +963,14 @@ class Session:
             arm = run.silent_arms[0]
         if arm not in ids:
             arm = ids[0]
-        episodes = self._episodes(run.path / arm_folder(arm), plan["model"]["name"])
+        try:
+            episodes = self._episodes(run.path / arm_folder(arm), plan["model"]["name"])
+        except ValueError as refused:
+            # The episodes' records are read as `card` reads them, and a run whose recorded
+            # rewards cannot be read back (one an earlier version scored with its calls out of
+            # order) is refused here in card's words; the session stays at its prompt.
+            self.ui.error(str(refused))
+            return
         self.write(f"{arm}, {len(episodes)} episode{'s' if len(episodes) != 1 else ''} of "
                    f"{run.name}")
         if plan.get("own"):

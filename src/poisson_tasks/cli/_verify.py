@@ -142,14 +142,16 @@ def _traces_row(path: Path) -> bool:
 
 def verify(ctx: Context) -> Result:
     args = ctx.args
-    if args.transcript is not None and _traces_row(Path(args.transcript)):
-        need_verifiers(ctx, "verify --transcript", SCHEMA)
     if not args.self_check and args.transcript is None:
         raise Refusal("say what to judge: --self-check, or --transcript FILE", _complete(ctx))
     if args.self_check and args.transcript is not None:
         raise Usage("--self-check judges the task's own answers and --transcript an attempt; "
                     "give one")
+    # Before the transcript's form is read: reading it imports `transcripts`, and that imports
+    # the task module, which needs the tokenizer file.
     need_tokenizer(ctx, SCHEMA)
+    if args.transcript is not None and _traces_row(Path(args.transcript)):
+        need_verifiers(ctx, "verify --transcript", SCHEMA)
     bundle, name = _bundle(ctx)
     if args.self_check:
         return _self_check(ctx, bundle, name)
@@ -167,18 +169,17 @@ def _self_check(ctx: Context, bundle: Any, name: str) -> Result:
         f"passed under both strictnesses ({calls})"
         if holds else f"{reference.strict_label} under strict"
         + (", passed" if reference.leaky_pass else ", not passed") + " under leaky"))]
-    for answer_name, label, sentence, as_named in answers:
-        rows.append(Row(answer_name, f"{label}" + ("" if as_named else
-                                                   f", not {answer_name.split('_clause')[0]}")
+    for answer_name, label, sentence, expected in answers:
+        rows.append(Row(answer_name, label + ("" if label == expected else f", not {expected}")
                         + f" · {sentence}"))
-    every = holds and all(as_named for _, _, _, as_named in answers)
+    every = holds and all(label == expected for _, label, _, expected in answers)
     sentence = (f"{name}: the reference solution passes and each of the "
                 f"{_format.plural(len(answers), 'wrong answer')} earns its outcome"
                 if every else
                 f"{name}: the self-check does not hold: " + "; ".join(
                     ([] if holds else [f"the reference solution is {reference.strict_label}"])
-                    + [f"{answer_name} was judged {label}" for answer_name, label, _, as_named
-                       in answers if not as_named]))
+                    + [f"{answer_name} was judged {label}" for answer_name, label, _, expected
+                       in answers if label != expected]))
     return Result(
         schema=SCHEMA, verdict="ok" if every else "failed", tone="good" if every else "bad",
         sentence=sentence, rows=rows, exit=0 if every else 4,

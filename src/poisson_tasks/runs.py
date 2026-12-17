@@ -736,6 +736,32 @@ def verifiers_config(plan: Plan, arm: ArmSpec) -> dict[str, Any]:
     }
 
 
+@contextlib.contextmanager
+def _card_note_to_log(plan: Plan, spec: ArmSpec) -> Iterator[None]:
+    """While an arm's config and tasks load: on an arm a published card measured, at the
+    package's default generator version, the export's note that no published card covers it
+    (they were measured at another version) goes to `run.log` alone, once, and not to the screen,
+    where it would repeat on every run what the card says beside the published cards.  An arm
+    off the cards for any other reason keeps its note on the screen, and any other warning is
+    as before."""
+    from poisson_tasks import arms
+
+    at_the_cards = dataclasses.replace(spec, generator_version=cards.PUBLISHED_GENERATOR_VERSION)
+    if (plan.own is not None or spec.generator_version != arms.DEFAULT_GENERATOR_VERSION
+            or not arms._on_a_published_card(at_the_cards)):
+        yield
+        return
+    import warnings
+
+    from poisson_tasks import export
+
+    note = export._off_the_cards(spec)
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", message=re.escape(note) + "$", category=UserWarning)
+        yield
+    _logger.info("note: %s", note)
+
+
 def _arm_config(plan: Plan, arm: ArmSpec, folder: Path, concurrency: int) -> Any:
     """The config `run_plan` runs an arm with: `verifiers_config`'s, in the run folder, named
     as `run_arm` names an arm's folder, at the run's concurrency."""
@@ -1481,9 +1507,10 @@ async def _run_arm_of_plan(
     from verifiers.v1.episode import EvalRunInfo
     from verifiers.v1.utils.loaders import load_environment
 
-    config = _arm_config(plan, spec, path, concurrency)
-    env = load_environment(config.env)
-    tasks = list(env.taskset)
+    with _card_note_to_log(plan, spec):
+        config = _arm_config(plan, spec, path, concurrency)
+        env = load_environment(config.env)
+        tasks = list(env.taskset)
     out = Path(output_path(config))
     out.mkdir(parents=True, exist_ok=True)
     keys = [task.hash for task in tasks]

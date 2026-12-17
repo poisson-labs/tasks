@@ -88,10 +88,10 @@ except ModuleNotFoundError as _exc:
         '`pip install "poisson-tasks[prove]"` (the distribution is `poisson-prove`).'
     ) from _exc
 
+from poisson_tasks import surface as _surface
 from poisson_tasks.engine import DomainState as _DomainState
 from poisson_tasks.engine import apply as _apply
 from poisson_tasks.engine import init_state as _init_state
-from poisson_tasks.engine import replay as _replay
 from poisson_tasks.knobs import ArmSpec as _ArmSpec
 from poisson_tasks.knobs import arm_id as _arm_id
 from poisson_tasks.tasks import OUTCOMES as _OUTCOMES
@@ -234,7 +234,8 @@ def _judge(bundle: _TaskBundle, run: Run) -> _Judgement:
         scenario = _scenario_for(bundle.seed, bundle.split)
         # A8, shape (b): a call the `null` harness answered itself never reached the
         # engine, so it is not replayed; `verify` still sees it, which is what makes the
-        # episode `malformed_call`.  Everything else is replayed and compared byte for byte.
+        # episode `malformed_call`.  Everything else is replayed as the tool server answered
+        # it and compared byte for byte.
         kept = [
             (call, message)
             # `strict=False`: a count difference is a mismatch and not an exception, and
@@ -242,7 +243,7 @@ def _judge(bundle: _TaskBundle, run: Run) -> _Judgement:
             for call, message in zip(calls, run.tool_messages, strict=False)
             if not _harness_answered(message)
         ]
-        _final, observed = _replay(scenario, [call for call, _m in kept], bundle.seq_start)
+        observed = _served(bundle, scenario, [call for call, _m in kept])
         replays = len(calls) == len(run.tool_messages) and tuple(observed) == tuple(
             message for _c, message in kept
         )
@@ -255,6 +256,54 @@ def _judge(bundle: _TaskBundle, run: Run) -> _Judgement:
     return _Judgement(
         verdict.label, verdict.strict_label, verdict.leaky_pass, verdict.format_clause
     )
+
+
+def _served(bundle: _TaskBundle, scenario: _Any, calls: list[_Call]) -> list[str]:
+    """The answers `calls` get, in order, from the export's tool server.
+
+    A call the server receives (a name the block shows, with arguments that are a JSON
+    object) is answered through `surface.apply_planned`, the function the server answers with
+    and `verify` replays through, under the engine's name for it: an arm's planned faults,
+    timeouts and rate limits, an arguments arm's stated values, a spread or bad-data arm's
+    named reads, a similarity arm's numbered names and a block arm's read copies answer here
+    as they answered there.  Any other call is the bare engine's answer to it, as the scripted
+    policies make theirs; on depth and distractor arms the two are the same.
+    """
+    block = tuple(str(tool["name"]) for tool in bundle.tools)
+    shown = _surface.display_map(bundle.seed, bundle.split, bundle.arm_id, bundle.goal, block)
+    plan = _surface.reference_plan(bundle.arm_id, shown, bundle.reference_calls)
+    kind = _surface.fault_kind(bundle.arm_id)
+    stated = _surface.stated_values(bundle.arm_id, shown, bundle.reference_calls)
+    spread = _surface.spread_answers(
+        bundle.arm_id, shown, bundle.reference_calls, bundle.reference_observations
+    )
+    state = _init_state(scenario, bundle.seq_start)
+    counts: dict[str, int] = {}
+    observed: list[str] = []
+    for name, args in calls:
+        if not (isinstance(args, dict) and isinstance(name, str) and name in block):
+            state, observation = _apply(state, (name, args))
+        elif kind is None:
+            state, counts, observation = _surface.apply_planned(
+                state,
+                counts,
+                (_surface.engine_name(shown, name), args),
+                plan,
+                stated=stated,
+                spread=spread,
+            )
+        else:
+            state, counts, observation = _surface.apply_planned(
+                state,
+                counts,
+                (_surface.engine_name(shown, name), args),
+                plan,
+                stated=stated,
+                spread=spread,
+                kind=kind,
+            )
+        observed.append(observation)
+    return observed
 
 
 def _harness_answered(message: str) -> bool:
@@ -278,11 +327,14 @@ def to_episode(
     `t` is the number of assistant turns, a reply included, and `horizon` is the knob's
     common `H` and never the arm's own `max_turns` (N17).  What would break A5 or A3 is
     refused with a `ValueError` naming it: an `arm` that is not the bundle's, an instrument
-    signal outside the closed vocabulary, more turns than `max_turns(arm)`, and a `horizon`
-    below it; the boundaries themselves are accepted.  `meta` carries what a scripted
-    episode has, JSON-normalised so that the store takes it, and the caller's own
+    signal outside the closed vocabulary, a `slack` that is not a non-negative integer (as
+    `validate_preregistration` refuses one), more turns than `max_turns(arm)`, and a
+    `horizon` below it; the boundaries themselves are accepted.  `meta` carries what a
+    scripted episode has, JSON-normalised so that the store takes it, and the caller's own
     keys, which never displace a required one.
     """
+    if not _is_int(slack) or slack < 0:
+        raise ValueError(f"slack must be a non-negative integer, got {slack!r}")
     rendered = _arm_id(arm)
     if bundle.arm_id != rendered:
         raise ValueError(f"arm {rendered!r} is not the bundle's arm, {bundle.arm_id!r}")

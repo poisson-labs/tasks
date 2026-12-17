@@ -63,11 +63,12 @@ def _plan_from_flags(ctx: Context) -> tuple[Any, Path]:
         flags += ["--generator-version", args.generator_version]
     if args.arm:
         version = args.generator_version or arms.DEFAULT_GENERATOR_VERSION
-        specs = tuple(
+        # A repeated `--arm` names one arm: it is taken once, in the place it was first given.
+        specs = tuple(dict.fromkeys(
             arm_from_typed(arm_id, strictness=args.strictness or "strict",
                            generator_version=version)
             for arm_id in args.arm
-        )
+        ))
         try:
             made = config.config_from_init_args([flag for flag in flags])
         except config.ConfigError as refused:
@@ -159,11 +160,12 @@ def _own_plan_from_flags(ctx: Context, settings: Any) -> Any:
             raise Usage(f"{name} is not an arm of this plan on your tools{hint} Its arms are "
                         f"{_format.words(list(held), 'or')}")
     try:
-        specs = tuple(
+        # A repeated `--arm` names one arm: it is taken once, in the place it was first given.
+        specs = tuple(dict.fromkeys(
             held[name] if args.strictness is None else arms.arm_from_id(
                 name, strictness=args.strictness, generator_version=held[name].generator_version)
             for name in args.arm
-        )
+        ))
     except ValueError as refused:
         raise Usage(str(refused)) from None
     return dataclasses.replace(plan, arms=specs)
@@ -345,9 +347,20 @@ def _verify_fn(bundle: Any) -> Any:
     return tasks.verify
 
 
-def wrong_answers(bundle: Any) -> list[tuple[str, str, str, bool]]:
-    """Each wrong answer the task ships with: its name, the label it earns, the sentence for
-    it, and whether that is the outcome it is named for."""
+def outcome_named(name: str) -> str:
+    """The outcome a wrong answer is named for: the longest outcome label its name is, or starts
+    with before a `_` (`malformed_call_clause_2`, `collateral_mutation_lookalike`,
+    `wrong_state_trusted`); a name that holds none is returned as it is."""
+    from poisson_tasks import outcomes
+
+    held = [label for label in outcomes.MEANING if name == label or name.startswith(f"{label}_")]
+    return max(held, key=len, default=name)
+
+
+def wrong_answers(bundle: Any) -> list[tuple[str, str, str, str]]:
+    """Each wrong answer the task ships with: its name, the strict label it earns, the sentence
+    for it, and the outcome it is named for.  The strict label is what the attempt did: a leaky
+    task's own label is `passed` for an attempt that reached the goal and changed more."""
     from poisson_tasks import outcomes, tasks
 
     fmt = tasks.FormatSpec(name="direct", markers=())
@@ -360,8 +373,7 @@ def wrong_answers(bundle: Any) -> list[tuple[str, str, str, bool]]:
         if not limit:
             turns += (tasks.Turn(content="Done.", calls=(), finish_reason="stop"),)
         verdict = verify(bundle, turns, not limit, limit, fmt)
-        expected = name.split("_clause")[0]
-        out.append((name, verdict.label, outcomes.describe(verdict), verdict.label == expected))
+        out.append((name, verdict.strict_label, outcomes.describe(verdict), outcome_named(name)))
     return out
 
 

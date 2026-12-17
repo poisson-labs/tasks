@@ -316,7 +316,7 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
     p.add_argument("--seeds", metavar="S,S,…", default=None,
                    help="the tasks' seeds, comma-separated, instead of --tasks-per-level "
                         "(default: none)")
-    p.add_argument("--strictness", metavar="NAME", default=None,
+    p.add_argument("--strictness", metavar="NAME", default=None, choices=("strict", "leaky"),
                    help="strict or leaky (default: strict, or the settings file's)")
     p.add_argument("--generator-version", metavar="V", default=None,
                    help="the label that enters every task id (default: the package's)")

@@ -504,6 +504,8 @@ def replies_view(own_run: OwnRun, episode: int, tmp_path: Path,
     shutil.copytree(own_run.work, work)
     monkeypatch.chdir(work)
     monkeypatch.setenv("O2_API_KEY", "EMPTY")
+    # the guided session does not open where CI is set (GitHub's runners set it)
+    monkeypatch.delenv("CI", raising=False)
     keys = Keys(["replies"], answer=lambda asked: (
         str(episode) if asked.question == "Which episode?" else None))
     session = in_session(keys, monkeypatch, argv=["--plain"])

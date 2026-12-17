@@ -182,6 +182,8 @@ def test_the_prove_example_gives_a_mistaken_flag_one_line_without_the_tokenizer_
 def test_a_prove_example_run_without_the_tokenizer_file_is_refused_naming_the_fetch(
     world: World, bare_package: Path
 ) -> None:
+    # Prove is checked first: without it the example refuses for Prove, as the next test holds
+    pytest.importorskip("poisson_prove", reason="the example runs Prove")
     store = world.work / "store"
     done = example(world, ["--store", str(store)], bare_package)
     assert done.returncode == 1, (done.stdout, done.stderr)
@@ -217,6 +219,7 @@ def test_the_repository_prove_sweep_script_prints_what_it_prints_now(world: Worl
     """Guard: `examples/prove_sweep/run.py --store DIR` prints the lines recorded in
     `tests/fixtures/cr/prove-sweep-run.txt` at 0.4.7, with `<STORE>` for the store's folder and
     `<RUN_ID>` for each of Prove's run ids.  It runs offline, three short sweeps."""
+    pytest.importorskip("poisson_prove", reason="the example runs Prove")
     store = world.tmp / "example-store"
     done = subprocess.run(
         [sys.executable, str(REPO / "examples" / "prove_sweep" / "run.py"), "--store", str(store)],

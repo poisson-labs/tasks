@@ -8,7 +8,9 @@ shape and refused when ambiguous:
   the export orders them for a run's records: by the `seq` the tool's answer opens with, a call
   the harness refused kept where it was made; a reply after the last call ends the attempt.
 - **One row of a verifiers `traces.jsonl`**: a JSON object with `traces`, read through the wheel's
-  own trace type and ordered the same way; its stop condition says whether the turn limit was hit.
+  own trace type and ordered the same way, except that a row of a task on the user's own tools
+  keeps its calls in the order they were made, as the run scored them: an own tool's answer may
+  open with any number.  Its stop condition says whether the turn limit was hit.
 - **Tasks' own turns**: a JSON list of `tasks.Turn`'s fields, `content`, `calls` (each
   `[name, arguments]`) and `finish_reason`, taken as written.
 
@@ -222,6 +224,7 @@ def _from_traces_row(row: Mapping[str, Any]) -> Transcript:
     import verifiers.v1 as vf
     from pydantic import TypeAdapter
 
+    from poisson_tasks.calibration import _is_own_task
     from poisson_tasks.export import _ordered_turns
 
     try:
@@ -229,7 +232,10 @@ def _from_traces_row(row: Mapping[str, Any]) -> Transcript:
     except ValueError as reason:
         first = str(reason).splitlines()[0]
         raise ValueError(f"the traces.jsonl row's first trace cannot be read ({first})") from None
-    turns, ended = _ordered_turns(trace)
+    task = traces[0].get("task") if isinstance(traces[0], Mapping) else None
+    data = task.get("data") if isinstance(task, Mapping) else None
+    own = isinstance(data, Mapping) and _is_own_task(data)
+    turns, ended = _ordered_turns(trace, as_made=own)
     return Transcript(
         form=TRACES_FORM, turns=turns, ended_with_reply=ended,
         turn_limit_hit=trace.stop_condition == "max_turns",
