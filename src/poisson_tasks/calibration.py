@@ -195,6 +195,9 @@ __all__ = [
     "run_cell",
     "RunOutcome",
     "records_from_run",
+    "refuse_scored_out_of_order",
+    "ScoredOutOfOrder",
+    "SCORED_OUT_OF_ORDER",
     # cards for any plan
     "card_from_run",
     "RunCard",
