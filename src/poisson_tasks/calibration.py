@@ -3218,6 +3218,28 @@ def _is_own_task(dumped: _Mapping[str, _Any]) -> bool:
     return "file_digest" in dumped and "set_name" in dumped and "steps" in dumped
 
 
+SCORED_OUT_OF_ORDER = (
+    "an earlier version of poisson-tasks scored this run with its calls out of order, so its "
+    "card would be wrong: run it again in a new folder"
+)
+"""The refusal of a run on your own tools that poisson-tasks 0.4.7 or earlier scored with the
+calls sorted by the number their answers open with."""
+
+
+def _scored_out_of_order(data: _Any, trace: _Any, strict: bool, leaky: bool) -> bool:
+    """Whether an own-tools episode's recorded reward is the verdict on its calls sorted by the
+    number each answer opens with, the order versions up to 0.4.7 scored a run on your own tools
+    in, where the verdict on the calls in the order made is another."""
+    from poisson_tasks.export import _ordered_turns
+    from poisson_tasks.own.export import _EXPORT_FORMAT, bundle_from_data
+    from poisson_tasks.own.verdict import verify
+
+    turns, ended_with_reply = _ordered_turns(trace)
+    old = verify(bundle_from_data(data), turns, ended_with_reply,
+                 trace.stop_condition == "max_turns", _EXPORT_FORMAT)
+    return (old.strict_label == _PASSED, old.leaky_pass) == (strict, leaky)
+
+
 def _own_record(
     episode: _Any, dumped: _Mapping[str, _Any], attempts: dict[str, int], model: str
 ) -> EpisodeRecord:
@@ -3266,6 +3288,8 @@ def _own_record(
             if [answer.text for answer in answers] != [content for content, _c in reached]:
                 strict, leaky, label = False, False, _REPLAY_MISMATCH
             elif strict != (label == _PASSED) or leaky != verdict.leaky_pass:
+                if _scored_out_of_order(data, trace, strict, leaky):
+                    raise ValueError(SCORED_OUT_OF_ORDER)
                 raise ValueError(
                     f"episode {episode.id}: the recorded reward and the re-read verdict "
                     f"disagree (strict={strict}, leaky={leaky}, label={label!r})"

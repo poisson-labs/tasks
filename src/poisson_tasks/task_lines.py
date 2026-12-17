@@ -553,13 +553,18 @@ def _sampled_calls(trace: _Any) -> list[tuple[int | None, tuple[str, _Any]]]:
     return [(_seq_of(content), call) for content, call in _sampled_exchanges(trace)]
 
 
-def _ordered_turns(trace: _Any) -> tuple[tuple[_Turn, ...], bool]:
+def _ordered_turns(
+    trace: _Any, *, as_made: bool = False
+) -> tuple[tuple[_Turn, ...], bool]:
     """The sampled calls as `tasks.Turn`s, ordered by X4's key, and whether the episode
     ended with a reply.
 
     X4 orders the calls "by the `seq` in the matching `Trace.tool_messages` content".  A
     call the harness refused has no such `seq`; it mutates nothing wherever it sorts, so
     it is kept in the position it was sampled in and nothing is pinned on the choice.
+
+    `as_made` keeps every call in the order it was sampled: the order of a task on the user's
+    own tools, whose answers carry no `seq`, so a number an answer opens with orders nothing.
     """
     sampled = trace.assistant_messages
     rows = _sampled_calls(trace)
@@ -569,7 +574,8 @@ def _ordered_turns(trace: _Any) -> tuple[tuple[_Turn, ...], bool]:
         key = float(seq) if seq is not None else last + 0.5
         last = max(last, key)
         keys.append(key)
-    order = sorted(range(len(rows)), key=lambda index: (keys[index], index))
+    order = (list(range(len(rows))) if as_made
+             else sorted(range(len(rows)), key=lambda index: (keys[index], index)))
     turns = [
         _Turn(content="", calls=(rows[index][1],), finish_reason="tool_calls")
         for index in order
