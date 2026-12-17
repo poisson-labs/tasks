@@ -94,6 +94,11 @@ An answer for another record can then be told from an answer for the record aske
 
 Neither is an error: both come back in the tool's ordinary answer shape, with nothing on them to say so.
 
+### Two limits of the judge, for now
+
+- On a `shape` arm, two jobs can make the same middle call: the same tool with the same arguments, such as a lookup whose one argument is a two-value enum. Such a call is taken as the step of the job listed first that has not made it yet. For now, a run that does the jobs in the order the request lists them is judged right; in another order, the repeated call is answered `not_ready` when that earlier job has not made the step before it, and a correct run can be judged wrong.
+- Numbers are compared as floats for now. Two integers are taken as equal when they round to the same float, which happens only when one of them is above 2**53 (9,007,199,254,740,992) in size: `9007199254740993` is taken as equal to `9007199254740992`. An integer argument of 309 digits or more cannot be made a float, and an episode that sends one where it is compared is judged `verifier_error`.
+
 ## Your tool file's contract hash
 
 Every run on your tools records, before its first request, two hashes of your file beside the generators' ([reading-a-card.md](reading-a-card.md) shows where the card prints them).
