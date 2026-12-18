@@ -140,6 +140,8 @@ knob has no task for cannot, and `ArmSpec` refuses it:
 - a spread level outside 1 to 4;
 - a baddata level outside 0 to 3, or a lagged level other than 0 or 1.
 
+`ArmSpec` does not check depth and distractor levels yet.
+
 ### Three transport faults
 
 The faults knob answers a planned call `unavailable`: nothing changed, and the same call

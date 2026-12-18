@@ -25,7 +25,9 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import pathlib
+import secrets
 import sys
 from typing import NoReturn
 
@@ -86,13 +88,21 @@ def fetch(*, force: bool = False) -> pathlib.Path:
 
     Idempotent: a file already there and already matching the expected hash is left
     alone and nothing is fetched, unless `force`.  The write is atomic, so an
-    interrupted fetch leaves no half file for the tokenizer to read.
+    interrupted fetch leaves no half file for the tokenizer to read, and each fetch
+    writes a temporary file of its own, so two fetches at once both succeed and leave
+    nothing but the file behind.
     """
+    path, _fetched = _fetch(force=force)
+    return path
+
+
+def _fetch(*, force: bool) -> tuple[pathlib.Path, bool]:
+    """`fetch`, and whether it fetched: False only when the file in place was kept."""
     blobpath, expected = encoding_source()
 
     if not force and ENCODING_PATH.exists():
         if hashlib.sha256(ENCODING_PATH.read_bytes()).hexdigest() == expected:
-            return ENCODING_PATH
+            return ENCODING_PATH, False
 
     blob: bytes = tiktoken.load.read_file(blobpath)
     digest = hashlib.sha256(blob).hexdigest()
@@ -103,10 +113,17 @@ def fetch(*, force: bool = False) -> pathlib.Path:
         )
 
     ENCODING_PATH.parent.mkdir(parents=True, exist_ok=True)
-    tmp = ENCODING_PATH.with_suffix(ENCODING_PATH.suffix + ".part")
-    tmp.write_bytes(blob)
-    tmp.replace(ENCODING_PATH)
-    return ENCODING_PATH
+    # A name of this fetch's own, beside the file and named after it, so that a folder the user
+    # cannot write is reported naming the file.  Opened as a plain write opens a file, so the
+    # file ends with the mode the process's umask gives, readable by others under the usual one.
+    tmp = ENCODING_PATH.with_name(f"{ENCODING_PATH.name}.{secrets.token_hex(8)}.part")
+    try:
+        tmp.write_bytes(blob)
+        os.replace(tmp, ENCODING_PATH)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    return ENCODING_PATH, True
 
 
 class _Parser(argparse.ArgumentParser):
@@ -127,8 +144,10 @@ nothing is fetched."""
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Run by its path, the module has no `__spec__`; the command it stands for is the same.
+    module = __spec__.name if __spec__ is not None else "poisson_tasks.fetch_encoding"
     parser = _Parser(
-        prog=f"python -m {__spec__.name}", description=_DESCRIPTION,
+        prog=f"python -m {module}", description=_DESCRIPTION,
         epilog=f"The file is written to:\n  {ENCODING_PATH}",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -139,9 +158,8 @@ def main(argv: list[str] | None = None) -> int:
     force: bool = parser.parse_args(sys.argv[1:] if argv is None else argv).force
 
     blobpath, expected = encoding_source()
-    existed = ENCODING_PATH.exists()
-    path = fetch(force=force)
-    verb = "already present" if existed and not force else f"fetched from {blobpath}"
+    path, fetched = _fetch(force=force)
+    verb = f"fetched from {blobpath}" if fetched else "already present"
     print(f"{ENCODING_NAME}: {verb}\n  path   {path}\n  sha256 {expected}")
     return 0
 

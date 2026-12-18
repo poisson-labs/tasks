@@ -157,6 +157,13 @@ def run(ctx: Context) -> Result:
     try:
         folder = runs.find_run(plan, Path(ctx.config_path).parent / settings.output.runs,
                                again=args.again, name=args.run)
+        # a folder on the user's own tools that an earlier version scored with its calls out of
+        # order can never be carded, so it is not resumed: the episodes left would be paid for,
+        # and it is refused before the endpoint is asked anything (a `ValueError`)
+        if plan.own is not None and folder.status == "resume":
+            from poisson_tasks import calibration
+
+            calibration.refuse_scored_out_of_order(Path(folder.path))
     except ValueError as refused:
         raise Refusal(str(refused)) from None
 

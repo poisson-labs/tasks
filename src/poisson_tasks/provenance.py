@@ -158,6 +158,14 @@ def tool_spec_hash(data: bytes) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _verifiers_version() -> str | None:
+    """The installed verifiers' version, or `None` on an install without the extra."""
+    try:
+        return metadata.version("verifiers")
+    except metadata.PackageNotFoundError:
+        return None
+
+
 def produced_by(plan: Any) -> dict[str, Any]:
     """The record for a run of `plan` (a `config.Plan`) by this install, in `KEYS` order.
 
@@ -192,7 +200,7 @@ def produced_by(plan: Any) -> dict[str, Any]:
     return {
         "schema": SCHEMA,
         "poisson_tasks_version": metadata.version("poisson-tasks"),
-        "verifiers_version": metadata.version("verifiers"),
+        "verifiers_version": _verifiers_version(),
         "generator_version": str(plan.arms[0].generator_version),
         "builtin_generator_hash": builtin,
         "own_generator_hash": own_hash,
