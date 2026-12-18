@@ -35,10 +35,20 @@ KEY_VARIABLE = "O2_API_KEY"
 
 
 def partway(world: World) -> Path:
-    """The 0.4.7 run copied into the working folder, its last shape:w1 episode owed again."""
+    """The 0.4.7 run copied into the working folder, its last shape:w1 episode owed again.
+
+    0.4.7 made the run with the own-tools generator `own-3`, and main plans with `own-4`, so main
+    finds no run of its plan in the recording and would start a new one.  The copy's `plan.json`
+    is written as main's plan, as a run main made before the fix holds it: its calls scored in the
+    order of the numbers their answers open with, on tasks that differ from 0.4.7's in their id
+    and generator hash alone (`tests/test_cr_own_order.py`)."""
+    from poisson_tasks import config, runs
+
     shutil.copytree(RECORDED, world.work, dirs_exist_ok=True)
     folder = world.work / "runs" / "custom-scripted"
     drop_one(folder, arm="shape-w1")
+    plan = config.resolve_plan(config.load_config(world.work / "tasks.toml"), root=world.work)
+    runs._write_plan(folder, plan)
     return folder
 
 
