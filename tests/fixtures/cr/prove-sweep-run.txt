@@ -14,25 +14,25 @@ registry: slack 4, horizon 8
 --- poisson-prove sweep --target registry:reference_depth_d1 ---
   run_id   <RUN_ID>
   episodes 8  outcomes {'passed': 8}
-    seed  366625197  t=2.0  passed     arm depth:d1  1 calls
-    seed 3234607431  t=2.0  passed     arm depth:d1  1 calls
-    seed 1210394339  t=2.0  passed     arm depth:d1  1 calls
+    seed 1227962419  t=2.0  passed     arm depth:d1  1 calls
+    seed 1758143142  t=2.0  passed     arm depth:d1  1 calls
+    seed 2532314725  t=2.0  passed     arm depth:d1  1 calls
     ... 5 more
 
 --- poisson-prove sweep --target registry:reference_depth_d3 ---
   run_id   <RUN_ID>
   episodes 8  outcomes {'passed': 8}
-    seed  366625197  t=4.0  passed     arm depth:d3  3 calls
-    seed 3234607431  t=4.0  passed     arm depth:d3  3 calls
-    seed 1210394339  t=4.0  passed     arm depth:d3  3 calls
+    seed 1227962419  t=4.0  passed     arm depth:d3  3 calls
+    seed 1758143142  t=4.0  passed     arm depth:d3  3 calls
+    seed 2532314725  t=4.0  passed     arm depth:d3  3 calls
     ... 5 more
 
 --- poisson-prove sweep --target registry:reference_depth_d1_h3 ---
   run_id   <RUN_ID>
   episodes 8  outcomes {'passed': 8}
-    seed  366625197  t=2.0  passed     arm depth:d1+h3  1 calls
-    seed 3234607431  t=2.0  passed     arm depth:d1+h3  1 calls
-    seed 1210394339  t=2.0  passed     arm depth:d1+h3  1 calls
+    seed 1227962419  t=2.0  passed     arm depth:d1+h3  1 calls
+    seed 1758143142  t=2.0  passed     arm depth:d1+h3  1 calls
+    seed 2532314725  t=2.0  passed     arm depth:d1+h3  1 calls
     ... 5 more
 
 --- poisson-prove diff: depth:d1 against depth:d3 (head) ---
