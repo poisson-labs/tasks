@@ -242,9 +242,11 @@ def test_ruling_1_a_level_below_1_is_refused(arm: Any) -> None:
     mapping("distractor", 0, 8), mapping("depth", 1, 8),
 ])
 def test_ruling_1_the_lowest_published_levels_are_the_control(arm: Any) -> None:
-    """Distractor level 0 is published, so `below 1` stops at depth's lowest and distractor's."""
+    """Distractor level 0 is published, so `below 1` stops at depth's lowest and distractor's.  At
+    the package's default version the arm takes the one note naming the cards' version."""
     config, said = notes(arm)
-    assert config.arm["level"] in (0, 1) and said == []
+    assert config.arm["level"] in (0, 1)
+    assert len(said) == 1 and 'generator version "0"' in said[0], said
 
 
 @pytest.mark.parametrize(("arm", "named"), [
@@ -264,9 +266,11 @@ def test_ruling_1_an_arm_no_card_covers_is_taken_with_one_plain_note(arm: Any, n
     assert len(keys(config)) == len(SEEDS)
 
 
-def test_ruling_1_every_arm_a_card_covers_is_taken_with_no_note() -> None:
+def test_ruling_1_every_arm_a_card_covers_is_taken_with_the_note_naming_the_cards_version() -> None:
+    """At the package's default version no card was measured, so a card's arm takes the one note,
+    and it names the version the cards were measured at."""
     for spec in cal().arm_specs():
         for arm in (dataclasses.asdict(spec), arm_id(spec)):
             config, said = notes(arm)
-            assert said == [], (arm, said)
+            assert len(said) == 1 and 'generator version "0"' in said[0], (arm, said)
             assert config.arm == dataclasses.asdict(spec)

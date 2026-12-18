@@ -63,11 +63,12 @@ def _plan_from_flags(ctx: Context) -> tuple[Any, Path]:
         flags += ["--generator-version", args.generator_version]
     if args.arm:
         version = args.generator_version or arms.DEFAULT_GENERATOR_VERSION
-        specs = tuple(
+        # A repeated `--arm` names one arm: it is taken once, in the place it was first given.
+        specs = tuple(dict.fromkeys(
             arm_from_typed(arm_id, strictness=args.strictness or "strict",
                            generator_version=version)
             for arm_id in args.arm
-        )
+        ))
         try:
             made = config.config_from_init_args([flag for flag in flags])
         except config.ConfigError as refused:
@@ -159,11 +160,12 @@ def _own_plan_from_flags(ctx: Context, settings: Any) -> Any:
             raise Usage(f"{name} is not an arm of this plan on your tools{hint} Its arms are "
                         f"{_format.words(list(held), 'or')}")
     try:
-        specs = tuple(
+        # A repeated `--arm` names one arm: it is taken once, in the place it was first given.
+        specs = tuple(dict.fromkeys(
             held[name] if args.strictness is None else arms.arm_from_id(
                 name, strictness=args.strictness, generator_version=held[name].generator_version)
             for name in args.arm
-        )
+        ))
     except ValueError as refused:
         raise Usage(str(refused)) from None
     return dataclasses.replace(plan, arms=specs)

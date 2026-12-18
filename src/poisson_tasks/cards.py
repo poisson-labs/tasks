@@ -43,8 +43,13 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from poisson_tasks.calibration import Artifact
 
-__all__ = ["ARCHIVE", "BRIDGE", "PublishedCard", "Recomputed", "TALLIES_FILE", "archived",
-           "bridge", "published", "recompute"]
+__all__ = ["ARCHIVE", "BRIDGE", "PUBLISHED_GENERATOR_VERSION", "PublishedCard", "Recomputed",
+           "TALLIES_FILE", "archived", "bridge", "published", "recompute"]
+
+PUBLISHED_GENERATOR_VERSION = "0"
+"""The generator version both published cards were measured at.  The cards' files carry no label
+of their own, so this is the one place it is held: the export's note and the Prove example read
+it here."""
 
 TALLIES_FILE = "tallies.json"
 """A card folder's instrument tally, per arm id, when its run kept one."""

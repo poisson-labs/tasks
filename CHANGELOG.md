@@ -56,6 +56,43 @@ All notable changes to Poisson Tasks.
 - **The reading is held by tests written before it was built** (`tests/test_d2_*.py`): every section of a card on made-up records, the rule case by case with each reason, the outcome rebuilt byte for byte, the block the status file gains, the labels under made-up measurements, the archive moved in a copy and still rebuilding, the wheel that carries it, the comparison's answers, and that no rendered line says a dial did not move without its interval and the 0.15 bound.
 - **Existing tests were edited, each in its own commit**, where one read a card's folder at its old path, held the status file's digest whole, typed a dial's "experimental" reason, or held the words of the line a card says when it cannot be read beside the published cards.
 
+## 0.4.8 (2026-12-17)
+
+Every task id, both generator hashes and the published cards are 0.4.4's.
+
+### Fixes
+
+- **On your own tools, an episode's calls are judged in the order they were made (#144).** This concerns runs on your own tools where a tool answers with a bare number, as an OpenAPI response whose schema is a plain integer does (a new row's id, say). Such a run sorted each episode's calls by the number its answers opened with before judging them, as the built-in tasks are sorted by their sequence numbers, so an agent that solved the task could be judged failed, and the run's `strict` reward, its `leaky_pass` and `mutation_count` and the card made from them followed that order. They now follow the order the calls were made. A tool that answers with a JSON object, a string or an array was never affected, and neither were the built-in tasks. A run an earlier version scored out of order must be made again, in a new folder: `card` now refuses it with `error: an earlier version of poisson-tasks scored this run with its calls out of order, so its card would be wrong: run it again in a new folder` (exit 1, `--json` verdict `refused`), where it printed a card from the misjudged rewards; `run` refuses to resume such a folder with the same line, before it sends any request; and the guided session's `replies` view says the same and stays at its prompt. A run whose recorded rewards are what the order made gives is read as before. The `replies` view also lists an own-tools episode's calls in the order made.
+- **The Prove adapter judges every knob as the export's tool server answers it (#133).** `poisson_tasks.adapter.to_episode` replayed an episode's calls on the bare engine, so a passing episode of a `similarity` arm, of `faults`, `timeouts` or `ratelimits` above level 0, of `arguments` above 3, of `spread` or `baddata`, or of `block` at 32 or 64 when a read copy was called, came back `replay_mismatch`. It now replays the calls as the tool server answered them. A Prove registration names only the depth knob and the distractor dial, so the documented route was not affected; a direct caller of `to_episode` was. A negative `slack` is now refused with a `ValueError`.
+- **`verify --self-check` holds on leaky tasks (#120).** On a leaky task, and on a task whose wrong answers have a longer name (`wrong_state_trusted`, for example), the self-check said `the self-check does not hold` and exited 4 although each wrong answer earned its outcome. It now judges each wrong answer by its strict label and exits 0. Each wrong answer's row shows that label (`turn_limit`, not `passed, not turn_limit`), and so do `--json`'s `wrong_answers` values and `generate --show`.
+- **`verify --transcript` without the tokenizer file is refused, as `--self-check` is (#126).** It ended with an unexpected failure (exit 3); it now prints `error: the tokenizer file is not in this environment (<path>)` and `next: poisson-tasks doctor --fix --yes`, exit 1.
+- **`generate --strictness` takes strict or leaky only (#134).** A misspelled value such as `leakey` ran and judged the tasks strict; it is now refused, exit 2. `arms.arm_from_id` refuses it too, with a `ValueError`.
+- **A repeated `--arm` is taken once (#132).** `generate --arm X --arm X` counted the arm twice in its sentence, `--show`, `--print` and `--json`.
+- **`python -m poisson_tasks.fetch_encoding` (#137).** After replacing a damaged tokenizer file it says `fetched`, where it said `already present`; it writes through a temporary file of its own, so the fetched file's permissions are a plain write's under your umask; and run by its path, its help names `python -m poisson_tasks.fetch_encoding` where it failed.
+- **`produced_by` on an install without verifiers (#128).** `provenance.produced_by` raised `PackageNotFoundError` there; it now records `"verifiers_version": null`, and so do `card`'s and `run`'s records.
+- **The export's note names the published cards' generator version (#130).** Every arm the export takes now carries the note that no published card covers it as given, naming `"0"`, the version the cards were measured at: at the default version because the cards' version is `"0"`, and at `"0"` because the cards were measured on an earlier build of the generator. The not-text refusal names `"0"` too. `run` and the guided session write it to `run.log`, not the screen, on an arm a published card measured, at the default version, so what they print there is unchanged; on any other arm the note stays on the screen and now names the version too. `cards.PUBLISHED_GENERATOR_VERSION` is new.
+- **The Prove example without the tokenizer file (#127).** `python -m poisson_tasks.prove_example --help`, and a mistaken flag, work without the tokenizer file, where they raised a traceback; a run without it prints the tokenizer line and `next: poisson-tasks doctor --fix --yes`, exit 1.
+- **`export --to verifiers` quotes the commands it prints (#129).** A program or path with a space in it is printed quoted, so the line can be pasted into a shell; `--json`'s `commands` alike. A command with nothing to quote prints as before.
+- **Listing an MCP server's tools inside a running event loop (#131).** `mcp_list`, called from a notebook or from inside a caller's `asyncio.run`, failed with anyio's "already running" error, blamed on the server; it now lists the tools on a worker thread and returns the same result.
+
+### Not fixed yet
+
+These are in the hashed generator files, which change only with a new generator version; the docs now say so.
+
+- **The `shape` order limit (#140).** On a `shape` arm, two jobs can make the same middle call; that call is taken as the step of the job listed first that has not made it yet, so a correct run that does the jobs in another order can be judged wrong. `docs/own-tools-reference.md`, "Two limits of the judge, for now".
+- **Numbers compared as floats (#138).** On your own tools two integers are taken as equal when they round to the same float, which happens only above `2**53`, and an integer argument larger than the largest float, about 1.8 × `10**308`, is judged `verifier_error`. Same section.
+- **`ArmSpec`'s levels (#134).** In Python, `ArmSpec` does not check depth and distractor levels yet. `docs/knobs-and-arms.md` says so.
+
+### Docs
+
+- `docs/own-tools-reference.md` gains "Two limits of the judge, for now", the two limits above.
+- `docs/knobs-and-arms.md` says `ArmSpec` does not check depth and distractor levels yet.
+- `docs/python.md` says how the export's note reads at either generator version label.
+
+### Tests
+
+- New tests hold each fix: the Prove adapter on every built-in knob, the own-tools call order, the self-check and transcript refusals, the export's note and quoting, the fetched file's permissions under three umasks, a run on your own tools recorded by 0.4.7 and refused by `card`, `run` and the guided session, and where `run` writes the export's note. The hashed generator files, the engine hash and both published cards are still held to 0.4.4's.
+
 ## 0.4.7 (2026-12-15)
 
 Every task id, both generator hashes and the published cards are 0.4.4's.

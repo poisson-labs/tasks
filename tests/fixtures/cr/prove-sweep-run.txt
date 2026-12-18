@@ -1,0 +1,44 @@
+registration <STORE>/registration.toml
+  sha256 642874648e05868eab18a6de12e2412ec9dd54dc045df29622973f3248411dc6
+  knob = "depth"
+  strictness = "strict"
+  split = "eval"
+  generator_version = "0"
+  slack = 4
+  horizon = 8
+  arms = ["depth:d1", "depth:d3", "depth:d1+h3"]
+
+registry: slack 4, horizon 8
+  targets: reference_depth_d1, reference_depth_d1_h3, reference_depth_d3
+
+--- poisson-prove sweep --target registry:reference_depth_d1 ---
+  run_id   <RUN_ID>
+  episodes 8  outcomes {'passed': 8}
+    seed  366625197  t=2.0  passed     arm depth:d1  1 calls
+    seed 3234607431  t=2.0  passed     arm depth:d1  1 calls
+    seed 1210394339  t=2.0  passed     arm depth:d1  1 calls
+    ... 5 more
+
+--- poisson-prove sweep --target registry:reference_depth_d3 ---
+  run_id   <RUN_ID>
+  episodes 8  outcomes {'passed': 8}
+    seed  366625197  t=4.0  passed     arm depth:d3  3 calls
+    seed 3234607431  t=4.0  passed     arm depth:d3  3 calls
+    seed 1210394339  t=4.0  passed     arm depth:d3  3 calls
+    ... 5 more
+
+--- poisson-prove sweep --target registry:reference_depth_d1_h3 ---
+  run_id   <RUN_ID>
+  episodes 8  outcomes {'passed': 8}
+    seed  366625197  t=2.0  passed     arm depth:d1+h3  1 calls
+    seed 3234607431  t=2.0  passed     arm depth:d1+h3  1 calls
+    seed 1210394339  t=2.0  passed     arm depth:d1+h3  1 calls
+    ... 5 more
+
+--- poisson-prove diff: depth:d1 against depth:d3 (head) ---
+  no significant change  every condition that did not count could have shown a change of 0.990: the largest limit it read is 0.801 (the paired test (McNemar), Holm q 0.05 over 1 tests, 4 times in 5); passed: 0 lower, 0 higher (paired test on shared seeds)
+  truncated 0  (episodes the horizon cut short)
+  ... (run the command yourself, without --json, for the report)
+
+the store is at <STORE>/runs.
+  poisson-prove --store <STORE>/runs inspect <RUN_ID> --event passed

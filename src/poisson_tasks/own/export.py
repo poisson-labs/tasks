@@ -234,8 +234,9 @@ def bundle_from_data(data: _Any) -> _Any:
 
 
 def _verdict(data: OwnTaskData, trace: _Any) -> _Verdict:
-    """The own verdict on a trace: the sampled calls in the order the harness sent them."""
-    turns, ended_with_reply = _ordered_turns(trace)
+    """The own verdict on a trace: the sampled calls in the order the model made them.  An own
+    tool's answer carries no sequence number, so a number it opens with orders nothing."""
+    turns, ended_with_reply = _ordered_turns(trace, as_made=True)
     verdict: _Verdict = _verify(bundle_from_data(data), turns, ended_with_reply,
                                 trace.stop_condition == "max_turns", _EXPORT_FORMAT)
     return verdict

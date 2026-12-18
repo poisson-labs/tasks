@@ -68,7 +68,8 @@ def test_eval_takes_every_similarity_arm_with_the_one_note_for_an_arm_no_card_co
     level: int,
 ) -> None:
     """By its id and as the six fields: taken, one note naming the arm, and the tasks it loads
-    are similarity tasks of that level.  The control, a card arm, takes none."""
+    are similarity tasks of that level.  The control, a card arm at the
+    package's default version, takes the one note naming the cards' version."""
     spec = arm_from_id(f"similarity:s{level}")
     for arm in (arm_id(spec), dataclasses.asdict(spec)):
         config, said = notes(arm)
@@ -79,7 +80,7 @@ def test_eval_takes_every_similarity_arm_with_the_one_note_for_an_arm_no_card_co
         assert [task.data.arm_id for task in tasks] == [arm_id(spec)] * len(SEEDS)
         assert [task.key for task in tasks] == [generate(spec, seed).task_id for seed in SEEDS]
     _config, said = notes("depth:d3")
-    assert said == []
+    assert len(said) == 1 and 'generator version "0"' in said[0], said
 
 
 def test_similarity_generates_has_a_census_and_is_taken_by_eval() -> None:

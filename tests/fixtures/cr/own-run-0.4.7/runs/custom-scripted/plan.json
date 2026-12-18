@@ -1,0 +1,69 @@
+{
+  "plan": {
+    "preset": "custom",
+    "arms": [
+      {
+        "knob": "shape",
+        "level": 1,
+        "control": null,
+        "strictness": "strict",
+        "split": "eval",
+        "generator_version": "own-3"
+      },
+      {
+        "knob": "shape",
+        "level": 2,
+        "control": null,
+        "strictness": "strict",
+        "split": "eval",
+        "generator_version": "own-3"
+      }
+    ],
+    "seeds": [
+      13553586,
+      27616517
+    ],
+    "attempts": 1,
+    "model": {
+      "provider": "openai-compatible",
+      "name": "scripted",
+      "base_url": "http://127.0.0.1:52249/v1",
+      "api_key_env": "O2_API_KEY",
+      "allow_plain_http_key": false,
+      "price": null
+    },
+    "decoding": {
+      "temperature": 1.0,
+      "top_p": 1.0,
+      "reasoning_effort": "low",
+      "max_tokens": 2048
+    },
+    "max_model_calls": 32,
+    "own": {
+      "file": "/home/user/acme-int/tools.json",
+      "format": "auto",
+      "name": "acme-int",
+      "read": [],
+      "write": [],
+      "intents": {},
+      "flows": [
+        {
+          "from": "search_orders",
+          "field": "orders[].order_id",
+          "to": "get_order",
+          "param": "order_id"
+        },
+        {
+          "from": "get_order",
+          "field": "order_id",
+          "to": "refund_order",
+          "param": "order_id"
+        }
+      ],
+      "file_digest": "ec897b2792665852391e60522cec93eeeeeea27216d031408303a83eb5306c51",
+      "source_format": "openapi",
+      "tools": 5
+    }
+  },
+  "plan_hash": "616597f38db6714c677b09b1b630eb21fabb32f2db14372866c6fb7ff34827b8"
+}

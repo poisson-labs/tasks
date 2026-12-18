@@ -142,7 +142,8 @@ EXAMPLE_FILES = [EXAMPLES / "one_task.py", EXAMPLES / "a_contrast.py",
 def test_fd6_6_an_example_names_generator_version_0_and_not_the_old_label(path: Path) -> None:
     text = path.read_text(encoding="utf-8")
     assert "tg-m3-v1" not in text
-    assert re.search(r'"0"', text), "the example does not name its generator version"
+    assert re.search(r'"0"', text) or "PUBLISHED_GENERATOR_VERSION" in text, (
+        "the example does not name its generator version")
 
 
 def test_fd6_6_the_task_the_example_prints_is_the_task_the_library_makes_at_0() -> None:
