@@ -607,7 +607,13 @@ def says_out_of_order(sentence: str) -> bool:
 def test_the_recorded_run_is_one_an_earlier_version_scored_out_of_order() -> None:
     """The recording is what the tests below say it is: made by 0.4.7 on the set whose writes
     answer with a number, every episode recorded as failed, and each a reference play that
-    passes when its calls are judged in the order made."""
+    passes when its calls are judged in the order made.  0.4.7 made its tasks with the own-tools
+    generator `own-3`, and main makes them with `own-4`, which changed only what a spread read
+    that holds no part says: each recorded task is the one main makes for its arm and seed in
+    every field but the id and the generator's hash, which name the generator, and the runtime
+    fields `timeout` and `resources`, which the recording keeps empty."""
+    from poisson_tasks import task_lines
+
     folder = RECORDED / "runs" / "custom-scripted"
     made_by = {json.loads(line)["poisson_tasks_version"]
                for line in (folder / "produced_by.jsonl").read_text(encoding="utf-8").splitlines()}
@@ -622,7 +628,9 @@ def test_the_recorded_run_is_one_an_earlier_version_scored_out_of_order() -> Non
         data = trace["task"]["data"]
         spec = _spec_of(str(data["arm_id"]))
         bundle = generator().generate(tools, spec, int(data["seed"]), flows=flows)
-        assert str(bundle.task_id) == str(data["task_id"])
+        made = task_lines._own_data_from_bundle(bundle).model_dump(mode="json")
+        differ = sorted(key for key in data if made.get(key) != data[key])
+        assert differ == ["generator_hash", "resources", "task_id", "timeout"], differ
         assert direct(bundle, made_in_order(trace)).strict_label == "passed"
 
 
@@ -636,9 +644,10 @@ def test_card_refuses_a_run_an_earlier_version_scored_out_of_order(
         world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     """`card` on the 0.4.7 run: exit 1, nothing on stdout, one `error:` line saying an earlier
     version scored it with its calls out of order and that it must be run again; no card is
-    written."""
+    written.  The run is named by its folder: a plan on main makes its tasks with `own-4`, so a
+    bare `card` does not take a run made with `own-3` for the plan's run."""
     folder = recorded_copy(world)
-    ran = invoke(["card"], prog=PROG, monkeypatch=monkeypatch, check=False)
+    ran = invoke(["card", "runs/custom-scripted"], prog=PROG, monkeypatch=monkeypatch, check=False)
     assert ran.code == 1 and ran.out == "", ran
     assert len(ran.err_lines) == 1 and ran.err_lines[0].startswith("error: "), ran
     assert says_out_of_order(ran.err_lines[0]), ran
@@ -650,8 +659,10 @@ def test_card_json_refuses_a_run_an_earlier_version_scored_out_of_order(
     """Under `--json`: exit 1, the card document with verdict `refused` and the same sentence the
     plain `error:` line gives; no card is written."""
     folder = recorded_copy(world)
-    plain = invoke(["card"], prog=PROG, monkeypatch=monkeypatch, check=False)
-    ran = invoke(["card", "--json"], prog=PROG, monkeypatch=monkeypatch, check=False)
+    plain = invoke(["card", "runs/custom-scripted"], prog=PROG, monkeypatch=monkeypatch,
+                   check=False)
+    ran = invoke(["card", "runs/custom-scripted", "--json"], prog=PROG, monkeypatch=monkeypatch,
+                 check=False)
     assert ran.code == 1, ran
     document = strict_json(ran.out)
     assert (document["schema"], document["verdict"]) == ("poisson-tasks.card/1", "refused"), ran
