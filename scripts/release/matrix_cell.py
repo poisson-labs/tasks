@@ -309,10 +309,9 @@ if args.install == "plain":
 else:
     code, out, _ = both(home, own, ["run", "--dry-run", "--offline"], show=True)
     check(first(out).startswith("plan  20 episodes against gpt-6-luna"), "the own-tools run plan is for 20 episodes")
-code, out, err = both(home, own, ["verify", "--tasks", "tasks/depth-d1.jsonl", "--task", "1", "--self-check"], expect=1, show=True)
-text = (err or out).strip()
-check(len(text.splitlines()) == 1 and text.startswith("error: tasks/depth-d1.jsonl holds tasks on your own tools, which verify does not judge on its own yet"),
-      "verify --tasks <own-tools file> refuses in the one line the README quotes")
+code, out, _ = both(home, own, ["verify", "--tasks", "tasks/depth-d1.jsonl", "--task", "1", "--self-check"], show=True)
+check(first(out).startswith("ok  depth:d1 task 1 (seed ") and "the reference solution passes" in first(out),
+      "verify --self-check holds on a task on your own tools")
 
 say("\n## every fixture format, init then generate (plain only)")
 for path in sorted(FIX.glob("*.json")) + sorted(FIX.glob("*.yaml")):
