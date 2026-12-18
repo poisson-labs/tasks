@@ -19,8 +19,8 @@ all answer there and not in the bare engine.  What is held:
   refuses one.
 - **Depth and the distractor dial are unchanged** (a guard): the outcome, the turn count, the
   horizon and `meta` of the reference and of every negative control, on every depth and
-  distractor arm, strict and leaky, at two seeds, equal what v0.4.7 gave, recorded in
-  `tests/fixtures/cr/adapter_depth_distractor.json`.
+  distractor arm, strict and leaky, at two seeds, equal what main gave before the fix, at its
+  default generator version, recorded in `tests/fixtures/cr/adapter_depth_distractor.json`.
 
 `fetch_encoding`, with the download stood in locally so that nothing reaches the network:
 
@@ -232,7 +232,7 @@ def test_to_episode_refuses_a_negative_slack(rendered: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# guard: depth and the distractor dial, as v0.4.7 judged them
+# guard: depth and the distractor dial, as main judged them before the fix
 # ---------------------------------------------------------------------------
 
 
@@ -271,8 +271,9 @@ def guard_record() -> Iterator[tuple[str, dict[str, str]]]:
 
 def test_depth_and_distractor_episodes_are_unchanged() -> None:
     """Guard: on every depth and distractor arm, strict and leaky, at two seeds, the reference
-    and every negative control get the outcome, turn count, horizon and `meta` they got at
-    v0.4.7.  The fixture was recorded at v0.4.7 and is never rewritten."""
+    and every negative control get the outcome, turn count, horizon and `meta` they got on
+    main before the fix, at main's default generator version.  The fixture was recorded there and
+    is never rewritten."""
     recorded = json.loads(GUARD.read_text(encoding="utf-8"))["bundles"]
     now = dict(guard_record())
     assert sorted(now) == sorted(recorded)
