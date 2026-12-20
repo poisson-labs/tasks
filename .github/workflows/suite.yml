@@ -19,8 +19,10 @@
 # A `floors` job, on a 3.11 dispatch, installs every requirement at the lowest version
 # pyproject.toml allows (`uv pip install --resolution lowest-direct`), once with the verifiers
 # extra and once without, and runs the fast lane's tests there: the digest and published-content
-# tests, whose literals hold the two generator hashes, the plain install's own tests, and a wheel
-# built from the tree, installed at the same floors and started on a terminal.
+# tests, whose literals hold the two generator hashes, the plain install's own tests, `serve`'s
+# tests (without the extra its floor is the lowest `mcp` 1 allowed, the one whose server API is
+# furthest from the newest), and a wheel built from the tree, installed at the same floors and
+# started on a terminal.
 #
 # The shards are the table in SHARDS: a number, a colon, and the test files that shard runs.
 # The last shard is `rest`: every file the other shards do not name, so a new test file runs
@@ -460,6 +462,7 @@ jobs:
             tests/test_k7_kept.py tests/test_k8_kept.py tests/test_k8b_kept.py \
             tests/test_f2_kept.py tests/test_bd_kept.py \
             tests/test_o2b_kept.py tests/test_pv_canonical.py \
+            tests/test_ty_serve.py tests/test_ty_serve_guards.py \
             tests/test_lr_*.py
       - name: The wheel, at the same versions, shows its first screen
         run: |
