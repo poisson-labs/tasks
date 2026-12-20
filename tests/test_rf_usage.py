@@ -115,6 +115,9 @@ CORPUS = [
                                  "--reply", " "), "--reply with blank text"),
     Case("_verify.py:verify#3", ("verify", "--arm", "depth:d1", "--self-check",
                                  "--transcript", "t.json"), "--self-check with --transcript"),
+    Case("_serve.py:serve#1", ("serve", "--arm", "depth:d1", "--port", "8000"),
+         "--port without --http"),
+    Case("_serve.py:serve#2", ("serve", "--arm", "depth:d1"), "--json without --http"),
     Case("_parser.py:error#1", ("doctor", "--nope"), "an unknown option"),
     Case("parser:abbreviated", ("doctor", "--off"), "an abbreviated option"),
     Case("bare", (), "no verb"),
@@ -131,7 +134,7 @@ def test_rf_i14_4_every_raise_usage_in_the_commands_has_a_case() -> None:
                    and ":" in case.site and not case.site.startswith("parser"))
     assert cased == scanned, {"no case": sorted(set(scanned) - set(cased)),
                               "no site": sorted(set(cased) - set(scanned))}
-    assert len([s for s in scanned if not s.startswith("_parser.py")]) == 24, scanned
+    assert len([s for s in scanned if not s.startswith("_parser.py")]) == 26, scanned
 
 
 RUN = [case for case in CORPUS if case.unreachable is None]
