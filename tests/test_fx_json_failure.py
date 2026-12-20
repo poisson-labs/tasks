@@ -55,6 +55,7 @@ ARGV = {
     "run": ["run", "--dry-run", "--offline"],
     "card": ["card", "--published"],
     "verify": ["verify", "--arm", "depth:d1", "--task", "1", "--self-check"],
+    "serve": ["serve", "--arm", "depth:d1", "--task", "1", "--http"],
     "export": ["export", "--to", "verifiers"],
     "doctor": ["doctor", "--offline"],
 }

@@ -44,6 +44,7 @@ import importlib
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -83,6 +84,8 @@ ACME_FLOWS = ("search_orders.orders[].order_id:get_order.order_id",
               "get_order.order_id:refund_order.order_id")
 QUIET = ("--yes", "--no-fetch", "--no-check-key")
 PLAIN_HTTP = "http://tasks-refusal-walk.invalid/v1"
+OWN_ARM = "depth:d2"
+"""An arm of the plan `own_file` writes."""
 """An endpoint on plain HTTP that is not this machine: a key is never sent to it."""
 
 VERB_MODULES = {
@@ -92,6 +95,7 @@ VERB_MODULES = {
     "generate": "poisson_tasks.cli._generate",
     "init": "poisson_tasks.cli._init",
     "run": "poisson_tasks.cli._run",
+    "serve": "poisson_tasks.cli._serve",
     "verify": "poisson_tasks.cli._verify",
 }
 
@@ -318,6 +322,7 @@ def _call(row: Row, rw: RowWorld, json_form: bool) -> Call:
         with contextlib.ExitStack() as held:
             if row.around is not None:
                 held.enter_context(row.around(rw))
+            argv = [str(rw.notes["port"]) if word == "<held port>" else word for word in argv]
             with reached() as seen:
                 ran = invoke(argv, prog="poisson-tasks", monkeypatch=rw.monkeypatch,
                              stdin=row.stdin() if row.stdin is not None else None, check=False)
@@ -542,6 +547,17 @@ def edit_after_resolve(rw: RowWorld) -> None:
 
 
 @contextlib.contextmanager
+def held_port(rw: RowWorld) -> Iterator[None]:
+    """Another listener on 127.0.0.1 at `<held port>` for the call: the same port for each form
+    of the row, picked by the system the first time."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", rw.notes.get("port", 0)))
+        sock.listen()
+        rw.notes["port"] = sock.getsockname()[1]
+        yield
+
+
+@contextlib.contextmanager
 def no_verifiers_around(rw: RowWorld) -> Iterator[None]:
     from tests.cm_support import no_verifiers
 
@@ -715,6 +731,11 @@ def _silent_run(rw: RowWorld, name: str = "silent") -> None:
 def _other_refused(rw: RowWorld) -> None:
     run_copy(rw, "run")
     _silent_run(rw, "other")
+
+
+def _record_there(rw: RowWorld) -> None:
+    own_file(rw)
+    (rw.work / "attempt.json").write_text("{}\n", encoding="utf-8")
 
 
 def _own_run(rw: RowWorld) -> None:
@@ -1003,6 +1024,18 @@ WALK: list[Row] = [
     Row("_verify.py:_transcript#3", "verify",
         ("verify", "--arm", "depth:d1", "--task", "1", "--transcript", "t.json", "--reply", "Done."),
         "--reply for a transcript that ends with a reply", prepare=_ended_transcript),
+    # _serve.py: each with --http, since --json needs it
+    Row("_serve.py:serve#1", "serve", ("serve", "--arm", "depth:d1", "--task", "1", "--http"),
+        "a built-in task"),
+    Row("_serve.py:serve#2", "serve",
+        ("serve", "--arm", OWN_ARM, "--task", "1", "--http", "--record", "missing/attempt.json"),
+        "no folder for the record", prepare=lambda rw: own_file(rw)),
+    Row("_serve.py:serve#3", "serve",
+        ("serve", "--arm", OWN_ARM, "--task", "1", "--http", "--record", "attempt.json"),
+        "the record is already there", prepare=_record_there),
+    Row("_serve.py:serve#4", "serve",
+        ("serve", "--arm", OWN_ARM, "--task", "1", "--http", "--port", "<held port>"),
+        "the port is in use", prepare=lambda rw: own_file(rw), around=held_port),
     # exit-1 endings that are not a raise
     Row("ending:card-refused", "card", ("card", "silent"),
         "a card the gates refuse: its document, verdict refused", prepare=_silent_run,

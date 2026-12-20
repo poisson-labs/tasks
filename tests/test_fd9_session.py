@@ -181,7 +181,7 @@ def _off_a_terminal(how: str, state: str, states: States, world: World) -> None:
         if not line.startswith("  ") or line.strip().startswith("next:"):
             break
         text += " " + line.strip()
-    for verb in ("init", "generate", "run", "card", "verify", "export", "doctor"):
+    for verb in ("init", "generate", "run", "card", "verify", "serve", "export", "doctor"):
         assert re.search(rf"\b{verb}\b", text), (verb, text)
     assert "session" in text, text
     nexts = [line.strip()[len("next:"):].strip() for line in lines if

@@ -56,7 +56,7 @@ from tests.lr_support import (
     verifiers_installed,
 )
 
-VERBS = ("init", "generate", "run", "card", "verify", "export", "doctor")
+VERBS = ("init", "generate", "run", "card", "verify", "serve", "export", "doctor")
 FIRST_LINE = ("Generates seeded tasks and simulated tools from your OpenAI tools file, MCP tool "
               "list or OpenAPI spec.")
 SCHEMA_NAME = re.compile(r"poisson-tasks\.[a-z][a-z-]*/\d+")
@@ -186,9 +186,10 @@ def machine_outputs() -> str:
 
 def test_lr_19_the_code_reads_as_the_docs_table_expects() -> None:
     """The scan itself: what it finds in the code today, so a scan that finds nothing fails."""
-    assert len(code_schemas()) == 11, code_schemas()
+    assert len(code_schemas()) == 12, code_schemas()
     words = code_verdicts()
     assert words["doctor"] >= {"ok", "not ready"} and words["run"] >= {"plan", "done"}
+    assert words["serve"] >= {"serving", "refused", "stopped"}
     assert words["card"] >= {"ok", "different", "refused"}
     assert words["generate"] >= {"ok", "refused", "stopped"}
 

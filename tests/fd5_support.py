@@ -76,7 +76,7 @@ DISTRIBUTION = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8
 ]
 """The distribution's name, as `pyproject.toml` declares it: the first word of `--version`."""
 
-VERBS = ("init", "generate", "run", "card", "verify", "export", "doctor")
+VERBS = ("init", "generate", "run", "card", "verify", "serve", "export", "doctor")
 
 TASK_OUTCOMES = (
     "verifier_error", "replay_mismatch", "api_error", "wall_timeout", "malformed_call",
@@ -90,12 +90,13 @@ VERDICTS: dict[str, frozenset[str]] = {
     "run": frozenset({"plan", "done", "stopped"}),
     "card": frozenset({"ok", "refused", "different"}),
     "verify": frozenset({*TASK_OUTCOMES, "ok"}),
+    "serve": frozenset({"serving"}),
     "export": frozenset({"ok"}),
     "doctor": frozenset({"ok", "not ready"}),
 }
 """The words a verb's first line may carry on success.  `different` joined `card`'s words on
 2026-10-20: `card --compare published` opens with it (a retrofit made with the guided session's
-tests)."""
+tests).  `serve`'s one word is `serving`, on the line it prints once it serves over HTTP."""
 
 VERDICT_LINE = re.compile(r"^([a-z][a-z_ ]*)  (\S.*)$")
 """The verdict line's pattern, with the word and the sentence as groups, and with `_` in the
