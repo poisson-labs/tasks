@@ -20,8 +20,8 @@
 # pyproject.toml allows (`uv pip install --resolution lowest-direct`), once with the verifiers
 # extra and once without, and runs the fast lane's tests there: the digest and published-content
 # tests, whose literals hold the two generator hashes, the plain install's own tests, `serve`'s
-# tests (without the extra its floor is the lowest `mcp` 1 allowed, the one whose server API is
-# furthest from the newest), and a wheel built from the tree, installed at the same floors and
+# and `test`'s tests (without the extra its floor is the lowest `mcp` 1 allowed, the one whose
+# server API is furthest from the newest), and a wheel built from the tree, installed at the same floors and
 # started on a terminal.
 #
 # The shards are the table in SHARDS: a number, a colon, and the test files that shard runs.
@@ -463,6 +463,7 @@ jobs:
             tests/test_f2_kept.py tests/test_bd_kept.py \
             tests/test_o2b_kept.py tests/test_pv_canonical.py \
             tests/test_ty_serve.py tests/test_ty_serve_guards.py \
+            tests/test_ty_test.py tests/test_ty_test_guards.py \
             tests/test_lr_*.py
       - name: The wheel, at the same versions, shows its first screen
         run: |
