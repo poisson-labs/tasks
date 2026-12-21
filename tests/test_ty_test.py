@@ -10,7 +10,8 @@ What the command must do, each test naming the rule it holds (TY4.1 to TY4.15):
   outcome and the exit is 4, for every wrong answer but arguments that are not an object.
 - **TY4.3** The agent is started in the current folder with the user's environment and five
   variables (the server's address, the request, the system text, the task's name and the path of
-  its opening messages); the request is on its standard input, which is then closed.
+  its opening messages); the request is on its standard input, which is then closed.  The
+  environment is never written down.
 - **TY4.4** An agent past `--timeout` is ended with its child processes and is `wall_timeout`: an
   error in the counts, not a failure.  One that ignores the request to stop is killed five
   seconds later.
@@ -80,7 +81,7 @@ from tests.ty_test_support import (
     WORDS,
     Planned,
     Script,
-    Testing,
+    Running,
     broken,
     example,
     expected,
@@ -261,12 +262,29 @@ def test_ty4_3_the_agent_runs_in_a_process_group_of_its_own(world: World) -> Non
     script = Script(world)
     for planned in plan(world):
         script.on(planned, passes(planned.bundle))
-    testing = Testing(["--agent", script.command()], world)
+    testing = Running(["--agent", script.command()], world)
     done = testing.wait()
     assert done.code == 0, done
     for start in script.starts():
         assert start["pgid"] == start["pid"], start
         assert start["pgid"] != testing.proc.pid, start
+
+
+def test_ty4_3_the_environment_is_never_written_down(world: World) -> None:
+    """The agent is started with the user's environment, which reaches it (the test above), and
+    no file the run writes, nor either stream, holds a value of it."""
+    folder(world, per_arm=1)
+    script = Script(world)
+    for planned in plan(world):
+        script.on(planned, passes(planned.bundle))
+    done = run_test(["--agent", script.command(), "--junit", "results.xml"], world)
+    assert done.code == 0, done
+    assert [start["env"]["TY_TEST_MARK"] for start in script.starts()] == [MARK, MARK]
+    written = [path for path in the_run(world).rglob("*") if path.is_file()]
+    written.append(world.work / "results.xml")
+    holding = [str(path) for path in written if MARK.encode() in path.read_bytes()]
+    assert holding == [], holding
+    assert MARK not in done.out + done.err, done
 
 
 # ---------------------------------------------------------------------------
@@ -312,8 +330,9 @@ def test_ty4_4_a_timed_out_attempt_beside_a_failure_makes_the_task_a_failure(
                      "--timeout", "3", "--jobs", "4"], world)
     assert done.code == 4, done
     report = report_of(the_run(world))
-    assert _by_place(report, [first, second]) == {first.name: ["wall_timeout", "wrong_state"],
-                                                 second.name: ["wall_timeout", "passed"]}
+    # two attempts at a task run at once, so which of them times out is the agent's race
+    assert {name: sorted(found) for name, found in _by_place(report, [first, second]).items()} == {
+        first.name: ["wall_timeout", "wrong_state"], second.name: ["passed", "wall_timeout"]}
     assert report["counts"] == {"tests": 2, "failures": 1, "flaky": 0, "errors": 1}, report
 
 
@@ -464,6 +483,7 @@ def test_ty4_6_two_runs_of_a_fixed_agent_write_the_same_report_and_junit(world: 
     script, _ = _mixed(world)
     command = script.command()
     for name in ("a.xml", "b.xml"):
+        script.again()
         done = run_test(["--agent", command, "--attempts", "2", "--junit", name], world)
         assert done.code == 4, done
     first, second = run_folders(world.work / RUNS)
@@ -680,7 +700,7 @@ def test_ty4_9_ctrl_c_ends_the_agent_and_its_children_keeps_the_finished_and_exi
     script.on(second, {"child": True, "sleep_before": 600, "reply": "Done."})
     argv = ["--agent", script.command(), "--arm", "depth:d1", *(["--json"] if form == "json"
                                                                  else [])]
-    testing = Testing(argv, world)
+    testing = Running(argv, world)
     try:
         wait_for(lambda: len(script.children()) == 1, "the second attempt's child",
                  testing=testing)
@@ -1070,8 +1090,11 @@ def test_ty4_12_a_file_in_the_way_is_refused_before_any_attempt(
 def test_ty4_12_windows_is_refused_as_run_refuses_it(
     world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    import platform
+
     folder(world)
-    monkeypatch.setattr("poisson_tasks.cli._common.is_windows", lambda: True)
+    monkeypatch.setattr("sys.platform", "win32")
+    monkeypatch.setattr(platform, "system", lambda: "Windows")
     ran = call(["test", "--agent", "true"], monkeypatch, check=False)
     assert ran.code == 1 and ran.out == "", ran
     assert "Windows" in ran.err or "macOS or Linux" in ran.err, ran

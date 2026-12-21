@@ -3,7 +3,7 @@ user's agent run on every task, judged, gated and reported.  Frozen with them.
 
 **How the command is driven.**  `test` starts processes, waits on them and handles signals, so
 each test that runs agents runs the command in a process of its own, through
-`tests/ty_serve_child.py` (`Testing`), which records each socket event as it happens and refuses
+`tests/ty_serve_child.py` (`Running`), which records each socket event as it happens and refuses
 any connection or name lookup off this machine.  Standard input is closed at once: no terminal,
 nothing to answer.  A test that ends before any agent could start (a wrong command line, a
 refusal) calls the command in this process (`tests.ty_support.call`).
@@ -31,6 +31,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import signal
 import subprocess
 import sys
@@ -212,6 +213,12 @@ class Script:
                              encoding="utf-8")
         return shlex.join([sys.executable, str(AGENT), str(self.path)])
 
+    def again(self) -> None:
+        """Count attempts from 1 again, for a second run of the same agent: each attempt claims
+        its number for its task in the order it starts, so a second run would go on from the
+        first run's."""
+        shutil.rmtree(self.home / "n", ignore_errors=True)
+
     def entries(self) -> list[dict[str, Any]]:
         if not self.log.exists():
             return []
@@ -266,7 +273,7 @@ class Done:
         return f"exited {self.code}\n--- stdout\n{self.out}--- stderr\n{self.err[-6000:]}"
 
 
-class Testing:
+class Running:
     """`test` with `argv`, started in the world's working folder in a process of its own, its
     standard input closed at once."""
 
@@ -319,11 +326,11 @@ def _events(path: Path) -> list[list[Any]]:
 def run_test(argv: Sequence[str], world: World, *, timeout: float = WAIT,
              **kwargs: Any) -> Done:
     """`test` with `argv`, to its end."""
-    return Testing(argv, world, **kwargs).wait(timeout)
+    return Running(argv, world, **kwargs).wait(timeout)
 
 
 def wait_for(found: Callable[[], bool], what: str, timeout: float = WAIT,
-             testing: Testing | None = None) -> None:
+             testing: Running | None = None) -> None:
     """Wait until `found()`; fail at once if `testing` ends first, with how it ended."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -457,7 +464,7 @@ __all__ = [
     "AGENT", "BEHAVIOUR", "CHILD", "COUNT_KEYS", "DOCUMENT_KEYS", "Done", "EPISODE_KEYS",
     "ERRORS", "GATE_KEYS", "HASH_KEYS", "LABEL", "MARK", "PROG", "Planned", "REFUSAL_KEYS",
     "REPORT_KEYS", "REPORT_SCHEMA", "RUNS", "SCHEMA", "SET_KEYS", "SET_NAME", "Script",
-    "TRANSCRIPT", "Testing", "URL", "WAIT", "WORDS", "broken", "example", "expected", "folder",
+    "TRANSCRIPT", "Running", "URL", "WAIT", "WORDS", "broken", "example", "expected", "folder",
     "gone", "junit_counts", "junit_of", "junit_without_time", "kill_all", "labels_by_task",
     "messages_of", "no_reply", "passes", "plan", "reference", "report_of", "run_folders",
     "run_test", "safe_arm", "sleeps", "task_name", "the_run", "wait_for", "without", "wrong",
