@@ -1,4 +1,4 @@
-"""The command's parser: eight verbs, help a stranger can act on, abbreviations refused.
+"""The command's parser: nine verbs, help a stranger can act on, abbreviations refused.
 
 Every verb's help gives a description, help on every argument and at least one example that starts
 with the prog (`docs/cli-look.md`, rule 2).  Building the parser imports no module that needs the
@@ -11,9 +11,11 @@ from __future__ import annotations
 
 import argparse
 import inspect
+import math
 import re
 import sys
 from collections.abc import Sequence
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from poisson_tasks import cards, config
@@ -22,7 +24,7 @@ from poisson_tasks.cli._result import Usage
 _UI: list[Any] = []
 """The renderer `main` chose, read by `print_help`; empty before `main` runs."""
 
-VERBS = ("init", "generate", "run", "card", "verify", "serve", "export", "doctor")
+VERBS = ("init", "generate", "run", "card", "verify", "serve", "test", "export", "doctor")
 
 
 def _port(text: str) -> int:
@@ -34,6 +36,41 @@ def _port(text: str) -> int:
     if not 0 <= value <= 65535:
         raise argparse.ArgumentTypeError(f"takes a port, a whole number from 0 to 65535, not "
                                          f"{text}")
+    return value
+
+
+def _one_or_more(text: str) -> int:
+    """`test`'s counts (`--attempts`, `--jobs`, `--tasks-per-level`): a whole number, 1 or
+    more."""
+    try:
+        value = int(text)
+    except ValueError:
+        value = 0
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"takes a whole number, 1 or more, not {text}")
+    return value
+
+
+def _share(text: str) -> str:
+    """`test --require`: a share from 0 to 1, written as a decimal.  The text is kept as typed,
+    so the gate compares the decimal itself and never a float of it."""
+    try:
+        value = Decimal(text)
+    except InvalidOperation:
+        value = Decimal("NaN")
+    if not value.is_finite() or not 0 <= value <= 1:
+        raise argparse.ArgumentTypeError(f"takes a share from 0 to 1, as 0.9, not {text}")
+    return text
+
+
+def _seconds(text: str) -> float:
+    """`test --timeout`: a number of seconds above 0."""
+    try:
+        value = float(text)
+    except ValueError:
+        value = 0.0
+    if not math.isfinite(value) or value <= 0:
+        raise argparse.ArgumentTypeError(f"takes a number of seconds above 0, as 300, not {text}")
     return value
 
 
@@ -475,6 +512,53 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
     p.add_argument("--show-request", action="store_true",
                    help="print the task's system text and request on stderr before serving "
                         "(default: off)")
+
+    p = verb(
+        "test", "run your own agent on every task and gate on how many pass",
+        "Runs your own agent on every task made from your own tools. For each attempt it serves "
+        "the task's simulated tools over MCP on 127.0.0.1 and starts your command with the "
+        "server's address in POISSON_TASKS_MCP_URL and the request on standard input; what the "
+        "command prints is its reply, and the attempt is judged by code. It writes a report, "
+        "and with --junit a JUnit file your CI reads. It calls no model and no backend of "
+        "yours, so it asks nothing: it prints its plan and starts. Exit 0 when the gate is met, "
+        "4 when it is not.",
+        ["test --agent 'python my_agent.py'",
+         "test --agent 'python -m poisson_tasks.agent_example' --junit results.xml",
+         "test --agent 'python my_agent.py' --attempts 3 --require 0.9 --jobs 4"],
+    )
+    p.add_argument("--agent", metavar="CMD", required=True,
+                   help="the command that runs your agent once, split as a shell splits it and "
+                        "run without one (default: none; it is required)")
+    p.add_argument("--attempts", metavar="K", type=_one_or_more, default=1,
+                   help="attempts at each task, 1 or more (default: 1)")
+    p.add_argument("--require", metavar="SHARE", type=_share, default="1",
+                   help="the share of all attempts that must pass, 0 to 1 (default: 1, every "
+                        "attempt)")
+    p.add_argument("--timeout", metavar="SECONDS", type=_seconds, default=300.0,
+                   help="how long one attempt may take, above 0 (default: 300)")
+    p.add_argument("--jobs", metavar="N", type=_one_or_more, default=1,
+                   help="attempts run at once, 1 or more (default: 1)")
+    p.add_argument("--arm", metavar="ID", action="append", default=[],
+                   help="only this arm of the plan, as depth:d2; repeatable (default: every arm "
+                        "of the plan)")
+    p.add_argument("--tasks-per-level", metavar="N", type=_one_or_more, default=None,
+                   help="how many tasks per level, for this run (default: the settings file's)")
+    p.add_argument("--seeds", metavar="S,S,…", default=None,
+                   help="the tasks' seeds, comma-separated, instead of --tasks-per-level "
+                        "(default: the settings file's)")
+    p.add_argument("--dry-run", action="store_true",
+                   help="print the plan and stop: no agent is started and nothing is written "
+                        "(default: off)")
+    p.add_argument("--out", metavar="DIR", default=None,
+                   help="where the run folders go (default: test-runs beside the settings file)")
+    p.add_argument("--junit", metavar="FILE", default=None,
+                   help="also write a JUnit file there, relative to the current folder "
+                        "(default: none)")
+    p.add_argument("--force", action="store_true",
+                   help="write over the JUnit file if it is there (default: refuse)")
+    # what `generate` reads to change a plan and `test` has no option for
+    p.set_defaults(knob=None, levels=None, controls=None, strictness=None,
+                   generator_version=None)
 
     p = verb(
         "export", "write the configs another runner reads",

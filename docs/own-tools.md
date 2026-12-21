@@ -170,30 +170,40 @@ plan  20 episodes against gpt-6-luna: about $0.007, and the run stops at $1.00
 
 `run` and `card` then work as they do on the built-in tasks ([commands.md](commands.md)).
 
+## Test your own agent
+
+`poisson-tasks test --agent CMD` runs your own agent, not a bare model, on the same tasks, and gates on how many attempts pass. The packaged example agent calls each task's reference calls, so this needs no key:
+
+<!-- docs-check: run -->
+```bash
+poisson-tasks test --agent 'python -m poisson_tasks.agent_example' --junit results.xml
+```
+<!-- docs-check: output -->
+```
+plan  20 attempts: 20 tasks on acme (5 tools from tools.json), 1 attempt each
+  agent  python -m poisson_tasks.agent_example · 300 s timeout · 1 at a time
+  gate   every attempt must pass (--require 1)
+  tools  simulated from your schemas; your backend is never called
+  spend  Tasks calls no model; it cannot see or cap what your agent spends
+ok  20 of 20 attempts passed on acme; the gate needs every one
+  depth:d1    10 of 10 passed
+  depth:d2    10 of 10 passed
+  every time  20 of 20 tasks passed every attempt
+  report      test-runs/acme-1/report.json
+  junit       results.xml
+```
+
+For each attempt `test` serves the task's simulated tools over MCP on 127.0.0.1 and starts your command, with the server's address in `POISSON_TASKS_MCP_URL` and the request on standard input. What the command prints is its reply, which code judges. Exit 0 means the gate was met, 4 that it was not, and `--junit` writes a file for your CI ([commands.md](commands.md#test)).
+
+- **An agent that varies** will sometimes fail at the default, every attempt: `--attempts 3 --require 0.9` holds it to nine in ten.
+- **Simulated tools** show how your agent chooses, fills in and recovers, not how your backend answers.
+- **Keys** stay in the environment, which is never written down; the report holds the command as given.
+- **An agent in a container** needs the host's network to reach 127.0.0.1.
+- **Other routes**: `poisson-tasks serve` hands one task to any MCP client, and a `ToolSession` runs an attempt under pytest ([python.md](python.md#your-own-agent-on-your-own-tools)).
+
 ## What Tasks refuses
 
-A refusal is per tool where it can be, in one line, and a set with some refused tools still runs on the rest.
-
-### A tool that is refused
-
-A tool is refused when:
-
-- its name, after one fixed renaming, is not 1 to 64 characters of letters, digits, `_` and `-` (the providers' rule), or repeats another's. The renaming:
-  - characters outside that set become `_`;
-  - a name over 64 characters is cut and given 8 characters of its digest;
-  - the original name is kept as the tool's title, and `init` and `doctor` list both;
-- its argument schema is not a JSON object schema;
-- its schema uses what the simulator cannot check exactly: `anyOf`, `oneOf`, `allOf`, `not`, `patternProperties`, `propertyNames`, `if`, `then`, `else`, `dependentSchemas`, `dependentRequired`, `dependencies`, `contains`, `minContains`, `maxContains`, `uniqueItems`, `multipleOf`, `minProperties`, `maxProperties`, `unevaluatedItems`, `unevaluatedProperties`, `$dynamicRef`, `$recursiveRef`, `contentSchema`, a recursive reference, a schema-valued `additionalProperties`, or nesting deeper than three levels;
-- it takes a file, a binary string or a stream;
-- (OpenAPI) two of its parameters in different places (path, query, header) share a name, or a parameter has the same name as a field of the request body, since the arguments are one object.
-
-### A tool that is never a target
-
-A tool can be offered but never be a task's target when its only arguments are free text with no format, enum or bound (a lone `query: string`). No exact argument can be checked, so it can stand in a block, be a lookalike or be called in history, but no task requires a call to it with particular values.
-
-### A set that is refused
-
-A set is refused as a whole when fewer than 2 usable tools remain, more than 256, or no usable tool can be a target.
+A refusal is per tool where it can be, and a set with some refused tools still runs on the rest. [own-tools-reference.md](own-tools-reference.md#what-tasks-refuses) lists what is refused.
 
 ## Which tools read and which write
 
@@ -470,7 +480,7 @@ In the guided session, `replies` lists the episodes of the arm where the model b
 
 ## Your tool file's contract hash
 
-Every run on your tools records two hashes of your file: the SHA-256 of its bytes, and a **contract hash** of what the file says, which two files that say the same thing share however they are laid out. [own-tools-reference.md](own-tools-reference.md#your-tool-files-contract-hash) says how it is computed, with three lines of Python that give the same value, and what moves it and what does not.
+Every run on your tools records two hashes of your file: the SHA-256 of its bytes, and a **contract hash** of what the file says, which two files that say the same thing share however they are laid out. [own-tools-reference.md](own-tools-reference.md#your-tool-files-contract-hash) says how it is computed, and what moves it and what does not.
 
 ## `verify`, `export` and `doctor` on your tools
 
@@ -483,7 +493,7 @@ Every run on your tools records two hashes of your file: the SHA-256 of its byte
 poisson-tasks verify --self-check --arm depth:d1 --task 1
 ```
 
-`--transcript FILE` judges your own agent's attempt ([commands.md](commands.md#verify)). From Python, use a `ToolSession` ([python.md](python.md#your-own-agent-on-your-own-tools)).
+`--transcript FILE` judges your own agent's attempt ([commands.md](commands.md#verify)).
 
 ### `export`
 

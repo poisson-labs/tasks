@@ -1,6 +1,6 @@
-# Your own tools: how the responses are made, and the contract hash
+# Your own tools: what is refused, how the responses are made, and the contract hash
 
-The reference half of [own-tools.md](own-tools.md): the rules Tasks' simulator answers your tools by, and how your tool file's contract hash is computed. The examples use the tool file of that page's first run:
+The reference half of [own-tools.md](own-tools.md): what Tasks refuses, the rules its simulator answers your tools by, and how your tool file's contract hash is computed. The examples use the tool file of that page's first run:
 
 <!-- docs-check: run -->
 ```bash
@@ -34,6 +34,31 @@ cat > tools.json <<'EOF'
 ]
 EOF
 ```
+
+## What Tasks refuses
+
+A refusal is per tool where it can be, in one line, and a set with some refused tools still runs on the rest.
+
+### A tool that is refused
+
+A tool is refused when:
+
+- its name, after one fixed renaming, is not 1 to 64 characters of letters, digits, `_` and `-` (the providers' rule), or repeats another's. The renaming:
+  - characters outside that set become `_`;
+  - a name over 64 characters is cut and given 8 characters of its digest;
+  - the original name is kept as the tool's title, and `init` and `doctor` list both;
+- its argument schema is not a JSON object schema;
+- its schema uses what the simulator cannot check exactly: `anyOf`, `oneOf`, `allOf`, `not`, `patternProperties`, `propertyNames`, `if`, `then`, `else`, `dependentSchemas`, `dependentRequired`, `dependencies`, `contains`, `minContains`, `maxContains`, `uniqueItems`, `multipleOf`, `minProperties`, `maxProperties`, `unevaluatedItems`, `unevaluatedProperties`, `$dynamicRef`, `$recursiveRef`, `contentSchema`, a recursive reference, a schema-valued `additionalProperties`, or nesting deeper than three levels;
+- it takes a file, a binary string or a stream;
+- (OpenAPI) two of its parameters in different places (path, query, header) share a name, or a parameter has the same name as a field of the request body, since the arguments are one object.
+
+### A tool that is never a target
+
+A tool can be offered but never be a task's target when its only arguments are free text with no format, enum or bound (a lone `query: string`). No exact argument can be checked, so it can stand in a block, be a lookalike or be called in history, but no task requires a call to it with particular values.
+
+### A set that is refused
+
+A set is refused as a whole when fewer than 2 usable tools remain, more than 256, or no usable tool can be a target.
 
 ## How the responses are made
 
