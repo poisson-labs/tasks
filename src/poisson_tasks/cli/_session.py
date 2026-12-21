@@ -1,6 +1,6 @@
 """The guided session: a bare `poisson-tasks` on a terminal.
 
-Every action is one of the seven verbs' command lines, built from the folder's state by the
+Every action is the command line of a verb other than `serve`, built from the folder's state by the
 action table (`steps_for` and the `word_*` methods), parsed by the command's own parser and run
 through `dispatch`, the function `main` runs a verb through; under each result the session prints
 `same as  <the command>`.  The home screen reads the folder through

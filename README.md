@@ -137,10 +137,11 @@ Two cards ship inside the package, for `gpt-5-nano` and `Qwen3-8B`: depth and th
 
 ## The commands
 
-`poisson-tasks` is one command with seven verbs. `init`, `run` and `card` are the first run above; the others:
+`poisson-tasks` is one command with eight verbs. `init`, `run` and `card` are the first run above; the others:
 
 - `poisson-tasks generate`: make the plan's tasks, or show one task in full.
 - `poisson-tasks verify`: judge an answer with the task's own verifier, with no model, on the built-in tasks and on your own tools.
+- `poisson-tasks serve`: serve one task made from your own tools over MCP, so your own agent can attempt it; `verify` judges the attempt.
 - `poisson-tasks export`: write the configs another runner reads (verifiers).
 - `poisson-tasks doctor`: say whether this environment is ready, and what to do if not.
 

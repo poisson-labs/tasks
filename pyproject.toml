@@ -65,6 +65,10 @@ dependencies = [
     "mcp>=1.24.0",
     "pydantic>=2.12.3",
     "anyio>=4.7",
+    # `serve --http` imports both. They come with mcp on either major already; these are mcp's
+    # own floors, named here because Tasks imports them itself.
+    "starlette>=0.27",
+    "uvicorn>=0.31.1",
 ]
 
 [project.optional-dependencies]
@@ -113,7 +117,7 @@ dev = [
     "hatchling>=1.27.0",
 ]
 
-# The command: `poisson-tasks`, one script, seven verbs (`python -m poisson_tasks` is the same).
+# The command: `poisson-tasks`, one script, eight verbs (`python -m poisson_tasks` is the same).
 [project.scripts]
 poisson-tasks = "poisson_tasks.cli:main"
 

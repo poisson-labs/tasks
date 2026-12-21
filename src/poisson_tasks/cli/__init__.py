@@ -1,5 +1,5 @@
-"""The command a user types: `poisson-tasks` and its seven verbs, `init`, `generate`, `run`,
-`card`, `verify`, `export` and `doctor`.
+"""The command a user types: `poisson-tasks` and its eight verbs, `init`, `generate`, `run`,
+`card`, `verify`, `serve`, `export` and `doctor`.
 
 `main(argv, prog=...)` parses the command line, picks the style, runs the verb and prints its
 result; every command named in any output is rendered from `prog`, never from a literal.
@@ -157,6 +157,14 @@ def _log_failure(prog: str, error: BaseException) -> str:
     return path
 
 
+def failure_message(prog: str, error: BaseException) -> str:
+    """The words of an unexpected failure's `error:` line; the traceback goes to the log file
+    they name."""
+    path = _log_failure(prog, error)
+    return (f"an unexpected failure inside {prog} ({type(error).__name__}); the details are in "
+            f"{path}")
+
+
 def _quiet_broken_pipe() -> None:
     """Python's own advice for a closed stdout: point it at nowhere, so nothing is said at exit."""
     try:
@@ -271,9 +279,7 @@ def dispatch(ctx: Context) -> int:
         if isinstance(error, OSError) and error.errno == 32:
             _quiet_broken_pipe()
             return 0
-        path = _log_failure(prog, error)
-        message = (f"an unexpected failure inside {prog} ({type(error).__name__}); the details "
-                   f"are in {path}")
+        message = failure_message(prog, error)
         if ctx.json:
             try:
                 ui.json(Result(schema=_SCHEMAS[args.verb], verdict="stopped", tone="warn",
@@ -315,12 +321,21 @@ class _Schemas:
     or an interrupt carries is the one the verb's own documents carry."""
 
     def __getitem__(self, name: str) -> str:
-        from poisson_tasks.cli import _card, _doctor, _export, _generate, _init, _run, _verify
+        from poisson_tasks.cli import (
+            _card,
+            _doctor,
+            _export,
+            _generate,
+            _init,
+            _run,
+            _serve,
+            _verify,
+        )
 
         return {
             "init": _init.SCHEMA, "generate": _generate.SCHEMA, "run": _run.SCHEMA,
-            "card": _card.SCHEMA, "verify": _verify.SCHEMA, "export": _export.SCHEMA,
-            "doctor": _doctor.SCHEMA,
+            "card": _card.SCHEMA, "verify": _verify.SCHEMA, "serve": _serve.SCHEMA,
+            "export": _export.SCHEMA, "doctor": _doctor.SCHEMA,
         }[name]
 
 
@@ -331,12 +346,21 @@ class _Verbs:
     """Each verb's function, imported when it is first run."""
 
     def __getitem__(self, name: str) -> Any:
-        from poisson_tasks.cli import _card, _doctor, _export, _generate, _init, _run, _verify
+        from poisson_tasks.cli import (
+            _card,
+            _doctor,
+            _export,
+            _generate,
+            _init,
+            _run,
+            _serve,
+            _verify,
+        )
 
         return {
             "init": _init.init, "generate": _generate.generate, "run": _run.run,
-            "card": _card.card, "verify": _verify.verify, "export": _export.export,
-            "doctor": _doctor.doctor,
+            "card": _card.card, "verify": _verify.verify, "serve": _serve.serve,
+            "export": _export.export, "doctor": _doctor.doctor,
         }[name]
 
 
