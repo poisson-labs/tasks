@@ -2,8 +2,9 @@
 plain install's tested versions.
 
 The invariants.
-- **LR.6** the built wheel's metadata: the plain `Requires-Dist` is exactly eight names
-  (`tiktoken`, `pyyaml`, `rich`, `questionary`, `prompt-toolkit`, `mcp`, `pydantic`, `anyio`), each
+- **LR.6** the built wheel's metadata: the plain `Requires-Dist` is exactly ten names
+  (`tiktoken`, `pyyaml`, `rich`, `questionary`, `prompt-toolkit`, `mcp`, `pydantic`, `anyio`,
+  `starlette`, `uvicorn`), each
   a floor with no ceiling but `tiktoken`'s exact pin; `verifiers` appears only under
   `extra == "verifiers"`, as `==0.3.1`, alone in that extra; the `prove` extra is unchanged
   (`poisson-prove>=0.1.0`); the only exact pins are `tiktoken` and `verifiers`; `Requires-Python`
@@ -61,12 +62,15 @@ from tests.lr_support import (
 
 __all__ = ["built_wheel"]
 
-PLAIN = {"tiktoken", "pyyaml", "rich", "questionary", "prompt-toolkit", "mcp", "pydantic", "anyio"}
-"""The plain install's requirements, by canonical name."""
+PLAIN = {"tiktoken", "pyyaml", "rich", "questionary", "prompt-toolkit", "mcp", "pydantic", "anyio",
+         "starlette", "uvicorn"}
+"""The plain install's requirements, by canonical name.  Retrofitted for `serve`: it was the eight
+above without `starlette` and `uvicorn`, which `serve --http` imports and mcp already brought."""
 
 MODULE_OF = {"tiktoken": {"tiktoken", "tiktoken_ext"}, "pyyaml": {"yaml"}, "rich": {"rich"},
              "questionary": {"questionary"}, "prompt-toolkit": {"prompt_toolkit"},
-             "mcp": {"mcp"}, "pydantic": {"pydantic"}, "anyio": {"anyio"}}
+             "mcp": {"mcp"}, "pydantic": {"pydantic"}, "anyio": {"anyio"},
+             "starlette": {"starlette"}, "uvicorn": {"uvicorn"}}
 """The top-level modules each plain requirement installs."""
 
 EXTRA_ONLY = {
@@ -117,7 +121,7 @@ def extra_of(requirement: Requirement) -> str | None:
 # ---------------------------------------------------------------------------
 
 
-def test_lr_6_the_plain_requirements_are_exactly_the_eight(built_wheel: Path) -> None:
+def test_lr_6_the_plain_requirements_are_exactly_the_ten(built_wheel: Path) -> None:
     plain = [r for r in requirements(built_wheel) if extra_of(r) is None]
     assert sorted(canonicalize_name(r.name) for r in plain) == sorted(PLAIN)
 

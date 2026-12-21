@@ -38,10 +38,12 @@ CUTOFF = "2026-11-30T12:00:00Z"
 RELEASED_REQUIREMENTS = [
     "tiktoken==0.14.0", "pyyaml>=6.0", "rich>=13.4.2", "questionary>=2.1.1",
     "prompt_toolkit>=3.0.53", "mcp>=1.24.0", "pydantic>=2.12.3", "anyio>=4.7",
+    "starlette>=0.27", "uvicorn>=0.31.1",
 ]
 """`[project].dependencies` as 0.4.3 released them (tag v0.4.3, d066ad4), but for anyio's floor:
 4.5 is a floor no install reaches, since sse-starlette, which mcp brings, requires anyio 4.7, the
-lowest the floors job installs."""
+lowest the floors job installs, and for `starlette` and `uvicorn`, added for `serve --http` at
+the floors mcp itself sets; both came with mcp already, so the plain install gains no package."""
 
 RELEASED_EXTRAS = {
     "prove": ["poisson-prove>=0.1.0"],
