@@ -1,5 +1,5 @@
-"""The command a user types: `poisson-tasks` and its seven verbs, `init`, `generate`, `run`,
-`card`, `verify`, `export` and `doctor`.
+"""The command a user types: `poisson-tasks` and its eight verbs, `init`, `generate`, `run`,
+`card`, `verify`, `serve`, `export` and `doctor`.
 
 `main(argv, prog=...)` parses the command line, picks the style, runs the verb and prints its
 result; every command named in any output is rendered from `prog`, never from a literal.
@@ -321,12 +321,21 @@ class _Schemas:
     or an interrupt carries is the one the verb's own documents carry."""
 
     def __getitem__(self, name: str) -> str:
-        from poisson_tasks.cli import _card, _doctor, _export, _generate, _init, _run, _verify
+        from poisson_tasks.cli import (
+            _card,
+            _doctor,
+            _export,
+            _generate,
+            _init,
+            _run,
+            _serve,
+            _verify,
+        )
 
         return {
             "init": _init.SCHEMA, "generate": _generate.SCHEMA, "run": _run.SCHEMA,
-            "card": _card.SCHEMA, "verify": _verify.SCHEMA, "export": _export.SCHEMA,
-            "doctor": _doctor.SCHEMA,
+            "card": _card.SCHEMA, "verify": _verify.SCHEMA, "serve": _serve.SCHEMA,
+            "export": _export.SCHEMA, "doctor": _doctor.SCHEMA,
         }[name]
 
 
@@ -337,12 +346,21 @@ class _Verbs:
     """Each verb's function, imported when it is first run."""
 
     def __getitem__(self, name: str) -> Any:
-        from poisson_tasks.cli import _card, _doctor, _export, _generate, _init, _run, _verify
+        from poisson_tasks.cli import (
+            _card,
+            _doctor,
+            _export,
+            _generate,
+            _init,
+            _run,
+            _serve,
+            _verify,
+        )
 
         return {
             "init": _init.init, "generate": _generate.generate, "run": _run.run,
-            "card": _card.card, "verify": _verify.verify, "export": _export.export,
-            "doctor": _doctor.doctor,
+            "card": _card.card, "verify": _verify.verify, "serve": _serve.serve,
+            "export": _export.export, "doctor": _doctor.doctor,
         }[name]
 
 

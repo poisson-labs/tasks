@@ -1,4 +1,4 @@
-"""The command's parser: seven verbs, help a stranger can act on, abbreviations refused.
+"""The command's parser: eight verbs, help a stranger can act on, abbreviations refused.
 
 Every verb's help gives a description, help on every argument and at least one example that starts
 with the prog (`docs/cli-look.md`, rule 2).  Building the parser imports no module that needs the
@@ -22,7 +22,19 @@ from poisson_tasks.cli._result import Usage
 _UI: list[Any] = []
 """The renderer `main` chose, read by `print_help`; empty before `main` runs."""
 
-VERBS = ("init", "generate", "run", "card", "verify", "export", "doctor")
+VERBS = ("init", "generate", "run", "card", "verify", "serve", "export", "doctor")
+
+
+def _port(text: str) -> int:
+    """`serve --port`: a whole number from 0 to 65535."""
+    try:
+        value = int(text)
+    except ValueError:
+        value = -1
+    if not 0 <= value <= 65535:
+        raise argparse.ArgumentTypeError(f"takes a port, a whole number from 0 to 65535, not "
+                                         f"{text}")
+    return value
 
 
 def set_ui(ui: Any) -> None:
@@ -428,6 +440,41 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
     p.add_argument("--reply", metavar="TEXT", default=None,
                    help="your agent's final reply, for a transcript that does not hold one "
                         "(default: none)")
+
+    p = verb(
+        "serve", "serve one task's simulated tools over MCP to your own agent",
+        "Serves one task made from your own tools over MCP, so your own agent can attempt it: "
+        "the task's simulated tools, over standard input and output, or with --http over "
+        "Streamable HTTP on 127.0.0.1 only. It calls no model and no backend of yours. With "
+        "--record it writes the attempt's tool calls when it ends, for verify --transcript "
+        "FILE --reply TEXT to judge. The client closing standard input ends it with 0, "
+        "SIGTERM with 0, Ctrl-C with 130.",
+        ["serve --arm depth:d2 --task 1",
+         "serve --arm depth:d2 --task 1 --http --record attempt.json",
+         "serve --tasks tasks/depth-d2.jsonl --task 3 --show-request"],
+    )
+    p.add_argument("--arm", metavar="ID", default=None,
+                   help="the task's arm, as depth:d2 (default: none; or --tasks)")
+    p.add_argument("--task", metavar="N", type=int, default=None,
+                   help="the task's place in the plan, counting from 1 (default: 1)")
+    p.add_argument("--seed", metavar="S", type=int, default=None,
+                   help="one of the plan's seeds, instead of --task (default: none)")
+    p.add_argument("--tasks", metavar="FILE", default=None,
+                   help="a file generate wrote; --task N counts in it (default: none)")
+    p.add_argument("--http", action="store_true",
+                   help="serve Streamable HTTP at http://127.0.0.1:PORT/mcp (default: standard "
+                        "input and output)")
+    p.add_argument("--port", metavar="N", type=_port, default=None,
+                   help="with --http: the port, 0 to 65535 (default: 0, the system picks a free "
+                        "one)")
+    p.add_argument("--record", metavar="FILE", default=None,
+                   help="write the attempt's tool calls to FILE when serving ends (default: "
+                        "none)")
+    p.add_argument("--force", action="store_true",
+                   help="write over the record's file if it is there (default: refuse)")
+    p.add_argument("--show-request", action="store_true",
+                   help="print the task's system text and request on stderr before serving "
+                        "(default: off)")
 
     p = verb(
         "export", "write the configs another runner reads",
