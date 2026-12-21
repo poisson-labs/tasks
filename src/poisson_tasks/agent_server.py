@@ -156,6 +156,30 @@ def _ignored(signum: int, frame: Any) -> None:
     """A signal that comes once the ending has begun: the ending is already under way."""
 
 
+async def _wake_on_signals() -> None:
+    """Wake the event loop whenever a signal comes, until cancelled.  Python runs a signal's
+    handler only on the main thread, and over stdio that thread can sit in the loop's selector
+    with nothing scheduled.  The kernel may deliver the signal to the thread reading standard
+    input instead, and then nothing wakes the main thread to run the handler: the process would
+    serve on with the signal never acted on.  The wakeup descriptor is written from whichever
+    thread takes the signal, and the loop watches it."""
+    import anyio
+
+    reader, writer = socket.socketpair()
+    reader.setblocking(False)
+    writer.setblocking(False)
+    previous = signal.set_wakeup_fd(writer.fileno(), warn_on_full_buffer=False)
+    try:
+        while True:
+            await anyio.wait_readable(reader)
+            with contextlib.suppress(BlockingIOError):
+                reader.recv(64)
+    finally:
+        signal.set_wakeup_fd(previous)
+        reader.close()
+        writer.close()
+
+
 def serve_stdio(session: Any, finish: Finish) -> int:
     """Serve `session` on standard input and output until the client closes standard input
     (`finish("closed")`, whose code is returned) or a signal comes (`finish` with its name, and
@@ -167,8 +191,10 @@ def serve_stdio(session: Any, finish: Finish) -> int:
     server = _server(session, guard)
 
     async def go() -> None:
-        async with stdio.stdio_server() as (read, write):
+        async with stdio.stdio_server() as (read, write), anyio.create_task_group() as group:
+            group.start_soon(_wake_on_signals)
             await server.run(read, write, server.create_initialization_options())
+            group.cancel_scope.cancel()
 
     with _handlers(guard.on_signal):
         anyio.run(go)
