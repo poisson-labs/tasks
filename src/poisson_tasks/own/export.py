@@ -46,11 +46,21 @@ from mcp.server.fastmcp.tools import Tool as _Tool
 from mcp.types import CallToolResult as _CallToolResult
 from mcp.types import TextContent as _TextContent
 from pydantic import Field as _Field
+from pydantic import model_validator as _model_validator
 
 from poisson_tasks import config as _config
 from poisson_tasks import own as _own
-from poisson_tasks.export import _from_wire_message, _ordered_turns, _to_wire_message
+from poisson_tasks.export import (
+    _ARM_FIELDS,
+    _SPLITS,
+    _STRICTNESSES,
+    _from_wire_message,
+    _ordered_turns,
+    _shown,
+    _to_wire_message,
+)
 from poisson_tasks.knobs import ArmSpec as _ArmSpec
+from poisson_tasks.knobs import arm_id as _arm_id
 from poisson_tasks.own import generator as _generator
 from poisson_tasks.own import simulator as _sim
 from poisson_tasks.own.generator import GENERATOR_VERSION as _GENERATOR_VERSION
@@ -90,8 +100,47 @@ class OwnTaskConfig(_vf.TaskConfig):
     arm_id: str = ""
 
 
+def _checked_arm(arm: _Any) -> dict[str, _Any]:
+    """The declared arm as the six-field mapping, or the refusal in one line naming the field:
+    a field missing or one too many, a strictness other than the two (a misspelled one was
+    judged as strict), a split other than the two.  What a knob's levels are on a tool file is
+    the generator's to say, when the tasks are made."""
+    if not isinstance(arm, dict):
+        raise ValueError(
+            f"arm is the six fields of an arm as one mapping; got {type(arm).__name__}"
+        )
+    unknown = [str(name) for name in arm if name not in _ARM_FIELDS]
+    missing = [name for name in _ARM_FIELDS if name not in arm]
+    if unknown or missing:
+        problems = []
+        if unknown:
+            problems.append("no field of an arm is named " + ", ".join(unknown))
+        if missing:
+            problems.append("the arm is missing " + ", ".join(missing))
+        raise ValueError(
+            "arm: " + "; ".join(problems) + ": an arm has the six fields "
+            + ", ".join(_ARM_FIELDS)
+        )
+    if arm["strictness"] not in _STRICTNESSES:
+        raise ValueError(
+            f"arm: strictness {_shown(arm['strictness'])} is not a strictness: it is "
+            + " or ".join(_STRICTNESSES)
+        )
+    if arm["split"] not in _SPLITS:
+        raise ValueError(
+            f"arm: split {_shown(arm['split'])} is not a split: it is " + " or ".join(_SPLITS)
+        )
+    return dict(arm)
+
+
 class OwnTasksetConfig(_vf.TasksetConfig):
-    """The taskset's config: the tool file's settings (`own`), the arm and the seeds."""
+    """The taskset's config: the tool file's settings (`own`), the arm and the seeds.
+
+    Refused when it is made, each in one line naming the field: a seed list that repeats a
+    seed (one seed is one task, so a repeat is two tasks with one key), and an arm the checks
+    of `_checked_arm` refuse.  The `task` config is derived from the arm when the caller gives
+    none, so it carries the arm's strictness and id.
+    """
 
     own: dict[str, _Any] = _Field(
         default_factory=dict,
@@ -111,6 +160,31 @@ class OwnTasksetConfig(_vf.TasksetConfig):
         description="The task seeds: one task per seed, in the order given, no repeats.",
     )
     task: OwnTaskConfig = _Field(default_factory=OwnTaskConfig)
+
+    @_model_validator(mode="before")
+    @classmethod
+    def _refuse_a_repeat_check_the_arm_and_derive_the_task_config(cls, data: _Any) -> _Any:
+        if not isinstance(data, dict):
+            return data
+        seeds = data.get("seeds") or []
+        if isinstance(seeds, list) and len(set(seeds)) != len(seeds):
+            repeated = sorted({seed for seed in seeds if seeds.count(seed) > 1})
+            raise ValueError(
+                f"seeds: the list holds {len(seeds)} entries and {len(set(seeds))} distinct "
+                f"seeds; each of {repeated} appears more than once, and one seed is one task"
+            )
+        arm = data.get("arm")
+        if arm:
+            arm = _checked_arm(arm)
+            data = {**data, "arm": arm}
+            if data.get("task") is None:
+                try:
+                    arm_id = _arm_id(_ArmSpec(**arm))
+                except (TypeError, ValueError):
+                    # a level no arm id can carry: the generator refuses it when a task is made
+                    arm_id = ""
+                data["task"] = OwnTaskConfig(strictness=arm["strictness"], arm_id=arm_id)
+        return data
 
     def arm_spec(self) -> _ArmSpec:
         if not self.arm:
