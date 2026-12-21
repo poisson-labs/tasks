@@ -157,6 +157,17 @@ def test_cm_i10_1_the_listed_names_import_without_verifiers_and_print_their_sign
         assert _plain(shown) == _plain(code), (shown, code)
 
 
+EXAMPLES = ("poisson_tasks.prove_example", "poisson_tasks.agent_example")
+"""The modules installed as examples to read: `docs/python.md` lists them in their own table."""
+
+
+def test_cm_i10_1_no_example_module_is_promised() -> None:
+    """An example is source to read and copy, not a name another program may import and rely on;
+    `agent_example` joined `prove_example` with `test --agent`."""
+    listed = [span for span in spans(text()) if span.startswith(EXAMPLES)]
+    assert listed == [], listed
+
+
 # ---------------------------------------------------------------------------
 # I10.2, I10.3
 # ---------------------------------------------------------------------------

@@ -49,7 +49,7 @@ REPO = Path(__file__).resolve().parents[1]
 COMMANDS = REPO / "docs" / "commands.md"
 FALSE_WORDS = ("nothing was spent or written", "spent or wrote anything")
 SHARED_RULES = REPO / "docs" / "cli-look.md"
-VERBS = ("init", "generate", "run", "card", "verify", "serve", "export", "doctor")
+VERBS = ("init", "generate", "run", "card", "verify", "serve", "test", "export", "doctor")
 
 
 def flat(text: str) -> str:

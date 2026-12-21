@@ -96,6 +96,7 @@ VERB_MODULES = {
     "init": "poisson_tasks.cli._init",
     "run": "poisson_tasks.cli._run",
     "serve": "poisson_tasks.cli._serve",
+    "test": "poisson_tasks.cli._test",
     "verify": "poisson_tasks.cli._verify",
 }
 
@@ -738,6 +739,16 @@ def _record_there(rw: RowWorld) -> None:
     (rw.work / "attempt.json").write_text("{}\n", encoding="utf-8")
 
 
+def _out_is_a_file(rw: RowWorld) -> None:
+    own_file(rw)
+    (rw.work / "taken").write_text("a file, not a folder\n", encoding="utf-8")
+
+
+def _junit_there(rw: RowWorld) -> None:
+    own_file(rw)
+    (rw.work / "results.xml").write_text("<testsuites/>\n", encoding="utf-8")
+
+
 def _own_run(rw: RowWorld) -> None:
     shutil.copytree(rw.own_scripted(), rw.work / "own-run")
 
@@ -1036,6 +1047,19 @@ WALK: list[Row] = [
     Row("_serve.py:serve#4", "serve",
         ("serve", "--arm", OWN_ARM, "--task", "1", "--http", "--port", "<held port>"),
         "the port is in use", prepare=lambda rw: own_file(rw), around=held_port),
+    # _test.py: each before any folder is made or any agent starts
+    Row("_test.py:test#1", "test", ("test", "--agent", "true"), "Windows",
+        prepare=lambda rw: own_file(rw), patch=windows),
+    Row("_test.py:test#2", "test", ("test", "--agent", "true"), "a plan with no [own] table",
+        prepare=lambda rw: plan_file(rw, base_url=PLAIN_HTTP)),
+    Row("_test.py:test#3", "test", ("test", "--agent", "no-such-agent-for-the-refusal-walk"),
+        "the agent's command is not found", prepare=lambda rw: own_file(rw)),
+    Row("_test.py:test#4", "test", ("test", "--agent", "true", "--out", "taken"),
+        "--out names a file", prepare=_out_is_a_file),
+    Row("_test.py:test#5", "test", ("test", "--agent", "true", "--junit", "missing/results.xml"),
+        "no folder for the JUnit file", prepare=lambda rw: own_file(rw)),
+    Row("_test.py:test#6", "test", ("test", "--agent", "true", "--junit", "results.xml"),
+        "the JUnit file is already there", prepare=_junit_there),
     # exit-1 endings that are not a raise
     Row("ending:card-refused", "card", ("card", "silent"),
         "a card the gates refuse: its document, verdict refused", prepare=_silent_run,
