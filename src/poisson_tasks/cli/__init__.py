@@ -157,6 +157,14 @@ def _log_failure(prog: str, error: BaseException) -> str:
     return path
 
 
+def failure_message(prog: str, error: BaseException) -> str:
+    """The words of an unexpected failure's `error:` line; the traceback goes to the log file
+    they name."""
+    path = _log_failure(prog, error)
+    return (f"an unexpected failure inside {prog} ({type(error).__name__}); the details are in "
+            f"{path}")
+
+
 def _quiet_broken_pipe() -> None:
     """Python's own advice for a closed stdout: point it at nowhere, so nothing is said at exit."""
     try:
@@ -271,9 +279,7 @@ def dispatch(ctx: Context) -> int:
         if isinstance(error, OSError) and error.errno == 32:
             _quiet_broken_pipe()
             return 0
-        path = _log_failure(prog, error)
-        message = (f"an unexpected failure inside {prog} ({type(error).__name__}); the details "
-                   f"are in {path}")
+        message = failure_message(prog, error)
         if ctx.json:
             try:
                 ui.json(Result(schema=_SCHEMAS[args.verb], verdict="stopped", tone="warn",
