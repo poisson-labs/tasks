@@ -1,0 +1,230 @@
+"""An agent for `poisson-tasks test` that needs no model and no key, to try the command with and
+to read as an example of what an agent is handed:
+
+    poisson-tasks test --agent 'python -m poisson_tasks.agent_example'
+
+`test` starts it once for each attempt.  It reads two of the variables `test` sets,
+`POISSON_TASKS_MCP_URL` (the address of the MCP server that serves the task's simulated tools)
+and `POISSON_TASKS_TASK` (the task's name, which holds its arm and its seed), makes the same
+task from the settings file, calls the task's reference calls over MCP, and prints `Done.`, its
+reply.  A real agent reads the request from standard input, or from `POISSON_TASKS_REQUEST`,
+and decides its own calls; this one knows the answer, so every attempt passes.
+
+`--wrong NAME` plays one of the wrong answers the task ships with instead, and the attempt
+earns the outcome that answer is named for.  For `turn_limit` it repeats its last call until the
+server answers that the call limit is reached, and prints nothing.
+
+The MCP client below is the standard library's `urllib` and `json`: Streamable HTTP is one POST
+for each message, answered as JSON or as one server-sent event.  It connects to 127.0.0.1 only,
+and through no proxy.  Without the two variables it exits 2 with one line.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.request
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+__all__ = ["main"]
+
+PROTOCOL = "2025-06-18"
+"""The MCP protocol version this client asks for."""
+TASK_NAME = re.compile(r"^(?P<arm>\S+) task \d+ \(seed (?P<seed>-?\d+)\)$")
+"""A task's name as `test` gives it: `depth:d2 task 4 (seed 55)`."""
+LOCAL = "http://127.0.0.1:"
+LIMIT_REACHED = "call limit reached"
+"""How the server's answer starts once the task's call allowance is used up."""
+MOST_CALLS = 10_000
+"""Where `--wrong turn_limit` gives up, should no limit ever answer."""
+TIMEOUT_SECONDS = 60
+
+
+class _Stop(Exception):
+    """One line for standard error, and the exit code."""
+
+    def __init__(self, line: str, code: int) -> None:
+        super().__init__(line)
+        self.line = line
+        self.code = code
+
+
+class _Client:
+    """An MCP client over Streamable HTTP, enough to call a tool."""
+
+    def __init__(self, url: str) -> None:
+        self.url = url
+        self.session: str | None = None
+        self.sent = 0
+        # no proxy, whatever the environment names: the server is on this machine
+        self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+    def _post(self, message: dict[str, Any]) -> dict[str, Any] | None:
+        """Send one JSON-RPC message; the answer to it, or `None` for a notification."""
+        headers = {"Content-Type": "application/json",
+                   "Accept": "application/json, text/event-stream",
+                   "MCP-Protocol-Version": PROTOCOL}
+        if self.session is not None:
+            headers["Mcp-Session-Id"] = self.session
+        request = urllib.request.Request(self.url, data=json.dumps(message).encode("utf-8"),
+                                         headers=headers, method="POST")
+        with self.opener.open(request, timeout=TIMEOUT_SECONDS) as response:
+            self.session = response.headers.get("Mcp-Session-Id") or self.session
+            kind = response.headers.get("Content-Type", "")
+            text = response.read().decode("utf-8")
+        if "id" not in message:
+            return None
+        if kind.startswith("text/event-stream"):
+            answers = [json.loads(line[len("data:"):]) for line in text.splitlines()
+                       if line.startswith("data:") and line[len("data:"):].strip()]
+        else:
+            answers = [json.loads(text)] if text.strip() else []
+        for answer in answers:
+            if isinstance(answer, dict) and answer.get("id") == message["id"]:
+                return answer
+        raise _Stop(f"error: the server at {self.url} gave no answer to {message['method']}", 1)
+
+    def _request(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
+        self.sent += 1
+        answer = self._post({"jsonrpc": "2.0", "id": self.sent, "method": method,
+                             "params": params})
+        assert answer is not None
+        return answer
+
+    def open(self) -> None:
+        """MCP's opening: `initialize`, then the notification that this side is ready."""
+        answer = self._request("initialize", {
+            "protocolVersion": PROTOCOL, "capabilities": {},
+            "clientInfo": {"name": "poisson-tasks-agent-example", "version": "1"}})
+        if "error" in answer:
+            raise _Stop(f"error: the server at {self.url} refused to start a session", 1)
+        self._post({"jsonrpc": "2.0", "method": "notifications/initialized"})
+
+    def call(self, name: str, arguments: Any) -> str:
+        """Call one tool; the text of its answer.  An answer that is an error is still an answer:
+        a wrong call is what `--wrong` is for."""
+        try:
+            answer = self._request("tools/call", {"name": name, "arguments": arguments})
+        except urllib.error.HTTPError:
+            # the server would not take the message at all: arguments that are no JSON object
+            return ""
+        result = answer.get("result")
+        if not isinstance(result, dict):
+            return ""
+        return "".join(str(part.get("text", "")) for part in result.get("content", [])
+                       if isinstance(part, dict) and part.get("type") == "text")
+
+
+def _parser() -> argparse.ArgumentParser:
+    return argparse.ArgumentParser(
+        prog="python -m poisson_tasks.agent_example",
+        description="An agent for poisson-tasks test that needs no model and no key. It makes "
+                    "the task test names from the settings file, calls the task's reference "
+                    "calls over MCP at POISSON_TASKS_MCP_URL, and prints Done., so every attempt "
+                    "passes. test sets POISSON_TASKS_MCP_URL and POISSON_TASKS_TASK; without "
+                    "them this exits 2.",
+        epilog="examples:\n"
+               "  poisson-tasks test --agent 'python -m poisson_tasks.agent_example'\n"
+               "  poisson-tasks test --agent 'python -m poisson_tasks.agent_example --wrong "
+               "wrong_state'",
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+
+
+def _task(config: str, name: str) -> Any:
+    """The task `test` named, made from the settings file: the plan's arm, at the name's seed,
+    which need not be one of the settings file's own."""
+    found = TASK_NAME.match(name)
+    if found is None:
+        raise _Stop(f"error: POISSON_TASKS_TASK is {name!r}, which is not a task name as "
+                    "poisson-tasks test gives one (depth:d2 task 4 (seed 55))", 2)
+    from poisson_tasks import config as settings_file
+
+    try:
+        # loaded before the plan is made: without the tokenizer file this import says so, and
+        # names the command that fetches it
+        from poisson_tasks.own import generator  # noqa: F401
+    except FileNotFoundError as missing:
+        raise _Stop(f"error: {missing}", 1) from None
+    try:
+        settings = settings_file.load_config(config)
+        if settings.own is None:
+            raise _Stop(f"error: {config} has no [own] table; this agent plays tasks made from "
+                        "your own tools", 2)
+        plan = settings_file.resolve_plan(settings, root=Path(config).parent)
+    except (OSError, settings_file.ConfigError) as refused:
+        reason = refused.strerror if isinstance(refused, OSError) else str(refused)
+        raise _Stop(f"error: the settings file {config} cannot be read ({reason}); --config "
+                    "names it", 2) from None
+    from poisson_tasks import knobs
+    from poisson_tasks.runs import own_bundles
+
+    specs = [spec for spec in plan.arms if knobs.arm_id(spec) == found["arm"]]
+    if not specs:
+        raise _Stop(f"error: {found['arm']} is not an arm of the plan in {config}; --config names "
+                    "the settings file test was given", 2)
+    try:
+        return own_bundles(plan, specs[0], [int(found["seed"])])[0]
+    except ValueError as refused:
+        raise _Stop(f"error: {refused}", 2) from None
+
+
+def _play(args: argparse.Namespace) -> int:
+    url = os.environ.get("POISSON_TASKS_MCP_URL", "")
+    name = os.environ.get("POISSON_TASKS_TASK", "")
+    if not url or not name:
+        raise _Stop("error: POISSON_TASKS_MCP_URL and POISSON_TASKS_TASK are not both set; "
+                    "poisson-tasks test sets them when it starts this agent: poisson-tasks test "
+                    "--agent 'python -m poisson_tasks.agent_example'", 2)
+    if not url.startswith(LOCAL):
+        raise _Stop(f"error: POISSON_TASKS_MCP_URL is {url}, which is not on 127.0.0.1; this "
+                    "agent connects nowhere else", 2)
+    task = _task(args.config, name)
+    if args.wrong is None:
+        calls = list(task.reference_calls)
+    elif args.wrong in task.negative_controls:
+        calls = list(task.negative_controls[args.wrong])
+    else:
+        raise _Stop(f"error: --wrong {args.wrong} is not a wrong answer {name} ships with; they "
+                    f"are {', '.join(task.negative_controls)}", 2)
+    client = _Client(url)
+    try:
+        client.open()
+        for tool, arguments in calls:
+            client.call(tool, json.loads(json.dumps(arguments)))
+        if args.wrong == "turn_limit" and calls:
+            tool, arguments = calls[-1]
+            for _ in range(MOST_CALLS):
+                if client.call(tool, json.loads(json.dumps(arguments))).startswith(LIMIT_REACHED):
+                    break
+            return 0
+    except (urllib.error.URLError, OSError, ValueError) as failed:
+        raise _Stop(f"error: the MCP server at {url} could not be reached or understood "
+                    f"({type(failed).__name__})", 1) from None
+    sys.stdout.write("Done.\n")
+    return 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run the example agent on `argv` (the process's own arguments by default); its exit code."""
+    parser = _parser()
+    parser.add_argument("--config", metavar="FILE", default="tasks.toml",
+                        help="the settings file the task is made from (default: tasks.toml)")
+    parser.add_argument("--wrong", metavar="NAME", default=None,
+                        help="play this wrong answer the task ships with, as wrong_state or "
+                             "turn_limit, instead of the reference calls (default: none)")
+    args = parser.parse_args(argv)
+    try:
+        return _play(args)
+    except _Stop as stop:
+        sys.stderr.write(stop.line + "\n")
+        return stop.code
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
