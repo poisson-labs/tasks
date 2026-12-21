@@ -295,8 +295,7 @@ def test_px_i1_6_docs_python_lists_the_module_with_the_examples_and_not_as_promi
 ) -> None:
     text = (REPO / "docs" / "python.md").read_text(encoding="utf-8")
     examples = section(text, "The examples, as source to read")
-    rows = [line for line in examples.splitlines()
-            if line.startswith("|") and re.search(rf"`{re.escape(module)}\b", line)]
+    rows = [line for line in examples.splitlines() if line.startswith("|") and module in line]
     assert len(rows) == 1, examples
     assert "installed with the package" in rows[0], rows[0]
     assert module not in section(text, "What other programs may read")
