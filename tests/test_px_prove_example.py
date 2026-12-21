@@ -284,13 +284,22 @@ def section(text: str, title: str) -> str:
     return "\n".join(lines[start + 1:end])
 
 
-def test_px_i1_6_docs_python_lists_the_module_with_the_examples_and_not_as_promised() -> None:
+EXAMPLE_MODULES = (MODULE, "poisson_tasks.agent_example")
+"""The examples installed with the package: this one, and the agent `test --agent` runs as its
+own example (retrofitted with `test`)."""
+
+
+@pytest.mark.parametrize("module", EXAMPLE_MODULES)
+def test_px_i1_6_docs_python_lists_the_module_with_the_examples_and_not_as_promised(
+    module: str,
+) -> None:
     text = (REPO / "docs" / "python.md").read_text(encoding="utf-8")
     examples = section(text, "The examples, as source to read")
-    rows = [line for line in examples.splitlines() if line.startswith("|") and MODULE in line]
+    rows = [line for line in examples.splitlines()
+            if line.startswith("|") and re.search(rf"`{re.escape(module)}\b", line)]
     assert len(rows) == 1, examples
     assert "installed with the package" in rows[0], rows[0]
-    assert MODULE not in section(text, "What other programs may read")
+    assert module not in section(text, "What other programs may read")
 
 
 # ---------------------------------------------------------------------------
