@@ -1,6 +1,6 @@
 # The commands
 
-`poisson-tasks` is one command with seven verbs: `init`, `generate`, `run`, `card`, `verify`, `export` and `doctor`. `python -m poisson_tasks` is the same command. This page gives each verb's help as it prints, and what the help does not say: what the verb writes, what it refuses, and how it ends.
+`poisson-tasks` is one command with eight verbs: `init`, `generate`, `run`, `card`, `verify`, `serve`, `export` and `doctor`. `python -m poisson_tasks` is the same command. This page gives each verb's help as it prints, and what the help does not say: what the verb writes, what it refuses, and how it ends.
 
 Every verb takes `--config PATH` (the settings file; `tasks.toml` in the current folder by default), `--json`, `--plain` and `--debug`. Options may come before or after the verb, and an abbreviated option is refused. The settings file is described in [config.md](config.md).
 
@@ -61,6 +61,7 @@ commands:
                  the model
     card         what each level was worth, from a run
     verify       judge an answer with the task's own verifier, with no model
+    serve        serve one task's simulated tools over MCP to your own agent
     export       write the configs another runner reads
     doctor       say whether this environment is ready, and what to do if not
 
@@ -85,7 +86,7 @@ exit codes:
 
 ## What needs the verifiers extra
 
-`pip install poisson-tasks` makes tasks, checks them and reads cards: `init`, `generate`, `verify`, `card --published`, `card --check`, `card --page`, `doctor` and the guided session's own steps work on it. Running a model needs verifiers, which the `verifiers` extra installs (`pip install "poisson-tasks[verifiers]"`): `run`, `export --to verifiers`, a card made from a run's traces (`card RUN`, and `card --page RUN`), and `verify --transcript` on a row of a verifiers `traces.jsonl`. Without it each of these stops before a key is read, a folder is made or a model is called, and exits 1:
+`pip install poisson-tasks` makes tasks, checks them and reads cards: `init`, `generate`, `verify`, `serve`, `card --published`, `card --check`, `card --page`, `doctor` and the guided session's own steps work on it. Running a model needs verifiers, which the `verifiers` extra installs (`pip install "poisson-tasks[verifiers]"`): `run`, `export --to verifiers`, a card made from a run's traces (`card RUN`, and `card --page RUN`), and `verify --transcript` on a row of a verifiers `traces.jsonl`. Without it each of these stops before a key is read, a folder is made or a model is called, and exits 1:
 
 ```
 error: run needs verifiers, which this install does not have
@@ -119,7 +120,7 @@ The session opens with its banner, then one of two screens:
 
 The prompt takes a step's number (Enter is step 1) or a word: `run`, `again`, `card`, `more`, `replies`, `task`, `verify`, `runs`, `settings`, `setup`, `flow`, `export`, `check`, `home`, `help` and `quit`. A word may take one argument: `card 2` is the second run listed, `task 3` the third task of the first arm, `task d3` the first task of the arm whose id ends `d3`. Tab completes a word; `help` lists them.
 
-Every action is one of the seven verbs' command lines, run through the same parser and verb as the command, so what it writes is byte for byte what that command writes from a shell; under its result the session prints `same as  <the command>`, dim. The exception is reading a card that is built: `card`, and the step that offers it, draw the run's `card/card.md` as it stands, run no verb and write nothing, so they print no `same as`; a run with no card has one built by `card`, and a card the run has gone on from (it was made from what ran, and the run has finished since) is built again, with `--force`. Nothing calls a model until you answer yes at `run`'s own question, and the session never passes `--yes` to `run`. The home screen, the card view, `task`, `runs`, `settings`, `replies`, `more` and `flow` open no socket; `check` runs `doctor --offline` and then offers the key check as a step.
+Every action is the command line of a verb other than `serve`, run through the same parser and verb as the command, so what it writes is byte for byte what that command writes from a shell; under its result the session prints `same as  <the command>`, dim. The exception is reading a card that is built: `card`, and the step that offers it, draw the run's `card/card.md` as it stands, run no verb and write nothing, so they print no `same as`; a run with no card has one built by `card`, and a card the run has gone on from (it was made from what ran, and the run has finished since) is built again, with `--force`. Nothing calls a model until you answer yes at `run`'s own question, and the session never passes `--yes` to `run`. The home screen, the card view, `task`, `runs`, `settings`, `replies`, `more` and `flow` open no socket; `check` runs `doctor --offline` and then offers the key check as a step.
 
 Ctrl-C at a question inside a step stops that step as the command does and the session returns to its prompt (in `init`, `tasks.toml` is not written, and a tokenizer file it fetched or a `tools.mcp.json` it listed stays); during a run it is the run's own interrupt, and step 1 is then the resume; at the prompt it clears the line, and twice on an empty line it leaves. `quit` and Ctrl-D leave the same way. Leaving at the prompt exits 0. An unexpected failure inside an action is its one `error:` line, and the session stays open; one in the session itself exits 3.
 
@@ -663,6 +664,76 @@ examples:
   poisson-tasks verify --tasks tasks/depth-d3.jsonl --task 2 --self-check
 ```
 
+## serve
+
+Serves one task made from your own tools over MCP, so your own agent, with its own prompt, framework and retries, can attempt it. The task is named as `verify` names one: `--arm ID` with `--task N` or `--seed S`, or `--tasks FILE --task N`. A built-in task is refused. One session answers every call, so the task keeps one state across calls and connections, and `verify` judges the attempt afterwards with the verdict a run gives. `serve` calls no model and never your backend.
+
+By default it speaks MCP over standard input and output, the way an agent's MCP configuration starts a server: standard output carries MCP and nothing else, and every line `serve` prints goes to standard error. With `--http` it serves Streamable HTTP at `http://127.0.0.1:<port>/mcp`, on this machine only. There is no option to listen anywhere else, and a request whose `Host` header names another machine is refused, so a web page cannot reach it; an agent in a container needs the host's network to connect. `--port` takes the port, by default one the system picks, and a port in use is refused. The one line on standard output is `serving  <url>`, printed once the port is open; with `--json` it is one `poisson-tasks.serve/1` document instead, with the `url`, the `task`, its `task_id`, `max_calls` and the `record`.
+
+The tools are the task's names, descriptions and input schemas, exactly, with no `outputSchema`. An answer's text and error flag are the simulator's, and so is its structured content, which tools read from an MCP listing carry. A call to a tool the task does not have, or with arguments that break a tool's schema, is answered as a run answers it, and recorded. The attempt may make the settings file's `[limits] max_model_calls` tool calls, or 32 with `--tasks`; a call past that is answered with an error, changes nothing and marks the limit as hit.
+
+With `--record FILE` it writes the attempt's tool calls when it ends, as the object `verify --transcript` reads. An agent's final reply never reaches an MCP server, so the record holds none: give it with `--reply`, or the attempt is judged as one that ended without a reply (`verifier_error`).
+
+<!-- docs-check: skip reason="serves until an agent of the reader's own connects and ends the attempt, which the check does not have" -->
+```bash
+poisson-tasks serve --arm depth:d2 --task 1 --record attempt.json
+poisson-tasks verify --arm depth:d2 --task 1 --transcript attempt.json --reply "Done."
+```
+
+A record already there is refused unless you pass `--force`, and so is a record in a folder that does not exist, both before anything is served. With no `--record` it writes nothing. `--show-request` prints the task's system text and request on standard error before serving, for you to hand your agent.
+
+It ends when the client closes standard input (exit 0), on SIGTERM (exit 0) or on Ctrl-C (exit 130). With `--http` there is no client to wait for, so it serves until a signal, and a client that leaves ends only its own connection. Each time it writes the record and says how it ended on standard error, `stopped  <how>: <what was kept>`, since standard output is the client's or already holds its one line ([cli-look-notes.md](cli-look-notes.md) records both differences from the shared rules). A refusal under `--http --json` prints the `refused` document, and an unexpected failure before serving prints `stopped`, exit 3. `--json` and `--port` each need `--http`; without it the command line is wrong (exit 2).
+
+<!-- docs-check: run -->
+```bash
+poisson-tasks serve --help
+```
+<!-- docs-check: output -->
+```
+usage: poisson-tasks serve [-h] [--config PATH] [--json] [--plain] [--debug]
+                           [--arm ID] [--task N] [--seed S] [--tasks FILE]
+                           [--http] [--port N] [--record FILE] [--force]
+                           [--show-request]
+
+Serves one task made from your own tools over MCP, so your own agent can
+attempt it: the task's simulated tools, over standard input and output, or
+with --http over Streamable HTTP on 127.0.0.1 only. It calls no model and no
+backend of yours. With --record it writes the attempt's tool calls when it
+ends, for verify --transcript FILE --reply TEXT to judge. The client closing
+standard input ends it with 0, SIGTERM with 0, Ctrl-C with 130.
+
+options:
+  -h, --help      show this help message and exit
+  --config PATH   the settings file to read, or to write (default:
+                  ./tasks.toml)
+  --json          print the result as one JSON document on stdout (default:
+                  text)
+  --plain         the plain style, text only, even on a terminal (default:
+                  pretty on a terminal, plain in a pipe, under NO_COLOR or CI,
+                  or with --json)
+  --debug         on an unexpected failure, print the traceback as well as
+                  writing it to the log (default: the log only)
+  --arm ID        the task's arm, as depth:d2 (default: none; or --tasks)
+  --task N        the task's place in the plan, counting from 1 (default: 1)
+  --seed S        one of the plan's seeds, instead of --task (default: none)
+  --tasks FILE    a file generate wrote; --task N counts in it (default: none)
+  --http          serve Streamable HTTP at http://127.0.0.1:PORT/mcp (default:
+                  standard input and output)
+  --port N        with --http: the port, 0 to 65535 (default: 0, the system
+                  picks a free one)
+  --record FILE   write the attempt's tool calls to FILE when serving ends
+                  (default: none)
+  --force         write over the record's file if it is there (default:
+                  refuse)
+  --show-request  print the task's system text and request on stderr before
+                  serving (default: off)
+
+examples:
+  poisson-tasks serve --arm depth:d2 --task 1
+  poisson-tasks serve --arm depth:d2 --task 1 --http --record attempt.json
+  poisson-tasks serve --tasks tasks/depth-d2.jsonl --task 3 --show-request
+```
+
 ## export
 
 Writes the plan's tasks as configs another runner reads, and needs the `verifiers` extra. There is one target now, `--to verifiers`: one eval config for every arm, `eval-<arm>.json`, holding the taskset, the arm, the seeds, the model, the endpoint, the name of the key's variable (never the key) and the decoding, with `push` off. It prints, for each file, the command that runs it, with verifiers' `eval` by its absolute path in this environment, so that the shell's own `eval` builtin cannot take its place ([verifiers-export.md](verifiers-export.md) says why that matters). Beside the configs it writes `produced_by.json`: what produces the plan's tasks (the package and verifiers versions, the generator's hash, on your own tools the own-tools generator's and your tool file's contract hash, the plan's hash and its seeds), with no time in it, so two exports of one plan write the same bytes; `--json` carries it as `produced_by`. The configs carry nothing of it: they are what `run` sends. `export` reads no key and opens no socket, and refuses to replace files that are already there unless you pass `--force`.
@@ -796,12 +867,13 @@ What else other programs may read (two functions of the engine, the published ca
 | `run --json` | `poisson-tasks.run/1` | `run` |
 | `card --json` | `poisson-tasks.card/1` | `card` |
 | `verify --json` | `poisson-tasks.verify/1` | `verify` |
+| `serve --http --json` | `poisson-tasks.serve/1` | `serve`, once the port is open, or when it refuses or fails before serving |
 | `export --json` | `poisson-tasks.export/1` | `export` |
 | `doctor --json` | `poisson-tasks.doctor/1` | `doctor` |
 | `produced_by.json` | `poisson-tasks.produced-by/1` | `export`, beside its configs; `run` writes the same record as each line of a run folder's `produced_by.jsonl` |
 | a card's `artifact.json` | `poisson-tasks.artifact/1` | `card`, when it makes a card; a card made before 0.4.3 names no schema and reads as before |
 | a card's `tallies.json` | `poisson-tasks.tallies/1` | `card`, beside `artifact.json`; a reader skips the key, since every other key is an arm id |
-| an attempt's transcript | `poisson-tasks.transcript/1` | `ToolSession.transcript()` ([python.md](python.md#your-own-agent-on-your-own-tools)), or a program of yours; `verify --transcript` reads it |
+| an attempt's transcript | `poisson-tasks.transcript/1` | `ToolSession.transcript()` ([python.md](python.md#your-own-agent-on-your-own-tools)), `serve --record`, or a program of yours; `verify --transcript` reads it |
 
 A card folder whose `artifact.json` names another schema is refused, naming `poisson-tasks.artifact/1`. The files the schemas do not cover are read by their own rules: `episodes.jsonl` (each line a record, written back as it was read), `card.md` (a page for people), `generate`'s task files (each line a task, as verifiers' taskset reads it) and `export`'s `eval-<arm>.json` (verifiers' own input).
 
@@ -814,6 +886,7 @@ Each document's `verdict` is one word of a closed set, the same word the result 
 | `run` | `plan`, `done`, `refused`, `stopped` |
 | `card` | `ok`, `different`, `failed`, `refused`, `stopped` |
 | `verify` | `ok`, `passed`, `failed`, `refused`, `stopped`, and on a transcript its outcome: `wrong_state`, `overshoot`, `collateral_mutation`, `turn_limit`, `malformed_call`, `replay_mismatch`, `api_error`, `wall_timeout`, `verifier_error` |
+| `serve` | `serving`, `refused`, `stopped` |
 | `export` | `ok`, `refused`, `stopped` |
 | `doctor` | `ok`, `not ready`, `refused`, `stopped` |
 
