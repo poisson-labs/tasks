@@ -228,8 +228,9 @@ if args.shim:
 
 say("\n## a first-time user, before the tokenizer file is in place (nothing fetched: the network is off)")
 code, out, err = both(home, work, ["--help"], drew=False)
-check("init" in out and "generate" in out and "run" in out and "card" in out and "verify" in out and "serve" in out and "export" in out and "doctor" in out,
-      "--help lists the eight verbs")
+check("init" in out and "generate" in out and "run" in out and "card" in out and "verify" in out and "serve" in out and "export" in out and "doctor" in out
+      and any(line.split()[:1] == ["test"] for line in out.splitlines()),
+      "--help lists the nine verbs, test among them")
 code, out, err = both(home, work, ["--version"])
 check(out.startswith(f"poisson-tasks {args.expect_version} ("), f"--version starts 'poisson-tasks {args.expect_version} (': {out.strip()!r}")
 code, out, err = both(home, work, ["doctor"], expect=None, show=True)
