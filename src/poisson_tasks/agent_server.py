@@ -28,6 +28,12 @@ client closed standard input), `"SIGTERM"` or `"SIGINT"`; what it returns is the
   signal that comes before uvicorn holds them tells it to stop as soon as it starts.
 - Once the ending has begun, a second signal is ignored, so the record is written whole.
 
+**Served by another program.**  `mcp_server(session)` is the MCP server alone, for a caller that
+runs it itself.  `serving(session)` serves it over Streamable HTTP on a free port of 127.0.0.1
+from a thread of its own and gives the address, for as long as its block runs: no signal is
+taken and nothing is printed, so the caller decides how the attempt ends.  `poisson-tasks test`
+serves each attempt this way.
+
 Nothing here calls a model, reads a key or opens a socket off this machine.
 """
 
@@ -40,16 +46,22 @@ import importlib.metadata
 import os
 import signal
 import socket
+import threading
+import time
 from collections.abc import Callable, Iterator
 from typing import Any
 
-__all__ = ["HOST", "bind", "port_in_use", "serve_http", "serve_stdio", "url_of"]
+__all__ = ["HOST", "bind", "mcp_server", "port_in_use", "serve_http", "serve_stdio", "serving",
+           "url_of"]
 
 HOST = "127.0.0.1"
 """The one address `serve` listens on."""
 
 GRACE_SECONDS = 5
 """How long an HTTP connection still open when a signal comes may take to close."""
+
+START_SECONDS = 30
+"""How long `serving` waits for its server to answer before it gives up."""
 
 Finish = Callable[[str], int]
 _SIGNALS = (signal.SIGTERM, signal.SIGINT)
@@ -88,6 +100,13 @@ class _Guard:
     def after_call(self) -> None:
         if self.pending is not None and not self.ending:
             self.end(self.pending)
+
+
+def mcp_server(session: Any) -> Any:
+    """The MCP low-level server that answers for `session`, on the installed `mcp` major: the
+    task's tools as `session.tools_mcp()` gives them, every call answered by `session.call`.  It
+    takes no signal and ends nothing; whoever runs it does."""
+    return _server(session, None)
 
 
 def _server(session: Any, guard: _Guard | None) -> Any:
@@ -224,11 +243,10 @@ def url_of(sock: socket.socket) -> str:
     return f"http://{HOST}:{int(sock.getsockname()[1])}/mcp"
 
 
-def serve_http(session: Any, sock: socket.socket, *, announce: Callable[[], None],
-               finish: Finish) -> int:
-    """Serve `session` over Streamable HTTP on `sock` until a signal comes; `announce()` is
-    called once the handlers that take the signal are in place and before anything is served.
-    Returns `finish`'s code.  Requests whose `Host` is not 127.0.0.1 are refused."""
+def _http_server(session: Any, sock: socket.socket, grace: int) -> Any:
+    """The uvicorn server that serves `session` over Streamable HTTP at `/mcp` on `sock`, not yet
+    running.  Requests whose `Host` is not 127.0.0.1 at the socket's port are refused.  A
+    connection still open when the server is told to stop has `grace` seconds to close."""
     import uvicorn
     from starlette.applications import Starlette
     from starlette.routing import Route
@@ -255,8 +273,51 @@ def serve_http(session: Any, sock: socket.socket, *, announce: Callable[[], None
     app = Starlette(routes=[Route("/mcp", endpoint=Endpoint(),
                                   methods=["GET", "POST", "DELETE"])], lifespan=lifespan)
     config = uvicorn.Config(app, lifespan="on", log_config=None, log_level="warning",
-                            access_log=False, timeout_graceful_shutdown=GRACE_SECONDS)
-    server = uvicorn.Server(config)
+                            access_log=False, timeout_graceful_shutdown=grace)
+    return uvicorn.Server(config)
+
+
+@contextlib.contextmanager
+def serving(session: Any, *, grace: int = 1) -> Iterator[str]:
+    """Serve `session` over Streamable HTTP on a free port of 127.0.0.1 from a thread of its own
+    for as long as the block runs; the value is the address an MCP client connects to.  No signal
+    is taken here.  Leaving the block stops the server: a connection still open then has `grace`
+    seconds to close.  A `RuntimeError` when the server does not start."""
+    sock = bind(0)
+    try:
+        server = _http_server(session, sock, grace)
+        failed: list[BaseException] = []
+
+        def run() -> None:
+            try:
+                server.run(sockets=[sock])
+            except BaseException as error:  # noqa: BLE001 - handed to the thread that waits
+                failed.append(error)
+
+        thread = threading.Thread(target=run, name="poisson-tasks-serving", daemon=True)
+        thread.start()
+        deadline = time.monotonic() + START_SECONDS
+        while not server.started:
+            if failed or not thread.is_alive() or time.monotonic() > deadline:
+                server.should_exit = True
+                raise RuntimeError("the HTTP server did not start") from (
+                    failed[0] if failed else None)
+            time.sleep(0.005)
+        try:
+            yield url_of(sock)
+        finally:
+            server.should_exit = True
+            thread.join(timeout=grace + 10)
+    finally:
+        sock.close()
+
+
+def serve_http(session: Any, sock: socket.socket, *, announce: Callable[[], None],
+               finish: Finish) -> int:
+    """Serve `session` over Streamable HTTP on `sock` until a signal comes; `announce()` is
+    called once the handlers that take the signal are in place and before anything is served.
+    Returns `finish`'s code.  Requests whose `Host` is not 127.0.0.1 are refused."""
+    server = _http_server(session, sock, GRACE_SECONDS)
     came: list[str] = []
 
     def on_signal(signum: int, frame: Any) -> None:
