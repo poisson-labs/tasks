@@ -439,7 +439,7 @@ def test_everywhere_verify_is_documented_no_page_says_it_refuses_your_own_tools_
 # docs/commands.md is the help
 # ---------------------------------------------------------------------------
 
-VERBS = ("init", "generate", "run", "card", "verify", "serve", "export", "doctor")
+VERBS = ("init", "generate", "run", "card", "verify", "serve", "test", "export", "doctor")
 
 
 def printed(*argv: str) -> str:
