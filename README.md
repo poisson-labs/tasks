@@ -58,7 +58,7 @@ Python 3.11 to 3.13, on macOS or Linux. On Python 3.14 only the plain install wo
 
 **People training models.** Checkable tool-use tasks at a difficulty you choose, scored exactly, with a card for each model you run. `poisson-tasks export --to verifiers` hands the same tasks to [verifiers](https://github.com/willccbb/verifiers) to run under your own loop ([verifiers-export.md](https://github.com/poisson-labs/tasks/blob/main/docs/verifiers-export.md)).
 
-**Agent teams.** Tasks built on your own tools. Bring an OpenAI tools file, an MCP tool list (or an MCP server, started with `--mcp-command`) or an OpenAPI document. Tasks simulates the responses from your schemas, never calls your backend, and the card shows where your setup breaks ([own-tools.md](https://github.com/poisson-labs/tasks/blob/main/docs/own-tools.md); how the responses are made and the contract hash are in [own-tools-reference.md](https://github.com/poisson-labs/tasks/blob/main/docs/own-tools-reference.md)).
+**Agent teams.** Tasks built on your own tools. Bring an OpenAI tools file, an MCP tool list (or an MCP server, started with `--mcp-command`) or an OpenAPI document. Tasks simulates the responses from your schemas, never calls your backend, and the card shows where your setup breaks. Test your own agent on them: `poisson-tasks test --agent CMD` ([own-tools.md](https://github.com/poisson-labs/tasks/blob/main/docs/own-tools.md); how the responses are made and the contract hash are in [own-tools-reference.md](https://github.com/poisson-labs/tasks/blob/main/docs/own-tools-reference.md)).
 
 Both start the same way, above. For your own tools, one command sets up a folder, with the file beside `tasks.toml`:
 
@@ -137,21 +137,22 @@ Two cards ship inside the package, for `gpt-5-nano` and `Qwen3-8B`: depth and th
 
 ## The commands
 
-`poisson-tasks` is one command with eight verbs. `init`, `run` and `card` are the first run above; the others:
+`poisson-tasks` is one command with nine verbs. `init`, `run` and `card` are the first run above; the others:
 
 - `poisson-tasks generate`: make the plan's tasks, or show one task in full.
-- `poisson-tasks verify`: judge an answer with the task's own verifier, with no model, on the built-in tasks and on your own tools.
-- `poisson-tasks serve`: serve one task made from your own tools over MCP, so your own agent can attempt it; `verify` judges the attempt.
+- `poisson-tasks verify`: judge an answer with the task's own verifier, with no model.
+- `poisson-tasks serve`: serve one task made from your own tools over MCP to your own agent; `verify` judges the attempt.
+- `poisson-tasks test`: run your own agent on every such task, and gate on how many pass.
 - `poisson-tasks export`: write the configs another runner reads (verifiers).
 - `poisson-tasks doctor`: say whether this environment is ready, and what to do if not.
 
-Every verb ends the same way: a result line first, problems on standard error, and an exit code that means the same everywhere. [commands.md](https://github.com/poisson-labs/tasks/blob/main/docs/commands.md) has each verb's help, what it writes and how it ends, and [config.md](https://github.com/poisson-labs/tasks/blob/main/docs/config.md) every setting of `tasks.toml`.
+[commands.md](https://github.com/poisson-labs/tasks/blob/main/docs/commands.md) has each verb's help, what it writes and how it ends, and [config.md](https://github.com/poisson-labs/tasks/blob/main/docs/config.md) every setting of `tasks.toml`.
 
 ## From Python, and under verifiers yourself
 
 From Python, the plain install makes, judges and reads tasks; the taskset verifiers loads (`poisson_tasks.taskset`) and the export need the `verifiers` extra.
 
-- [python.md](https://github.com/poisson-labs/tasks/blob/main/docs/python.md): everything the command does is a library: make a task, judge an answer, check a contrast, rebuild a published card, read your own tools. Four short example programs are source to read.
+- [python.md](https://github.com/poisson-labs/tasks/blob/main/docs/python.md): everything the command does is a library: make a task, judge an answer, check a contrast, rebuild a published card, read your own tools. Five short example programs are source to read.
 - [verifiers-export.md](https://github.com/poisson-labs/tasks/blob/main/docs/verifiers-export.md): running the tasks under verifiers' own `eval`: the taskset's id, the signals it reports, the harness the numbers were measured under, and why `eval` is run by its path.
 
 ## What is not claimed

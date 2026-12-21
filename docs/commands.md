@@ -1,6 +1,6 @@
 # The commands
 
-`poisson-tasks` is one command with eight verbs: `init`, `generate`, `run`, `card`, `verify`, `serve`, `export` and `doctor`. `python -m poisson_tasks` is the same command. This page gives each verb's help as it prints, and what the help does not say: what the verb writes, what it refuses, and how it ends.
+`poisson-tasks` is one command with nine verbs: `init`, `generate`, `run`, `card`, `verify`, `serve`, `test`, `export` and `doctor`. `python -m poisson_tasks` is the same command. This page gives each verb's help as it prints, and what the help does not say: what the verb writes, what it refuses, and how it ends.
 
 Every verb takes `--config PATH` (the settings file; `tasks.toml` in the current folder by default), `--json`, `--plain` and `--debug`. Options may come before or after the verb, and an abbreviated option is refused. The settings file is described in [config.md](config.md).
 
@@ -14,7 +14,7 @@ The first line a verb prints on standard output is a verdict line: a word, two s
 | 1 | Refused: nothing was spent. Nothing was written either, except in two cases: `card` on a run whose card the gates refuse writes the attempts' records, `card/episodes.jsonl`; and `init` keeps the tokenizer file it fetched and the `tools.mcp.json` that `--mcp-command` listed before it refused. |
 | 2 | The command line is wrong. |
 | 3 | Stopped or failed after work started; what was kept is printed. |
-| 4 | A check you asked for did not pass: `verify` did not give `passed`, `doctor` found the environment not ready, `card --check` or `card --published` found a card that does not rebuild. |
+| 4 | A check you asked for did not pass: `verify` did not give `passed`, `test`'s gate was not met, `doctor` found the environment not ready, `card --check` or `card --published` found a card that does not rebuild. |
 | 130 | Interrupted with Ctrl-C. |
 
 `--json` prints the result as one JSON document on standard output (its first key, `schema`, names the document), with the same exit code. A refusal (exit 1) prints the command's document with the verdict `refused`, its `sentence` the `error:` line's and its `next` the `next:` lines; an unexpected failure (exit 3) prints the command's document with the verdict `stopped`, its `sentence` the `error:` line's, which names the log file; a wrong command line (exit 2) prints nothing on standard output. Errors stay on standard error, in text.
@@ -62,6 +62,7 @@ commands:
     card         what each level was worth, from a run
     verify       judge an answer with the task's own verifier, with no model
     serve        serve one task's simulated tools over MCP to your own agent
+    test         run your own agent on every task and gate on how many pass
     export       write the configs another runner reads
     doctor       say whether this environment is ready, and what to do if not
 
@@ -86,7 +87,7 @@ exit codes:
 
 ## What needs the verifiers extra
 
-`pip install poisson-tasks` makes tasks, checks them and reads cards: `init`, `generate`, `verify`, `serve`, `card --published`, `card --check`, `card --page`, `doctor` and the guided session's own steps work on it. Running a model needs verifiers, which the `verifiers` extra installs (`pip install "poisson-tasks[verifiers]"`): `run`, `export --to verifiers`, a card made from a run's traces (`card RUN`, and `card --page RUN`), and `verify --transcript` on a row of a verifiers `traces.jsonl`. Without it each of these stops before a key is read, a folder is made or a model is called, and exits 1:
+`pip install poisson-tasks` makes tasks, checks them and reads cards: `init`, `generate`, `verify`, `serve`, `test`, `card --published`, `card --check`, `card --page`, `doctor` and the guided session's own steps work on it. Running a model needs verifiers, which the `verifiers` extra installs (`pip install "poisson-tasks[verifiers]"`): `run`, `export --to verifiers`, a card made from a run's traces (`card RUN`, and `card --page RUN`), and `verify --transcript` on a row of a verifiers `traces.jsonl`. Without it each of these stops before a key is read, a folder is made or a model is called, and exits 1:
 
 ```
 error: run needs verifiers, which this install does not have
@@ -120,7 +121,7 @@ The session opens with its banner, then one of two screens:
 
 The prompt takes a step's number (Enter is step 1) or a word: `run`, `again`, `card`, `more`, `replies`, `task`, `verify`, `runs`, `settings`, `setup`, `flow`, `export`, `check`, `home`, `help` and `quit`. A word may take one argument: `card 2` is the second run listed, `task 3` the third task of the first arm, `task d3` the first task of the arm whose id ends `d3`. Tab completes a word; `help` lists them.
 
-Every action is the command line of a verb other than `serve`, run through the same parser and verb as the command, so what it writes is byte for byte what that command writes from a shell; under its result the session prints `same as  <the command>`, dim. The exception is reading a card that is built: `card`, and the step that offers it, draw the run's `card/card.md` as it stands, run no verb and write nothing, so they print no `same as`; a run with no card has one built by `card`, and a card the run has gone on from (it was made from what ran, and the run has finished since) is built again, with `--force`. Nothing calls a model until you answer yes at `run`'s own question, and the session never passes `--yes` to `run`. The home screen, the card view, `task`, `runs`, `settings`, `replies`, `more` and `flow` open no socket; `check` runs `doctor --offline` and then offers the key check as a step.
+Every action is the command line of a verb other than `serve` and `test`, run through the same parser and verb as the command, so what it writes is byte for byte what that command writes from a shell; under its result the session prints `same as  <the command>`, dim. The exception is reading a card that is built: `card`, and the step that offers it, draw the run's `card/card.md` as it stands, run no verb and write nothing, so they print no `same as`; a run with no card has one built by `card`, and a card the run has gone on from (it was made from what ran, and the run has finished since) is built again, with `--force`. Nothing calls a model until you answer yes at `run`'s own question, and the session never passes `--yes` to `run`. The home screen, the card view, `task`, `runs`, `settings`, `replies`, `more` and `flow` open no socket; `check` runs `doctor --offline` and then offers the key check as a step.
 
 Ctrl-C at a question inside a step stops that step as the command does and the session returns to its prompt (in `init`, `tasks.toml` is not written, and a tokenizer file it fetched or a `tools.mcp.json` it listed stays); during a run it is the run's own interrupt, and step 1 is then the resume; at the prompt it clears the line, and twice on an empty line it leaves. `quit` and Ctrl-D leave the same way. Leaving at the prompt exits 0. An unexpected failure inside an action is its one `error:` line, and the session stays open; one in the session itself exits 3.
 
@@ -734,6 +735,157 @@ examples:
   poisson-tasks serve --tasks tasks/depth-d2.jsonl --task 3 --show-request
 ```
 
+## test
+
+Runs your own agent on every task made from your own tools, judges each attempt by code, and gates on the share that passed. It needs a settings file with an `[own]` table, and takes no tasks file. The tasks are the plan's; `--arm`, `--seeds` and `--tasks-per-level` change them for this run, as on `generate`. `test` calls no model and never your backend, and it cannot see or cap what your agent spends, so it asks nothing: it prints its plan and starts. `--dry-run` prints the plan and stops.
+
+**An attempt.** For each one `test` serves the task's simulated tools over MCP at `http://127.0.0.1:<port>/mcp`, as `serve --http` does, and starts your command in the current folder, without a shell, with your environment and five variables more:
+
+| variable | holds |
+|---|---|
+| `POISSON_TASKS_MCP_URL` | the server's address |
+| `POISSON_TASKS_REQUEST` | the request; it is also written to standard input, which is then closed |
+| `POISSON_TASKS_SYSTEM` | the task's system text, which says what the dial needs, such as that a read may be out of date. Your agent may use it, add to it or leave it out |
+| `POISSON_TASKS_TASK` | the task's name, as `depth:d2 task 4 (seed 55)` |
+| `POISSON_TASKS_MESSAGES` | the path of a JSON file with the task's opening messages, without the system text |
+
+The reply is what the command prints on standard output, read as UTF-8 with the space around it removed. Exit 0 with a reply that is not empty ends the attempt with a reply; anything else does not, and is judged `verifier_error` unless the call limit was hit. Standard error goes to a file in the run folder. An attempt may make the settings file's `[limits] max_model_calls` tool calls. It is judged as a run judges one, from the calls the server answered and the reply.
+
+A `history` task above level 0 opens with earlier tool calls already made. They are in the messages file. An agent that reads only the request runs such a task as a plain one, so the plan and the report carry a note that says so.
+
+**Time, and a command that does not run.** The command runs in a process group of its own. Past `--timeout`, or on Ctrl-C, the whole group gets SIGTERM, and SIGKILL five seconds later if any of it is left. An attempt past its time is `wall_timeout`. If each of the first five attempts (or all of them, when there are fewer) exits non-zero having made no tool call, the command does not run as given, and `test` stops with exit 3. With `--jobs`, no later attempt starts until one of those has ended another way.
+
+**The gate** is met when passed attempts over all attempts is at least `--require`, compared exactly on the decimal you typed. An agent that answers differently each time will sometimes fail at the default, every attempt: `--attempts 3 --require 0.9` holds it to nine attempts in ten. The result also says how many tasks passed every attempt, which is reported and not gated on.
+
+```
+plan  20 attempts: 20 tasks on acme (5 tools from tools.json), 1 attempt each
+  agent  python my_agent.py · 300 s timeout · 1 at a time
+  gate   every attempt must pass (--require 1)
+  tools  simulated from your schemas; your backend is never called
+  spend  Tasks calls no model; it cannot see or cap what your agent spends
+failed  18 of 20 attempts passed on acme; the gate needs every one
+  depth:d1    10 of 10 passed
+  depth:d2    8 of 10 passed · task 4 wrong_state · task 9 collateral_mutation
+  every time  18 of 20 tasks passed every attempt
+  report      test-runs/acme-1/report.json
+next: poisson-tasks verify --tasks test-runs/acme-1/tasks/depth-d2.jsonl --task 4 --transcript test-runs/acme-1/episodes/depth-d2-4/1.json
+```
+
+Progress goes to standard error, one line an attempt. An arm's row names up to six tasks that did not pass; the report lists every attempt. `next:` is `verify` on the first attempt that did not pass and can be judged again, which an attempt past its time cannot.
+
+| exit | when |
+|---|---|
+| 0 | the gate is met, or `--dry-run` |
+| 1 | refused before any attempt: no `[own]` table, a command that is not found, a file in the way, Windows |
+| 2 | the command line is wrong |
+| 3 | stopped after starting: the command does not run as given, or an unexpected failure |
+| 4 | `test`'s gate is not met |
+| 130 | Ctrl-C |
+
+A run that stops with 3 or 130 keeps the attempts that finished and writes the report for them, with the gate undecided.
+
+**What it writes.** A run folder, `<out>/<set>-<n>/`: `--out`, or `test-runs` beside the settings file; the set's name with every character but letters, digits, `.`, `_` and `-` made `-`; and `<n>` one more than the highest there. Each run is a new folder, and none is resumed.
+
+| file | what |
+|---|---|
+| `tasks/<arm>.jsonl` | the tasks, as `generate` writes them |
+| `episodes/<arm>-<task>/messages.json` | the task's opening messages |
+| `episodes/<arm>-<task>/<attempt>.json` | the attempt's transcript, the object `verify --transcript` reads |
+| `episodes/<arm>-<task>/<attempt>.stderr` | what the command printed on standard error |
+| `report.json` | the run, below |
+
+In a file's name an arm's `:`, `/` and `@` are `-`, and tasks and attempts count from 1. The command is written into the report as you gave it, so keep keys in the environment: no value of the environment is written or printed.
+
+`report.json` (`poisson-tasks.test-report/1`) holds:
+
+| key | value |
+|---|---|
+| `schema`, `package_version` | strings |
+| `set` | `name`, `source_format`, `file_digest` |
+| `generator_hashes` | `own_tools`, `built_in` |
+| `agent` | the command as given |
+| `attempts`, `timeout_seconds`, `require` | numbers |
+| `stopped` | `null`, or why the run stopped: `"interrupted"`, `"broken_agent"` or `"failure"` |
+| `gate` | `met` (`true`, `false`, or `null` when stopped), `passed`, `total`, `share_passed`, `pass_k` (the share of tasks whose every attempt passed) |
+| `counts` | `tests`, `failures`, `flaky`, `errors`: tasks, by the table below |
+| `notes` | sentences, such as the one about `history` tasks; empty when there are none |
+| `episodes` | each finished attempt, in plan order: `arm`, `task`, `seed`, `task_id`, `attempt`, `label`, `strict_label`, `leaky_pass`, `calls`, `replied`, `exit_code` (`null` past its time), `seconds`, `transcript` (its file, relative to the run folder) |
+
+It holds no time of day, so two runs of an agent that does the same thing differ only in `seconds`. `test --json` prints one document instead of the text: `set`, `agent`, `attempts`, `require`, `gate`, `counts`, `report` and `junit` after the three keys every document opens with, and `next` when there is one. Under `--dry-run` it is the plan, with `gate`, `counts` and `report` null.
+
+**The task counts** are the same in the report and in the JUnit file. An error is an attempt that could not be judged, `wall_timeout` or `verifier_error`; every other outcome but `passed` is a failure, and a failure outranks an error.
+
+| count | gate met | gate not met, or the run stopped |
+|---|---|---|
+| `tests` | tasks with an attempt | tasks with an attempt |
+| `flaky` | tasks with an attempt that did not pass | 0 |
+| `failures` | 0 | tasks with an attempt that failed |
+| `errors` | 0 | tasks whose attempts that did not pass were all errors |
+
+**JUnit.** `--junit FILE` also writes a JUnit file, relative to the current folder, whenever the report is written. A file already there is refused unless you pass `--force`, and so is a file in a folder that does not exist, both before any attempt. It has one `<testsuite>` per arm and one `<testcase>` per task. When the gate is met, a task with attempts that did not pass still passes, with one `<flakyFailure>` per such attempt, the form Maven Surefire writes for a rerun, which CI readers show as a pass. When it is not met, such a task is one `<failure>`, or one `<error>` when all of them were errors; its message gives each attempt's outcome and what it means. The root's `tests`, `failures` and `errors` are the counts, and the flaky count is its property `flaky`.
+
+`python -m poisson_tasks.agent_example` is an agent that needs no model and no key: it calls each task's reference calls and replies, so every attempt passes, and with `--wrong NAME` it plays one of the wrong answers the task ships with. [own-tools.md](own-tools.md#test-your-own-agent) runs it. `test` is refused on Windows, which has no process groups.
+
+<!-- docs-check: run -->
+```bash
+poisson-tasks test --help
+```
+<!-- docs-check: output -->
+```
+usage: poisson-tasks test [-h] [--config PATH] [--json] [--plain] [--debug]
+                          --agent CMD [--attempts K] [--require SHARE]
+                          [--timeout SECONDS] [--jobs N] [--arm ID]
+                          [--tasks-per-level N] [--seeds S,S,…] [--dry-run]
+                          [--out DIR] [--junit FILE] [--force]
+
+Runs your own agent on every task made from your own tools. For each attempt
+it serves the task's simulated tools over MCP on 127.0.0.1 and starts your
+command with the server's address in POISSON_TASKS_MCP_URL and the request on
+standard input; what the command prints is its reply, and the attempt is
+judged by code. It writes a report, and with --junit a JUnit file your CI
+reads. It calls no model and no backend of yours, so it asks nothing: it
+prints its plan and starts. Exit 0 when the gate is met, 4 when it is not.
+
+options:
+  -h, --help           show this help message and exit
+  --config PATH        the settings file to read, or to write (default:
+                       ./tasks.toml)
+  --json               print the result as one JSON document on stdout
+                       (default: text)
+  --plain              the plain style, text only, even on a terminal
+                       (default: pretty on a terminal, plain in a pipe, under
+                       NO_COLOR or CI, or with --json)
+  --debug              on an unexpected failure, print the traceback as well
+                       as writing it to the log (default: the log only)
+  --agent CMD          the command that runs your agent once, split as a shell
+                       splits it and run without one (default: none; it is
+                       required)
+  --attempts K         attempts at each task, 1 or more (default: 1)
+  --require SHARE      the share of all attempts that must pass, 0 to 1
+                       (default: 1, every attempt)
+  --timeout SECONDS    how long one attempt may take, above 0 (default: 300)
+  --jobs N             attempts run at once, 1 or more (default: 1)
+  --arm ID             only this arm of the plan, as depth:d2; repeatable
+                       (default: every arm of the plan)
+  --tasks-per-level N  how many tasks per level, for this run (default: the
+                       settings file's)
+  --seeds S,S,…        the tasks' seeds, comma-separated, instead of --tasks-
+                       per-level (default: the settings file's)
+  --dry-run            print the plan and stop: no agent is started and
+                       nothing is written (default: off)
+  --out DIR            where the run folders go (default: test-runs beside the
+                       settings file)
+  --junit FILE         also write a JUnit file there, relative to the current
+                       folder (default: none)
+  --force              write over the JUnit file if it is there (default:
+                       refuse)
+
+examples:
+  poisson-tasks test --agent 'python my_agent.py'
+  poisson-tasks test --agent 'python -m poisson_tasks.agent_example' --junit results.xml
+  poisson-tasks test --agent 'python my_agent.py' --attempts 3 --require 0.9 --jobs 4
+```
+
 ## export
 
 Writes the plan's tasks as configs another runner reads, and needs the `verifiers` extra. There is one target now, `--to verifiers`: one eval config for every arm, `eval-<arm>.json`, holding the taskset, the arm, the seeds, the model, the endpoint, the name of the key's variable (never the key) and the decoding, with `push` off. It prints, for each file, the command that runs it, with verifiers' `eval` by its absolute path in this environment, so that the shell's own `eval` builtin cannot take its place ([verifiers-export.md](verifiers-export.md) says why that matters). Beside the configs it writes `produced_by.json`: what produces the plan's tasks (the package and verifiers versions, the generator's hash, on your own tools the own-tools generator's and your tool file's contract hash, the plan's hash and its seeds), with no time in it, so two exports of one plan write the same bytes; `--json` carries it as `produced_by`. The configs carry nothing of it: they are what `run` sends. `export` reads no key and opens no socket, and refuses to replace files that are already there unless you pass `--force`.
@@ -868,12 +1020,14 @@ What else other programs may read (two functions of the engine, the published ca
 | `card --json` | `poisson-tasks.card/1` | `card` |
 | `verify --json` | `poisson-tasks.verify/1` | `verify` |
 | `serve --http --json` | `poisson-tasks.serve/1` | `serve`, once the port is open, or when it refuses or fails before serving |
+| `test --json` | `poisson-tasks.test/1` | `test` |
+| a test run's `report.json` | `poisson-tasks.test-report/1` | `test`, in each run folder |
 | `export --json` | `poisson-tasks.export/1` | `export` |
 | `doctor --json` | `poisson-tasks.doctor/1` | `doctor` |
 | `produced_by.json` | `poisson-tasks.produced-by/1` | `export`, beside its configs; `run` writes the same record as each line of a run folder's `produced_by.jsonl` |
 | a card's `artifact.json` | `poisson-tasks.artifact/1` | `card`, when it makes a card; a card made before 0.4.3 names no schema and reads as before |
 | a card's `tallies.json` | `poisson-tasks.tallies/1` | `card`, beside `artifact.json`; a reader skips the key, since every other key is an arm id |
-| an attempt's transcript | `poisson-tasks.transcript/1` | `ToolSession.transcript()` ([python.md](python.md#your-own-agent-on-your-own-tools)), `serve --record`, or a program of yours; `verify --transcript` reads it |
+| an attempt's transcript | `poisson-tasks.transcript/1` | `ToolSession.transcript()` ([python.md](python.md#your-own-agent-on-your-own-tools)), `serve --record`, `test` for each attempt, or a program of yours; `verify --transcript` reads it |
 
 A card folder whose `artifact.json` names another schema is refused, naming `poisson-tasks.artifact/1`. The files the schemas do not cover are read by their own rules: `episodes.jsonl` (each line a record, written back as it was read), `card.md` (a page for people), `generate`'s task files (each line a task, as verifiers' taskset reads it) and `export`'s `eval-<arm>.json` (verifiers' own input).
 
@@ -887,6 +1041,7 @@ Each document's `verdict` is one word of a closed set, the same word the result 
 | `card` | `ok`, `different`, `failed`, `refused`, `stopped` |
 | `verify` | `ok`, `passed`, `failed`, `refused`, `stopped`, and on a transcript its outcome: `wrong_state`, `overshoot`, `collateral_mutation`, `turn_limit`, `malformed_call`, `replay_mismatch`, `api_error`, `wall_timeout`, `verifier_error` |
 | `serve` | `serving`, `refused`, `stopped` |
+| `test` | `plan`, `ok`, `failed`, `refused`, `stopped` |
 | `export` | `ok`, `refused`, `stopped` |
 | `doctor` | `ok`, `not ready`, `refused`, `stopped` |
 

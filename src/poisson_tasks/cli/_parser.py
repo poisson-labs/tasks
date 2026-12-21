@@ -514,7 +514,7 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
                         "(default: off)")
 
     p = verb(
-        "test", "run your own agent on every task, and gate on the share that passed",
+        "test", "run your own agent on every task and gate on how many pass",
         "Runs your own agent on every task made from your own tools. For each attempt it serves "
         "the task's simulated tools over MCP on 127.0.0.1 and starts your command with the "
         "server's address in POISSON_TASKS_MCP_URL and the request on standard input; what the "

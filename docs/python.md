@@ -452,11 +452,12 @@ Each knob: `shipped` (whether the knob shipped), `outcome` (the decision in a wo
 
 ## The examples, as source to read
 
-Four short programs use the library. Three are in the repository's `examples` folder and are not installed with the package; the fourth is a module of the package. Read them, and copy what you need. Each takes `--help`, and a mistaken argument gets one line.
+Five short programs use the library. Three are in the repository's `examples` folder and are not installed with the package; the other two are modules of the package. Read them, and copy what you need. Each takes `--help`, and a mistaken argument gets one line.
 
 | file | what it shows |
 |---|---|
 | [`examples/one_task.py`](https://github.com/poisson-labs/tasks/blob/main/examples/one_task.py) | one task, its reference solution, and the verdict on every answer it ships with (`poisson-tasks generate --show` and `verify --self-check` do the same from the command line) |
 | [`examples/a_contrast.py`](https://github.com/poisson-labs/tasks/blob/main/examples/a_contrast.py) | the arms of a knob and the pin ledger over them, and a contrast the ledger refuses |
 | [`examples/calibration_card.py`](https://github.com/poisson-labs/tasks/blob/main/examples/calibration_card.py) | a published card recomputed from its records (`poisson-tasks card --published` does the same) |
+| `python -m poisson_tasks.agent_example` | installed with the package: an agent `poisson-tasks test` runs with no model and no key, which calls each task's reference calls over MCP with the standard library alone ([own-tools.md](own-tools.md#test-your-own-agent)) |
 | `python -m poisson_tasks.prove_example` | installed with the package: the depth knob's arms run through Prove with the scripted reference policy, from a registration to the stored outcomes ([prove.md](prove.md)); it needs the `prove` extra |
