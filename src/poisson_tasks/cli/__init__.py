@@ -1,5 +1,5 @@
-"""The command a user types: `poisson-tasks` and its eight verbs, `init`, `generate`, `run`,
-`card`, `verify`, `serve`, `export` and `doctor`.
+"""The command a user types: `poisson-tasks` and its nine verbs, `init`, `generate`, `run`,
+`card`, `verify`, `serve`, `test`, `export` and `doctor`.
 
 `main(argv, prog=...)` parses the command line, picks the style, runs the verb and prints its
 result; every command named in any output is rendered from `prog`, never from a literal.
@@ -329,13 +329,14 @@ class _Schemas:
             _init,
             _run,
             _serve,
+            _test,
             _verify,
         )
 
         return {
             "init": _init.SCHEMA, "generate": _generate.SCHEMA, "run": _run.SCHEMA,
             "card": _card.SCHEMA, "verify": _verify.SCHEMA, "serve": _serve.SCHEMA,
-            "export": _export.SCHEMA, "doctor": _doctor.SCHEMA,
+            "test": _test.SCHEMA, "export": _export.SCHEMA, "doctor": _doctor.SCHEMA,
         }[name]
 
 
@@ -354,13 +355,14 @@ class _Verbs:
             _init,
             _run,
             _serve,
+            _test,
             _verify,
         )
 
         return {
             "init": _init.init, "generate": _generate.generate, "run": _run.run,
             "card": _card.card, "verify": _verify.verify, "serve": _serve.serve,
-            "export": _export.export, "doctor": _doctor.doctor,
+            "test": _test.test, "export": _export.export, "doctor": _doctor.doctor,
         }[name]
 
 
