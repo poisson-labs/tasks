@@ -131,7 +131,7 @@ typing-extensions==4.16.0
 typing-inspection==0.4.5
 tzdata==2026.6
 urllib3==2.8.0
-uvicorn==0.54.0 ; sys_platform != 'emscripten'
+uvicorn==0.54.0
 uvloop==0.23.0 ; platform_python_implementation != 'PyPy' and sys_platform != 'cygwin' and sys_platform != 'win32'
 verifiers==0.3.1
 wcwidth==0.9.4
