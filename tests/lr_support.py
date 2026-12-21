@@ -198,10 +198,24 @@ class ConnectionTried(OSError):
     """What a connection raises while `no_connections` is active."""
 
 
+GUARDED: tuple[tuple[Any, str], ...] = (
+    (socket.socket, "connect"), (socket.socket, "connect_ex"),
+    (socket, "create_connection"), (socket, "getaddrinfo"),
+)
+"""The attributes `no_connections` replaces, as (owner, name)."""
+
+
 @contextlib.contextmanager
 def no_connections(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
     """`socket.socket.connect`, `connect_ex`, `socket.create_connection` and
-    `socket.getaddrinfo` each record the attempt and raise, while active."""
+    `socket.getaddrinfo` each record the attempt and raise, while active.
+
+    On exit each of the four is what the guard found, and stays so after the test: code run
+    inside the guard may patch the same attribute through the test's `monkeypatch` (the
+    in-process command runner's network guard does), and that monkeypatch, undone at teardown,
+    would put back the refusing function it saw.  So the guard first sets each attribute to its
+    found value on the test's `monkeypatch`; its undo runs in reverse order, so that entry is
+    undone last and leaves the found value."""
     tried: list[str] = []
 
     def refuse(kind: str) -> Any:
@@ -210,6 +224,8 @@ def no_connections(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
             raise ConnectionTried(f"{kind} was called; no connection is allowed here")
         return raising
 
+    for owner, name in GUARDED:
+        monkeypatch.setattr(owner, name, getattr(owner, name))
     with monkeypatch.context() as patch:
         patch.setattr(socket.socket, "connect", refuse("socket.connect"))
         patch.setattr(socket.socket, "connect_ex", refuse("socket.connect_ex"))
