@@ -109,7 +109,7 @@ PETSTORE = REPO / "tests" / "fixtures" / "o1" / "petstore-openapi-3.0.json"
 RUN_042 = FIXTURES / "run-0.4.2"
 DEAD_URL = "http://127.0.0.1:9/v1"
 QUIET = ["--yes", "--no-fetch", "--no-check-key"]
-VERBS = ("init", "generate", "run", "card", "verify", "serve", "export", "doctor")
+VERBS = ("init", "generate", "run", "card", "verify", "serve", "test", "export", "doctor")
 
 TURNS = [{"content": "I cannot do that.", "calls": [], "finish_reason": "stop"}]
 MESSAGES = [{"role": "user", "content": "hello"},
