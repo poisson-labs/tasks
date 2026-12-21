@@ -168,7 +168,7 @@ def _tools(settings: Any, root: Path) -> ToolsFacts | None:
     path = Path(config.own_file_path(table, root))
     name = table.name if table.name is not None else Path(table.file).stem
     try:
-        reading = own.read_tools(path.read_bytes(), format=table.format, name=name)
+        reading = config.read_own_tools(path.read_bytes(), format=table.format, name=name)
         toolset = own.apply_effects(reading.toolset, read=table.read, write=table.write)
     except (OSError, own.OwnToolsError):
         return ToolsFacts(name=name, tools=0, refused=0, flows=len(table.flows))

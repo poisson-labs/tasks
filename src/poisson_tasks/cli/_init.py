@@ -638,7 +638,7 @@ def _read_own(ctx: Context, settings: list[tuple[str, str | None]]) -> _OwnSetup
         raise Refusal(f"the tool file {table.file} cannot be read ({error.strerror})") from None
     name = table.name if table.name is not None else Path(table.file).stem
     try:
-        reading = own.read_tools(data, format=table.format, name=name)
+        reading = config.read_own_tools(data, format=table.format, name=name)
         toolset = own.apply_effects(reading.toolset, read=table.read, write=table.write)
     except own.OwnToolsError as refused:
         lines = [str(refused)] + [each.line for each in getattr(refused, "refused", ()) or ()]

@@ -1979,7 +1979,7 @@ def _own_plan(config: ProjectConfig, root: str | os.PathLike[str] | None) -> tup
     tools = importlib.import_module("poisson_tasks.own")
     name = own.name if own.name is not None else os.path.splitext(os.path.basename(own.file))[0]
     try:
-        reading = tools.read_tools(data, format=own.format, name=name)
+        reading = read_own_tools(data, format=own.format, name=name)
     except tools.OwnToolsError as refused:
         key = "own.format" if refused.kind == "format" else "own.file"
         raise fail(key, f"{_name_in_file(key)}: {own.file}: {refused}") from None
@@ -2202,6 +2202,97 @@ def plan_hash(plan: Plan) -> str:
     return hashlib.sha256(canonical.encode("ascii")).hexdigest()
 
 
+def read_own_tools(data: bytes, *, format: str, name: str) -> Any:
+    """`own.read_tools` for a command or a plan: the reading, with a file that has no end to
+    read refused as the readers refuse any other (`own.OwnToolsError`, kind `shape`) in one
+    line that says where it refers to itself, where the readers would run out of stack."""
+    tools = importlib.import_module("poisson_tasks.own")
+    try:
+        return tools.read_tools(data, format=format, name=name)
+    except RecursionError:
+        raise tools.OwnToolsError(_endless(data), "shape") from None
+
+
+def _endless(data: bytes) -> str:
+    """Why a tool file has no end to read: the YAML alias that holds itself, or the `$ref`
+    that leads back to itself, by its place; failing both, that it nests too deeply."""
+    parse = importlib.import_module("poisson_tasks.own._readers").parse
+    try:
+        document = parse(data)
+        held = _holds_itself(document, [], frozenset())
+        if held is not None:
+            place = "".join("/" + part.replace("~", "~0").replace("/", "~1") for part in held)
+            return (f"a cycle: {place or 'the top level'} is a YAML alias inside its own "
+                    "anchor, so it holds itself")
+        looped = _ref_loop(document)
+        if looped is not None:
+            return f"a $ref cycle through {looped}"
+    except (ValueError, RecursionError):
+        pass
+    return ("it nests too deeply to read; a $ref or a YAML alias that leads back to itself "
+            "does this")
+
+
+def _holds_itself(value: Any, path: list[str], inside: frozenset[int]) -> list[str] | None:
+    """The path of the first mapping or list found inside itself, or `None`."""
+    if not isinstance(value, (dict, list)):
+        return None
+    if id(value) in inside:
+        return path
+    inside = inside | {id(value)}
+    items = value.items() if isinstance(value, dict) else enumerate(value)
+    for key, item in items:
+        found = _holds_itself(item, [*path, str(key)], inside)
+        if found is not None:
+            return found
+    return None
+
+
+def _ref_loop(document: Any) -> str | None:
+    """The first `$ref` whose chain of `$ref`s comes back to one it has passed, or `None`.
+    Only references into the document itself (`#/...`) are followed."""
+    refs: list[str] = []
+    seen: set[int] = set()
+    waiting = [document]
+    while waiting:
+        value = waiting.pop()
+        if not isinstance(value, (dict, list)) or id(value) in seen:
+            continue
+        seen.add(id(value))
+        if isinstance(value, dict):
+            ref = value.get("$ref")
+            if isinstance(ref, str) and ref.startswith("#/"):
+                refs.append(ref)
+            waiting.extend(value.values())
+        else:
+            waiting.extend(value)
+    for ref in sorted(refs):
+        chain = [ref]
+        while True:
+            target = _at_pointer(document, chain[-1])
+            following = target.get("$ref") if isinstance(target, dict) else None
+            if not isinstance(following, str):
+                break
+            if following in chain:
+                return following
+            chain.append(following)
+    return None
+
+
+def _at_pointer(document: Any, ref: str) -> Any:
+    """What `#/a/b` names in the document, or `None`."""
+    value = document
+    for part in ref[2:].split("/"):
+        part = part.replace("~1", "/").replace("~0", "~")
+        if isinstance(value, dict) and part in value:
+            value = value[part]
+        elif isinstance(value, list) and part.isdigit() and int(part) < len(value):
+            value = value[int(part)]
+        else:
+            return None
+    return value
+
+
 def plan_toolset(plan: Plan) -> Any:
     """The tool set a plan on own tools was made from (`own.OwnToolSet`): the file read again,
     refused (`ValueError`) when its bytes no longer have the digest the plan carries, with the
@@ -2211,7 +2302,7 @@ def plan_toolset(plan: Plan) -> Any:
         raise ValueError("this plan is on the built-in tasks, not on your tools")
     tools = importlib.import_module("poisson_tasks.own")
     data = plan_tool_bytes(plan)
-    reading = tools.read_tools(data, format=str(own["format"]), name=str(own["name"]))
+    reading = read_own_tools(data, format=str(own["format"]), name=str(own["name"]))
     return tools.apply_effects(reading.toolset, read=list(own["read"]), write=list(own["write"]))
 
 

@@ -47,6 +47,7 @@ from mcp.types import CallToolResult as _CallToolResult
 from mcp.types import TextContent as _TextContent
 from pydantic import Field as _Field
 
+from poisson_tasks import config as _config
 from poisson_tasks import own as _own
 from poisson_tasks.export import _from_wire_message, _ordered_turns, _to_wire_message
 from poisson_tasks.knobs import ArmSpec as _ArmSpec
@@ -319,7 +320,7 @@ def _toolset_of(own: dict[str, _Any]) -> _own.OwnToolSet:
             f"the tool file {path} has changed since the plan was made (sha256 {digest[:12]}, the"
             f" plan's {str(own['file_digest'])[:12]}): its tasks changed, so make the plan again"
         )
-    reading = _own.read_tools(data, format=str(own["format"]), name=str(own["name"]))
+    reading = _config.read_own_tools(data, format=str(own["format"]), name=str(own["name"]))
     return _own.apply_effects(reading.toolset, read=list(own["read"]), write=list(own["write"]))
 
 
