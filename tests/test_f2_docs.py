@@ -103,4 +103,5 @@ def test_the_changelog_and_contributing_say_what_0_3_0_moved() -> None:
     # Retrofitted for 0.4.6: or 0.4.6.
     # Retrofitted for 0.4.7: or 0.4.7.
     # Retrofitted for 0.4.8: or 0.4.8.
-    assert re.search(r"At 0\.(?:3\.[012]|4\.[012345678]) the suite is [\d,]+ tests", contributing)
+    # Retrofitted for 0.5.0: or 0.5.0.
+    assert re.search(r"At 0\.(?:3\.[012]|4\.[012345678]|5\.0) the suite is [\d,]+ tests", contributing)
