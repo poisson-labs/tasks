@@ -234,6 +234,7 @@ def init(ctx: Context) -> Result:
     flags = _words(settings)
     try:
         made = config.config_from_init_args(flags)
+        config.refuse_left_generator_version(made)
     except config.ConfigError as refused:
         raise Usage(str(refused)) from None
     if made.own is not None and present:

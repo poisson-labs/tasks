@@ -22,7 +22,9 @@ left; an attempt past its time is `wall_timeout`.  On Ctrl-C the finished attemp
 the report written for them, exit 130.
 
 **A broken agent.**  When each of the first attempts in plan order (five, or all of them when
-there are fewer) exits non-zero having made no tool call, the run stops with exit 3.  With
+there are fewer) exits non-zero having made no tool call, the run stops with exit 3.  A command
+that cannot be started counts as a shell counts it, 127 when it or its interpreter is not found and
+126 when it cannot be run, with the reason in the attempt's standard error file.  With
 `--jobs`, no attempt past those starts until one of them has ended another way, so the outcome
 does not depend on which attempt ends first.
 
@@ -239,6 +241,18 @@ def _no_second_interrupt() -> Iterator[None]:
         signal.signal(signal.SIGINT, previous)
 
 
+def _not_started(cannot: OSError, program: str, errors: Any) -> int:
+    """An agent's command that could not be started, as a shell reports one: the reason in the
+    attempt's standard error file, and 127 when the program or its interpreter is not found, 126
+    when it cannot be run (no `#!` line, no permission)."""
+    reason = cannot.strerror or type(cannot).__name__
+    with contextlib.suppress(OSError, ValueError):
+        errors.write(f"poisson-tasks: the agent's command {program} could not be started: "
+                     f"{reason}\n".encode("utf-8", "replace"))
+        errors.flush()
+    return 127 if isinstance(cannot, FileNotFoundError) else 126
+
+
 def _say(text: str) -> None:
     """One line of progress on standard error."""
     with contextlib.suppress(OSError, ValueError):
@@ -376,22 +390,28 @@ class _Run:
                 if self.stopping:
                     return None
                 started = time.monotonic()
-                process = subprocess.Popen(
-                    self.command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=errors,
-                    env={**os.environ, **handed}, start_new_session=True)
-                self.running[at] = process
-            try:
+                process: subprocess.Popen[bytes] | None = None
                 try:
-                    output, _ = process.communicate(request.encode("utf-8"),
-                                                    timeout=self.timeout)
-                    exit_code = process.returncode
-                except subprocess.TimeoutExpired:
-                    # past its time, or stopped: the agent goes, with whatever it started
-                    _end_groups([process])
-                    for stream in (process.stdin, process.stdout):
-                        if stream is not None:
-                            with contextlib.suppress(OSError):
-                                stream.close()
+                    begun = subprocess.Popen(
+                        self.command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                        stderr=errors, env={**os.environ, **handed}, start_new_session=True)
+                except OSError as cannot:
+                    exit_code = _not_started(cannot, self.command[0], errors)
+                else:
+                    process = self.running[at] = begun
+            try:
+                if process is not None:
+                    try:
+                        output, _ = process.communicate(request.encode("utf-8"),
+                                                        timeout=self.timeout)
+                        exit_code = process.returncode
+                    except subprocess.TimeoutExpired:
+                        # past its time, or stopped: the agent goes, with whatever it started
+                        _end_groups([process])
+                        for stream in (process.stdin, process.stdout):
+                            if stream is not None:
+                                with contextlib.suppress(OSError):
+                                    stream.close()
             finally:
                 with self.lock:
                     self.running.pop(at, None)

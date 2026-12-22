@@ -12,7 +12,9 @@ and decides its own calls; this one knows the answer, so every attempt passes.
 
 `--wrong NAME` plays one of the wrong answers the task ships with instead, and the attempt
 earns the outcome that answer is named for.  For `turn_limit` it repeats its last call until the
-server answers that the call limit is reached, and prints nothing.
+server answers that the call limit is reached, and prints nothing.  A wrong answer whose arguments
+are not a JSON object (`malformed_call_clause_2`) cannot be sent over MCP, which carries arguments
+as an object, so it is refused with exit 2 before anything is sent.
 
 The MCP client below is the standard library's `urllib` and `json`: Streamable HTTP is one POST
 for each message, answered as JSON or as one server-sent event.  It connects to 127.0.0.1 only,
@@ -112,7 +114,7 @@ class _Client:
         try:
             answer = self._request("tools/call", {"name": name, "arguments": arguments})
         except urllib.error.HTTPError:
-            # the server would not take the message at all: arguments that are no JSON object
+            # the server would not take the message at all, so there is no answer to read
             return ""
         result = answer.get("result")
         if not isinstance(result, dict):
@@ -192,6 +194,12 @@ def _play(args: argparse.Namespace) -> int:
     else:
         raise _Stop(f"error: --wrong {args.wrong} is not a wrong answer {name} ships with; they "
                     f"are {', '.join(task.negative_controls)}", 2)
+    if any(not isinstance(arguments, dict) for _, arguments in calls):
+        # MCP carries a call's arguments as a JSON object: a client cannot send anything else,
+        # and the server refuses the message before the task sees a call
+        raise _Stop(f"error: --wrong {args.wrong} calls a tool with arguments that are not a JSON "
+                    "object, which MCP cannot carry, so this agent cannot play it; verify "
+                    "--self-check judges it", 2)
     client = _Client(url)
     try:
         client.open()

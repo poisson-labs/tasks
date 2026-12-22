@@ -18,6 +18,7 @@ required, and are not shown in the step's help.  `tests/test_fd6_scripts.py` hol
 from __future__ import annotations
 
 import argparse
+import math
 import pathlib
 import sys
 import zipfile
@@ -120,6 +121,18 @@ def unread(path: pathlib.Path | None) -> pathlib.Path:
     return _UNREAD if path is None else path
 
 
+def _not_below_zero(text: str) -> float:
+    """A limit in seconds or hours: a finite number, 0 or more.  `nan` is past no limit and `inf`
+    is none."""
+    try:
+        value = float(text)
+    except ValueError:
+        value = math.nan
+    if not math.isfinite(value) or value < 0:
+        raise argparse.ArgumentTypeError(f"takes a number, 0 or more, as 6.0, not {text}")
+    return value
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m poisson_tasks.calibration_run",
@@ -161,7 +174,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--tokenizer-config", type=pathlib.Path, default=None,
                    help="a tokenizer_config.json to read the chat template from (default: "
                         "downloaded from the pinned revision)")
-    p.add_argument("--timeout", type=float, default=1800.0,
+    p.add_argument("--timeout", type=_not_below_zero, default=1800.0,
                    help="seconds to wait for the server to be healthy (default: 1800)")
 
     for name, text in _STEPS:
@@ -169,7 +182,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = step("phase3", "the main run: every arm of the design, resumable")
     shared(p, "phase3")
-    p.add_argument("--wall-clock-hours", type=float, required=True,
+    p.add_argument("--wall-clock-hours", type=_not_below_zero, required=True,
                    help="the compute allowance, in hours, across every resume; the run "
                         "stops cleanly at whichever of this, the token budget or the "
                         "provider's credit comes first")

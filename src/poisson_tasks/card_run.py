@@ -65,6 +65,7 @@ import datetime as _datetime
 import hashlib as _hashlib
 import importlib.metadata as _metadata
 import json as _json
+import math as _math
 import os as _os
 import pathlib as _pathlib
 import shutil as _shutil
@@ -1155,7 +1156,8 @@ def run_card(
         return _refuse(
             f"{model} is not a model of the version 2 design; they are {', '.join(MODELS)}"
         )
-    if cap <= 0:
+    if not _math.isfinite(cap) or cap <= 0:
+        # `nan` is over no spend and `inf` is no cap: neither bounds a paid run
         return _refuse(f"the cap is ${cap}; give a cap above zero, in dollars")
     try:
         # before the key is read or anything is written; the run engine makes the room

@@ -79,10 +79,14 @@ def doctor(ctx: Context) -> Result:
     if settings_exist(ctx) or ctx.config_given:
         try:
             settings = load_settings(ctx)
+            # a label the package has left reads, and every command that makes tasks refuses it
+            config.refuse_left_generator_version(settings)
         except Refusal as refused:
             if not settings_exist(ctx):
                 raise
             settings_problem = refused.message
+        except config.ConfigError as refused:
+            settings, settings_problem = None, str(refused)
     if args.show_command:
         if settings is None:
             raise Refusal(settings_problem or
