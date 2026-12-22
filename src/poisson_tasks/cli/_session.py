@@ -850,7 +850,12 @@ class Session:
         table = settings.own
         path = config.own_file_path(table, Path(self.config_path).parent)
         name = table.name if table.name is not None else Path(table.file).stem
-        toolset = own.read_tools(Path(path).read_bytes(), format=table.format, name=name).toolset
+        try:
+            toolset = config.read_own_tools(Path(path).read_bytes(), format=table.format,
+                                            name=name).toolset
+        except own.OwnToolsError as refused:
+            self.write(f"  {table.file} is refused: {refused}", "yellow")
+            return
         self.write("A flow carries a value from one tool's output into another tool's input, so "
                    "a task can chain them.")
         outputs = [tool for tool in toolset.tools

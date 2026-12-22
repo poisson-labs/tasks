@@ -58,7 +58,7 @@ A tool can be offered but never be a task's target when its only arguments are f
 
 ### A set that is refused
 
-A set is refused as a whole when fewer than 2 usable tools remain, more than 256, or no usable tool can be a target.
+A set is refused as a whole when fewer than 2 usable tools remain, more than 256, or no usable tool can be a target. A set with no tool that writes is read, since a read can take a value a call is checked on, but a task targets a write, so `init` refuses it in one line; `--own-write` declares a tool that writes.
 
 ## How the responses are made
 

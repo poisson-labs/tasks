@@ -20,7 +20,8 @@ leave it unknown and treated as write), then offers the recipes that apply to th
 `tool-choice` as the default, and after them choosing the knob yourself, which offers every knob
 the set reaches, the shipped ones first, each with the knob probe's status in words.  Under
 `--yes`, `--own-file` or `--mcp-command` says it all; without `--recipe` the set's default is
-taken, and when no recipe applies `init` refuses in one line and writes nothing.
+taken, and when no recipe applies `init` refuses in one line and writes nothing; on a set with
+no tool that writes the line says that, since a task targets a write.
 """
 
 from __future__ import annotations
@@ -638,7 +639,7 @@ def _read_own(ctx: Context, settings: list[tuple[str, str | None]]) -> _OwnSetup
         raise Refusal(f"the tool file {table.file} cannot be read ({error.strerror})") from None
     name = table.name if table.name is not None else Path(table.file).stem
     try:
-        reading = own.read_tools(data, format=table.format, name=name)
+        reading = config.read_own_tools(data, format=table.format, name=name)
         toolset = own.apply_effects(reading.toolset, read=table.read, write=table.write)
     except own.OwnToolsError as refused:
         lines = [str(refused)] + [each.line for each in getattr(refused, "refused", ()) or ()]
@@ -757,8 +758,17 @@ def _default_recipe(setup: _OwnSetup) -> str:
 
 
 def _no_recipe_words(setup: _OwnSetup) -> str:
+    """Why no recipe applies to the set, in one line.  A set with no tool that writes has
+    nothing for a task to target, which no flow and no knob changes, so it is told that."""
+    from poisson_tasks import own
     from poisson_tasks.own import recipes
 
+    tools = setup.toolset.tools
+    if not any(own.is_write(tool) for tool in tools):
+        return (f"no tool of {setup.toolset.name} ({setup.file}) writes, so a task has nothing "
+                f"to target: {'both' if len(tools) == 2 else f'all {len(tools)}'} tools read. "
+                "A task asks for one call to a tool that writes; if one of these does, "
+                "declare it with --own-write TOOL")
     shipped = list(arms.SHIPPED_KNOBS)
     reached = recipes.offered_knobs(setup.toolset, flows=setup.flows)
     missing = []

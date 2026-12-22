@@ -120,18 +120,25 @@ def _what(value: Any) -> str:
     return f"a {type(value).__name__}"
 
 
-def _json_model(value: Any, path: list[str]) -> Any:
-    """The parsed value in JSON's data model, or the refusal naming where it is not."""
+def _json_model(value: Any, path: list[str], inside: frozenset[int] = frozenset()) -> Any:
+    """The parsed value in JSON's data model, or the refusal naming where it is not.  `inside`
+    is the identity of every mapping and list the value sits in: one that turns up inside
+    itself (a YAML alias inside its own anchor) has no end to write, and is refused there."""
+    if isinstance(value, (dict, list)):
+        if id(value) in inside:
+            raise _cannot(path, "itself, through a YAML alias inside its own anchor")
+        inside = inside | {id(value)}
     if isinstance(value, dict):
         out: dict[str, Any] = {}
         for key, item in value.items():
             text = _key_text(key, path)
             if text in out:
                 raise _cannot(path, f"two keys that are both {json.dumps(text)} as JSON text")
-            out[text] = _json_model(item, [*path, text])
+            out[text] = _json_model(item, [*path, text], inside)
         return out
     if isinstance(value, list):
-        return [_json_model(item, [*path, str(index)]) for index, item in enumerate(value)]
+        return [_json_model(item, [*path, str(index)], inside)
+                for index, item in enumerate(value)]
     if isinstance(value, datetime.date):
         # a datetime is a date too, and both write their ISO text
         return value.isoformat()
@@ -144,10 +151,15 @@ def _json_model(value: Any, path: list[str]) -> Any:
 
 def tool_spec_hash(data: bytes) -> str:
     """The SHA-256 of the tool file's canonical JSON, lowercase hex, with no prefix.  A value
-    JSON cannot carry is a `ValueError` of one line naming its place."""
+    JSON cannot carry is a `ValueError` of one line naming its place; so is a file that holds
+    itself, and one nested too deeply to read."""
     from poisson_tasks.own import _readers
 
-    value = _json_model(_readers.parse(data), [])
+    try:
+        value = _json_model(_readers.parse(data), [])
+    except RecursionError:
+        raise ValueError("the file nests too deeply to read, which JSON written by hand does "
+                         "not; write it with fewer levels") from None
     text = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
                       allow_nan=False)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()

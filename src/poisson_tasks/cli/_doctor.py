@@ -255,7 +255,7 @@ def _own_rows(ctx: Context, settings: Any) -> tuple[list[Row], dict[str, Any]]:
         return rows, {"file": path, "readable": False}
     name = settings.own.name if settings.own.name is not None else Path(settings.own.file).stem
     try:
-        reading = own.read_tools(data, format=settings.own.format, name=name)
+        reading = config.read_own_tools(data, format=settings.own.format, name=name)
     except own.OwnToolsError as refused:
         rows.append(Row("tools", f"{where} is refused: {refused}", "bad"))
         return rows, {"file": path, "readable": True, "refused": str(refused)}
