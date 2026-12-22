@@ -65,8 +65,10 @@ def _bundle(ctx: Context) -> tuple[Any, str]:
         path = Path(args.tasks)
         if not path.is_file():
             raise Refusal(f"there is no file at {args.tasks}")
-        rows = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
         try:
+            # a file that is not UTF-8 is not one generate wrote either
+            rows = [line for line in path.read_text(encoding="utf-8").splitlines()
+                    if line.strip()]
             bundles = [_task_of(json.loads(row)) for row in rows]
         except ValueError as refused:
             first = str(refused).splitlines()[0]
@@ -102,15 +104,23 @@ def _bundle(ctx: Context) -> tuple[Any, str]:
     arm_id = knobs.arm_id(spec)
     if seeds is None:
         seeds = calibration.seed_list()
+    named: int | None = None
     if args.seed is not None:
         refuse_seed_outside_plan(args.seed, seeds)
-        return tasks.generate(spec, args.seed), task_name(arm_id, None, args.seed)
-    place = 1 if args.task is None else args.task
-    if place < 1 or place > len(seeds):
-        raise Refusal(f"--task {place} is out of range: the plan has "
-                      f"{_format.plural(len(seeds), 'task')} per level, counted from 1")
-    seed = seeds[place - 1]
-    return tasks.generate(spec, seed), task_name(arm_id, place, seed)
+        seed = args.seed
+    else:
+        named = 1 if args.task is None else args.task
+        if named < 1 or named > len(seeds):
+            raise Refusal(f"--task {named} is out of range: the plan has "
+                          f"{_format.plural(len(seeds), 'task')} per level, counted from 1")
+        seed = seeds[named - 1]
+    try:
+        bundle = tasks.generate(spec, seed)
+    except ValueError as refused:
+        # the generator's own line, as generate prints it: an arm it makes no built-in task for
+        # (landed and lagged are on your own tools), or a level it cannot build
+        raise Refusal(str(refused)) from None
+    return bundle, task_name(arm_id, named, seed)
 
 
 def _complete(ctx: Context) -> list[str]:

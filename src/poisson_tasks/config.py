@@ -80,6 +80,7 @@ __all__ = [
     "default_spend_cap",
     "Plan",
     "resolve_plan",
+    "refuse_left_generator_version",
     "plan_hash",
     "plan_toolset",
     "read_own_tools",
@@ -2075,6 +2076,38 @@ def _own_arms(config: ProjectConfig, toolset: Any, flows: Any) -> tuple[ArmSpec,
     )
 
 
+def refuse_left_generator_version(config: ProjectConfig) -> None:
+    """Refuse, as a `ConfigError` of one line, a `[tasks] generator_version` that names tasks no
+    release at that label made: a built-in label the generator has left, or on your own tools any
+    label but this release's.  `resolve_plan` refuses it first; `init` and `doctor` check a
+    settings file with it, before they write or pass one."""
+    named = config.tasks.generator_version
+    if config.own is None and named is not None and named in _GENERATOR_VERSIONS_BEFORE:
+        # A label the built-in generator has left names tasks no release at that label made.
+        moved = _GENERATOR_VERSIONS_BEFORE[named]
+        raise ConfigError(
+            f"[tasks] generator_version is {_show(named)}; the built-in "
+            f'generator changed in {moved} and is "{DEFAULT_GENERATOR_VERSION}" now, so '
+            "leave it unset",
+            key="tasks.generator_version",
+        )
+    if config.own is not None:
+        if named in _OWN_GENERATOR_VERSIONS_BEFORE:
+            moved = _OWN_GENERATOR_VERSIONS_BEFORE[named]
+            raise ConfigError(
+                f"[tasks] generator_version is {_show(named)}; the generator "
+                f'on your tools changed in {moved} and is "{_OWN_GENERATOR_VERSION}" now, so '
+                "leave it unset",
+                key="tasks.generator_version",
+            )
+        if named not in (None, _OWN_GENERATOR_VERSION):
+            raise ConfigError(
+                f"[tasks] generator_version is {_show(named)}; tasks on your "
+                f'tools are made by the generator "{_OWN_GENERATOR_VERSION}", so leave it unset',
+                key="tasks.generator_version",
+            )
+
+
 def resolve_plan(config: ProjectConfig, *, root: str | os.PathLike[str] | None = None) -> Plan:
     """The plan `config` asks for.
 
@@ -2094,31 +2127,8 @@ def resolve_plan(config: ProjectConfig, *, root: str | os.PathLike[str] | None =
     card_arms: tuple[ArmSpec, ...] = calibration.arm_specs()
     own: dict[str, Any] | None = None
 
-    named = tasks.generator_version
-    if config.own is None and named is not None and named in _GENERATOR_VERSIONS_BEFORE:
-        # A label the built-in generator has left names tasks no release at that label made.
-        moved = _GENERATOR_VERSIONS_BEFORE[named]
-        raise ConfigError(
-            f"[tasks] generator_version is {_show(named)}; the built-in "
-            f'generator changed in {moved} and is "{DEFAULT_GENERATOR_VERSION}" now, so '
-            "leave it unset",
-            key="tasks.generator_version",
-        )
+    refuse_left_generator_version(config)
     if config.own is not None:
-        if tasks.generator_version in _OWN_GENERATOR_VERSIONS_BEFORE:
-            moved = _OWN_GENERATOR_VERSIONS_BEFORE[tasks.generator_version]
-            raise ConfigError(
-                f"[tasks] generator_version is {_show(tasks.generator_version)}; the generator "
-                f'on your tools changed in {moved} and is "{_OWN_GENERATOR_VERSION}" now, so '
-                "leave it unset",
-                key="tasks.generator_version",
-            )
-        if tasks.generator_version not in (None, _OWN_GENERATOR_VERSION):
-            raise ConfigError(
-                f"[tasks] generator_version is {_show(tasks.generator_version)}; tasks on your "
-                f'tools are made by the generator "{_OWN_GENERATOR_VERSION}", so leave it unset',
-                key="tasks.generator_version",
-            )
         toolset, flows, _reading = _own_plan(config, root)
         arms = _own_arms(config, toolset, flows)
         own = {

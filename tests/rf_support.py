@@ -1024,6 +1024,8 @@ WALK: list[Row] = [
     Row("_verify.py:_bundle#6", "verify",
         ("verify", "--arm", "depth:d1", "--task", "999", "--self-check"),
         "--task out of range of the plan"),
+    Row("_verify.py:_bundle#7", "verify", ("verify", "--arm", "landed:l1", "--self-check"),
+        "an arm the generator makes no built-in task for"),
     Row("_verify.py:verify#1", "verify", ("verify", "--arm", "depth:d1", "--task", "1"),
         "neither --self-check nor --transcript"),
     Row("_verify.py:_transcript#1", "verify",

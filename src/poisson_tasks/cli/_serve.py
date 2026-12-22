@@ -77,10 +77,7 @@ def serve(ctx: Context) -> Result:
             try:
                 sock = agent_server.bind(port)
             except OSError as error:
-                if not agent_server.port_in_use(error):
-                    raise
-                raise Refusal(f"port {port} on {agent_server.HOST} is in use; leave out --port "
-                              "and the system picks a free one") from None
+                raise Refusal(_bind_refused(port, args.port is not None, error)) from None
     except KeyboardInterrupt:
         if args.http:
             raise
@@ -110,6 +107,21 @@ def serve(ctx: Context) -> Result:
 
     return serving.ran(lambda: agent_server.serve_http(session, sock, announce=announce,
                                                        finish=serving.finish))
+
+
+def _bind_refused(port: int, chosen: bool, error: OSError) -> str:
+    """Why `--http` cannot listen: the port in use, or the system's own reason (a port below
+    1024 needs more rights on Linux, an address this machine does not have)."""
+    from poisson_tasks import agent_server
+
+    if agent_server.port_in_use(error):
+        return (f"port {port} on {agent_server.HOST} is in use; leave out --port and the system "
+                "picks a free one")
+    reason = error.strerror or type(error).__name__
+    if chosen:
+        return (f"port {port} on {agent_server.HOST} cannot be opened ({reason}); leave out "
+                "--port and the system picks a free one")
+    return f"no port on {agent_server.HOST} can be opened ({reason})"
 
 
 def _say(text: str) -> None:

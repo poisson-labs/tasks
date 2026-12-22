@@ -237,11 +237,22 @@ def _from_messages(messages: Sequence[Mapping[str, Any]], as_written: bool) -> T
                 "and tool"
             )
         if role == "assistant":
-            made = message.get("tool_calls") or []
+            made = message.get("tool_calls")
+            if made is None:
+                made = []
+            if not isinstance(made, list) or not all(
+                isinstance(call, Mapping) and isinstance(call.get("function"), Mapping)
+                and isinstance(call["function"].get("name"), str) for call in made
+            ):
+                raise ValueError(
+                    "the transcript's messages hold tool_calls that are not a list of OpenAI "
+                    "tool calls, each an object whose function object has a name; verify reads "
+                    f"{_EXPECTED}"
+                )
             for call in made:
-                function = call.get("function") or {}
+                function = call["function"]
                 open_ids.append(str(call.get("id", "")))
-                calls.append((str(function.get("name", "")), _arguments(function.get("arguments"))))
+                calls.append((function["name"], _arguments(function.get("arguments"))))
             reply = None if made else str(message.get("content") or "")
         elif role == "tool":
             wanted = str(message.get("tool_call_id", ""))
@@ -258,7 +269,7 @@ def _from_messages(messages: Sequence[Mapping[str, Any]], as_written: bool) -> T
 def _from_turns(rows: Sequence[Mapping[str, Any]]) -> Transcript:
     turns = []
     for row in rows:
-        calls = row.get("calls") or []
+        calls = row["calls"]
         if not isinstance(calls, list) or not all(
             isinstance(call, list) and len(call) == 2 for call in calls
         ):
