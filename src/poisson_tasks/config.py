@@ -82,6 +82,7 @@ __all__ = [
     "resolve_plan",
     "plan_hash",
     "plan_toolset",
+    "read_own_tools",
     "plan_tool_bytes",
     "plan_flows",
     "own_file_path",
