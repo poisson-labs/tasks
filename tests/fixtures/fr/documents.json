@@ -1,0 +1,126 @@
+{
+ "the gate is met": [
+  0,
+  {
+   "schema": "poisson-tasks.test/1",
+   "verdict": "ok",
+   "sentence": "5 of 5 attempts passed on payments; the gate needs every one",
+   "set": {
+    "name": "payments",
+    "source_format": "mcp",
+    "file_digest": "95ac6e20f41deee0e22ba2c78484ca5a6bb6b17c1373a6c79e514b3d9dc9a64f"
+   },
+   "agent": "AGENT",
+   "attempts": 1,
+   "require": 1,
+   "gate": {
+    "met": true,
+    "passed": 5,
+    "total": 5,
+    "share_passed": 1.0,
+    "pass_k": 1.0
+   },
+   "counts": {
+    "tests": 5,
+    "failures": 0,
+    "flaky": 0,
+    "errors": 0
+   },
+   "report": "test-runs/payments-1/report.json",
+   "junit": null
+  }
+ ],
+ "the gate is not met": [
+  4,
+  {
+   "schema": "poisson-tasks.test/1",
+   "verdict": "failed",
+   "sentence": "0 of 5 attempts passed on payments; the gate needs every one",
+   "set": {
+    "name": "payments",
+    "source_format": "mcp",
+    "file_digest": "95ac6e20f41deee0e22ba2c78484ca5a6bb6b17c1373a6c79e514b3d9dc9a64f"
+   },
+   "agent": "AGENT",
+   "attempts": 1,
+   "require": 1,
+   "gate": {
+    "met": false,
+    "passed": 0,
+    "total": 5,
+    "share_passed": 0.0,
+    "pass_k": 0.0
+   },
+   "counts": {
+    "tests": 5,
+    "failures": 5,
+    "flaky": 0,
+    "errors": 0
+   },
+   "report": "test-runs/payments-1/report.json",
+   "junit": null,
+   "next": [
+    "poisson-tasks verify --tasks test-runs/payments-1/tasks/landed-l1.jsonl --task 1 --transcript test-runs/payments-1/episodes/landed-l1-1/1.json"
+   ]
+  }
+ ],
+ "the command does not run": [
+  3,
+  {
+   "schema": "poisson-tasks.test/1",
+   "verdict": "stopped",
+   "sentence": "the first 5 attempts each exited non-zero having made no tool call, so the agent's command does not run as given; what each printed on standard error is in test-runs/payments-1/episodes",
+   "set": {
+    "name": "payments",
+    "source_format": "mcp",
+    "file_digest": "95ac6e20f41deee0e22ba2c78484ca5a6bb6b17c1373a6c79e514b3d9dc9a64f"
+   },
+   "agent": "AGENT",
+   "attempts": 1,
+   "require": 1,
+   "gate": {
+    "met": null,
+    "passed": 0,
+    "total": 5,
+    "share_passed": 0.0,
+    "pass_k": 0.0
+   },
+   "counts": {
+    "tests": 5,
+    "failures": 0,
+    "flaky": 0,
+    "errors": 5
+   },
+   "report": "test-runs/payments-1/report.json",
+   "junit": null
+  }
+ ],
+ "a dry run": [
+  0,
+  {
+   "schema": "poisson-tasks.test/1",
+   "verdict": "plan",
+   "sentence": "5 attempts: 5 tasks on payments (7 tools from tools.json), 1 attempt each",
+   "set": {
+    "name": "payments",
+    "source_format": "mcp",
+    "file_digest": "95ac6e20f41deee0e22ba2c78484ca5a6bb6b17c1373a6c79e514b3d9dc9a64f"
+   },
+   "agent": "AGENT",
+   "attempts": 1,
+   "require": 1,
+   "gate": null,
+   "counts": null,
+   "report": null,
+   "junit": null
+  }
+ ],
+ "a refusal": [
+  1,
+  {
+   "schema": "poisson-tasks.test/1",
+   "verdict": "refused",
+   "sentence": "there is no folder no-such-folder for the JUnit file no-such-folder/results.xml"
+  }
+ ]
+}
