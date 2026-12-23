@@ -4,7 +4,8 @@ The invariants, and the four items carried from earlier builds that need the car
 package:
 - the wheel carries the `poisson-tasks` console script, `poisson_tasks/py.typed`,
   `knob_status.json` and `poisson_tasks/cards/<both card folders>/`, byte for byte what the
-  checkout keeps in `calibration/`; it carries no `*.tiktoken`, no `examples/`, no `tests/`;
+  checkout keeps in `calibration/`; it carries no `*.tiktoken`, no `examples/`, no `tests/` and, since
+  0.6.0 (which adds the folder), no `sets/`;
 - it claims Python 3.11 to 3.13 in its classifiers, with `Requires-Python` `>=3.11` and no
   upper bound (verifiers 0.3.1's bound sits on the extra as a marker), on macOS and Linux, and
   no other version or system;
@@ -119,7 +120,7 @@ def test_fd6_1_the_wheel_carries_no_tokenizer_file_no_examples_no_tests(
     assert [n for n in wheel_names if n.endswith(".tiktoken")] == []
     tops = {name.split("/")[0] for name in wheel_names}
     assert {t for t in tops if not t.startswith(DIST_INFO)} == {"poisson_tasks", "poisson_tasks_own"}
-    for left_out in ("examples", "tests", "calibration", "notebooks", "docs"):
+    for left_out in ("examples", "tests", "calibration", "notebooks", "docs", "sets"):
         assert left_out not in tops
     assert [n for n in wheel_names if "__pycache__" in n or n.endswith((".pyc", ".DS_Store"))] == []
 
