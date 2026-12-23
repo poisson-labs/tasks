@@ -306,10 +306,18 @@ def seed_list_hash(seeds: Sequence[int]) -> str:
 
 def run(argv: Sequence[str], monkeypatch: pytest.MonkeyPatch, **options: Any) -> Ran:
     """`poisson-tasks` with `argv` in this process, inside the network guard: a connection or a
-    line that breaks the shared look fails the test."""
+    line that breaks the shared look fails the test.  So does a word in what `holdout` prints that
+    claims more than it checks."""
     ran = invoke(argv, prog=PROG, monkeypatch=monkeypatch, **options)
     assert ran.connections == [], ran
+    if "holdout" in argv:
+        assert claims_in(f"{ran.out}\n{ran.err}") == [], ran
     return ran
+
+
+def claims_in(text: str) -> list[str]:
+    """The words of `text` that would say more than a comparison of tasks can show."""
+    return re.findall(r"(?i)\w*(?:prove|proof|guarantee|contaminat|leak(?!y))\w*", text)
 
 
 def error_of(ran: Ran) -> str:
