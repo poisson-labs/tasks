@@ -11,8 +11,8 @@ The invariants are the settings file's, and four decisions of 2026-10-02 on it:
 The arm ids, `describe_pins` and the version constant are in `tests/test_fd1_arms.py`.
 
 Retrofitted for 0.6.0, which reads a table of several dials: the keys gain `measure.dials.faults`,
-which stands for every dial of the table, and the flags gain `--dial`, which reaches it.  A file with the
-table is version 2, so the file that is too new is version 3.
+which stands for every dial of the table, and the flags gain `--dial`, which reaches it.  A file
+with the table is version 2, so the file that is too new is version 3.
 
 Every test reaches the module through `importlib`, so the file collects on a tree that has no
 `poisson_tasks.config` and each test fails there for that one reason.

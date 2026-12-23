@@ -489,7 +489,7 @@ def _record_built_in(root: Path) -> None:
     held: dict[str, list[str]] = {}
     for dial, levels in BUILT_IN_DIALS.items():
         for level in levels:
-            setting = str(arm_id(ArmSpec(knob=dial, level=level, control=None,  # type: ignore[arg-type]
+            setting = str(arm_id(ArmSpec(knob=dial, level=level, control=None,
                                          strictness="strict", split="eval",
                                          generator_version="4")))
             done = command(["generate", "--arm", setting, "--seeds", levels_text(BUILT_IN_SEEDS),
