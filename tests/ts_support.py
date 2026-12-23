@@ -24,7 +24,8 @@ the `verifiers` extra; none is written again, and a difference is a change in wh
   printed, and the files it wrote (`transcript`);
 - `tests/fixtures/ts/kept-with-verifiers.json`: the same for `run --dry-run` and `export`;
 - `tests/fixtures/ts/train-ids.json`: the task ids of the twelve built-in dials on the train split,
-  two levels each at two seeds, from arms made in Python.
+  two levels each at two seeds, from arms made in Python;
+- `tests/fixtures/ts/card-pages.json`: the sha256 of the page of each card in `calibration/`.
 
 Every key in these tests is made up, and nothing here calls a model or leaves the machine.
 """
@@ -458,6 +459,23 @@ def train_ids() -> dict[str, list[str]]:
     return out
 
 
+def card_pages() -> dict[str, dict[str, str]]:
+    """The sha256 of the page this install writes for each card in `calibration/`, rebuilt from the
+    card's records: as a run's page, and with its claims, as a published one.  Every one of those
+    cards was measured on test tasks."""
+    from poisson_tasks import calibration
+    from tests.fd4_support import shipped_folders
+    from tests.helpers import rebuild_committed_card
+
+    out = {}
+    for folder in shipped_folders():
+        artifact, _ = rebuild_committed_card(folder)
+        out[folder.name] = {
+            name: sha(calibration.render_document(artifact, claims=claims).encode("utf-8"))
+            for name, claims in (("published", False), ("a run's", True))}
+    return out
+
+
 def recorded(name: str) -> Any:
     return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
 
@@ -472,6 +490,7 @@ def _main(argv: Sequence[str]) -> int:
         sys.stderr.write("python -m tests.ts_support record\n")
         return 2
     _write("train-ids.json", train_ids())
+    _write("card-pages.json", card_pages())
     with tempfile.TemporaryDirectory() as made, ThreadPoolExecutor(4) as pool:
         facts = {(case, extra): pool.submit(kept_facts, case, Path(made) / f"{index}{extra}", extra)
                  for index, case in enumerate(KEPT) for extra in (False, True)}

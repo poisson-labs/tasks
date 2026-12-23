@@ -6,6 +6,7 @@
   was written; `tests/ts_support.py` says how.
 - In a version 2 file no `split` and `split = "eval"` are the same settings, and nothing printed or
   written says a word about the split: no mark means eval, in every document there is.
+- A card of test tasks has the page it had, byte for byte.
 - The generators, the engine and the word lists are the ones of the release before, so a task's id
   and a published card stay what they were.
 """
@@ -73,6 +74,13 @@ def test_ts_18_the_generators_the_engine_and_the_words_are_the_ones_of_the_relea
             "builtin_generator_hash": calibration._package_generator_hash(),
             "engine_hash": engine_hash(EngineSpec.load()),
             "vocabulary_hash": calibration._vocabulary_hash()} == ts.HASHES
+
+
+def test_ts_15_the_page_of_a_card_of_test_tasks_has_the_bytes_it_had() -> None:
+    """(guard)  The published cards' pages, recorded before there was a train split."""
+    pages = ts.card_pages()
+    assert len(pages) == 2
+    assert pages == ts.recorded("card-pages.json")
 
 
 TOUCHED = {f"poisson_tasks.{name}" for name in (
