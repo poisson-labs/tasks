@@ -20,6 +20,10 @@ An error is an attempt that could not be judged (`ERRORS`: it ran out of time, o
 no reply); every other label but `passed` is a failure.  A failure outranks an error: a task
 that timed out once and gave a wrong answer once is a failure.
 
+**What the agent did** is said beside the outcomes and never moves one: `what_the_agent_did` has an
+entry for each arm, and each attempt's `did` its own figures and words, both as `own_figures` made
+them.
+
 **The report** (`SCHEMA`) holds no time of day and nothing of the environment, so two runs of an
 agent that does the same thing write the same report but for each attempt's `seconds`.
 
@@ -27,7 +31,10 @@ agent that does the same thing write the same report but for each attempt's `sec
 task with attempts that did not pass still passes, with one `<flakyFailure>` per such attempt
 (Maven Surefire's convention, which CI readers show as a pass).  When it is not met, such a task
 is one `<failure>`, or one `<error>` when all of them were errors, whose message lists each
-attempt's label and its sentence.  The flaky count is a property of the root.
+attempt's label and its sentence.  Each attempt's line ends with what the agent did, where there
+is something to say, and an arm with lines has them in a `<system-out>` at the end of its suite.
+The flaky count is a property of the root, and so is the sentence that says every record is
+synthetic (`RECORDS`).
 """
 
 from __future__ import annotations
@@ -40,14 +47,19 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import Any
 
-__all__ = ["ERRORS", "SCHEMA", "Episode", "by_task", "counts", "gate", "junit", "number",
-           "passed_gate", "report"]
+__all__ = ["ERRORS", "RECORDS", "SCHEMA", "Episode", "by_task", "counts", "gate", "junit",
+           "number", "passed_gate", "report"]
 
 SCHEMA = "poisson-tasks.test-report/1"
 """The schema of a run folder's `report.json`."""
 
 ERRORS = frozenset({"wall_timeout", "verifier_error"})
 """The labels that are errors: the attempt could not be judged."""
+
+RECORDS = ("Every record in this run is synthetic: Tasks made it from the tool file, and Tasks "
+           "called no backend.")
+"""The report's `records`.  It says what Tasks did, since it cannot see what the agent calls on its
+own."""
 
 PASSED = "passed"
 
@@ -56,7 +68,8 @@ PASSED = "passed"
 class Episode:
     """One attempt at one task, as the report lists it.  `task` and `attempt` count from 1;
     `exit_code` is `None` for an attempt that ran out of time; `transcript` is the path of the
-    attempt's transcript, relative to the run folder."""
+    attempt's transcript, relative to the run folder; `did` is what the agent did, as
+    `own_figures.did` gives it."""
 
     arm: str
     task: int
@@ -71,6 +84,7 @@ class Episode:
     exit_code: int | None
     seconds: float
     transcript: str
+    did: Mapping[str, Any]
 
     def as_dict(self) -> dict[str, Any]:
         return dataclasses.asdict(self)
@@ -136,11 +150,12 @@ def number(value: str | float) -> int | float:
 
 def report(*, package_version: str, set_: Mapping[str, Any], generator_hashes: Mapping[str, str],
            agent: str, attempts: int, timeout_seconds: float, require: str,
-           stopped: str | None, notes: Sequence[str],
+           stopped: str | None, notes: Sequence[str], what: Sequence[Mapping[str, Any]],
            episodes: Sequence[Episode]) -> dict[str, Any]:
     """The `report.json` document.  `agent` is the command as it was given, `require` the share
     as it was typed, `stopped` `None` or why the run stopped (`"interrupted"`,
-    `"broken_agent"`, `"failure"`), and `episodes` the finished attempts in plan order."""
+    `"broken_agent"`, `"failure"`), `what` each arm's entry as `own_figures.entry` gives it, and
+    `episodes` the finished attempts in plan order."""
     held = gate(episodes, require, stopped=stopped is not None)
     return {
         "schema": SCHEMA,
@@ -155,6 +170,8 @@ def report(*, package_version: str, set_: Mapping[str, Any], generator_hashes: M
         "gate": held,
         "counts": counts(episodes, held["met"]),
         "notes": list(notes),
+        "records": RECORDS,
+        "what_the_agent_did": [dict(held) for held in what],
         "episodes": [episode.as_dict() for episode in episodes],
     }
 
@@ -178,13 +195,16 @@ def _time(episodes: Sequence[Episode]) -> str:
 def _attempt_line(episode: Episode) -> str:
     from poisson_tasks import outcomes
 
-    return f"attempt {episode.attempt}: {episode.label}: {outcomes.describe(episode.label)}"
+    line = f"attempt {episode.attempt}: {episode.label}: {outcomes.describe(episode.label)}"
+    words = episode.did["words"]
+    return f"{line} What it did: {words}." if words else line
 
 
 def junit(report_: Mapping[str, Any], names: Mapping[tuple[str, int], str]) -> str:
     """The JUnit file for a report: `names` gives each task's name by its arm and place.  The
     root's `tests`, `failures` and `errors` and its `flaky` property are the report's `counts`;
-    each `time` is the sum of its attempts' seconds."""
+    each `time` is the sum of its attempts' seconds; and a suite ends with its arm's lines, when
+    it has any."""
     episodes = [Episode(**held) for held in report_["episodes"]]
     met = report_["gate"]["met"]
     held_counts = report_["counts"]
@@ -194,6 +214,8 @@ def junit(report_: Mapping[str, Any], names: Mapping[tuple[str, int], str]) -> s
         "time": _time(episodes)})
     properties = ET.SubElement(root, "properties")
     ET.SubElement(properties, "property", {"name": "flaky", "value": str(held_counts["flaky"])})
+    ET.SubElement(properties, "property", {"name": "records", "value": _clean(report_["records"])})
+    said = {held["arm"]: held["lines"] for held in report_["what_the_agent_did"]}
     tasks = by_task(episodes)
     for arm in dict.fromkeys(episode.arm for episode in episodes):
         cases = {key: found for key, found in tasks.items() if key[0] == arm}
@@ -222,6 +244,8 @@ def junit(report_: Mapping[str, Any], names: Mapping[tuple[str, int], str]) -> s
             element = ET.SubElement(case, kind, {"type": first.label,
                                                  "message": "; ".join(lines)})
             element.text = "\n".join(lines)
+        if said.get(arm):
+            ET.SubElement(suite, "system-out").text = "\n".join(map(_clean, said[arm]))
     ET.indent(root)
     return ('<?xml version="1.0" encoding="UTF-8"?>\n'
             + ET.tostring(root, encoding="unicode") + "\n")

@@ -373,7 +373,7 @@ class _Run:
         broken agent does (a non-zero exit with no call made).  `None` when the run was stopped
         before the attempt ended: it is not a finished attempt, and nothing is kept of it but
         its standard error."""
-        from poisson_tasks import agent_report, agent_server
+        from poisson_tasks import agent_report, agent_server, own_figures
         from poisson_tasks.agent_session import ToolSession
 
         folder = self.folder / "episodes" / task.folder
@@ -435,7 +435,8 @@ class _Run:
             arm=task.arm, task=task.place, seed=int(task.bundle.seed),
             task_id=str(task.bundle.task_id), attempt=number, label=label, strict_label=strict,
             leaky_pass=leaky, calls=calls, replied=replied, exit_code=exit_code, seconds=seconds,
-            transcript=f"episodes/{task.folder}/{number}.json")
+            transcript=f"episodes/{task.folder}/{number}.json",
+            did=own_figures.did(own_figures.unread(task.arm, exit_code is None)))
         _say(f"  {task.name}, attempt {number} of {self.attempts}: {label}")
         return episode, exit_code not in (None, 0) and calls == 0
 
@@ -522,7 +523,7 @@ class _Run:
             package_version=importlib.metadata.version("poisson-tasks"), set_=self.planned.set,
             generator_hashes={"own_tools": generator.generator_hash(), "built_in": built_in},
             agent=self.agent, attempts=self.attempts, timeout_seconds=self.timeout,
-            require=self.require, stopped=stopped, notes=self.notes,
+            require=self.require, stopped=stopped, notes=self.notes, what=[],
             episodes=[finished[at] for at in sorted(finished)])
         (self.folder / "report.json").write_text(
             json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
