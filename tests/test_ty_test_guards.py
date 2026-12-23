@@ -3,7 +3,7 @@ pages that document it.
 
 - **TY0.2** The plain install runs `test`: with `verifiers` blocked from import, the command runs a
   made-up agent and the example agent to their verdicts, and nothing tries to import `verifiers`.
-- **TY0.3** `poisson-tasks --help` lists nine verbs, `test` among them, and each of `test`'s
+- **TY0.3** `poisson-tasks --help` lists ten verbs, `test` among them, and each of `test`'s
   options states its default, or that it has none; the defaults are the ones the options' table
   gives, read from the help and from the plan, never by waiting them out.
 - **TY0.4** Without the tokenizer file, `test` exits 1 with the `doctor --fix --yes` next step and
@@ -12,7 +12,7 @@ pages that document it.
 **The pages.**  `docs/own-tools.md` has a section "Test your own agent" with a block the docs check
 runs (the example agent through `test`), and names `serve` with an MCP client, the pytest route,
 what simulated tools do not show, `--attempts 3 --require 0.9`, containers and keys;
-`docs/commands.md` says nine verbs and names `test` in exit 4's row; the README says nine verbs and
+`docs/commands.md` says ten verbs and names `test` in exit 4's row; the README says ten verbs and
 "Test your own agent on them: `poisson-tasks test --agent CMD`".  The help blocks, the schemas and
 the words on `docs/commands.md`, and `agent_example` in `docs/python.md`'s table of examples, are
 held by the tests that already hold them for every verb and example (retrofitted for `test`).
@@ -48,8 +48,9 @@ from tests.ty_test_support import (
 
 __all__ = ["bare_package", "world"]
 
-VERBS = ("init", "generate", "run", "card", "verify", "serve", "test", "export", "doctor")
-"""The nine verbs after `test` joins, in the order the help lists them."""
+VERBS = ("init", "generate", "run", "card", "verify", "serve", "test", "export", "holdout",
+         "doctor")
+"""The ten verbs after `test` joins, in the order the help lists them."""
 
 OPTIONS = ("--agent", "--attempts", "--require", "--timeout", "--jobs", "--arm",
            "--tasks-per-level", "--seeds", "--dry-run", "--out", "--junit", "--force", "--config",
@@ -99,7 +100,7 @@ def _listed_verbs(text: str) -> tuple[str, ...]:
     return tuple(re.findall(r"^    ([a-z]+)\b", section[1], re.MULTILINE))
 
 
-def test_ty0_3_the_help_lists_nine_verbs_with_test(
+def test_ty0_3_the_help_lists_ten_verbs_with_test(
     world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     ran = call(["--help"], monkeypatch)
@@ -202,14 +203,14 @@ def test_ty_docs_own_tools_has_a_test_your_own_agent_section_that_the_docs_check
         assert words in flat, words
 
 
-def test_ty_docs_the_readme_says_nine_verbs_and_shows_test() -> None:
+def test_ty_docs_the_readme_says_ten_verbs_and_shows_test() -> None:
     text = (REPO / "README.md").read_text(encoding="utf-8")
-    assert "nine verbs" in text and "eight verbs" not in text
+    assert "ten verbs" in text and "nine verbs" not in text
     assert "Test your own agent on them: `poisson-tasks test --agent CMD`" in " ".join(text.split())
 
 
-def test_ty_docs_commands_md_names_nine_verbs_and_tests_exit_4() -> None:
+def test_ty_docs_commands_md_names_ten_verbs_and_tests_exit_4() -> None:
     text = (REPO / "docs" / "commands.md").read_text(encoding="utf-8")
-    assert "nine verbs" in text and "eight verbs" not in text
+    assert "ten verbs" in text and "nine verbs" not in text
     exit_rows = [line for line in text.splitlines() if line.startswith("| 4 ")]
     assert exit_rows and all("`test`" in row for row in exit_rows), exit_rows
