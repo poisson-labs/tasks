@@ -81,7 +81,7 @@ error: tasks.toml line 28: [tasks] per_level is 61; it must be from 1 to 60
 
 ### `version`
 
-The settings file's version, `1`. A file written by a newer Poisson Tasks is refused, and says so.
+The settings file's version, `1` or `2`. A file with a `[measure.dials]` table must say `version = 2`, and Tasks 0.6.0 is the first release that reads it. `init` writes version 2 for such a file and version 1 for every other. A file written by a newer Poisson Tasks is refused, and says so, before any other key in it is read.
 
 ### `[model]`
 
@@ -119,7 +119,7 @@ Dollars per million tokens, from your provider's price page: `input`, `cached_in
 | `planning` | chains and parallel steps: depth at 1, 3 and 8, and shape at 1 and 4 | 10, 1 |
 | `profile` | one line per knob: depth at 1 and 8, faults at 0 and 4, history at 0 and 2400, shape at 1 and 4 | 20, 2 |
 | `card` | the published cards' design: depth and the decoy-tools dial at every level, with their control arms | 60, 5 |
-| `custom` | the knob and levels you name | yours |
+| `custom` | the knob and levels you name, or several dials with `[measure.dials]` | yours |
 
 `tool-choice` (similarity and block) and `reading-and-filling` (spread and arguments) are recipes that wait on knobs the knob probe did not ship; the file refuses them, naming the knobs. The knobs themselves stay available ([knobs-and-arms.md](knobs-and-arms.md) says what the probe found).
 
@@ -133,6 +133,26 @@ With `preset = "custom"`:
 | `strictness` | what counts as a pass | `strict` or `leaky`; leaky tasks carry other ids than strict ones, so they cannot sit beside the published cards |
 
 `knob`, `levels`, `controls` and `strictness` are refused under any other preset.
+
+### `[measure.dials]`
+
+Several dials in one plan, with `preset = "custom"`. Each key is a dial, and its value is the list of levels to run:
+
+```toml
+[measure.dials]
+faults = [0, 1]
+timeouts = [0, 1]
+depth = [2]
+```
+
+The plan has the dials in the file's order, and each dial's levels from low to high. `strictness` and everything in `[tasks]` hold for every dial. `init` takes the same table as `--dial faults=0,1 --dial timeouts=0,1 --dial depth=2`.
+
+| the tasks | the dials `[measure.dials]` takes | the levels |
+|---|---|---|
+| on your own tools, with an `[own]` table | `similarity`, `faults`, `history`, `block`, `arguments`, `spread`, `depth`, `shape`, `timeouts`, `ratelimits`, `landed`, `baddata`, `lagged` | those the set of tools reaches |
+| the built-in tasks | `depth`, `distractor`, `similarity`, `faults`, `history`, `block`, `arguments`, `shape`, `spread`, `timeouts`, `ratelimits`, `baddata` | the dial's own ([knobs-and-arms.md](knobs-and-arms.md)) |
+
+The table stands in place of `knob` and `levels`, and `[measure.dials]` beside either is refused. So is `[measure.dials]` with `controls` set to `true`: control arms belong to one knob. The table is also refused under any other preset, when it is empty, when a dial has no level or the same one twice, and in a file that says `version = 1`. [The payments back office set](https://github.com/poisson-labs/tasks/tree/main/sets/payments-back-office) is a settings file with six dials.
 
 ### `[tasks]`
 

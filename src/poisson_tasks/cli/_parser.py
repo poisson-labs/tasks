@@ -144,6 +144,8 @@ _SETTING_HELP: dict[str, str] = {
     "--measure": "an alias of --recipe, kept for one release",
     "--knob": "with --recipe custom: depth, distractor, timeouts, ratelimits or baddata",
     "--levels": "with --recipe custom: the levels, comma-separated",
+    "--dial": "with --recipe custom, in place of --knob and --levels: DIAL=LEVEL,LEVEL, one dial "
+              "of a plan of several and its levels; repeatable",
     "--controls": "with --recipe custom: add the control arms",
     "--no-controls": "with --recipe custom: no control arms",
     "--strictness": "with --recipe custom: strict or leaky",
@@ -220,6 +222,7 @@ def _add_setting_flags(parser: Parser) -> None:
             parser.add_argument(flag.flag, action=_Setting, nargs=0, help=help_text)
         else:
             metavar = {"integer": "N", "number": "X", "integers": "L,L,…", "prices": "I,C,O",
+                       "dials": "DIAL=L,L",
                        "date": "DATE", "choice": "NAME", "text": "TEXT"}.get(flag.type, "VALUE")
             if flag.flag == "--base-url":
                 metavar = "URL"

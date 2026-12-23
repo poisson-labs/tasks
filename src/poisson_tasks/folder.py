@@ -178,9 +178,9 @@ def _tools(settings: Any, root: Path) -> ToolsFacts | None:
 
 def _identity(settings: Any) -> dict[str, Any]:
     """What tells the settings file's plan from another's, read from the settings alone: the
-    preset, the model and its endpoint, the tasks and attempts, the custom knob's levels, and
-    on your own tools the tool file.  Resolving the plan would import the module that loads the
-    tokenizer, which this reader never does."""
+    preset, the model and its endpoint, the tasks and attempts, the levels of the custom knob
+    or of each dial, and on your own tools the tool file.  Resolving the plan would import the
+    module that loads the tokenizer, which this reader never does."""
     measure = settings.measure
     tasks = settings.tasks
     held: dict[str, Any] = {
@@ -189,8 +189,12 @@ def _identity(settings: Any) -> dict[str, Any]:
         "seeds": list(tasks.seeds) if tasks.seeds is not None else None,
         "per_level": tasks.per_level,
     }
-    if measure.preset == "custom" and measure.levels is not None:
+    if measure.dials is not None:
+        held["levels"] = {(dial, int(level)) for dial, levels in measure.dials for level in levels}
+    elif measure.preset == "custom" and measure.levels is not None:
         held["levels"] = {(measure.knob or "depth", int(level)) for level in measure.levels}
+    elif measure.preset == "custom":  # every level your tools reach, which the file does not say
+        held["knob"] = measure.knob or "depth"
     if settings.own is not None:
         own = settings.own
         held["own_file"] = Path(own.file).name
@@ -215,6 +219,8 @@ def _same_plan(wanted: dict[str, Any], plan: dict[str, Any]) -> bool:
                  if arm.get("control") is None}
         if plain != wanted["levels"]:
             return False
+    if "knob" in wanted and {arm.get("knob") for arm in plan["arms"]} != {wanted["knob"]}:
+        return False
     if "own_file" in wanted:
         own = plan.get("own") or {}
         if Path(str(own.get("file", ""))).name != wanted["own_file"] or (

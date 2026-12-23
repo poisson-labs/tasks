@@ -28,6 +28,12 @@ the user's tools.  `[own]` holds `file`, `format`, `name`, `read`, `write`, `[ow
 levels, on this set) is checked when the plan is resolved, which reads the tool file from `root`.
 Beside `[own]`, `[measure] preset` may name any recipe, and `custom` any knob on own tools; the
 set decides which are offered, when the plan is resolved.  `tests/test_o2_config.py` pins this.
+
+**Several dials in one file**: `[measure.dials]`, with `preset = "custom"`, holds one line per
+dial with its levels, in place of `knob` and `levels`, on your own tools and on the built-in
+tasks.  A file that has it is version 2; every other file is still written as version 1.  A
+file's version is read before anything else in it, so one that a later Tasks wrote is refused as
+that, whatever keys it holds.  `tests/test_pb_table.py` pins this.
 """
 
 from __future__ import annotations
@@ -99,6 +105,9 @@ __all__ = [
 ]
 
 SCHEMA_VERSION = 1
+"""The version `init` writes: the lowest that can hold the file."""
+_DIALS_VERSION = 2
+"""The version of a file with `[measure.dials]`, and the newest this Tasks reads."""
 
 _NOT_SENT = "not sent"
 # `[measure] preset` takes each recipe offered, then `custom`; a recipe whose knobs have not
@@ -145,6 +154,10 @@ _OWN_ONLY = {
 # cannot be imported here: it loads the tokenizer).  The tests hold this copy equal to it.
 _OWN_KNOBS = ("similarity", "faults", "history", "block", "arguments", "spread", "depth", "shape",
               "timeouts", "ratelimits", "landed", "baddata", "lagged")
+# The dials `[measure.dials]` takes on the built-in tasks: every knob the library makes built-in
+# tasks for.  `[measure] knob` takes `_KNOBS` alone.
+_BUILT_IN_DIALS = ("depth", "distractor", "similarity", "faults", "history", "block", "arguments",
+                   "shape", "spread", "timeouts", "ratelimits", "baddata")
 _OWN_FORMATS = ("auto", "openai", "mcp", "openapi")
 _OWN_GENERATOR_VERSION = "own-4"
 # The own-tools labels before this one, each with the release whose generator change retired
@@ -375,6 +388,9 @@ class MeasureConfig:
     levels: tuple[int, ...] | None = None
     controls: bool | None = None
     strictness: str | None = None
+    dials: tuple[tuple[str, tuple[int, ...]], ...] | None = None
+    """`[measure.dials]`: each dial with its levels, both as written.  With it `knob` and `levels`
+    are `None`."""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -440,7 +456,8 @@ _KEYS: dict[str, tuple[str, ...]] = {
     "": ("version", "model", "measure", "tasks", "decoding", "limits", "output", "own"),
     "model": ("provider", "name", "base_url", "api_key_env", "allow_plain_http_key", "price"),
     "model.price": ("input", "cached_input", "output", "read_on"),
-    "measure": ("preset", "knob", "levels", "controls", "strictness"),
+    "measure": ("preset", "knob", "levels", "controls", "strictness", "dials"),
+    "measure.dials": (),  # its keys are dials, which `_Reader.dials` checks
     "tasks": ("per_level", "seeds", "attempts", "generator_version"),
     "decoding": ("temperature", "top_p", "reasoning_effort", "max_tokens"),
     "limits": ("spend_usd", "tokens", "max_model_calls", "concurrency"),
@@ -741,12 +758,13 @@ class _Reader:
                     problem = (f"[{table}] " if table else "") + f'"{key}" is not a setting'
                     hint = "" if near is None else f'; did you mean "{near}"?'
                 raise self.refusal(path, problem + hint, suggestion=suggestion)
-            if path in _KEYS and isinstance(value, Mapping):
+            if _KEYS.get(path) and isinstance(value, Mapping):
                 self.refuse_unknown(path)
 
     # -- the tables ----------------------------------------------------------
 
     def config(self) -> ProjectConfig:
+        self.refuse_newer()
         self.refuse_unknown()
         version = self.version()
         model = self.model()
@@ -772,16 +790,19 @@ class _Reader:
         """Whether the document has an `[own]` table: its tasks are on the user's tools."""
         return self.get("own") is not _MISSING
 
-    def version(self) -> int:
+    def refuse_newer(self) -> None:
+        """Refuse a file a later Tasks wrote, before looking at a key or a table only it knows."""
         key = "version"
-        version = self.whole(key, self.need(key), low=1)
-        if version > SCHEMA_VERSION:
+        version = self.get(key)
+        if _whole(version) and version > _DIALS_VERSION:
             raise self.refusal(
                 key,
                 f"{self.name(key)} is {version}, which a newer Poisson Tasks wrote; this one "
-                f"({_package_version()}) reads version {SCHEMA_VERSION}",
+                f"({_package_version()}) reads versions {SCHEMA_VERSION} to {_DIALS_VERSION}",
             )
-        return version
+
+    def version(self) -> int:
+        return self.whole("version", self.need("version"), low=1)
 
     def model(self) -> ModelConfig:
         self.table("model")
@@ -885,7 +906,7 @@ class _Reader:
                 f'{self.name(key)}: "card" is the published cards\' design, on the built-in tasks, '
                 "and is never run on your tools; choose another recipe",
             )
-        custom_keys = ("knob", "levels", "controls", "strictness")
+        custom_keys = ("knob", "levels", "controls", "strictness", "dials")
         if preset != "custom":
             for field in custom_keys:
                 key = f"measure.{field}"
@@ -898,6 +919,8 @@ class _Reader:
             return MeasureConfig(preset=preset)
 
         given = {field: self.get(f"measure.{field}") for field in custom_keys}
+        if given["dials"] is not _MISSING:
+            return self.dials_measure(preset, given)
         if own:
             return self.own_measure(preset, given)
         knob = "depth"
@@ -968,14 +991,7 @@ class _Reader:
         chosen: tuple[int, ...] | None = None
         if given["levels"] is not _MISSING:
             chosen = self.whole_list("measure.levels", given["levels"], "level")
-        if given["controls"] is not _MISSING:
-            key = "measure.controls"
-            if self.switch(key, given["controls"]):
-                raise self.refusal(
-                    key,
-                    f"{self.name(key)} is true, and there are no control arms on your tools: a "
-                    "control's length is made of the built-in table's own tools",
-                )
+        self.no_own_controls(given["controls"])
         strictness = "strict"
         if given["strictness"] is not _MISSING:
             strictness = self.choice(
@@ -984,6 +1000,92 @@ class _Reader:
         return MeasureConfig(
             preset=preset, knob=knob, levels=chosen, controls=False, strictness=strictness
         )
+
+    def no_own_controls(self, value: Any) -> None:
+        """Refuse `controls = true` on your own tools, where there are no control arms."""
+        key = "measure.controls"
+        if value is not _MISSING and self.switch(key, value):
+            raise self.refusal(
+                key,
+                f"{self.name(key)} is true, and there are no control arms on your tools: a "
+                "control's length is made of the built-in table's own tools",
+            )
+
+    def dials_measure(self, preset: str, given: Mapping[str, Any]) -> MeasureConfig:
+        """`custom` with `[measure.dials]`, on either kind of tasks: no knob, no levels and no
+        control arms beside it, and one strictness for every dial."""
+        dials = self.dials(given)
+        if self.on_own_tools:
+            self.no_own_controls(given["controls"])
+        elif given["controls"] is not _MISSING:
+            key = "measure.controls"
+            if self.switch(key, given["controls"]):
+                raise self.refusal(
+                    key,
+                    f"{self.name(key)} is true, and {self.name('measure.dials')} makes no "
+                    "control arms: they belong to one dial, so give that dial alone, with "
+                    f"{self.name('measure.knob')} and {self.name('measure.levels')}",
+                )
+        strictness = "strict"
+        if given["strictness"] is not _MISSING:
+            strictness = self.choice(
+                "measure.strictness", given["strictness"], _STRICTNESSES, "a strictness"
+            )
+        return MeasureConfig(preset=preset, controls=False, strictness=strictness, dials=dials)
+
+    def dials(self, given: Mapping[str, Any]) -> tuple[tuple[str, tuple[int, ...]], ...]:
+        """The table's dials with their levels, in the order written.  The built-in tasks' levels
+        are fixed, so one a dial does not have is refused here; which levels your own tools reach
+        is the plan's to say."""
+        table = "measure.dials"
+        for field in ("knob", "levels"):
+            if given[field] is not _MISSING:
+                key = f"measure.{field}"
+                raise self.refusal(
+                    key,
+                    f"{self.name(key)} and {self.name(table)} both say what to run; keep one",
+                )
+        self.table(table)
+        if self.version() < _DIALS_VERSION:
+            raise self.refusal(
+                table,
+                f"{self.name(table)} is read from version {_DIALS_VERSION} of this file on; "
+                f"write version = {_DIALS_VERSION} at its top",
+            )
+        if not given["dials"]:
+            raise self.refusal(
+                table,
+                f"{self.name(table)} names no dial; give each its levels, as faults = [0, 1]",
+            )
+        own = self.on_own_tools
+        offered = _OWN_KNOBS if own else _BUILT_IN_DIALS
+        dials: list[tuple[str, tuple[int, ...]]] = []
+        for dial, value in given["dials"].items():
+            key = f"{table}.{dial}"
+            if not own and dial in _OWN_ONLY:
+                raise self.refusal(key, f"{self.name(table)}: {_OWN_ONLY[dial]}")
+            if dial not in offered:
+                near = _nearest(dial, offered)
+                where = "a dial on your tools" if own else "a dial of the built-in tasks"
+                hint = (
+                    f'; did you mean "{near}"?' if near is not None
+                    else f"; the dials there are {_listed(offered)}"
+                )
+                raise self.refusal(
+                    key, f"{self.name(table)}: {_show(dial)} is not {where}{hint}",
+                    suggestion=near,
+                )
+            chosen = self.whole_list(key, value, "level")
+            if not own:
+                for level in chosen:
+                    if level not in levels(dial):
+                        raise self.refusal(
+                            key,
+                            f"{self.name(table)} {dial}: level {level} is not a {dial} level; "
+                            f"the levels are {_listed(levels(dial))}",
+                        )
+            dials.append((dial, chosen))
+        return tuple(dials)
 
     def tasks(self, measure: MeasureConfig) -> TasksConfig:
         card = measure.preset == "card"
@@ -1362,18 +1464,25 @@ def dump_config(config: ProjectConfig) -> str:
     ]
     if not custom:
         out.append('# With preset = "custom":')
-    out.append(_line(f"{hint}knob = {_toml(knob)}", knob_words))
-    if chosen is None:
-        out.append(_line("# levels = [1, 2]", "every level your tools reach, when unset"))
-    else:
-        out.append(f"{hint}levels = {_toml(chosen)}")
-    if own is None:
-        out.append(f"{hint}controls = {_toml(controls)}")
+    if measure.dials is None:
+        out.append(_line(f"{hint}knob = {_toml(knob)}", knob_words))
+        if chosen is None:
+            out.append(_line("# levels = [1, 2]", "every level your tools reach, when unset"))
+        else:
+            out.append(f"{hint}levels = {_toml(chosen)}")
+        if own is None:
+            out.append(f"{hint}controls = {_toml(controls)}")
     out += [
         _line(f"{hint}strictness = {_toml(strictness)}", " | ".join(_STRICTNESSES)),
         "",
-        "[tasks]",
     ]
+    if measure.dials is not None:
+        out += [
+            _line("[measure.dials]", "each dial with its levels, in the order they run"),
+            *(f"{dial} = {_toml(its_levels)}" for dial, its_levels in measure.dials),
+            "",
+        ]
+    out.append("[tasks]")
     if tasks.seeds is None:
         out += [
             _line(
@@ -1512,6 +1621,7 @@ INIT_FLAGS: tuple[InitFlag, ...] = (
     InitFlag("--measure", "measure.preset", "choice", "first-look"),
     InitFlag("--knob", "measure.knob", "choice", "depth"),
     InitFlag("--levels", "measure.levels", "integers", None),
+    InitFlag("--dial", "measure.dials", "dials", None),
     InitFlag("--controls", "measure.controls", "switch", False),
     InitFlag("--no-controls", "measure.controls", "switch", False),
     InitFlag("--strictness", "measure.strictness", "choice", "strict"),
@@ -1552,7 +1662,7 @@ lists the server's tools into `tools.mcp.json` and sets `--own-file` to that."""
 
 _FLAGS = {flag.flag: flag for flag in INIT_FLAGS}
 _OWN_FLAGS = {flag.flag: flag for flag in OWN_INIT_FLAGS}
-_REPEATED = ("names", "pairs", "flows")
+_REPEATED = ("names", "pairs", "flows", "dials")
 # Init's flags that set no key of the file; they are init's own to act on.
 _FLAGS_OF_INIT_ALONE = ("--yes", "--fetch", "--no-fetch", "--check-key", "--no-check-key")
 _SWITCHED_OFF = ("--no-controls",)
@@ -1738,14 +1848,16 @@ def config_from_init_args(
         "levels": given.get("--levels", _MISSING),
         "controls": given.get("--controls", given.get("--no-controls", _MISSING)),
         "strictness": given.get("--strictness", _MISSING),
+        "dials": _dials_from_flags(given, fail),
     }
     if measure["preset"] == "custom":
-        if custom["knob"] is _MISSING:
-            custom["knob"] = "depth"
-        if custom["levels"] is _MISSING and custom["knob"] in _KNOBS and own is None:
-            custom["levels"] = list(levels(custom["knob"]))
-        if custom["controls"] is _MISSING and own is None:
-            custom["controls"] = False
+        if custom["dials"] is _MISSING:
+            if custom["knob"] is _MISSING:
+                custom["knob"] = "depth"
+            if custom["levels"] is _MISSING and custom["knob"] in _KNOBS and own is None:
+                custom["levels"] = list(levels(custom["knob"]))
+            if custom["controls"] is _MISSING and own is None:
+                custom["controls"] = False
         if custom["strictness"] is _MISSING:
             custom["strictness"] = "strict"
     measure.update({field: value for field, value in custom.items() if value is not _MISSING})
@@ -1788,7 +1900,7 @@ def config_from_init_args(
         if flag not in given:
             decoding[field] = _NOT_SENT
     document = {
-        "version": SCHEMA_VERSION,
+        "version": SCHEMA_VERSION if custom["dials"] is _MISSING else _DIALS_VERSION,
         "model": model,
         "measure": measure,
         "tasks": tasks,
@@ -1799,6 +1911,30 @@ def config_from_init_args(
     if own is not None:
         document["own"] = own
     return _Reader(document, name=_name_as_flag).config()
+
+
+def _dials_from_flags(given: Mapping[str, Any], fail: Callable[..., ConfigError]) -> Any:
+    """The `[measure.dials]` table the `--dial DIAL=LEVEL,LEVEL` flags make, one line from each, or
+    `_MISSING` when none was given.  The reader then checks it as it checks the file's."""
+    if "--dial" not in given:
+        return _MISSING
+    dials: dict[str, list[int]] = {}
+    for text in given["--dial"]:
+        dial, _equals, after = (part.strip() for part in text.partition("="))
+        chosen = _flag_value(_FLAGS["--levels"], after)
+        if not dial or not chosen or not isinstance(chosen, list):
+            raise fail(
+                "measure.dials",
+                f"--dial is {_show(text)}; it takes DIAL=LEVEL,LEVEL, as faults=0,1",
+            )
+        if dial in dials:
+            raise fail(
+                "measure.dials",
+                f"--dial gives {_show(dial)} more than once; give a dial once, with all its "
+                "levels",
+            )
+        dials[dial] = chosen
+    return dials
 
 
 def _own_from_flags(
@@ -1887,11 +2023,15 @@ def equivalent_init_command(config: ProjectConfig, *, prog: str) -> list[str]:
             )
     command += ["--recipe", measure.preset]
     if measure.preset == "custom":
-        command += ["--knob", str(measure.knob)]
-        if measure.levels is not None:
-            command += ["--levels", joined(measure.levels)]
-        if config.own is None:
-            command.append("--controls" if measure.controls else "--no-controls")
+        if measure.dials is not None:
+            for dial, chosen in measure.dials:
+                command += ["--dial", f"{dial}={joined(chosen)}"]
+        else:
+            command += ["--knob", str(measure.knob)]
+            if measure.levels is not None:
+                command += ["--levels", joined(measure.levels)]
+            if config.own is None:
+                command.append("--controls" if measure.controls else "--no-controls")
         command += ["--strictness", str(measure.strictness)]
     if tasks.seeds is not None:
         command += ["--seeds", joined(tasks.seeds)]
@@ -2013,9 +2153,10 @@ def _own_plan(config: ProjectConfig, root: str | os.PathLike[str] | None) -> tup
 
 
 def _own_arms(config: ProjectConfig, toolset: Any, flows: Any) -> tuple[ArmSpec, ...]:
-    """The arms of the recipe, or of the custom knob, on this set:
+    """The arms of the recipe, or of the custom knob or dials, on this set:
     a recipe is offered when the set reaches one of its shipped knobs; `card` never; `custom`
-    takes any knob the set reaches, at levels it reaches, in the knob's order of levels)."""
+    takes any knob the set reaches, at levels it reaches, in the knob's order of levels, and the
+    dials of `[measure.dials]` in the file's order."""
     measure = config.measure
     fail = _Reader({}, name=_name_in_file).refusal
     recipes = importlib.import_module("poisson_tasks.own.recipes")
@@ -2046,33 +2187,47 @@ def _own_arms(config: ProjectConfig, toolset: Any, flows: Any) -> tuple[ArmSpec,
         return tuple(
             arm_from_id(arm, generator_version=_OWN_GENERATOR_VERSION) for arm in recipe.arms
         )
-    knob = measure.knob or "depth"
     offered = recipes.offered_knobs(toolset, flows=flows)
-    if knob not in offered:
-        why = (
-            " (depth and shape need a flow, [[own.flow]])" if knob in ("depth", "shape") else ""
-        )
-        raise fail(
-            "measure.knob",
-            f'[measure] knob: "{knob}" reaches no level on this set{why}; the knobs offered '
-            f"here are {_listed(offered, 'or') if offered else 'none'}",
-        )
-    reached = generator.knob_levels(toolset, knob, flows=flows)
-    chosen = reached if measure.levels is None else measure.levels
-    for level in chosen:
-        if level not in reached:
-            raise fail(
-                "measure.levels",
-                f"[measure] levels: level {level} is not a {knob} level on this set; the levels "
-                f"it reaches are {_listed(reached)}",
+
+    def arms_of(knob: str, wanted: tuple[int, ...] | None, knob_key: str, levels_key: str,
+                word: str) -> list[ArmSpec]:
+        """One knob's arms at the levels `wanted` (every level reached when `None`), refused
+        under the keys that name the knob and its levels."""
+        if knob not in offered:
+            why = (
+                " (depth and shape need a flow, [[own.flow]])"
+                if knob in ("depth", "shape") else ""
             )
+            raise fail(
+                knob_key,
+                f'{_name_in_file(knob_key)}: "{knob}" reaches no level on this set{why}; the '
+                f"{word} offered here are {_listed(offered, 'or') if offered else 'none'}",
+            )
+        reached = generator.knob_levels(toolset, knob, flows=flows)
+        chosen = reached if wanted is None else wanted
+        for level in chosen:
+            if level not in reached:
+                raise fail(
+                    levels_key,
+                    f"{_name_in_file(levels_key)}: level {level} is not a {knob} level on this "
+                    f"set; the levels it reaches are {_listed(reached)}",
+                )
+        return [
+            ArmSpec(
+                knob=knob, level=level, control=None, strictness=measure.strictness or "strict",
+                split="eval", generator_version=_OWN_GENERATOR_VERSION,
+            )
+            for level in reached
+            if level in chosen
+        ]
+
+    if measure.dials is None:
+        return tuple(arms_of(measure.knob or "depth", measure.levels, "measure.knob",
+                             "measure.levels", "knobs"))
     return tuple(
-        ArmSpec(
-            knob=knob, level=level, control=None, strictness=measure.strictness or "strict",
-            split="eval", generator_version=_OWN_GENERATOR_VERSION,
-        )
-        for level in reached
-        if level in chosen
+        spec
+        for dial, wanted in measure.dials
+        for spec in arms_of(dial, wanted, f"measure.dials.{dial}", f"measure.dials.{dial}", "dials")
     )
 
 
@@ -2148,6 +2303,16 @@ def resolve_plan(config: ProjectConfig, *, root: str | os.PathLike[str] | None =
     elif measure.preset in RECIPES:
         arms = tuple(
             arm_from_id(arm, generator_version=version) for arm in RECIPES[measure.preset].arms
+        )
+    elif measure.dials is not None:
+        # `custom` with a table: the dials in the file's order, each one's levels in its own.
+        arms = tuple(
+            ArmSpec(knob=dial, level=level, control=None,
+                    strictness=measure.strictness or "strict", split="eval",
+                    generator_version=version)
+            for dial, wanted in measure.dials
+            for level in levels(dial)
+            if level in wanted
         )
     else:
         # `custom`: the knob's levels in the knob's order, then its control arms where both

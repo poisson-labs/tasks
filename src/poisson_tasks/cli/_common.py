@@ -195,6 +195,12 @@ def _arms_words(specs: Sequence[Any]) -> str:
     return _format.words(parts)
 
 
+def _dials_words(dials: Any) -> str:
+    """The dials of a settings file's table, each at its levels low to high, in the words a
+    resolved plan's arms get."""
+    return _format.words([_knob_words(dial, sorted(levels), False) for dial, levels in dials])
+
+
 def plan_words(plan: Any) -> str:
     """`depth at 1, 3 and 8, 10 tasks each` for a resolved plan, with the attempts when more
     than one and the strictness when leaky."""
@@ -219,17 +225,21 @@ def own_words(settings: Any) -> str:
 
 def config_words(settings: Any) -> str:
     """The same words from the settings file alone, with no tokenizer: the recipe's arms, or the
-    custom knob and levels, the tasks and the attempts; on the user's own tools the recipe or the
-    knob by name, since which arms the set reaches needs the tool file."""
+    custom knob or dials and their levels, the tasks and the attempts; on the user's own tools the
+    recipe or the knob by name, since which arms the set reaches needs the tool file."""
     measure = settings.measure
     if settings.own is not None:
-        if measure.preset == "custom":
+        if measure.dials is not None:
+            text = _dials_words(measure.dials)
+        elif measure.preset == "custom":
             levels = list(measure.levels or ())
             text = f"{measure.knob or 'depth'} at " + (
                 _format.words(levels) if levels else "every level your tools reach")
         else:
             text = f"the {measure.preset} recipe"
         text += f" on {own_words(settings)}"
+    elif measure.dials is not None:
+        text = _dials_words(measure.dials)
     elif measure.preset == "custom":
         knob = measure.knob or "depth"
         levels = list(measure.levels or ())
