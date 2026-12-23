@@ -43,7 +43,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from tests import pb_support as pb
+from tests.fd5_support import Ran, error_lines, invoke
 
 REPO = Path(__file__).resolve().parents[1]
 FIXTURES = Path(__file__).with_name("fixtures") / "ts"
@@ -270,8 +273,22 @@ def seed_list_hash(seeds: Sequence[int]) -> str:
 
 
 # ---------------------------------------------------------------------------
-# reading what a command printed
+# running a command, and reading what it printed
 # ---------------------------------------------------------------------------
+
+
+def run(argv: Sequence[str], monkeypatch: pytest.MonkeyPatch, **options: Any) -> Ran:
+    """`poisson-tasks` with `argv` in this process, inside the network guard: a connection or a
+    line that breaks the shared look fails the test."""
+    ran = invoke(argv, prog=PROG, monkeypatch=monkeypatch, **options)
+    assert ran.connections == [], ran
+    return ran
+
+
+def error_of(ran: Ran) -> str:
+    """The one `error:` line, without its word."""
+    (line,) = error_lines(ran)
+    return line.removeprefix("error: ")
 
 
 def rows_of(text: str) -> list[tuple[str, str]]:
