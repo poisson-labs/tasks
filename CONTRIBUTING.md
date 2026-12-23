@@ -69,7 +69,7 @@ The generator's three source files (`tasks.py`, `surface.py` and `knobs.py`) are
 
 ## Build the wheel
 
-The wheel is built with hatchling from the working tree, and a test builds it and reads its file list. It ships the `poisson-tasks` command, the package's marker for type checkers (`py.typed`), the knob probe's table (`knob_status.json`) and the two published cards (`poisson_tasks/cards/`, mapped from the repository's `calibration/` folder). It does not ship the tokenizer file, the examples or the tests.
+The wheel is built with hatchling from the working tree, and a test builds it and reads its file list. It ships the `poisson-tasks` command, the package's marker for type checkers (`py.typed`), the knob probe's table (`knob_status.json`) and the two published cards (`poisson_tasks/cards/`, mapped from the repository's `calibration/` folder). It does not ship the tokenizer file, the examples, the sets or the tests.
 
 <!-- docs-check: skip reason="builds the wheel from a checkout" -->
 ```bash
@@ -78,7 +78,7 @@ The wheel is built with hatchling from the working tree, and a test builds it an
 
 ## The docs are checked
 
-Every fenced `bash`, `console` and `python` block in the README, in `docs/` and in this file carries a marker on the line before it, and a test fails when one does not. The markers say how each block is checked. A test holds that every marker is well formed and sits on a block. A test runs each command's `--help` and compares it with the help blocks in `docs/commands.md`, and one compares the settings file `init` writes with the TOML block in `docs/config.md`. [`scripts/docs_blocks.py`](scripts/docs_blocks.py) runs every `run` block of the README and `docs/` from the wheel built from the commit, each page in a folder of its own with a HOME of its own and its blocks in file order, and compares each output block with what the block before it printed. CI runs it on every pull request and every push to main, in the fast lane's job without Prove. A marker is a comment:
+Every fenced `bash`, `console` and `python` block in the README, in `docs/`, in each set's README and in this file carries a marker on the line before it, and a test fails when one does not. The markers say how each block is checked. A test holds that every marker is well formed and sits on a block. A test runs each command's `--help` and compares it with the help blocks in `docs/commands.md`, and one compares the settings file `init` writes with the TOML block in `docs/config.md`. [`scripts/docs_blocks.py`](scripts/docs_blocks.py) runs every `run` block of the README, `docs/` and the README of each set in `sets/` from the wheel built from the commit, each page in a folder of its own with a HOME of its own and its blocks in file order (a set's README in a copy of the set's folder), and compares each output block with what the block before it printed. CI runs it on every pull request and every push to main, in the fast lane's job without Prove. A marker is a comment:
 
 ```text
 <!-- docs-check: run -->                           run it; it must exit 0

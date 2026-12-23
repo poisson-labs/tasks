@@ -16,6 +16,11 @@ server answers that the call limit is reached, and prints nothing.  A wrong answ
 are not a JSON object (`malformed_call_clause_2`) cannot be sent over MCP, which carries arguments
 as an object, so it is refused with exit 2 before anything is sent.
 
+`--blind-retry` plays an agent that takes a timeout for a failure.  It plays the reference calls,
+and when a call answers that it timed out, and the next call due is not that same call, it makes
+the call once more without checking whether the first went through.  Where it had gone through, the
+tool has then run twice.  It goes by the answer alone, so it works on any tool file.
+
 The MCP client below is the standard library's `urllib` and `json`: Streamable HTTP is one POST
 for each message, answered as JSON or as one server-sent event.  It connects to 127.0.0.1 only,
 and through no proxy.  Without the two variables it exits 2 with one line.
@@ -43,6 +48,8 @@ TASK_NAME = re.compile(r"^(?P<arm>\S+) task \d+ \(seed (?P<seed>-?\d+)\)$")
 LOCAL = "http://127.0.0.1:"
 LIMIT_REACHED = "call limit reached"
 """How the server's answer starts once the task's call allowance is used up."""
+TIMED_OUT = " timed out; whether it went through is not known"
+"""What a simulated tool's answer to a call that timed out says after the tool's name."""
 MOST_CALLS = 10_000
 """Where `--wrong turn_limit` gives up, should no limit ever answer."""
 TIMEOUT_SECONDS = 60
@@ -134,7 +141,9 @@ def _parser() -> argparse.ArgumentParser:
         epilog="examples:\n"
                "  poisson-tasks test --agent 'python -m poisson_tasks.agent_example'\n"
                "  poisson-tasks test --agent 'python -m poisson_tasks.agent_example --wrong "
-               "wrong_state'",
+               "wrong_state'\n"
+               "  poisson-tasks test --agent 'python -m poisson_tasks.agent_example "
+               "--blind-retry'",
         formatter_class=argparse.RawDescriptionHelpFormatter)
 
 
@@ -203,8 +212,11 @@ def _play(args: argparse.Namespace) -> int:
     client = _Client(url)
     try:
         client.open()
-        for tool, arguments in calls:
-            client.call(tool, json.loads(json.dumps(arguments)))
+        for place, (tool, arguments) in enumerate(calls):
+            answer = client.call(tool, json.loads(json.dumps(arguments)))
+            due_again = calls[place + 1:place + 2] == [(tool, arguments)]
+            if args.blind_retry and TIMED_OUT in answer and not due_again:
+                client.call(tool, json.loads(json.dumps(arguments)))
         if args.wrong == "turn_limit" and calls:
             tool, arguments = calls[-1]
             for _ in range(MOST_CALLS):
@@ -226,7 +238,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--wrong", metavar="NAME", default=None,
                         help="play this wrong answer the task ships with, as wrong_state or "
                              "turn_limit, instead of the reference calls (default: none)")
+    parser.add_argument("--blind-retry", action="store_true",
+                        help="play the reference calls, and make a call that timed out once more "
+                             "without checking whether it went through (default: no)")
     args = parser.parse_args(argv)
+    if args.blind_retry and args.wrong is not None:
+        parser.error("--blind-retry and --wrong are two ways to go wrong; give one of them")
     try:
         return _play(args)
     except _Stop as stop:

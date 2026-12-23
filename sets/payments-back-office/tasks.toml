@@ -1,0 +1,73 @@
+# Poisson Tasks: what to run, against which model, and when to stop.
+# Edit it freely.  It never holds a key, only the name of the variable that does.
+version = 2
+
+[model]
+provider = "openai"                 # openai | anthropic | ollama | vllm | openai-compatible
+name = "gpt-6-luna"                 # the model id the endpoint expects
+base_url = "https://api.openai.com/v1"
+api_key_env = "OPENAI_API_KEY"      # the NAME of the variable that holds the key; "" for none.
+                                    # Its name must contain API_KEY, which keeps the key from the program under test.
+# allow_plain_http_key = false      # send the key over plain http to another machine
+
+[model.price]                       # dollars per million tokens, from your provider's price page
+input = 0.1
+cached_input = 0.01
+output = 0.5
+read_on = "2026-11-15"              # when you read them
+
+[measure]
+preset = "custom"                   # first-look | tool-choice | error-recovery | long-sessions | planning | reading-and-filling | profile | card | custom
+strictness = "strict"               # strict | leaky
+
+[measure.dials]                     # each dial with its levels, in the order they run
+faults = [0, 1]
+timeouts = [0, 1]
+landed = [0, 1]
+baddata = [0, 2]
+lagged = [0, 1]
+depth = [2]
+
+[tasks]
+seeds = [1, 5, 8, 26, 28, 29, 30, 56, 85, 95] # one task per seed, at each level; or:
+# per_level = 10
+attempts = 1
+# generator_version = "4"           # leave unset: another version moves every task id
+
+[decoding]                          # sent with every model call; "not sent" leaves a field out
+temperature = 1.0
+top_p = 1.0
+reasoning_effort = "low"
+max_tokens = 2048
+
+[limits]
+spend_usd = 1.00                    # the run stops once it has spent this
+# tokens = 2_000_000
+max_model_calls = 32                # per episode
+concurrency = 8
+
+[output]
+runs = "runs"                       # run folders go here, beside this file
+tasks = "tasks"
+
+[own]                               # your tools: the tasks are made on them, with simulated responses
+file = "tools.json"                 # an OpenAI tools file, an MCP tool list, or an OpenAPI document
+format = "auto"                     # auto | openai | mcp | openapi
+name = "payments-back-office"       # shown on the card
+read = []                           # effects Tasks could not read from the file
+write = []
+
+[own.intents]                       # one line per tool: what a request says instead of its name
+"find_payment" = "look up the payment that paid for an order"
+"get_last_refund" = "look up the last refund made on a payment"
+"find_ledger_entry" = "look up the open ledger entry of a payment"
+"refund_payment" = "give part of a payment back to the customer"
+"post_ledger_entry" = "record a refund in the books"
+"match_entry" = "tick a ledger entry off against a bank statement line"
+"notify_customer" = "tell a customer about their refund"
+
+[[own.flow]]                        # a value from one tool's output into another's input
+from = "refund_payment"
+field = "refund_id"
+to = "post_ledger_entry"
+param = "refund_id"

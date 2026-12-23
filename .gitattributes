@@ -1,0 +1,2 @@
+# The bytes of a set's tool file are in every one of its job ids: git changes no line ending there.
+sets/** -text

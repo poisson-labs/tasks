@@ -4,6 +4,9 @@ The tokenizer file is checked before anything that generates is imported.  The p
 settings file's, or the flags' (`--arm`, or `--knob` with `--levels`); in a folder whose settings
 file has `[own]` the flags change the settings file's plan and its `[own]` table is kept, so an arm
 named by a flag is the one `generate` writes, on your tools, and never the built-in table's.
+With neither `--arm` nor `--knob`, `--seeds`, `--tasks-per-level` and `--generator-version` change
+the settings file's plan on either kind of tasks, and an option that is read only beside one of
+the two is refused.
 Every task is made, the contrast is checked through the pin ledger seed by seed, and only then
 are the files written, one per arm, each line the task in the wire form other runners read;
 `--print` sends the same lines to stdout and `--show` prints one task in full and writes
@@ -115,20 +118,40 @@ def _own_settings(ctx: Context) -> Any | None:
     return settings if settings.own is not None else None
 
 
+def _refuse_alone(args: Any) -> None:
+    """With neither `--arm` nor `--knob`, refuse an option that is read only beside one of them:
+    the settings file's plan has its own levels, control arms and strictness."""
+    for option, given, needs in (
+        ("--levels", args.levels is not None, "--knob"),
+        ("--controls" if args.controls else "--no-controls", args.controls is not None, "--knob"),
+        ("--strictness", args.strictness is not None, "--knob or --arm"),
+    ):
+        if given:
+            raise Usage(f"{option} is read only with {needs}; alone it would change nothing, so "
+                        "it is refused")
+
+
 def _own_plan_from_flags(ctx: Context, settings: Any) -> Any:
-    """On your own tools: the settings file's plan with what the flags change, its `[own]` table
-    kept, read through the command `init` would write it with, so a flag is refused as `init`
-    refuses it.  `--arm` names arms of that plan, and a name it does not hold is refused with the
-    names it holds."""
+    """The settings file's plan with what the flags change, its `[own]` table kept, read through
+    the command `init` would write it with, so a flag is refused as `init` refuses it.  On your
+    own tools it is the plan of every flag, and `--arm` names arms of that plan: a name it does
+    not hold is refused with the names it holds.  On the built-in tasks it is the plan of the
+    flags given with neither `--arm` nor `--knob`."""
     args = ctx.args
+    alone = not args.arm and args.knob is None
+    if alone and settings.model.price is not None and settings.limits.spend_usd is None:
+        # No `init` command writes a price with no dollar cap.  The cap shapes no task, so one is
+        # filled in, and a count or a list of seeds is not refused over it.
+        settings = dataclasses.replace(settings, limits=dataclasses.replace(
+            settings.limits, spend_usd=config.default_spend_cap(None)))
     try:
         command = config.equivalent_init_command(settings, prog="poisson-tasks")
     except config.ConfigError as refused:
         raise Refusal(str(refused)) from None
     argv = command[command.index("init") + 1:]
     if args.knob is not None:
-        argv = _without(argv, ("--recipe", "--knob", "--levels", "--controls", "--no-controls",
-                               "--strictness"))
+        argv = _without(argv, ("--recipe", "--knob", "--levels", "--dial", "--controls",
+                               "--no-controls", "--strictness"))
         argv += ["--recipe", "custom", "--knob", args.knob]
         if args.levels is not None:
             argv += ["--levels", args.levels]
@@ -138,8 +161,11 @@ def _own_plan_from_flags(ctx: Context, settings: Any) -> Any:
             argv += ["--strictness", args.strictness]
     if args.seeds is not None or args.tasks_per_level is not None:
         argv = _without(argv, ("--seeds", "--tasks-per-level"))
-        argv += (["--seeds", args.seeds] if args.seeds is not None
-                 else ["--tasks-per-level", str(args.tasks_per_level)])
+        if args.seeds is not None:
+            argv += ["--seeds", args.seeds]
+        if args.tasks_per_level is not None and (alone or args.seeds is None):
+            # both, with nothing else, are two ways to choose the tasks, refused as `init` does
+            argv += ["--tasks-per-level", str(args.tasks_per_level)]
     if args.generator_version is not None:
         argv = _without(argv, ("--generator-version",))
         argv += ["--generator-version", args.generator_version]
@@ -186,6 +212,7 @@ def _plan(ctx: Context) -> tuple[Any, Path, int]:
         cap = config.INIT_FLAGS[[flag.flag for flag in config.INIT_FLAGS].index(
             "--max-model-calls")].default
         return plan, folder, int(cap)
+    _refuse_alone(args)
     if not settings_exist(ctx) and not ctx.config_given:
         raise Refusal(
             f"there is no settings file at {ctx.config_path} and no --arm or --knob was given; "
@@ -193,7 +220,10 @@ def _plan(ctx: Context) -> tuple[Any, Path, int]:
             [ctx.command("init")],
         )
     settings = load_settings(ctx)
-    plan = resolve(settings, settings_root(ctx))
+    if (args.seeds, args.tasks_per_level, args.generator_version) == (None, None, None):
+        plan = resolve(settings, settings_root(ctx))
+    else:
+        plan = _own_plan_from_flags(ctx, settings)
     folder = Path(ctx.config_path).parent / settings.output.tasks
     return plan, folder, settings.limits.max_model_calls
 

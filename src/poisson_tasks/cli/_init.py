@@ -513,27 +513,29 @@ def _dialogue(
     if recipe == "custom" and own_setup is not None:
         pass  # asked in the own-tools dialogue
     elif recipe == "custom":
-        knob_given = _given(settings, "--knob")
-        knob_names = [name for name, _, _ in KNOBS]
-        default = knob_names.index(knob_given) if knob_given in knob_names else 0
-        knob = knob_names[ui.choice(asked(), "The knob",
-                                    [(label, note) for _, label, note in KNOBS], default)]
-        set_flag("--knob", knob)
-        from poisson_tasks.knobs import levels
+        if _given(settings, "--dial") is None:  # else the flags say every dial and its levels
+            knob_given = _given(settings, "--knob")
+            knob_names = [name for name, _, _ in KNOBS]
+            default = knob_names.index(knob_given) if knob_given in knob_names else 0
+            knob = knob_names[ui.choice(asked(), "The knob",
+                                        [(label, note) for _, label, note in KNOBS], default)]
+            set_flag("--knob", knob)
+            from poisson_tasks.knobs import levels
 
-        candidates = levels(knob)
-        levels_default = _given(settings, "--levels") or ",".join(str(x) for x in candidates)
-        chosen = ui.ask(asked(), f"The levels, from {_format.words(candidates)}, comma-separated",
-                        levels_default)
-        set_flag("--levels", chosen.replace(" ", ""))
-        controls_given = _given(settings, "--controls")
-        wants = ui.confirm(
-            "Add the control arms? They separate depth from prompt length (or distractors "
-            "from block length), and are not difficulty levels.",
-            controls_given is not None and _given(settings, "--no-controls") is None,
-            indent="   ",
-        )
-        set_flag("--controls" if wants else "--no-controls", None)
+            candidates = levels(knob)
+            levels_default = _given(settings, "--levels") or ",".join(str(x) for x in candidates)
+            chosen = ui.ask(asked(),
+                            f"The levels, from {_format.words(candidates)}, comma-separated",
+                            levels_default)
+            set_flag("--levels", chosen.replace(" ", ""))
+            controls_given = _given(settings, "--controls")
+            wants = ui.confirm(
+                "Add the control arms? They separate depth from prompt length (or distractors "
+                "from block length), and are not difficulty levels.",
+                controls_given is not None and _given(settings, "--no-controls") is None,
+                indent="   ",
+            )
+            set_flag("--controls" if wants else "--no-controls", None)
         strictness = ui.ask(
             asked(), "Which strictness counts as passing on the progress line and in verify's "
                      "exit code?",
@@ -879,34 +881,35 @@ def _own_dialogue(
     if chosen != "custom":
         return answers, setup
 
-    # the knob menu: every knob the set reaches, the shipped ones first, with the probe's status
-    reached = recipes.offered_knobs(setup.toolset, flows=setup.flows)
-    shipped = recipes.shipped_knobs(setup.toolset, flows=setup.flows)
-    ordered = [*shipped, *(knob for knob in reached if knob not in shipped)]
-    statuses = own_card.probe_statuses(ordered)
-    knob_options = []
-    for knob in ordered:
-        if knob in statuses:
-            said = "; ".join(f"{status} on {model}" for model, status in statuses[knob].items())
-            note = f"the knob probe on the built-in tasks: {said}"
-        elif knob in arms.EXPERIMENTAL_KNOBS:
-            note = f"experimental: {arms.EXPERIMENTAL_KNOBS[knob]}"
-        else:
-            note = "measured on the published cards, not by the knob probe"
-        if knob in shipped:
-            note += "; shipped"
-        label = f"{knob} (experimental)" if knob in arms.EXPERIMENTAL_KNOBS else knob
-        knob_options.append((label, note))
-    knob_given = _given(answers, "--knob")
-    knob_default = ordered.index(knob_given) if knob_given in ordered else 0
-    knob = ordered[ui.choice(asked(), "The knob", knob_options, knob_default)]
-    answers.append(("--knob", knob))
-    candidates = knob_levels(setup.toolset, knob, flows=setup.flows)
-    levels_default = _given(answers, "--levels") or ",".join(str(x) for x in candidates)
-    chosen_levels = ui.ask(asked(),
-                           f"The levels, from {_format.words(candidates)}, comma-separated",
-                           levels_default)
-    answers.append(("--levels", chosen_levels.replace(" ", "")))
+    if _given(answers, "--dial") is None:  # else the flags say every dial and its levels
+        # the knob menu: every knob the set reaches, the shipped ones first, with the probe's status
+        reached = recipes.offered_knobs(setup.toolset, flows=setup.flows)
+        shipped = recipes.shipped_knobs(setup.toolset, flows=setup.flows)
+        ordered = [*shipped, *(knob for knob in reached if knob not in shipped)]
+        statuses = own_card.probe_statuses(ordered)
+        knob_options = []
+        for knob in ordered:
+            if knob in statuses:
+                said = "; ".join(f"{status} on {model}" for model, status in statuses[knob].items())
+                note = f"the knob probe on the built-in tasks: {said}"
+            elif knob in arms.EXPERIMENTAL_KNOBS:
+                note = f"experimental: {arms.EXPERIMENTAL_KNOBS[knob]}"
+            else:
+                note = "measured on the published cards, not by the knob probe"
+            if knob in shipped:
+                note += "; shipped"
+            label = f"{knob} (experimental)" if knob in arms.EXPERIMENTAL_KNOBS else knob
+            knob_options.append((label, note))
+        knob_given = _given(answers, "--knob")
+        knob_default = ordered.index(knob_given) if knob_given in ordered else 0
+        knob = ordered[ui.choice(asked(), "The knob", knob_options, knob_default)]
+        answers.append(("--knob", knob))
+        candidates = knob_levels(setup.toolset, knob, flows=setup.flows)
+        levels_default = _given(answers, "--levels") or ",".join(str(x) for x in candidates)
+        chosen_levels = ui.ask(asked(),
+                               f"The levels, from {_format.words(candidates)}, comma-separated",
+                               levels_default)
+        answers.append(("--levels", chosen_levels.replace(" ", "")))
     strictness = ui.ask(
         asked(), "Which strictness counts as passing on the progress line and in verify's exit "
                  "code?",
