@@ -31,6 +31,7 @@ Every key in these tests is made up, and nothing here calls a model or leaves th
 
 from __future__ import annotations
 
+import dataclasses
 import functools
 import hashlib
 import json
@@ -46,7 +47,7 @@ from typing import Any
 import pytest
 
 from tests import pb_support as pb
-from tests.fd5_support import Ran, error_lines, invoke
+from tests.fd5_support import Ran, error_lines, invoke, patch_everywhere
 
 REPO = Path(__file__).resolve().parents[1]
 FIXTURES = Path(__file__).with_name("fixtures") / "ts"
@@ -219,6 +220,31 @@ def must_go(mine: Sequence[Any], *held: Sequence[Any]) -> set[int]:
     """The seeds of `mine` at which one of its tasks is a job of `held`."""
     theirs = {job(task) for tasks in held for task in tasks}
     return {task.seed for task in mine if job(task) in theirs}
+
+
+def made_by_hand(monkeypatch: pytest.MonkeyPatch,
+                 written: Mapping[tuple[str, int], tuple[str, Sequence[tuple[str, Any]]]]
+                 ) -> list[tuple[str, int]]:
+    """While the test runs, a task on own tools whose (split, seed) is in `written` has that
+    request and those right calls.  Returns the list the (split, seed) of each such task is added
+    to as it is made.  The command makes its tasks through `runs.own_bundles`."""
+    from poisson_tasks import runs
+
+    real = runs.own_bundles
+    made: list[tuple[str, int]] = []
+
+    def own_bundles(plan: Any, spec: Any, seeds: Any) -> list[Any]:
+        out = []
+        for task in real(plan, spec, seeds):
+            if (key := (task.split, task.seed)) in written:
+                request, calls = written[key]
+                task = dataclasses.replace(task, request=request, reference_calls=tuple(calls))
+                made.append(key)
+            out.append(task)
+        return out
+
+    patch_everywhere(monkeypatch, "poisson_tasks.runs", "own_bundles", own_bundles)
+    return made
 
 
 def as_ranges(seeds: Iterable[int]) -> str:
