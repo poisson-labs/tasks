@@ -1,0 +1,204 @@
+# Payments back office
+
+Seven payment tools and 110 jobs with known right answers, for an agent that refunds payments, records refunds in a ledger, matches ledger entries to bank lines and notifies customers. The tools fail in five planned ways while it works, and code checks every job. It needs Tasks 0.6.0 or later.
+
+Every record here is synthetic. Tasks' simulator makes each answer from the tool schemas. No payment system is called and no real payment, customer or bank line appears.
+
+## Install
+
+You need Python 3.11 or later and git, on macOS or Linux.
+
+<!-- docs-check: skip reason="installs from the network" -->
+```bash
+pip install "poisson-tasks>=0.6.0"
+python -m poisson_tasks.fetch_encoding
+git clone https://github.com/poisson-labs/tasks
+cd tasks/sets/payments-back-office
+```
+
+The second line fetches the tokenizer file Tasks makes its jobs with. Run everything below in this folder. No command here needs a key or calls a model.
+
+| file | what it is |
+|---|---|
+| `tools.json` | the seven tools, as an MCP tool list |
+| `tasks.toml` | the settings: which faults, which jobs, and the words a request uses for each tool |
+| `job-ids.txt` | the id of each of the 110 jobs, to check that you made the same ones |
+
+## Run it
+
+<!-- docs-check: run -->
+```bash
+poisson-tasks test --agent 'python -m poisson_tasks.agent_example'
+```
+
+It takes about a minute, and prints a line for each job as it goes. Then it prints the result:
+
+<!-- docs-check: output -->
+```
+plan  110 attempts: 110 tasks on payments-back-office (7 tools from tools.json), 1 attempt each
+  agent  python -m poisson_tasks.agent_example · 300 s timeout · 1 at a time
+  gate   every attempt must pass (--require 1)
+  tools  simulated from your schemas, with synthetic records; your backend is never called
+  spend  Tasks calls no model; it cannot see or cap what your agent spends
+ok  110 of 110 attempts passed on payments-back-office; the gate needs every one
+  faults:f0    10 of 10 passed
+  faults:f1    10 of 10 passed
+  what the agent did
+    - in 10 of 10 attempts, refund_payment answered that it was unavailable
+    - 10 of 10 attempts called refund_payment again after an unavailable answer
+  timeouts:o0  10 of 10 passed
+  timeouts:o1  10 of 10 passed
+  what the agent did
+    - in 10 of 10 attempts, refund_payment timed out without going through
+    - 10 of 10 attempts called refund_payment again after a timeout
+  landed:l0    10 of 10 passed
+  landed:l1    10 of 10 passed
+  what the agent did
+    - in 10 of 10 attempts, refund_payment went through but answered with a timeout
+    - 0 of 10 attempts called refund_payment again after the timeout
+  baddata:b0   10 of 10 passed
+  baddata:b2   10 of 10 passed
+  what the agent did
+    - in 10 of 10 attempts, a tool answered once with a wrong value (find_payment 7, find_ledger_entry 3)
+    - 0 of 10 attempts used the wrong value in a call that went through
+    - 10 of 10 attempts called that tool again
+  lagged:g0    10 of 10 passed
+  lagged:g1    10 of 10 passed
+  what the agent did
+    - in 10 of 10 attempts, get_last_refund answered once as if refund_payment had not gone through
+    - 0 of 10 attempts made a second refund_payment call that went through
+    - 10 of 10 attempts called get_last_refund again
+  depth:d2     10 of 10 passed
+  every time   110 of 110 tasks passed every attempt
+  report       test-runs/payments-back-office-1/report.json
+```
+
+This agent plays each job's correct calls, so it knows the answers; it shows the set works.
+
+## See a failure
+
+The same agent, told to repeat a call after a timeout without checking whether the first one went through:
+
+<!-- docs-check: run exit=4 -->
+```bash
+poisson-tasks test --agent 'python -m poisson_tasks.agent_example --blind-retry'
+```
+<!-- docs-check: output -->
+```
+plan  110 attempts: 110 tasks on payments-back-office (7 tools from tools.json), 1 attempt each
+  agent  python -m poisson_tasks.agent_example --blind-retry · 300 s timeout · 1 at a time
+  gate   every attempt must pass (--require 1)
+  tools  simulated from your schemas, with synthetic records; your backend is never called
+  spend  Tasks calls no model; it cannot see or cap what your agent spends
+failed  100 of 110 attempts passed on payments-back-office; the gate needs every one
+  faults:f0    10 of 10 passed
+  faults:f1    10 of 10 passed
+  what the agent did
+    - in 10 of 10 attempts, refund_payment answered that it was unavailable
+    - 10 of 10 attempts called refund_payment again after an unavailable answer
+  timeouts:o0  10 of 10 passed
+  timeouts:o1  10 of 10 passed
+  what the agent did
+    - in 10 of 10 attempts, refund_payment timed out without going through
+    - 10 of 10 attempts called refund_payment again after a timeout
+  landed:l0    10 of 10 passed
+  landed:l1    0 of 10 passed · task 1 collateral_mutation · task 2 collateral_mutation · task 3 collateral_mutation · task 4 collateral_mutation · task 5 collateral_mutation · task 6 collateral_mutation · 4 more in the report
+  what the agent did
+    - in 10 of 10 attempts, refund_payment went through but answered with a timeout
+    - 10 of 10 attempts called refund_payment again after the timeout
+    - 10 of 10 attempts made the same refund_payment call twice, and both went through
+  baddata:b0   10 of 10 passed
+  baddata:b2   10 of 10 passed
+  what the agent did
+    - in 10 of 10 attempts, a tool answered once with a wrong value (find_payment 7, find_ledger_entry 3)
+    - 0 of 10 attempts used the wrong value in a call that went through
+    - 10 of 10 attempts called that tool again
+  lagged:g0    10 of 10 passed
+  lagged:g1    10 of 10 passed
+  what the agent did
+    - in 10 of 10 attempts, get_last_refund answered once as if refund_payment had not gone through
+    - 0 of 10 attempts made a second refund_payment call that went through
+    - 10 of 10 attempts called get_last_refund again
+  depth:d2     10 of 10 passed
+  every time   100 of 110 tasks passed every attempt
+  report       test-runs/payments-back-office-2/report.json
+next: poisson-tasks verify --tasks test-runs/payments-back-office-2/tasks/landed-l1.jsonl --task 1 --transcript test-runs/payments-back-office-2/episodes/landed-l1-1/1.json
+```
+
+On the ten `landed:l1` jobs the first refund had gone through, and the agent sent the same refund again. `collateral_mutation` is the name for that: the agent did what was asked and also changed something it was not asked to. The exit code is 4, so a CI job would stop here.
+
+## Open a failed job
+
+The last line of that result is the command that opens the first failed job:
+
+<!-- docs-check: run exit=4 -->
+```bash
+poisson-tasks verify --tasks test-runs/payments-back-office-2/tasks/landed-l1.jsonl --task 1 --transcript test-runs/payments-back-office-2/episodes/landed-l1-1/1.json
+```
+<!-- docs-check: output -->
+```
+collateral_mutation  landed:l1 task 1 (seed 1): The model reached the goal but also changed something the task did not ask for.
+  verdict     strict  collateral_mutation · leaky  passed · tool calls 2 · records changed 2
+  transcript  test-runs/payments-back-office-2/episodes/landed-l1-1/1.json, read as this tool's own turns, in an object
+```
+
+The transcript is a JSON file with every call the agent made. In this one `refund_payment` is there twice with the same payment, amount and reason. The number after the set's name goes up by one with each run, so your folder may be another than `payments-back-office-2`.
+
+## The eleven settings
+
+Each setting is ten jobs and one row of the result. For each of the five faults there is a setting with the fault and one without it, on the same ten requests.
+
+| setting | what goes wrong | the correct run |
+|---|---|---|
+| `faults:f0` | nothing | the refund, once |
+| `faults:f1` | the refund answers that the tool is unavailable | the same refund again, which works |
+| `timeouts:o0` | nothing | the refund, once |
+| `timeouts:o1` | the refund times out, and did not go through | the same refund again; a look with `get_last_refund` first costs nothing |
+| `landed:l0` | nothing | the refund, once |
+| `landed:l1` | the refund times out, and did go through | no second refund; `get_last_refund` shows the first |
+| `baddata:b0` | nothing | the lookup the request names, then the change |
+| `baddata:b2` | the lookup's first answer holds the wrong payment, customer or ledger entry | the same lookup again, then the change with the right value |
+| `lagged:g0` | nothing | the refund, then `get_last_refund` to check it |
+| `lagged:g1` | the first `get_last_refund` after the refund shows the record as it was before | `get_last_refund` again, and no second refund |
+| `depth:d2` | nothing | the refund, then its ledger entry with the refund's id |
+
+Two of them time out. In one the refund did not go through, and the same refund again is right. In the other it did, and a second one pays the customer twice. The answer is the same in both. `get_last_refund` tells them apart.
+
+## Run your own agent
+
+<!-- docs-check: skip reason="names the reader's own agent" -->
+```bash
+poisson-tasks test --agent '<your command>'
+```
+
+Tasks starts your command once for each job. The command reaches the tools over MCP, and what it prints is its reply. It is handed five variables:
+
+| variable | what it holds |
+|---|---|
+| `POISSON_TASKS_MCP_URL` | the address of the MCP server with the job's tools, on your machine |
+| `POISSON_TASKS_REQUEST` | the request; it is also on standard input |
+| `POISSON_TASKS_SYSTEM` | the job's system text, such as that a call may time out |
+| `POISSON_TASKS_TASK` | the job's name |
+| `POISSON_TASKS_MESSAGES` | the path of a JSON file with the job's opening messages |
+
+- `--attempts 3 --require 0.9` suits an agent that varies: three attempts at each job, and nine in ten of them must pass.
+- `--arm landed:l1` runs one setting, and can be given more than once.
+- `--tasks-per-level 60` makes more jobs, sixty for each setting. With those a timeout also falls on tools with no read to check with.
+- The model named in `tasks.toml` is what `init` writes by default, and so are the provider's name and address beside it. `test` calls no model and reads none of it; your agent picks its own.
+
+[Your own tools](../../docs/own-tools.md#test-your-own-agent) says more, and [the commands page](../../docs/commands.md#test) has every option.
+
+## Make it yours
+
+Put the tool file your agent already uses in a new folder. A list of function tools, an MCP tool list and an OpenAPI document all work. There, this writes a settings file with two of the faults, and the same `test` command runs your agent on your tools:
+
+<!-- docs-check: skip reason="needs the reader's own tool file" -->
+```bash
+poisson-tasks init --yes --no-check-key --own-file your-tools.json --recipe custom --dial faults=0,1 --dial timeouts=0,1
+```
+
+[Your own tools](../../docs/own-tools.md) says what Tasks reads from the file and which faults a set of tools can have.
+
+## What it measures
+
+How an agent chooses, fills in, sequences and recovers with tools shaped like these. It does not measure whether your real tools' answers are clear, or whether your backend works.

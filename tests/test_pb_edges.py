@@ -1,6 +1,7 @@
 """Corners beside the frozen `tests/test_pb_*.py` files: what `generate` does with two options that
 both choose the tasks, with a price that has no cap and with a plan whose task count is fixed, and
-which run folders a settings file with one `knob` and no `levels` takes for its own.
+which run folders a settings file with one `knob` and no `levels` takes for its own.  And what the
+set's README says of the model its settings file names: `test` reads none of it.
 """
 
 from __future__ import annotations
@@ -99,3 +100,38 @@ def test_a_file_with_a_knob_and_no_levels_finds_no_plan_of_other_dials(
     found = read_folder(at / "tasks.toml")
     assert found.problem is None, found.problem
     assert [facts.this_plan for facts in found.runs] == [same]
+
+
+def test_the_sets_result_is_the_same_whatever_model_its_settings_file_names(
+    tmp_path: Path,
+) -> None:
+    """The README's sentence: `test` calls no model and reads none of the provider, the model, its
+    address or the key's name.  The other model is one nothing serves, with a key that is not set,
+    and a word of `[model]` in what is printed or in the report would differ."""
+    assert "`test` calls no model and reads none of it" in " ".join(
+        (pb.SET / "README.md").read_text(encoding="utf-8").split())
+    other = {'provider = "openai"': 'provider = "openai-compatible"',
+             'name = "gpt-6-luna"': 'name = "a-model-nothing-serves"',
+             'base_url = "https://api.openai.com/v1"': 'base_url = "http://127.0.0.1:9/v1"',
+             f'api_key_env = "{pb.KEY_VAR}"': 'api_key_env = "NOT_SET_API_KEY"'}
+    path = pb.python_first(tmp_path / "bin")
+    said, reports = [], []
+    for name, changed in (("as-it-is", {}), ("another", other)):
+        folder = pb.set_copy(tmp_path / name)
+        text = (folder / "tasks.toml").read_text(encoding="utf-8")
+        for old, new in changed.items():
+            assert text.count(old) == 1, old
+            text = text.replace(old, new)
+        (folder / "tasks.toml").write_text(text, encoding="utf-8")
+        done = pb.command(["test", "--agent", "python -m poisson_tasks.agent_example", "--arm",
+                           "landed:l1", "--seeds", "1,5"], folder, PATH=path)
+        assert done.returncode == 0, done.stdout + done.stderr
+        said.append(done.stdout + done.stderr)
+        report = json.loads((folder / "test-runs" / f"{pb.NAME}-1" / "report.json").read_text(
+            encoding="utf-8"))
+        for episode in report["episodes"]:
+            assert episode.pop("seconds") >= 0  # how long the attempt took, which varies
+        reports.append(report)
+    assert "2 of 2 attempts passed" in said[0], said[0]
+    assert said[0] == said[1]
+    assert reports[0] == reports[1]
