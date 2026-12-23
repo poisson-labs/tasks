@@ -140,7 +140,7 @@ def test_rf_i14_2_every_raise_refusal_in_the_commands_has_exactly_one_walk_row()
     assert per_row == per_function
 
 
-def test_rf_i14_2_the_scan_counts_78_sites_at_this_release() -> None:
+def test_rf_i14_2_the_scan_counts_99_sites_at_this_release() -> None:
     """The count the walk was written against: a change to it is a change to the table, row by
     row, never to this number alone.  (68 until 0.6.0: `verify`'s two refusals of tasks on your own
     tools went, and one joined, `--reply` for a transcript that ends with a reply.  Then 67 until
@@ -148,8 +148,10 @@ def test_rf_i14_2_the_scan_counts_78_sites_at_this_release() -> None:
     without `--force`, and the port in use.  Then 71 until `test` joined with six: Windows, a plan
     with no `[own]` table, the agent's command not found, `--out` a file, no folder for the JUnit
     file, and the JUnit file already there without `--force`.  Then 77 until `verify` refused,
-    as `generate` does, an arm the generator makes no built-in task for, where it failed.)"""
-    assert len(sites()) == 78, [str(site) for site in sites()]
+    as `generate` does, an arm the generator makes no built-in task for, where it failed.  Then 78
+    until `holdout` joined with twenty-one: eleven on the settings files it is given and where the
+    file goes, three on the file it checks, and seven on a training log.)"""
+    assert len(sites()) == 99, [str(site) for site in sites()]
 
 
 def test_rf_i14_2_the_walk_has_the_two_exit_1_endings_that_are_not_a_raise() -> None:
