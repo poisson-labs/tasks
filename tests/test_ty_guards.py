@@ -65,8 +65,8 @@ HASHED = ("poisson_tasks", "poisson_tasks.engine", "poisson_tasks.knobs", "poiss
           "poisson_tasks.own._types", "poisson_tasks.own.generator", "poisson_tasks.own.simulator",
           "poisson_tasks.own.verdict", "poisson_tasks.surface", "poisson_tasks.tasks",
           "poisson_tasks.tokenizer")
-ADDED = ("agent_session", "agent_server", "agent_report", "agent_example")
-"""The modules this release adds for agents: none may be imported by a hashed one."""
+ADDED = ("agent_session", "agent_server", "agent_report", "agent_example", "own_figures")
+"""The modules added for agents: none may be imported by a hashed one."""
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,326 @@
+{
+ "tools": [
+  {
+   "name": "find_case",
+   "description": "find the case of an order",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "order_id"
+    ],
+    "properties": {
+     "order_id": {
+      "type": "string",
+      "description": "The shop's order number.",
+      "minLength": 7,
+      "maxLength": 7
+     }
+    }
+   },
+   "outputSchema": {
+    "type": "object",
+    "required": [
+     "order_id",
+     "case_id"
+    ],
+    "properties": {
+     "order_id": {
+      "type": "string",
+      "description": "The shop's order number.",
+      "minLength": 7,
+      "maxLength": 7
+     },
+     "case_id": {
+      "type": "string",
+      "description": "Payment id.",
+      "minLength": 10,
+      "maxLength": 10
+     }
+    }
+   },
+   "annotations": {
+    "readOnlyHint": true
+   }
+  },
+  {
+   "name": "archive_case",
+   "description": "archive a case",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "case_id"
+    ],
+    "properties": {
+     "case_id": {
+      "type": "string",
+      "description": "Payment id.",
+      "minLength": 10,
+      "maxLength": 10
+     }
+    }
+   },
+   "outputSchema": {
+    "type": "object",
+    "required": [
+     "done_id"
+    ],
+    "properties": {
+     "done_id": {
+      "type": "string",
+      "description": "d",
+      "minLength": 14,
+      "maxLength": 14
+     }
+    }
+   },
+   "annotations": {
+    "readOnlyHint": false
+   }
+  },
+  {
+   "name": "cancel_case",
+   "description": "cancel a case",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "case_id"
+    ],
+    "properties": {
+     "case_id": {
+      "type": "string",
+      "description": "Payment id.",
+      "minLength": 10,
+      "maxLength": 10
+     }
+    }
+   },
+   "outputSchema": {
+    "type": "object",
+    "required": [
+     "done_id"
+    ],
+    "properties": {
+     "done_id": {
+      "type": "string",
+      "description": "d",
+      "minLength": 14,
+      "maxLength": 14
+     }
+    }
+   },
+   "annotations": {
+    "readOnlyHint": false
+   }
+  },
+  {
+   "name": "close_case",
+   "description": "close a case",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "case_id"
+    ],
+    "properties": {
+     "case_id": {
+      "type": "string",
+      "description": "Payment id.",
+      "minLength": 10,
+      "maxLength": 10
+     }
+    }
+   },
+   "outputSchema": {
+    "type": "object",
+    "required": [
+     "done_id"
+    ],
+    "properties": {
+     "done_id": {
+      "type": "string",
+      "description": "d",
+      "minLength": 14,
+      "maxLength": 14
+     }
+    }
+   },
+   "annotations": {
+    "readOnlyHint": false
+   }
+  },
+  {
+   "name": "flag_case",
+   "description": "flag a case",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "case_id"
+    ],
+    "properties": {
+     "case_id": {
+      "type": "string",
+      "description": "Payment id.",
+      "minLength": 10,
+      "maxLength": 10
+     }
+    }
+   },
+   "outputSchema": {
+    "type": "object",
+    "required": [
+     "done_id"
+    ],
+    "properties": {
+     "done_id": {
+      "type": "string",
+      "description": "d",
+      "minLength": 14,
+      "maxLength": 14
+     }
+    }
+   },
+   "annotations": {
+    "readOnlyHint": false
+   }
+  },
+  {
+   "name": "hold_case",
+   "description": "hold a case",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "case_id"
+    ],
+    "properties": {
+     "case_id": {
+      "type": "string",
+      "description": "Payment id.",
+      "minLength": 10,
+      "maxLength": 10
+     }
+    }
+   },
+   "outputSchema": {
+    "type": "object",
+    "required": [
+     "done_id"
+    ],
+    "properties": {
+     "done_id": {
+      "type": "string",
+      "description": "d",
+      "minLength": 14,
+      "maxLength": 14
+     }
+    }
+   },
+   "annotations": {
+    "readOnlyHint": false
+   }
+  },
+  {
+   "name": "lock_case",
+   "description": "lock a case",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "case_id"
+    ],
+    "properties": {
+     "case_id": {
+      "type": "string",
+      "description": "Payment id.",
+      "minLength": 10,
+      "maxLength": 10
+     }
+    }
+   },
+   "outputSchema": {
+    "type": "object",
+    "required": [
+     "done_id"
+    ],
+    "properties": {
+     "done_id": {
+      "type": "string",
+      "description": "d",
+      "minLength": 14,
+      "maxLength": 14
+     }
+    }
+   },
+   "annotations": {
+    "readOnlyHint": false
+   }
+  },
+  {
+   "name": "open_case",
+   "description": "open a case",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "case_id"
+    ],
+    "properties": {
+     "case_id": {
+      "type": "string",
+      "description": "Payment id.",
+      "minLength": 10,
+      "maxLength": 10
+     }
+    }
+   },
+   "outputSchema": {
+    "type": "object",
+    "required": [
+     "done_id"
+    ],
+    "properties": {
+     "done_id": {
+      "type": "string",
+      "description": "d",
+      "minLength": 14,
+      "maxLength": 14
+     }
+    }
+   },
+   "annotations": {
+    "readOnlyHint": false
+   }
+  },
+  {
+   "name": "pause_case",
+   "description": "pause a case",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "case_id"
+    ],
+    "properties": {
+     "case_id": {
+      "type": "string",
+      "description": "Payment id.",
+      "minLength": 10,
+      "maxLength": 10
+     }
+    }
+   },
+   "outputSchema": {
+    "type": "object",
+    "required": [
+     "done_id"
+    ],
+    "properties": {
+     "done_id": {
+      "type": "string",
+      "description": "d",
+      "minLength": 14,
+      "maxLength": 14
+     }
+    }
+   },
+   "annotations": {
+    "readOnlyHint": false
+   }
+  }
+ ]
+}
