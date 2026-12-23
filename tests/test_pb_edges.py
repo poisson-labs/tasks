@@ -1,10 +1,12 @@
 """Corners beside the frozen `tests/test_pb_*.py` files: what `generate` does with two options that
-both choose the tasks, with a price that has no cap and with a plan whose task count is fixed. and
+both choose the tasks, with a price that has no cap and with a plan whose task count is fixed, and
 which run folders a settings file with one `knob` and no `levels` takes for its own.
 """
 
 from __future__ import annotations
 
+import json
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
@@ -71,3 +73,29 @@ def test_a_count_is_refused_where_the_plan_fixes_it(
     ran = generate(["--tasks-per-level", "3"], monkeypatch)
     assert (ran.code, ran.out) == (2, ""), ran
     assert "--tasks-per-level" in refusal(ran), ran
+
+
+ALL_OF_FAULTS: Mapping[str, tuple[int, ...]] = {"faults": (0, 1, 2, 4)}
+
+
+@pytest.mark.parametrize(("dials", "same"), [
+    (ALL_OF_FAULTS, True), ({"depth": (1, 2)}, False),
+    ({**ALL_OF_FAULTS, "depth": (1, 2)}, False)],
+    ids=["its own knob", "another knob", "its knob and another"])
+def test_a_file_with_a_knob_and_no_levels_finds_no_plan_of_other_dials(
+    dials: Mapping[str, tuple[int, ...]], same: bool, at: Path
+) -> None:
+    """With no `levels` the plan has every level the tools reach, which the file does not say, so
+    the dials are what tells it from another plan."""
+    from poisson_tasks.folder import read_folder
+
+    made = at / "runs" / "custom-gpt-6-luna"
+    made.mkdir(parents=True)
+    (made / "plan.json").write_text(json.dumps(pb.plan_facts(pb.dials_file(at, dials))),
+                                    encoding="utf-8")
+    (at / "tasks.toml").write_text(pb.plain_text(
+        at, "--recipe", "custom", "--knob", "faults", "--seeds", pb.levels_text(pb.SEEDS),
+        *pb.OWN_FLAGS), encoding="utf-8")
+    found = read_folder(at / "tasks.toml")
+    assert found.problem is None, found.problem
+    assert [facts.this_plan for facts in found.runs] == [same]
