@@ -234,11 +234,13 @@ BUILT_IN_SAID = f"{FOUR_SAID}, 2 chosen tasks each, against gpt-6-luna"
 def test_pb_29_init_and_doctor_name_every_dial_of_the_set(
     at: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """`doctor`'s row is read whatever its exit code is: without the verifiers extra it says that
+    `run` is not available, exit 4."""
     (at / "tools.json").write_bytes(pb.tool_file())
     ran = ok(pb.INIT, monkeypatch)
     assert [line for line in ran.lines if line.startswith("ok  ")] == [
         f"ok  wrote tasks.toml: {pb.SAID}"], ran
-    (row,) = [one_line(line) for line in ok(["doctor", "--offline"], monkeypatch).lines
+    (row,) = [one_line(line) for line in run(["doctor", "--offline"], monkeypatch).lines
               if line.strip().startswith("config ")]
     assert row == f"config ok tasks.toml: {pb.SAID}"
 
@@ -251,7 +253,7 @@ def test_pb_29_init_and_doctor_name_every_dial_of_a_built_in_file(
     assert ran.first == f"ok  wrote tasks.toml: {BUILT_IN_SAID}", ran
     # and the same words when the file itself writes the levels high to low
     pb.dials_file(at, FOUR, own=False, seeds=(404, 55))
-    (row,) = [one_line(line) for line in ok(["doctor", "--offline"], monkeypatch).lines
+    (row,) = [one_line(line) for line in run(["doctor", "--offline"], monkeypatch).lines
               if line.strip().startswith("config ")]
     assert row == f"config ok tasks.toml: {BUILT_IN_SAID}"
 

@@ -300,10 +300,10 @@ def test_pb_18_the_run_says_its_records_are_synthetic_report_words(runs: Runs) -
 # ---------------------------------------------------------------------------
 
 
-def test_pb_16_the_readmes_three_commands_and_their_printed_results(runs: Runs) -> None:
+def test_pb_16_the_readmes_three_commands_and_their_results_report_words(runs: Runs) -> None:
     """The commands the README marks to be run are the three run here, in this order, and each
     printed block is what its command printed.  `scripts/docs_blocks.py` runs them again from the
-    built wheel."""
+    built wheel.  The blocks hold the lines under "what the agent did", so this waits for them."""
     from scripts.docs_blocks import differences
     from tests.test_fd6_docs import RUN, blocks_of
 
