@@ -184,7 +184,8 @@ def _parsed(command: str) -> dict[str, Any]:
 
 
 def test_cm_i5_4_every_documented_command_parses_as_it_did() -> None:
-    """Retrofitted for 0.6.0: the three `verify` commands also parse `reply`, which is None."""
+    """Retrofitted for 0.6.0: the three `verify` commands also parse `reply`, which is None, and the
+    seven `init` commands `dial`, which is None."""
     released = json.loads((FIXTURES / "parsed-examples.json").read_text(encoding="utf-8"))
     assert len(released) == 31
     moved = {command: _parsed(command) for command in released

@@ -10,6 +10,10 @@ The invariants are the settings file's, and four decisions of 2026-10-02 on it:
   `tests/test_fd1_export_arm.py`).
 The arm ids, `describe_pins` and the version constant are in `tests/test_fd1_arms.py`.
 
+Retrofitted for 0.6.0, which reads a table of several dials: the keys gain `measure.dials.faults`,
+which stands for every dial of the table, and the flags gain `--dial`, which reaches it.  A file
+with the table is version 2, so the file that is too new is version 3.
+
 Every test reaches the module through `importlib`, so the file collects on a tree that has no
 `poisson_tasks.config` and each test fails there for that one reason.
 
@@ -157,6 +161,7 @@ SPEC_KEYS = (
     "model.allow_plain_http_key",
     "model.price.input", "model.price.cached_input", "model.price.output", "model.price.read_on",
     "measure.preset", "measure.knob", "measure.levels", "measure.controls", "measure.strictness",
+    "measure.dials.faults",
     "tasks.per_level", "tasks.seeds", "tasks.attempts", "tasks.generator_version",
     "decoding.temperature", "decoding.top_p", "decoding.reasoning_effort", "decoding.max_tokens",
     "limits.spend_usd", "limits.tokens", "limits.max_model_calls", "limits.concurrency",
@@ -168,8 +173,8 @@ SPEC_KEYS = (
 SPEC_FLAGS = frozenset({
     "--provider", "--model", "--base-url", "--api-key-env", "--allow-plain-http-key",
     "--price", "--price-read-on", "--no-price",
-    "--recipe", "--measure", "--knob", "--levels", "--controls", "--no-controls", "--strictness",
-    "--tasks-per-level", "--seeds", "--attempts", "--generator-version",
+    "--recipe", "--measure", "--knob", "--levels", "--dial", "--controls", "--no-controls",
+    "--strictness", "--tasks-per-level", "--seeds", "--attempts", "--generator-version",
     "--temperature", "--top-p", "--reasoning-effort", "--max-tokens",
     "--spend-cap", "--token-cap", "--max-model-calls", "--concurrency",
     "--runs-dir", "--tasks-dir",
@@ -416,6 +421,7 @@ def test_fd1_1_every_key_of_the_file_is_reachable_from_a_flag() -> None:
         "measure.levels": (custom_levels, [2, 5]),
         "measure.controls": ([*custom_levels, "--controls"], True),
         "measure.strictness": (["--measure", "custom", "--strictness", "leaky"], "leaky"),
+        "measure.dials.faults": (["--measure", "custom", "--dial", "faults=0,1"], [0, 1]),
         "tasks.per_level": (["--tasks-per-level", "25"], 25),
         "tasks.seeds": (["--seeds", "404,55,2121"], [404, 55, 2121]),
         "tasks.attempts": (["--attempts", "3"], 3),
@@ -655,7 +661,7 @@ REFUSALS = [
     pytest.param(edit('api_key_env = "OPENAI_API_KEY"', 'api_key_env = "OPENAI_KEY"'),
                  edit('api_key_env = "OPENAI_API_KEY"', 'api_key_env = "work_api_key"'),
                  "model.api_key_env", id="a-key-variable-the-harness-would-see"),
-    pytest.param(edit("version = 1", "version = 2"), SPEC_FILE, "version", id="a-newer-file"),
+    pytest.param(edit("version = 1", "version = 3"), SPEC_FILE, "version", id="a-newer-file"),
     pytest.param(custom('preset = "first-look"\nstrictness = "leaky"'), SPEC_FILE,
                  "measure.strictness", id="strictness-outside-custom"),
     pytest.param(custom('preset = "card"\nlevels = [1, 3]', tasks="attempts = 5"),

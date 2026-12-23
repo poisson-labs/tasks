@@ -4,12 +4,14 @@
                                   [--out FILE] [PAGE ...]
 
 VENV is a venv that holds the wheel built from the commit, with its dependencies; the PAGEs are
-Markdown files, by default every page of the README and `docs/` that has a `docs-check: run`
-block. Each page runs in a fresh folder with a fresh HOME, its blocks in file order, the markers
-read as CONTRIBUTING.md gives them. A `run` block runs under bash (a `python` block under VENV's
-python) and must exit 0, or the `exit=N` its marker names; a `tty` block runs on a
-pseudo-terminal, typing the marker's answers; a `fixture` block runs against the repository's
-fixture model (`tests/fixtures/model_server.py`), with a made-up key. An `output` block is
+Markdown files, by default every page of the README, `docs/` and the READMEs of `sets/` that has a
+`docs-check: run` block. Each page runs in a fresh folder with a fresh HOME, its blocks in file
+order, the markers read as CONTRIBUTING.md gives them. The README of a ready-made set
+(`sets/<name>/README.md`) runs in a copy of the set's folder, since its commands read the files
+beside it. A `run` block runs under bash (a `python` block under VENV's python) and must exit 0,
+or the `exit=N` its marker names; a `tty` block runs on a pseudo-terminal, typing the marker's
+answers; a `fixture` block runs against the repository's fixture model
+(`tests/fixtures/model_server.py`), with a made-up key. An `output` block is
 compared line by line with what the block before it printed to standard output, trailing spaces
 ignored and a `…` matching any run of characters. The blocks marked `skip` are listed, not run.
 
@@ -59,7 +61,8 @@ TTY_TIMEOUT = 900
 
 
 def default_pages() -> list[Path]:
-    pages = [REPO / "README.md", *sorted((REPO / "docs").glob("*.md"))]
+    pages = [REPO / "README.md", *sorted((REPO / "docs").glob("*.md")),
+             *sorted((REPO / "sets").glob("*/README.md"))]
     return [page for page in pages
             if any(RUN.match(block.marker or "") for block in blocks_of(page.read_text("utf-8")))]
 
@@ -172,6 +175,8 @@ def run_page(page: Path, venv: Path, report: list[str], install: str = "verifier
              prove: bool = True) -> int:
     blocks: list[Block] = blocks_of(page.read_text("utf-8"), page)
     work = Path(tempfile.mkdtemp(prefix="docs-blocks-"))
+    if page.parent.parent.name == "sets":
+        shutil.copytree(page.parent, work, dirs_exist_ok=True)
     (work / ".home").mkdir()
     (work / ".tmp").mkdir()
     uv = shutil.which("uv")
