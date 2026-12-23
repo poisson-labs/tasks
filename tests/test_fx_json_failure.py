@@ -58,6 +58,7 @@ ARGV = {
     "serve": ["serve", "--arm", "depth:d1", "--task", "1", "--http"],
     "test": ["test", "--agent", "true"],
     "export": ["export", "--to", "verifiers"],
+    "holdout": ["holdout", "--test", "test.toml"],
     "doctor": ["doctor", "--offline"],
 }
 """A command line for each verb; the verb's own function is replaced, so none of it runs."""
