@@ -70,13 +70,14 @@ DOCUMENT_KEYS = ("schema", "verdict", "sentence", "set", "agent", "attempts", "r
                  "counts", "report", "junit", "records", "next")
 REFUSAL_KEYS = ("schema", "verdict", "sentence", "next")
 REPORT_KEYS = ("schema", "package_version", "set", "generator_hashes", "agent", "attempts",
-               "timeout_seconds", "require", "stopped", "gate", "counts", "notes", "episodes")
+               "timeout_seconds", "require", "stopped", "gate", "counts", "notes", "records",
+               "what_the_agent_did", "episodes")
 SET_KEYS = ("name", "source_format", "file_digest")
 HASH_KEYS = ("own_tools", "built_in")
 GATE_KEYS = ("met", "passed", "total", "share_passed", "pass_k")
 COUNT_KEYS = ("tests", "failures", "flaky", "errors")
 EPISODE_KEYS = ("arm", "task", "seed", "task_id", "attempt", "label", "strict_label",
-                "leaky_pass", "calls", "replied", "exit_code", "seconds", "transcript")
+                "leaky_pass", "calls", "replied", "exit_code", "seconds", "transcript", "did")
 
 
 # ---------------------------------------------------------------------------
