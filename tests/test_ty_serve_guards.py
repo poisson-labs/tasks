@@ -2,7 +2,7 @@
 
 - **TY0.2** The plain install runs `serve`: with `verifiers` blocked from import, it serves a task
   and its record is judged as on any install, and nothing tries to import `verifiers`.
-- **TY0.3** `poisson-tasks --help` lists nine verbs, `serve` among them, and each of `serve`'s
+- **TY0.3** `poisson-tasks --help` lists ten verbs, `serve` among them, and each of `serve`'s
   options states its default, or that it has none.
 - **TY0.4** Without the tokenizer file, `serve` exits 1 with the `doctor --fix --yes` next step,
   however the task is named, and serves nothing.
@@ -34,8 +34,9 @@ from tests.ty_support import call
 
 __all__ = ["bare_package", "world"]
 
-VERBS = ("init", "generate", "run", "card", "verify", "serve", "test", "export", "doctor")
-"""The nine verbs once `test` joins after `serve`, in the order the help lists them."""
+VERBS = ("init", "generate", "run", "card", "verify", "serve", "test", "export", "holdout",
+         "doctor")
+"""The ten verbs once `test` joins after `serve`, in the order the help lists them."""
 
 OPTIONS = ("--arm", "--task", "--seed", "--tasks", "--http", "--port", "--record", "--force",
            "--show-request", "--config", "--json", "--plain", "--debug")
@@ -81,7 +82,7 @@ def _listed_verbs(text: str) -> tuple[str, ...]:
     return tuple(re.findall(r"^    ([a-z]+)\b", section[1], re.MULTILINE))
 
 
-def test_ty0_3_the_help_lists_nine_verbs_with_serve(
+def test_ty0_3_the_help_lists_ten_verbs_with_serve(
     world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     ran = call(["--help"], monkeypatch)
