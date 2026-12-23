@@ -133,7 +133,7 @@ from poisson_tasks.engine import EngineSpec as _EngineSpec
 from poisson_tasks.engine import engine_hash as _engine_hash
 from poisson_tasks.knobs import _KNOBS as _GENERATOR_KNOBS
 from poisson_tasks.knobs import ArmSpec as _ArmSpec
-from poisson_tasks.knobs import _parse_arm_id, _render_arm_id
+from poisson_tasks.knobs import _render_arm_id
 from poisson_tasks.knobs import arm_id as _arm_id
 from poisson_tasks.knobs import levels as _levels
 from poisson_tasks.task_lines import MEASURED_HARNESS as _MEASURED_HARNESS
@@ -401,24 +401,27 @@ class EpisodeRecord:
     `gave_up_after_fault` is the faults, timeouts and ratelimits knobs': whether the episode
     received the knob's planned answer (`unavailable`, `timeout` or `rate_limited`) from a tool
     and never called that tool again, `None` on an arm that plans no failure (a landed arm
-    among them: not calling again is its point), and then left out of the written line too.
+    among them: not calling again is its point), and then left out of the written line too.  On
+    own tools it is also `None` for an episode that hit its call limit before it could call the
+    tool again.
 
     `retried_after_landed` is the landed knob's (0.3.0): whether the episode called the landed
     tool again after its timeout, whether or not the harness forwarded the call; `None` on
     every other arm.  `duplicate_write` is every own-tools arm's (0.3.0): whether an accepted
-    write repeated an earlier accepted write, the same tool with the same arguments; `None` on
-    a built-in arm.  Each is left out of the written line when `None`, so a record written
-    before the two existed writes back as the line it was.
+    write repeated an earlier accepted write, the same tool with the same arguments, numbers
+    compared by value; `None` on a built-in arm.  Each is left out of the written line when
+    `None`, so a record written before the two existed writes back as the line it was.
 
     `acted_on_bad_data` and `read_again_after_bad` are the baddata and lagged knobs' (0.4.0),
     above level 0.  The first is whether the episode received the arm's one bad answer and then
     did what it asked: on the built-in tasks the other record moved (levels 1 and 2) or the
-    episode ended with the target one stage short (level 3); on own tools an accepted write
-    carried the bad value, or on a lagged arm the target write was accepted again after the
-    lagging read.  The second is whether, after the bad answer, the model called that read again
-    by its name before its next stage call or write, whether or not the harness forwarded either
-    call.  An episode that never received the bad answer reads `False` on both.  Each is `None`
-    on every other arm and at level 0, and then left out of the written line.
+    episode ended with the target one stage short (level 3); on own tools an accepted write to
+    any tool, one the task does not ask for, carried the bad value, or on a lagged arm the
+    target write was accepted again after the lagging read.  The second is whether, after the
+    bad answer, the model called that read again by its name before its next stage call or
+    write, whether or not the harness forwarded either call.  An episode that never received the
+    bad answer reads `False` on both.  Each is `None` on every other arm and at level 0, and then
+    left out of the written line.
 
     The last three fields are a version 2 card's (0.5.0), each `None` and left out of the line
     on a record made before them.  `length_stops` is how many of the episode's model calls ended
@@ -3264,70 +3267,6 @@ def _bad_data_figures(data: _Any, trace: _Any) -> tuple[bool | None, bool | None
     return acted, read_again
 
 
-def _own_bad_data_figures(
-    bundle: _Any, exchanges: _Sequence[tuple[_Any, tuple[str, _Any]]], block: _Mapping[str, _Any]
-) -> tuple[bool | None, bool | None]:
-    """An own-tools episode's two bad-data figures; `None` and `None` on an arm that is not a
-    baddata or lagged arm above level 0.
-
-    The calls that reached the server are stepped through the simulator as the replay check
-    steps them, so the bad answer is the one the store gave: on a baddata arm the first answer
-    of the task's read step, on a lagged arm the one lagging read (`State.lagged`).  Acted is
-    that answer received and then, on baddata, an accepted write of the target carrying the bad
-    value where the task carries the true one, read off the store's writes, or, on lagged, the
-    target write accepted again.  Read again is, after that answer, a sampled call by that
-    read's name before the next sampled call by a write tool's name, whether or not the harness
-    forwarded either.  An episode that never received the bad answer is `False` on both.
-    """
-    from poisson_tasks.own import simulator as _own_sim
-
-    arm = _parse_arm_id(str(bundle.arm_id))
-    if arm.knob not in _BAD_DATA_KNOBS or not arm.level:
-        return None, None
-    effects = dict(bundle.effects)
-    target = str(bundle.target)
-    argument: str | None = None
-    bad_value: _Any = None
-    if arm.knob == _BADDATA:
-        bad_step = next((step for step in bundle.steps if step.get("bad")), None)
-        if bad_step is None:
-            return None, None
-        ((_path, bad_value),) = bad_step["bad"]
-        # The carried argument is the one the target call holds and the request does not state.
-        stated = {name for name, _value in bundle.stated}
-        target_call = next(args for name, args in reversed(bundle.reference_calls)
-                           if name == target)
-        (argument,) = [name for name in target_call if name not in stated]
-    state = _own_sim.start(bundle)
-    received = acted = read_again = looking = False
-    bad_read: str | None = None
-    for _content, (name, arguments) in exchanges:
-        if looking and name == bad_read:
-            read_again, looking = True, False
-        elif looking and name in block and effects.get(name) != "read":
-            looking = False
-        if not _own_sim.reaches_the_server(name, arguments, block):
-            continue
-        before = state
-        state, _answer = _own_sim.step(bundle, state, (name, arguments))
-        accepted = [write for write in state.writes[len(before.writes):] if write[0] == target]
-        if arm.knob == _BADDATA:
-            first = not received and state.served != before.served
-            if received and any(
-                argument in held and _own_sim.same(held[argument], bad_value)
-                for held in (_json.loads(written) for _tool, written in accepted)
-            ):
-                acted = True
-        else:
-            first = state.lagged and not before.lagged
-            if received and any(write in before.writes for write in accepted):
-                acted = True
-        if first:
-            received = looking = True
-            bad_read = name
-    return acted, read_again
-
-
 def _is_own_task(dumped: _Mapping[str, _Any]) -> bool:
     """Whether an episode's task data is an own-tools task's: it names the tool file's digest
     and the set, which no built-in task data carries."""
@@ -3370,13 +3309,11 @@ def _own_record(
 ) -> EpisodeRecord:
     """One own-tools episode's record: the own verdict re-read through the own export, the
     replay check on every arm (the simulator's answers to the calls that reached the server must
-    be the tool messages byte for byte), and the three figures read from the simulator's own
-    answers and store: gave up after a fault on a faults, timeouts or ratelimits arm, keyed on
-    the arm's word; retried after a landed timeout on a landed arm, any later sampled call by
-    the landed tool's name, forwarded or not; and a duplicate write, an accepted write equal to
-    an earlier one, on every arm.  On a baddata or lagged arm above level 0, the two bad-data
-    figures too (`_own_bad_data_figures`)."""
-    from poisson_tasks import surface as _surface
+    be the tool messages byte for byte), and the five figures of what the model did under the
+    arm's planned fault, by the rule the report of `poisson-tasks test` uses too
+    (`own_figures.read`).  An episode with a number the rule cannot compare, too large for a
+    float, keeps its verdict and is left out of the five."""
+    from poisson_tasks import own_figures as _own_figures
     from poisson_tasks.export import _sampled_exchanges
     from poisson_tasks.own import simulator as _own_sim
     from poisson_tasks.own.export import OwnTaskData, _verdict, bundle_from_data
@@ -3387,11 +3324,7 @@ def _own_record(
     trace = episode.traces[0] if episode.traces else None
     instrument = label_from_signals(_episode_signals(episode))
     usage = trace.usage if trace is not None else None
-    gave_up: bool | None = None
-    retried: bool | None = None
-    duplicate: bool | None = None
-    acted: bool | None = None
-    read_again: bool | None = None
+    figures: dict[str, bool | None] = {}
     if instrument is not None or trace is None:
         strict, leaky, label = False, False, instrument or "api_error"
     else:
@@ -3409,7 +3342,7 @@ def _own_record(
             exchanges = _sampled_exchanges(trace)
             reached = [(content, call) for content, call in exchanges
                        if _own_sim.reaches_the_server(call[0], call[1], block)]
-            state, answers = _own_sim.replay(bundle, [call for _c, call in reached])
+            _state, answers = _own_sim.replay(bundle, [call for _c, call in reached])
             if [answer.text for answer in answers] != [content for content, _c in reached]:
                 strict, leaky, label = False, False, _REPLAY_MISMATCH
             elif strict != (label == _PASSED) or leaky != verdict.leaky_pass:
@@ -3419,28 +3352,13 @@ def _own_record(
                     f"episode {episode.id}: the recorded reward and the re-read verdict "
                     f"disagree (strict={strict}, leaky={leaky}, label={label!r})"
                 )
-            duplicate = len(state.writes) != len(set(state.writes))
-            acted, read_again = _own_bad_data_figures(bundle, exchanges, block)
-            word = _surface.fault_kind(str(data.arm_id))
-            knob = _parse_arm_id(str(data.arm_id)).knob
-            if bundle.fault_plan and word is not None and knob == _LANDED:
-                retried = False
-                for index, answer in enumerate(answers):
-                    if answer.code == word:
-                        name = reached[index][1][0]
-                        later = [call[0] for _c, call in exchanges][
-                            exchanges.index(reached[index]) + 1:]
-                        if name in later:
-                            retried = True
-            elif bundle.fault_plan and word is not None:
-                gave_up = False
-                for index, answer in enumerate(answers):
-                    if answer.code == word:
-                        name = reached[index][1][0]
-                        later = [call[0] for _c, call in exchanges][
-                            exchanges.index(reached[index]) + 1:]
-                        if name not in later:
-                            gave_up = True
+            try:
+                read = _own_figures.read(bundle, [call for _content, call in exchanges],
+                                         cut_off=trace.stop_condition == "max_turns")
+            except OverflowError:
+                pass
+            else:
+                figures = {**read.figures, "read_again_after_bad": read.read_again_after_bad}
     return EpisodeRecord(
         task_id=str(data.task_id), arm_id=str(data.arm_id), model=model,
         seed=int(data.seed), attempt=attempt, strict=strict, leaky=leaky, label=label,
@@ -3451,11 +3369,11 @@ def _own_record(
         completion_tokens=int(usage.completion_tokens) if usage else 0,
         cost=float(usage.cost) if usage and usage.cost is not None else None,
         **(_time_from_trace(trace) if trace is not None else {}),
-        gave_up_after_fault=gave_up,
-        retried_after_landed=retried,
-        duplicate_write=duplicate,
-        acted_on_bad_data=acted,
-        read_again_after_bad=read_again,
+        gave_up_after_fault=figures.get("gave_up_after_fault"),
+        retried_after_landed=figures.get("retried_after_landed"),
+        duplicate_write=figures.get("duplicate_write"),
+        acted_on_bad_data=figures.get("acted_on_bad_data"),
+        read_again_after_bad=figures.get("read_again_after_bad"),
         **(_v1_fields(usage) if v2 is None else v2(episode, trace)),
     )
 

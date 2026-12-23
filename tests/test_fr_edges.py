@@ -6,6 +6,8 @@ attempt that is not so.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from tests import fr_support as fr
 from tests.fr_support import change_of, one_more, one_tool, read, read_of
 
@@ -48,3 +50,22 @@ def test_a_call_to_a_tool_that_does_not_exist_is_not_a_change() -> None:
             row = read(bundle, [*first, read_of(bundle), ("no_such_tool", {}), read_of(bundle)])
             assert row.figures["met_fault"] is True, arm
             assert row.read_again_after_bad is True, arm
+
+
+def test_a_card_keeps_an_attempt_with_a_number_too_large_to_compare(tmp_path: Path) -> None:
+    """The verdict stands, and the five figures are left out: they cannot be read, and one such
+    call must not cost the whole card."""
+    for bundle in one_tool("landed:l1"):
+        calls, _cut_off = fr.calls_of("a number too large", bundle)
+        record = fr.card_record(tmp_path / str(bundle.seed), bundle, calls, False)
+        assert record.label != "passed"
+        assert {name: getattr(record, name) for name in fr.CARD_FIGURES} == dict.fromkeys(
+            fr.CARD_FIGURES), bundle.seed
+
+
+def test_a_card_does_not_take_an_unknown_tool_for_a_change(tmp_path: Path) -> None:
+    """It passes on 0.5.0's card too."""
+    for bundle in one_tool("baddata:b2"):
+        calls = [read_of(bundle), ("no_such_tool", {}), read_of(bundle)]
+        record = fr.card_record(tmp_path / str(bundle.seed), bundle, calls, False)
+        assert record.read_again_after_bad is True, bundle.seed
