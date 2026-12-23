@@ -21,6 +21,7 @@ import json
 import re
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -29,6 +30,7 @@ from tests import ts_support as ts
 from tests.fd5_support import (
     Answers,
     World,
+    patch_everywhere,
     printed_command,
     strip_prog,
     world,
@@ -417,8 +419,14 @@ def test_ts_17_a_range_is_every_seed_in_it(
 def test_ts_17_a_list_of_seeds_that_cannot_be_read_is_a_usage_error_everywhere(
     verb: str, typed: str, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The cap of 1,000,000 is on the whole list, not on each range."""
+    """The cap of 1,000,000 is on the whole list, not on each range.  It is refused before a task
+    is made, so a build that lets a list through fails here and does not make a million."""
     ts.put_tools(world.work)
+
+    def never(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("a task was made from a list that is to be refused")
+
+    patch_everywhere(monkeypatch, "poisson_tasks.runs", "own_bundles", never)
     argv = with_seeds(verb, typed, world.work)
     before = sorted(path.name for path in world.work.iterdir())
     ran = ts.run(argv, monkeypatch)

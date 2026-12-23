@@ -23,6 +23,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -489,10 +490,19 @@ def test_ts_68_the_bare_command_names_holdout_among_its_ten_verbs(
 
 
 def test_ts_68_no_line_of_a_narrow_terminal_breaks_inside_the_commands_name(world: World) -> None:
-    """60 columns, `generate` on a file of training tasks, whose note names the command."""
+    """`generate` on a file of training tasks, whose note names the command, at every width from 50
+    columns to 90: where the line would break inside the name depends on the width."""
     train_file(world)
-    code, out, err = in_terminals(["generate"], pretty_env(world), world, columns=60)
-    assert code == 0, (out, err)
-    lines = [line.rstrip() for line in stripped(out).splitlines()]
-    assert any("poisson-tasks holdout" in line for line in lines), lines
-    assert not any(line.endswith("poisson-tasks") for line in lines), lines
+    env = pretty_env(world)
+
+    def shown(columns: int) -> list[str]:
+        argv = ["generate", "--out", f"at-{columns}"]
+        code, out, err = in_terminals(argv, env, world, columns=columns)
+        assert code == 0, (columns, out, err)
+        return [line.rstrip() for line in stripped(out).splitlines()]
+
+    widths = range(50, 91)
+    with ThreadPoolExecutor(4) as pool:
+        for columns, lines in zip(widths, pool.map(shown, widths), strict=True):
+            assert any("poisson-tasks holdout" in line for line in lines), (columns, lines)
+            assert not any(line.endswith("poisson-tasks") for line in lines), (columns, lines)
