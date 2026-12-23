@@ -6,7 +6,7 @@ Every record here is synthetic. Tasks' simulator makes each answer from the tool
 
 ## Install
 
-You need Python 3.11 or later and git, on macOS or Linux.
+You need Python 3.11 or later and git, on macOS or Linux. Install into a virtual environment, and keep it active for the commands below: they start `python` from it.
 
 <!-- docs-check: skip reason="installs from the network" -->
 ```bash
@@ -16,13 +16,13 @@ git clone https://github.com/poisson-labs/tasks
 cd tasks/sets/payments-back-office
 ```
 
-The second line fetches the tokenizer file Tasks makes its jobs with. Run everything below in this folder. No command here needs a key or calls a model.
+The second line fetches the tokenizer file Tasks makes its jobs with. Run everything below in this folder. No command here needs a key or calls a model. In what Tasks prints, a job is called a task.
 
 | file | what it is |
 |---|---|
 | `tools.json` | the seven tools, as an MCP tool list |
 | `tasks.toml` | the settings: which faults, which jobs, and the words a request uses for each tool |
-| `job-ids.txt` | the id of each of the 110 jobs, to check that you made the same ones |
+| `job-ids.txt` | a line for each of the 110 jobs: its setting, its seed and its id. Each run's `report.json` holds the same ids, as `task_id`, so you can check that you ran the same jobs |
 
 ## Run it
 
@@ -196,6 +196,8 @@ Put the tool file your agent already uses in a new folder. A list of function to
 ```bash
 poisson-tasks init --yes --no-check-key --own-file your-tools.json --recipe custom --dial faults=0,1 --dial timeouts=0,1
 ```
+
+What it prints about a key, and the `poisson-tasks run` it suggests next, are for testing a model by itself. `test` needs neither.
 
 [Your own tools](../../docs/own-tools.md) says what Tasks reads from the file and which faults a set of tools can have.
 
