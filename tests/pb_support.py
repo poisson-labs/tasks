@@ -42,6 +42,7 @@ import functools
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -303,14 +304,24 @@ def settings_of(path: Path) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
-def command(argv: Sequence[str], folder: Path) -> subprocess.CompletedProcess[str]:
+def command(argv: Sequence[str], folder: Path, **more: str) -> subprocess.CompletedProcess[str]:
     """`poisson-tasks` with `argv`, in `folder`, in a process of its own: a made-up key, no colour,
-    nothing to read on standard input."""
+    nothing to read on standard input; `more` is added to its environment."""
     env = {name: value for name, value in os.environ.items()
            if not re.search(r"API_KEY|TOKEN|SECRET|PROXY", name, re.IGNORECASE)}
-    env.update(NO_COLOR="1", TERM="dumb", COLUMNS="100", **{KEY_VAR: MADE_UP_KEY})
+    env.update({"NO_COLOR": "1", "TERM": "dumb", "COLUMNS": "100", KEY_VAR: MADE_UP_KEY, **more})
     return subprocess.run([sys.executable, "-m", "poisson_tasks", *argv], cwd=folder, env=env,
                           stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False)
+
+
+def python_first(folder: Path) -> str:
+    """A `PATH` on which `python` is this interpreter, so a command can be given as the docs write
+    it: `python -m poisson_tasks.agent_example`."""
+    folder.mkdir(parents=True, exist_ok=True)
+    named = folder / "python"
+    named.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} "$@"\n', encoding="utf-8")
+    named.chmod(0o755)
+    return f"{folder}{os.pathsep}{os.environ.get('PATH', os.defpath)}"
 
 
 # ---------------------------------------------------------------------------
@@ -391,8 +402,6 @@ PLAIN: Mapping[str, tuple[str, ...]] = {
 KEPT_FILES = {"an own-tools file": "cm/own/tasks.toml",
               "a file 0.4.2 wrote": "lr/run-0.4.2.tasks.toml"}
 """Settings files earlier tests keep, by their place under `tests/fixtures`."""
-
-_PLACE = re.compile(r"\S*/src/poisson_tasks\S*|\S*/bin/\S+")
 
 
 def plain_folder(case: str, folder: Path) -> tuple[Path, dict[str, Any]]:
