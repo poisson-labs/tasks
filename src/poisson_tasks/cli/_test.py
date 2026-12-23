@@ -34,6 +34,12 @@ does not depend on which attempt ends first.
 `--junit FILE`, a JUnit file too.  The command is written into the report as it was given.
 Nothing of the environment is written anywhere, or printed.
 
+**What the agent did.**  When an attempt ends, its calls are stepped through the simulator again and
+read by the rule a model's card uses (`own_figures`).  Under each arm's row the result says in plain
+sentences how many attempts met the arm's fault, what they did next, and which changes went through
+that the job did not ask for; the report and the JUnit file hold the same sentences.  It moves no
+verdict, no count and no gate, and an attempt that cannot be read back is counted as such.
+
 `test` calls no model and no backend of yours, and it cannot see or cap what the agent spends,
 so it asks nothing before it starts: it prints its plan and goes.  Progress goes to standard
 error, one line an attempt.
@@ -68,7 +74,7 @@ from poisson_tasks.cli._common import (
     settings_root,
     shown,
 )
-from poisson_tasks.cli._result import Refusal, Result, Row, Usage
+from poisson_tasks.cli._result import Bullets, Refusal, Result, Row, Usage
 
 SCHEMA = "poisson-tasks.test/1"
 RUNS_FOLDER = "test-runs"
@@ -290,6 +296,7 @@ class _Run:
         self.folder = out
         self.lock = threading.Lock()
         self.running: dict[int, subprocess.Popen[bytes]] = {}
+        self.reads: dict[int, Any] = {}  # what each attempt did (`own_figures`), by its place
         self.stopping = False
 
     # -- the plan --------------------------------------------------------------------------
@@ -312,7 +319,8 @@ class _Run:
                 "gate": None if report is None else report["gate"],
                 "counts": None if report is None else report["counts"],
                 "report": None if report is None else shown(self.folder / "report.json"),
-                "junit": self.ctx.args.junit if junit else None}
+                "junit": self.ctx.args.junit if junit else None,
+                "records": agent_report.RECORDS}
 
     def plan(self) -> Result:
         tasks = len(self.tasks)
@@ -325,7 +333,8 @@ class _Run:
             Row("agent", f"{self.agent} · {_seconds(self.timeout)} s timeout · {self.jobs} at a "
                          "time"),
             Row("gate", self.gate_words()),
-            Row("tools", "simulated from your schemas; your backend is never called"),
+            Row("tools", "simulated from your schemas, with synthetic records; your backend is "
+                         "never called"),
             Row("spend", "Tasks calls no model; it cannot see or cap what your agent spends"),
         ]
         rows += [Row("note", note) for note in self.notes]
@@ -431,12 +440,21 @@ class _Run:
         calls = sum(len(turn["calls"]) for turn in document["turns"])
         (folder / f"{number}.json").write_text(json.dumps(document, ensure_ascii=False) + "\n",
                                                encoding="utf-8")
+        cut_off = exit_code is None or bool(document["turn_limit_hit"])
+        try:
+            row = own_figures.read(
+                task.bundle, [(name, arguments) for turn in document["turns"]
+                              for name, arguments in turn["calls"]], cut_off=cut_off)
+            did = own_figures.did(row)
+        except Exception:  # what cannot be read back costs no attempt, and the report counts it
+            row = own_figures.unread(task.arm, cut_off)
+            did = own_figures.did(row)
+        self.reads[at] = row
         episode = agent_report.Episode(
             arm=task.arm, task=task.place, seed=int(task.bundle.seed),
             task_id=str(task.bundle.task_id), attempt=number, label=label, strict_label=strict,
             leaky_pass=leaky, calls=calls, replied=replied, exit_code=exit_code, seconds=seconds,
-            transcript=f"episodes/{task.folder}/{number}.json",
-            did=own_figures.did(own_figures.unread(task.arm, exit_code is None)))
+            transcript=f"episodes/{task.folder}/{number}.json", did=did)
         _say(f"  {task.name}, attempt {number} of {self.attempts}: {label}")
         return episode, exit_code not in (None, 0) and calls == 0
 
@@ -514,16 +532,21 @@ class _Run:
         for; the report."""
         import importlib.metadata
 
-        from poisson_tasks import agent_report, tasks
+        from poisson_tasks import agent_report, own_figures, tasks
         from poisson_tasks.arms import arm_from_id
         from poisson_tasks.own import generator
 
         built_in = tasks.generate(arm_from_id("depth:d1"), 404).generator_hash
+        by_arm: dict[str, list[Any]] = {}
+        for at in sorted(finished):
+            by_arm.setdefault(finished[at].arm, []).append(self.reads[at])
         report = agent_report.report(
             package_version=importlib.metadata.version("poisson-tasks"), set_=self.planned.set,
             generator_hashes={"own_tools": generator.generator_hash(), "built_in": built_in},
             agent=self.agent, attempts=self.attempts, timeout_seconds=self.timeout,
-            require=self.require, stopped=stopped, notes=self.notes, what=[],
+            require=self.require, stopped=stopped, notes=self.notes,
+            what=[own_figures.entry(arm, by_arm[arm]) for arm in self.planned.arms
+                  if arm in by_arm],
             episodes=[finished[at] for at in sorted(finished)])
         (self.folder / "report.json").write_text(
             json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
@@ -539,6 +562,7 @@ class _Run:
         report = self.write_report(finished, stopped)
         episodes = [finished[at] for at in sorted(finished)]
         by_task = agent_report.by_task(episodes)
+        lines = {held["arm"]: held["lines"] for held in report["what_the_agent_did"]}
         rows: list[Any] = []
         for arm in self.planned.arms:
             mine = [episode for episode in episodes if episode.arm == arm]
@@ -551,6 +575,8 @@ class _Run:
             if more > 0:
                 missed = [*missed[:ARM_ROW_TASKS], f"{more} more in the report"]
             rows.append(Row(arm, " · ".join([f"{passed} of {len(mine)} passed", *missed])))
+            if lines[arm]:
+                rows.append(Bullets("what the agent did", lines[arm]))
         every = sum(1 for found in by_task.values()
                     if all(episode.label == "passed" for episode in found))
         rows.append(Row("every time", f"{every} of {_format.plural(len(by_task), 'task')} passed "
