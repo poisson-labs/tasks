@@ -67,7 +67,7 @@ MARK = "a-variable-of-the-users-own"
 """`TY_TEST_MARK`'s value in the environment the command is started with."""
 
 DOCUMENT_KEYS = ("schema", "verdict", "sentence", "set", "agent", "attempts", "require", "gate",
-                 "counts", "report", "junit", "next")
+                 "counts", "report", "junit", "records", "next")
 REFUSAL_KEYS = ("schema", "verdict", "sentence", "next")
 REPORT_KEYS = ("schema", "package_version", "set", "generator_hashes", "agent", "attempts",
                "timeout_seconds", "require", "stopped", "gate", "counts", "notes", "episodes")
