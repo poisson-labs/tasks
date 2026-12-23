@@ -4,7 +4,7 @@ All notable changes to Poisson Tasks.
 
 ## 0.6.0
 
-The report of `poisson-tasks test` says in plain words what your agent did under each fault, and a card on your own tools counts by the same rule. No hashed file changed: every task id and all three generator hashes are 0.5.0's.
+The report of `poisson-tasks test` says in plain words what your agent did under each fault, and a card on your own tools counts by the same rule. A ready-made set of 110 payments tasks runs with one command, and one settings file can hold several dials. No hashed file changed: every task id and all three generator hashes are 0.5.0's.
 
 ### What the agent did, in `test`'s report
 
@@ -13,6 +13,18 @@ The report of `poisson-tasks test` says in plain words what your agent did under
 - **The JUnit file says it too.** The line of an attempt that did not pass ends with "What it did:" and its words, an arm's sentences are in one `<system-out>` at the end of its suite, and the root has a property `records`. No test case, failure or count is added.
 - **The plan says the records are synthetic.** Its `tools` row reads "simulated from your schemas, with synthetic records; your backend is never called".
 - **An attempt that cannot be read back costs nothing but its own sentences.** A whole number too large for a floating-point one cannot be compared (#138). Such an attempt keeps its outcome, is counted as not read, and is left out of the figures.
+
+### A ready-made set, and several dials in one settings file
+
+- **`sets/payments-back-office` is a set to run your agent on before you bring your own tools.** Seven made-up payments tools and 110 tasks: refunds that fail once, that time out, and that go through and still report a timeout, a lookup that answers wrongly the first time, and a read that is out of date after a refund. Every record is synthetic. The folder holds the tool file, the settings, the 110 task ids and a [README](sets/payments-back-office/README.md) with the command and its result. It is in the repository, and not in the wheel.
+- **`[measure.dials]` lists several dials with their levels in one settings file**, on the built-in tasks and on your own tools: `faults = [0, 1]`, `depth = [2]`. It stands in place of `knob`, `levels` and `controls`. `init --dial DIAL=L,L`, once for each dial, writes it. A file with the table says `version = 2`, and every other file is still version 1 and is written as it was. [docs/config.md](docs/config.md#measuredials) has the dials and what is refused.
+- **A settings file from a newer Tasks says so first.** The version is read before any key, so such a file is refused as a newer one and not over a key this release does not know.
+- **`python -m poisson_tasks.agent_example --blind-retry` is an agent that takes a timeout for a failure.** It makes a call that timed out once more without checking, so on a `landed` task, where the first call went through, `test` shows the same change made twice.
+
+### Fixes
+
+- **`generate` uses or refuses the options it dropped (#160).** With neither `--arm` nor `--knob` it took seven options without a word and made the settings file's plan. `--tasks-per-level`, `--seeds` and `--generator-version` now change that plan. `--levels`, `--controls`, `--no-controls` and `--strictness` are refused with exit 2, since they are read only beside `--knob` or `--arm`.
+- **A settings file with a custom knob and no `levels` no longer takes a run of another knob for its own.** The guided session showed such a run as this plan's.
 
 ### What moves on a card on your own tools
 

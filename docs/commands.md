@@ -163,8 +163,9 @@ usage: poisson-tasks init [-h] [--config PATH] [--json] [--plain] [--debug]
                           [--allow-plain-http-key] [--price I,C,O]
                           [--price-read-on DATE] [--no-price] [--recipe NAME]
                           [--measure NAME] [--knob NAME] [--levels L,L,…]
-                          [--controls] [--no-controls] [--strictness NAME]
-                          [--tasks-per-level N] [--seeds L,L,…] [--attempts N]
+                          [--dial DIAL=L,L] [--controls] [--no-controls]
+                          [--strictness NAME] [--tasks-per-level N]
+                          [--seeds L,L,…] [--attempts N]
                           [--generator-version TEXT] [--temperature X]
                           [--top-p X] [--reasoning-effort TEXT]
                           [--max-tokens N] [--spend-cap X] [--token-cap N]
@@ -230,6 +231,9 @@ options:
                         ratelimits or baddata (default: depth)
   --levels L,L,…        with --recipe custom: the levels, comma-separated
                         (default: every level of the knob)
+  --dial DIAL=L,L       with --recipe custom, in place of --knob and --levels:
+                        DIAL=LEVEL,LEVEL, one dial of a plan of several and
+                        its levels; repeatable (default: none)
   --controls            with --recipe custom: add the control arms (default:
                         no control arms)
   --no-controls         with --recipe custom: no control arms (default: no
@@ -292,7 +296,9 @@ examples:
 
 ## generate
 
-Makes the plan's tasks with no model and no network, checks the contrast through the pin ledger (the checks that two levels of a knob differ in that knob and in nothing else; see [knobs-and-arms.md](knobs-and-arms.md)), and writes them as files, one file per level, in the form `poisson_tasks.export` reads (JSON Lines, one task per line). Without a settings file it takes `--arm depth:d3` (repeatable), or `--knob` with `--levels`. It refuses to replace files that are already there unless you pass `--force`.
+Makes the plan's tasks with no model and no network, checks the contrast through the pin ledger (the checks that two levels of a knob differ in that knob and in nothing else; see [knobs-and-arms.md](knobs-and-arms.md)), and writes them as files, one file per level, in the form `poisson_tasks.export` reads (JSON Lines, one task per line). Without a settings file it takes `--arm depth:d3` (repeatable), or `--knob` with `--levels`. In a folder set up for your own tools, `--knob` replaces every dial of the settings file for this one command. It refuses to replace files that are already there unless you pass `--force`.
+
+With neither `--arm` nor `--knob` it makes the settings file's plan. `--tasks-per-level`, `--seeds` and `--generator-version` then change that plan for this one command. `--levels`, `--controls` and `--no-controls` are read only with `--knob`, and `--strictness` only with `--knob` or `--arm`: given alone, each is refused with exit 2, since it would change nothing.
 
 `--print` writes the task lines to standard output instead of files. It cannot be combined with `--json`, which promises one document there: the two together are a command-line mistake, exit 2, refused before anything is read or written.
 
@@ -842,7 +848,7 @@ A figure about what came after a fault is counted over the attempts that met it.
 
 **JUnit.** `--junit FILE` also writes a JUnit file, relative to the current folder, whenever the report is written. A file already there is refused unless you pass `--force`, and so is a file in a folder that does not exist, both before any attempt. It has one `<testsuite>` per arm and one `<testcase>` per task. When the gate is met, a task with attempts that did not pass still passes, with one `<flakyFailure>` per such attempt, the form Maven Surefire writes for a rerun, which CI readers show as a pass. When it is not met, such a task is one `<failure>`, or one `<error>` when all of them were errors; its message gives each attempt's outcome and what it means, and ends with "What it did:" and the attempt's words when there are any. An arm's sentences are in one `<system-out>` at the end of its suite. The root's `tests`, `failures` and `errors` are the counts, the flaky count is its property `flaky`, and its property `records` says every record is synthetic.
 
-`python -m poisson_tasks.agent_example` is an agent that needs no model and no key: it calls each task's reference calls and replies, so every attempt passes, and with `--wrong NAME` it plays one of the wrong answers the task ships with. A wrong answer whose arguments are not a JSON object, `malformed_call_clause_2`, cannot be sent over MCP, which carries arguments as an object, so the agent refuses it with exit 2; `verify --self-check` judges it. [own-tools.md](own-tools.md#test-your-own-agent) runs it. `test` is refused on Windows, which has no process groups.
+`python -m poisson_tasks.agent_example` is an agent that needs no model and no key: it calls each task's reference calls and replies, so every attempt passes, and with `--wrong NAME` it plays one of the wrong answers the task ships with. With `--blind-retry` it makes a call that timed out once more without checking whether it went through; on a `landed` task, where it had, the change is then made twice and the attempt fails. A wrong answer whose arguments are not a JSON object, `malformed_call_clause_2`, cannot be sent over MCP, which carries arguments as an object, so the agent refuses it with exit 2; `verify --self-check` judges it. [own-tools.md](own-tools.md#test-your-own-agent) runs it. `test` is refused on Windows, which has no process groups.
 
 <!-- docs-check: run -->
 ```bash
