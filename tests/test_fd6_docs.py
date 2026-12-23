@@ -9,8 +9,9 @@
   identifier: the pattern of `tests/test_cal_plain_words.py` (`tests.helpers.INTERNAL`, which
   those frozen tests are not edited for) and the other kinds `OTHER` names.  The pin ledger's row ids stand only beside
   their names: in the ledger table of `docs/knobs-and-arms.md`, or after the word "row".
-- **Markers.**  Every fenced `bash`, `console` and `python` block in the README, `docs/` and
-  `CONTRIBUTING.md` carries a docs-check marker on the line before it, and a marker
+- **Markers.**  Every fenced `bash`, `console` and `python` block in the README, `docs/`,
+  `CONTRIBUTING.md` and the README of each folder of `sets/` carries a docs-check marker on the line
+  before it, and a marker
   is well formed, sits on a block, and an `output` block follows a `run` block.  The clean-install
   job runs the blocks; this is the cheap check that none is left out.
 - **The export page.**  `docs/verifiers-export.md` keeps what frozen tests pin (they stay green) and
@@ -42,6 +43,8 @@ Retrofitted again for 0.4.2 (#51): the set gains `docs/own-tools-reference.md`, 
 of the own-tools page (how the responses are made, and the contract hash), which the README links.
 `docs/commands.md` holds each command's help, which this file holds equal to what the command
 prints.
+Extended for 0.6.0: the marker tests also read `sets/*/README.md`, the page of a ready-made set of
+jobs, whose blocks `scripts/docs_blocks.py` runs in a copy of the set's folder.
 """
 
 from __future__ import annotations
@@ -72,8 +75,10 @@ BASE = "https://github.com/poisson-labs/tasks/blob/main/"
 
 
 def checked_files() -> list[Path]:
-    """The README, every file in `docs/` and `CONTRIBUTING.md`: where a fenced command is run."""
-    return [README, *sorted(DOCS.glob("*.md")), CONTRIBUTING]
+    """The README, every file in `docs/`, `CONTRIBUTING.md` and each ready-made set's README:
+    where a fenced command is run."""
+    return [README, *sorted(DOCS.glob("*.md")), CONTRIBUTING,
+            *sorted((REPO / "sets").glob("*/README.md"))]
 
 
 def user_files() -> list[Path]:
