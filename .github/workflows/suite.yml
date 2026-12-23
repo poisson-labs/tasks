@@ -464,7 +464,8 @@ jobs:
             tests/test_o2b_kept.py tests/test_pv_canonical.py \
             tests/test_ty_serve.py tests/test_ty_serve_guards.py \
             tests/test_ty_test.py tests/test_ty_test_guards.py \
-            tests/test_fr_function.py tests/test_fr_report.py \
+            tests/test_fr_function.py tests/test_fr_report.py tests/test_fr_again.py \
+            tests/test_fr_edges.py \
             tests/test_pb_set.py tests/test_pb_table.py tests/test_pb_commands.py \
             tests/test_pb_kept.py tests/test_pb_blind_retry.py tests/test_pb_run.py \
             tests/test_pb_docs.py \
