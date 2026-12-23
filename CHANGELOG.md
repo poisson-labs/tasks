@@ -2,6 +2,29 @@
 
 All notable changes to Poisson Tasks.
 
+## 0.6.0
+
+The report of `poisson-tasks test` says in plain words what your agent did under each fault, and a card on your own tools counts by the same rule. No hashed file changed: every task id and all three generator hashes are 0.5.0's.
+
+### What the agent did, in `test`'s report
+
+- **Under each arm's row `test` prints "what the agent did".** Plain sentences say how many attempts met the arm's planned fault, what they did next, and which changes went through that the job did not ask for: "in 5 of 5 attempts, refund_payment went through but answered with a timeout", "2 of 5 attempts made the same refund_payment call twice, and both went through". Each names the tool and gives its total. An arm with nothing to say prints what it printed. No outcome, count, gate or exit code moves.
+- **`report.json` gains three keys.** `what_the_agent_did` has an entry for each arm: how many attempts were read, seven figures, each a count with its total, and the sentences. `did`, on each episode, has that attempt's figures and words. `records` says that every record in the run is synthetic; `test --json` gains it too. The schema is still `poisson-tasks.test-report/1`, and every key it had is unchanged.
+- **The JUnit file says it too.** The line of an attempt that did not pass ends with "What it did:" and its words, an arm's sentences are in one `<system-out>` at the end of its suite, and the root has a property `records`. No test case, failure or count is added.
+- **The plan says the records are synthetic.** Its `tools` row reads "simulated from your schemas, with synthetic records; your backend is never called".
+- **An attempt that cannot be read back costs nothing but its own sentences.** A whole number too large for a floating-point one cannot be compared (#138). Such an attempt keeps its outcome, is counted as not read, and is left out of the figures.
+
+### What moves on a card on your own tools
+
+A card's five figures now come from the rule the report uses (`poisson_tasks.own_figures`, which is not among the names [docs/python.md](docs/python.md) promises). A card made again from an earlier run on your own tools can read differently where the run holds one of these attempts. The published cards hold none and do not move.
+
+- **gave up after a fault: a second failure counts.** An agent that made the same call twice, got the failure both times and stopped is now counted as giving up.
+- **duplicate writes: numbers are compared by value.** The same change sent as 88840 and then as 88840.0 is now a repeat. On `lagged`, after the out-of-date answer, it now counts in acted on bad data too.
+- **retried after a landed timeout: only after a call that went through.** An agent whose first call was refused by the tool's schema, and whose second was right, is no longer counted as retrying.
+- **gave up after a fault: the call limit.** An attempt that hit its call limit right after the failure is left out of the count and of its total, since it could not have called again.
+- **acted on bad data: any tool.** On `baddata`, a change the job did not ask for that carries the wrong value now counts on every tool, not only on the job's own.
+- **An attempt with a whole number too large to compare** (#138) has none of the five figures, where it had some. Its outcome stands.
+
 ## 0.5.0 (2026-12-23)
 
 Tasks now runs your own agent on tasks made from your own tools: `verify` judges an attempt at them, `serve` serves one task's simulated tools over MCP, and `test --agent` runs your agent on every task and gates on how many pass, with an example agent that needs no model and no key. The generator changed, so every task id moved, and a run folder started with 0.4.x is not resumed. The published cards are still the 0.4 ones: this release ships the tooling for the next cards, not the cards.
