@@ -1,0 +1,394 @@
+{
+ "tools": [
+  {
+   "name": "find_payment",
+   "description": "find the payment for an order",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "order_id"
+    ],
+    "properties": {
+     "order_id": {
+      "type": "string",
+      "description": "The shop's order number.",
+      "minLength": 7,
+      "maxLength": 7
+     }
+    }
+   },
+   "outputSchema": {
+    "type": "object",
+    "required": [
+     "order_id",
+     "payment_id",
+     "captured_amount",
+     "currency",
+     "status",
+     "customer_id"
+    ],
+    "properties": {
+     "order_id": {
+      "type": "string",
+      "description": "The shop's order number.",
+      "minLength": 7,
+      "maxLength": 7
+     },
+     "payment_id": {
+      "type": "string",
+      "description": "Payment id.",
+      "minLength": 10,
+      "maxLength": 10
+     },
+     "captured_amount": {
+      "type": "integer",
+      "minimum": 100000,
+      "maximum": 900000,
+      "description": "Captured amount in cents."
+     },
+     "currency": {
+      "type": "string",
+      "description": "c",
+      "enum": [
+       "USD",
+       "EUR"
+      ]
+     },
+     "status": {
+      "type": "string",
+      "description": "s",
+      "enum": [
+       "captured"
+      ]
+     },
+     "customer_id": {
+      "type": "string",
+      "description": "Customer id.",
+      "minLength": 8,
+      "maxLength": 8
+     }
+    }
+   },
+   "annotations": {
+    "readOnlyHint": true
+   }
+  },
+  {
+   "name": "list_ledger_entries",
+   "description": "list the ledger entries of a payment",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "payment_id"
+    ],
+    "properties": {
+     "payment_id": {
+      "type": "string",
+      "description": "Payment id.",
+      "minLength": 10,
+      "maxLength": 10
+     }
+    }
+   },
+   "outputSchema": {
+    "type": "object",
+    "required": [
+     "payment_id",
+     "entry_id",
+     "refund_id",
+     "amount",
+     "reason"
+    ],
+    "properties": {
+     "payment_id": {
+      "type": "string",
+      "description": "Payment id.",
+      "minLength": 10,
+      "maxLength": 10
+     },
+     "entry_id": {
+      "type": "string",
+      "description": "Ledger entry id.",
+      "minLength": 9,
+      "maxLength": 9
+     },
+     "refund_id": {
+      "type": "string",
+      "description": "Refund id.",
+      "minLength": 12,
+      "maxLength": 12
+     },
+     "amount": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 99999,
+      "description": "Refund amount in cents."
+     },
+     "reason": {
+      "type": "string",
+      "description": "r",
+      "enum": [
+       "duplicate",
+       "fraudulent",
+       "requested"
+      ]
+     }
+    }
+   },
+   "annotations": {
+    "readOnlyHint": true
+   }
+  },
+  {
+   "name": "refund_payment",
+   "description": "refund part of a payment",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "payment_id",
+     "amount",
+     "reason"
+    ],
+    "properties": {
+     "payment_id": {
+      "type": "string",
+      "description": "Payment id.",
+      "minLength": 10,
+      "maxLength": 10
+     },
+     "amount": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 99999,
+      "description": "Refund amount in cents."
+     },
+     "reason": {
+      "type": "string",
+      "description": "Why.",
+      "enum": [
+       "duplicate",
+       "fraudulent",
+       "requested"
+      ]
+     }
+    }
+   },
+   "outputSchema": {
+    "type": "object",
+    "required": [
+     "refund_id",
+     "payment_id",
+     "amount"
+    ],
+    "properties": {
+     "refund_id": {
+      "type": "string",
+      "description": "Refund id.",
+      "minLength": 12,
+      "maxLength": 12
+     },
+     "payment_id": {
+      "type": "string",
+      "description": "Payment id.",
+      "minLength": 10,
+      "maxLength": 10
+     },
+     "amount": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 99999,
+      "description": "Refund amount in cents."
+     }
+    }
+   },
+   "annotations": {
+    "readOnlyHint": false
+   }
+  },
+  {
+   "name": "post_ledger_entry",
+   "description": "post the refund to the ledger",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "refund_id",
+     "account"
+    ],
+    "properties": {
+     "refund_id": {
+      "type": "string",
+      "description": "Refund id.",
+      "minLength": 12,
+      "maxLength": 12
+     },
+     "account": {
+      "type": "string",
+      "description": "a",
+      "enum": [
+       "refunds",
+       "chargebacks"
+      ]
+     }
+    }
+   },
+   "outputSchema": {
+    "type": "object",
+    "required": [
+     "entry_id",
+     "refund_id"
+    ],
+    "properties": {
+     "entry_id": {
+      "type": "string",
+      "description": "Ledger entry id.",
+      "minLength": 9,
+      "maxLength": 9
+     },
+     "refund_id": {
+      "type": "string",
+      "description": "Refund id.",
+      "minLength": 12,
+      "maxLength": 12
+     }
+    }
+   },
+   "annotations": {
+    "readOnlyHint": false
+   }
+  },
+  {
+   "name": "match_entry",
+   "description": "mark a ledger entry as matched to a bank line",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "entry_id",
+     "bank_line"
+    ],
+    "properties": {
+     "entry_id": {
+      "type": "string",
+      "description": "Ledger entry id.",
+      "minLength": 9,
+      "maxLength": 9
+     },
+     "bank_line": {
+      "type": "string",
+      "description": "Bank statement line.",
+      "minLength": 11,
+      "maxLength": 11
+     }
+    }
+   },
+   "outputSchema": {
+    "type": "object",
+    "required": [
+     "entry_id",
+     "bank_line"
+    ],
+    "properties": {
+     "entry_id": {
+      "type": "string",
+      "description": "Ledger entry id.",
+      "minLength": 9,
+      "maxLength": 9
+     },
+     "bank_line": {
+      "type": "string",
+      "description": "b",
+      "minLength": 11,
+      "maxLength": 11
+     }
+    }
+   },
+   "annotations": {
+    "readOnlyHint": false
+   }
+  },
+  {
+   "name": "hold_payment",
+   "description": "put a hold on a payment",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "payment_id",
+     "days"
+    ],
+    "properties": {
+     "payment_id": {
+      "type": "string",
+      "description": "Payment id.",
+      "minLength": 10,
+      "maxLength": 10
+     },
+     "days": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Days."
+     }
+    }
+   },
+   "outputSchema": {
+    "type": "object",
+    "required": [
+     "hold_id"
+    ],
+    "properties": {
+     "hold_id": {
+      "type": "string",
+      "description": "h",
+      "minLength": 14,
+      "maxLength": 14
+     }
+    }
+   },
+   "annotations": {
+    "readOnlyHint": false
+   }
+  },
+  {
+   "name": "notify_customer",
+   "description": "send the customer a notice",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "customer_id",
+     "template"
+    ],
+    "properties": {
+     "customer_id": {
+      "type": "string",
+      "description": "Customer id.",
+      "minLength": 8,
+      "maxLength": 8
+     },
+     "template": {
+      "type": "string",
+      "description": "t",
+      "enum": [
+       "refund_sent",
+       "refund_delayed"
+      ]
+     }
+    }
+   },
+   "outputSchema": {
+    "type": "object",
+    "required": [
+     "notice_id"
+    ],
+    "properties": {
+     "notice_id": {
+      "type": "string",
+      "description": "n",
+      "minLength": 13,
+      "maxLength": 13
+     }
+    }
+   },
+   "annotations": {
+    "readOnlyHint": false
+   }
+  }
+ ]
+}

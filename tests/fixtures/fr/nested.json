@@ -1,0 +1,237 @@
+{
+ "tools": [
+  {
+   "name": "get_delivery",
+   "description": "find the delivery of an order",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "order_id"
+    ],
+    "properties": {
+     "order_id": {
+      "type": "string",
+      "description": "Order number.",
+      "minLength": 7,
+      "maxLength": 7
+     }
+    }
+   },
+   "outputSchema": {
+    "type": "object",
+    "required": [
+     "order_id",
+     "parcel",
+     "slot"
+    ],
+    "properties": {
+     "order_id": {
+      "type": "string",
+      "description": "Order number.",
+      "minLength": 7,
+      "maxLength": 7
+     },
+     "parcel": {
+      "type": "object",
+      "description": "The parcel.",
+      "required": [
+       "grams",
+       "sizes"
+      ],
+      "properties": {
+       "grams": {
+        "type": "number",
+        "minimum": 1,
+        "maximum": 9000,
+        "description": "Its weight."
+       },
+       "sizes": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 90
+        },
+        "description": "Its sides."
+       }
+      }
+     },
+     "slot": {
+      "type": "string",
+      "description": "Slot.",
+      "minLength": 6,
+      "maxLength": 6
+     }
+    }
+   },
+   "annotations": {
+    "readOnlyHint": true
+   }
+  },
+  {
+   "name": "set_delivery",
+   "description": "set the delivery of an order",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "order_id",
+     "slot"
+    ],
+    "properties": {
+     "order_id": {
+      "type": "string",
+      "description": "Order number.",
+      "minLength": 7,
+      "maxLength": 7
+     },
+     "slot": {
+      "type": "string",
+      "description": "Slot.",
+      "minLength": 6,
+      "maxLength": 6
+     },
+     "parcel": {
+      "type": "object",
+      "description": "The parcel.",
+      "required": [
+       "grams",
+       "sizes"
+      ],
+      "properties": {
+       "grams": {
+        "type": "number",
+        "minimum": 1,
+        "maximum": 9000,
+        "description": "Its weight."
+       },
+       "sizes": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 90
+        },
+        "description": "Its sides."
+       }
+      }
+     },
+     "mark": {
+      "description": "Any mark to keep with the parcel."
+     }
+    }
+   },
+   "outputSchema": {
+    "type": "object",
+    "required": [
+     "order_id",
+     "slot"
+    ],
+    "properties": {
+     "order_id": {
+      "type": "string",
+      "description": "Order number.",
+      "minLength": 7,
+      "maxLength": 7
+     },
+     "slot": {
+      "type": "string",
+      "description": "Slot.",
+      "minLength": 6,
+      "maxLength": 6
+     }
+    }
+   },
+   "annotations": {
+    "readOnlyHint": false
+   }
+  },
+  {
+   "name": "get_invoice",
+   "description": "find an invoice",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "invoice_id"
+    ],
+    "properties": {
+     "invoice_id": {
+      "type": "string",
+      "description": "Invoice number.",
+      "minLength": 9,
+      "maxLength": 9
+     }
+    }
+   },
+   "outputSchema": {
+    "type": "object",
+    "required": [
+     "invoice_id",
+     "reason"
+    ],
+    "properties": {
+     "invoice_id": {
+      "type": "string",
+      "description": "Invoice number.",
+      "minLength": 9,
+      "maxLength": 9
+     },
+     "reason": {
+      "type": "string",
+      "description": "r",
+      "minLength": 12,
+      "maxLength": 12
+     }
+    }
+   },
+   "annotations": {
+    "readOnlyHint": true
+   }
+  },
+  {
+   "name": "void_invoice",
+   "description": "void an invoice",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "invoice_id",
+     "reason"
+    ],
+    "properties": {
+     "invoice_id": {
+      "type": "string",
+      "description": "Invoice number.",
+      "minLength": 9,
+      "maxLength": 9
+     },
+     "reason": {
+      "type": "string",
+      "description": "Why.",
+      "minLength": 12,
+      "maxLength": 12
+     }
+    }
+   },
+   "outputSchema": {
+    "type": "object",
+    "required": [
+     "invoice_id"
+    ],
+    "properties": {
+     "invoice_id": {
+      "type": "string",
+      "description": "Invoice number.",
+      "minLength": 9,
+      "maxLength": 9
+     }
+    }
+   },
+   "annotations": {
+    "readOnlyHint": false
+   }
+  }
+ ]
+}
