@@ -183,7 +183,7 @@ poisson-tasks test --agent 'python -m poisson_tasks.agent_example' --junit resul
 plan  20 attempts: 20 tasks on acme (5 tools from tools.json), 1 attempt each
   agent  python -m poisson_tasks.agent_example · 300 s timeout · 1 at a time
   gate   every attempt must pass (--require 1)
-  tools  simulated from your schemas; your backend is never called
+  tools  simulated from your schemas, with synthetic records; your backend is never called
   spend  Tasks calls no model; it cannot see or cap what your agent spends
 ok  20 of 20 attempts passed on acme; the gate needs every one
   depth:d1    10 of 10 passed

@@ -761,17 +761,19 @@ A `history` task above level 0 opens with earlier tool calls already made. They 
 plan  20 attempts: 20 tasks on acme (5 tools from tools.json), 1 attempt each
   agent  python my_agent.py · 300 s timeout · 1 at a time
   gate   every attempt must pass (--require 1)
-  tools  simulated from your schemas; your backend is never called
+  tools  simulated from your schemas, with synthetic records; your backend is never called
   spend  Tasks calls no model; it cannot see or cap what your agent spends
 failed  18 of 20 attempts passed on acme; the gate needs every one
   depth:d1    10 of 10 passed
   depth:d2    8 of 10 passed · task 4 wrong_state · task 9 collateral_mutation
+  what the agent did
+    - 1 of 10 attempts made a refund_order call with a value the job did not ask for, and it went through
   every time  18 of 20 tasks passed every attempt
   report      test-runs/acme-1/report.json
 next: poisson-tasks verify --tasks test-runs/acme-1/tasks/depth-d2.jsonl --task 4 --transcript test-runs/acme-1/episodes/depth-d2-4/1.json
 ```
 
-Progress goes to standard error, one line an attempt. An arm's row names up to six tasks that did not pass; the report lists every attempt. `next:` is `verify` on the first attempt that did not pass and can be judged again, which an attempt past its time cannot.
+Progress goes to standard error, one line an attempt. An arm's row names up to six tasks that did not pass; the report lists every attempt. Under it, "what the agent did" says in plain sentences how the attempts met the arm's planned fault, and which changes went through that the job did not ask for; an arm with nothing to say has no such block. `next:` is `verify` on the first attempt that did not pass and can be judged again, which an attempt past its time cannot.
 
 | exit | when |
 |---|---|
@@ -809,9 +811,25 @@ In a file's name an arm's `:`, `/` and `@` are `-`, and tasks and attempts count
 | `gate` | `met` (`true`, `false`, or `null` when stopped), `passed`, `total`, `share_passed`, `pass_k` (the share of tasks whose every attempt passed) |
 | `counts` | `tests`, `failures`, `flaky`, `errors`: tasks, by the table below |
 | `notes` | sentences, such as the one about `history` tasks; empty when there are none |
-| `episodes` | each finished attempt, in plan order: `arm`, `task`, `seed`, `task_id`, `attempt`, `label`, `strict_label`, `leaky_pass`, `calls`, `replied`, `exit_code` (`null` past its time), `seconds`, `transcript` (its file, relative to the run folder) |
+| `records` | the sentence that says every record in the run is synthetic |
+| `what_the_agent_did` | one entry for each arm with a finished attempt, in plan order: `arm`; `attempts`, those that could be read back; `unread`, those that could not; `figures`, the seven below, each `count` and `of` (how many attempts, of how many it could be said of), or `null` where it does not apply; `lines`, the sentences as printed, empty when there are none |
+| `episodes` | each finished attempt, in plan order: `arm`, `task`, `seed`, `task_id`, `attempt`, `label`, `strict_label`, `leaky_pass`, `calls`, `replied`, `exit_code` (`null` past its time), `seconds`, `transcript` (its file, relative to the run folder), `did` (the seven figures of that attempt, each `true`, `false` or `null`; `cut_off`, whether it ran out of time or calls; and `words`, what it did in one string) |
 
-It holds no time of day, so two runs of an agent that does the same thing differ only in `seconds`. `test --json` prints one document instead of the text: `set`, `agent`, `attempts`, `require`, `gate`, `counts`, `report` and `junit` after the three keys every document opens with, and `next` when there is one. Under `--dry-run` it is the plan, with `gate`, `counts` and `report` null.
+It holds no time of day, so two runs of an agent that does the same thing differ only in `seconds`. `test --json` prints one document instead of the text: `set`, `agent`, `attempts`, `require`, `gate`, `counts`, `report`, `junit` and `records` after the three keys every document opens with, and `next` when there is one. Under `--dry-run` it is the plan, with `gate`, `counts` and `report` null.
+
+**What the agent did.** When an attempt ends, `test` steps its calls through the simulator again and reads off what the agent did, by the rule a model's card uses on your tools. It never reads the reply, and it changes no outcome, no count and no gate.
+
+| figure | true when | applies on |
+|---|---|---|
+| `met_fault` | the attempt got the planned bad answer | `faults`, `timeouts`, `ratelimits`, `landed`, `baddata` and `lagged`, above level 0 |
+| `gave_up_after_fault` | the last call answered with the fault had no later call to that tool; `null` when the attempt ran out of time or calls there | `faults`, `timeouts`, `ratelimits` |
+| `retried_after_landed` | the call that went through and answered with a timeout had a later call to that tool | `landed` |
+| `duplicate_write` | a change went through that had gone through before, numbers compared by value | every arm |
+| `acted_on_bad_data` | `baddata`: after the wrong answer, a change the job did not ask for went through with the wrong value, on any tool. `lagged`: after the out-of-date answer, a change on the job's tool went through again | `baddata`, `lagged` |
+| `read_again` | after the bad answer, that read was called again | `baddata`, `lagged` |
+| `unasked_write` | a change the job did not ask for went through that is neither a repeat nor a use of the wrong value | every arm |
+
+A figure about what came after a fault is counted over the attempts that met it. A total is the attempts the line is about, and several attempts may be at one task. A call the job did ask for, but with one value wrong, is said as a call with a value the job did not ask for. An attempt that ran out of time or calls right after a fault is not said to have stopped calling the tool. The report does not say whether the agent checked before it went on: an agent that checked and one that did not can read the same. A card's read again after a bad answer asks whether the read came before the next write; the report's line asks only whether it came. An attempt that cannot be read back, such as one with a whole number too large to compare, is left out, and the first line says how many there were.
 
 **The task counts** are the same in the report and in the JUnit file. An error is an attempt that could not be judged, `wall_timeout` or `verifier_error`; every other outcome but `passed` is a failure, and a failure outranks an error.
 
@@ -822,7 +840,7 @@ It holds no time of day, so two runs of an agent that does the same thing differ
 | `failures` | 0 | tasks with an attempt that failed |
 | `errors` | 0 | tasks whose attempts that did not pass were all errors |
 
-**JUnit.** `--junit FILE` also writes a JUnit file, relative to the current folder, whenever the report is written. A file already there is refused unless you pass `--force`, and so is a file in a folder that does not exist, both before any attempt. It has one `<testsuite>` per arm and one `<testcase>` per task. When the gate is met, a task with attempts that did not pass still passes, with one `<flakyFailure>` per such attempt, the form Maven Surefire writes for a rerun, which CI readers show as a pass. When it is not met, such a task is one `<failure>`, or one `<error>` when all of them were errors; its message gives each attempt's outcome and what it means. The root's `tests`, `failures` and `errors` are the counts, and the flaky count is its property `flaky`.
+**JUnit.** `--junit FILE` also writes a JUnit file, relative to the current folder, whenever the report is written. A file already there is refused unless you pass `--force`, and so is a file in a folder that does not exist, both before any attempt. It has one `<testsuite>` per arm and one `<testcase>` per task. When the gate is met, a task with attempts that did not pass still passes, with one `<flakyFailure>` per such attempt, the form Maven Surefire writes for a rerun, which CI readers show as a pass. When it is not met, such a task is one `<failure>`, or one `<error>` when all of them were errors; its message gives each attempt's outcome and what it means, and ends with "What it did:" and the attempt's words when there are any. An arm's sentences are in one `<system-out>` at the end of its suite. The root's `tests`, `failures` and `errors` are the counts, the flaky count is its property `flaky`, and its property `records` says every record is synthetic.
 
 `python -m poisson_tasks.agent_example` is an agent that needs no model and no key: it calls each task's reference calls and replies, so every attempt passes, and with `--wrong NAME` it plays one of the wrong answers the task ships with. A wrong answer whose arguments are not a JSON object, `malformed_call_clause_2`, cannot be sent over MCP, which carries arguments as an object, so the agent refuses it with exit 2; `verify --self-check` judges it. [own-tools.md](own-tools.md#test-your-own-agent) runs it. `test` is refused on Windows, which has no process groups.
 
