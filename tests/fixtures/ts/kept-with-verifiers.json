@@ -1,0 +1,376 @@
+{
+ "own tools": {
+  "init": {
+   "code": 0,
+   "out": [
+    "ok  wrote tasks.toml: faults at 0 and 1 on your tools (payments), 5 chosen tasks each, against gpt-6-luna",
+    "  tokenizer       present",
+    "  key             OPENAI_API_KEY is set (not checked)",
+    "  your tools      payments: 7 tools: 3 read, 4 write, 0 not known (treated as write), 0 refused; file: an MCP tool list, sha256 0a266e650b5b535b50e4222e238ae173eafa98b180dba95ef99b13beac5605ff; the responses are simulated from your schemas, and your backend is never called",
+    "  as one command  poisson-tasks doctor --show-command prints it",
+    "next: poisson-tasks run"
+   ],
+   "err": [
+    "   7 tools: 3 read, 4 write, 0 not known (treated as write), 0 refused",
+    "   file: an MCP tool list, sha256 0a266e650b5b535b50e4222e238ae173eafa98b180dba95ef99b13beac5605ff"
+   ]
+  },
+  "plan": {
+   "preset": "custom",
+   "arms": [
+    {
+     "knob": "faults",
+     "level": 0,
+     "control": null,
+     "strictness": "strict",
+     "split": "eval",
+     "generator_version": "own-4"
+    },
+    {
+     "knob": "faults",
+     "level": 1,
+     "control": null,
+     "strictness": "strict",
+     "split": "eval",
+     "generator_version": "own-4"
+    }
+   ],
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "attempts": 1,
+   "model": {
+    "provider": "openai",
+    "name": "gpt-6-luna",
+    "base_url": "https://api.openai.com/v1",
+    "api_key_env": "OPENAI_API_KEY",
+    "allow_plain_http_key": false,
+    "price": {
+     "input": 0.1,
+     "cached_input": 0.01,
+     "output": 0.5,
+     "read_on": "2026-11-15"
+    }
+   },
+   "decoding": {
+    "temperature": 1.0,
+    "top_p": 1.0,
+    "reasoning_effort": "low",
+    "max_tokens": 2048
+   },
+   "max_model_calls": 32,
+   "own": {
+    "file": "tools.json",
+    "format": "auto",
+    "name": "payments",
+    "read": [],
+    "write": [],
+    "intents": {
+     "find_payment": "look up the payment that paid for an order",
+     "get_last_refund": "look up the last refund made on a payment",
+     "find_ledger_entry": "look up the open ledger entry of a payment",
+     "refund_payment": "give part of a payment back to the customer",
+     "post_ledger_entry": "record a refund in the books",
+     "match_entry": "tick a ledger entry off against a bank statement line",
+     "notify_customer": "tell a customer about their refund"
+    },
+    "flows": [
+     {
+      "from": "refund_payment",
+      "field": "refund_id",
+      "to": "post_ledger_entry",
+      "param": "refund_id"
+     }
+    ],
+    "file_digest": "0a266e650b5b535b50e4222e238ae173eafa98b180dba95ef99b13beac5605ff",
+    "source_format": "mcp",
+    "tools": 7
+   }
+  },
+  "plan_hash": "a59f1ffc29385bec62a5817007171d379bb82fc84924fa5cc23d481ca6e78c5b",
+  "run --dry-run --offline": {
+   "code": 0,
+   "out": [
+    "plan  10 episodes against gpt-6-luna: about $0.004, and the run stops at $1.00",
+    "  tasks       faults at 0 and 1, 5 tasks each · strict",
+    "  your tools  payments, 7 tools from tools.json; the responses are simulated from your schemas, and your backend is never called",
+    "  model       gpt-6-luna at api.openai.com · key in OPENAI_API_KEY: not checked (--offline)",
+    "  calls       25 if every task is solved the shortest way · about 25 expected · at most 320 (32 per episode)",
+    "  cost        about $0.004 expected · the run stops at $1.00",
+    "  estimate    from the published gpt-5-nano card: its per-call usage on the built-in tasks, scaled to your tools' size; your model's usage will differ, and the cap is what holds",
+    "  harness     the first episode sets up uv with astral.sh's installer unless uv 0.6.10 or later is already on your PATH, and fetches four packages and their dependencies from PyPI",
+    "  folder      runs/custom-gpt-6-luna (a new run)"
+   ],
+   "err": []
+  },
+  "run --dry-run --offline --json": {
+   "code": 0,
+   "out": [
+    "{",
+    "  \"schema\": \"poisson-tasks.run/1\",",
+    "  \"verdict\": \"plan\",",
+    "  \"sentence\": \"10 episodes against gpt-6-luna: about $0.004, and the run stops at $1.00\",",
+    "  \"episodes\": 10,",
+    "  \"left\": 10,",
+    "  \"model\": \"gpt-6-luna\",",
+    "  \"folder\": \"custom-gpt-6-luna\",",
+    "  \"estimate\": {",
+    "    \"dollars\": 0.004018022596126834,",
+    "    \"tokens\": 20645.26383667925,",
+    "    \"source\": \"gpt-5-nano\",",
+    "    \"same_model\": false",
+    "  },",
+    "  \"cap\": {",
+    "    \"spend_usd\": 1.0,",
+    "    \"tokens\": null",
+    "  }",
+    "}"
+   ],
+   "err": []
+  },
+  "export --to verifiers": {
+   "code": 0,
+   "out": [
+    "ok  wrote 2 verifiers configs, one per arm: faults at 0 and 1, 5 tasks each",
+    "  note  run that way, eval leaves out what run adds (the plan, the instrument tally, the out-of-credit stop, the failure-streak stop and the watchdog), and it exits 0 when every episode errored",
+    "  note  eval marks [success ] on every episode that ended without an error, whatever it scored (reward= is the score), and its usage line counts each conversation once, so the dollars it implies are less than the run spent",
+    "",
+    "Each of these runs calls the model and spends money with no cap; poisson-tasks run is the way with a cap.",
+    "  <bin>/eval @ export/eval-faults-f0.json",
+    "  <bin>/eval @ export/eval-faults-f1.json"
+   ],
+   "err": []
+  },
+  "export --to verifiers --out again --json": {
+   "code": 0,
+   "out": [
+    "{",
+    "  \"schema\": \"poisson-tasks.export/1\",",
+    "  \"verdict\": \"ok\",",
+    "  \"sentence\": \"wrote 2 verifiers configs, one per arm: faults at 0 and 1, 5 tasks each\",",
+    "  \"files\": [",
+    "    \"again/eval-faults-f0.json\",",
+    "    \"again/eval-faults-f1.json\"",
+    "  ],",
+    "  \"commands\": [",
+    "    \"<bin>/eval @ again/eval-faults-f0.json\",",
+    "    \"<bin>/eval @ again/eval-faults-f1.json\"",
+    "  ],",
+    "  \"notes\": [",
+    "    \"run that way, eval leaves out what run adds (the plan, the instrument tally, the out-of-credit stop, the failure-streak stop and the watchdog), and it exits 0 when every episode errored\",",
+    "    \"eval marks [success ] on every episode that ended without an error, whatever it scored (reward= is the score), and its usage line counts each conversation once, so the dollars it implies are less than the run spent\"",
+    "  ],",
+    "  \"produced_by\": {",
+    "    \"schema\": \"poisson-tasks.produced-by/1\",",
+    "    \"poisson_tasks_version\": \"<version>\",",
+    "    \"verifiers_version\": \"0.3.1\",",
+    "    \"generator_version\": \"own-4\",",
+    "    \"builtin_generator_hash\": \"98cbd21dc912bed4dbde5398748b832aae4711c2096f0092c296eab77b52eac3\",",
+    "    \"own_generator_hash\": \"f01bcf327965f6c8c5351cc7c985b9e1bf6cf5caacbeb8fbba2cc06215886032\",",
+    "    \"engine_hash\": \"03ade70a2fb8c7dbd9369fef45f1e3dac9b409b8965cdf79ad372a80a5ab640c\",",
+    "    \"vocabulary_hash\": \"9f3a8c4f4711574e947ec8b3396ff552c9b7aa730fbb5d565db4f10776653037\",",
+    "    \"tool_format\": \"mcp\",",
+    "    \"tool_spec_hash\": \"0ea3ae2982bbfd53db2898220e1b69904921fe28fbe21d8a61ce083995f5080f\",",
+    "    \"tool_file_sha256\": \"0a266e650b5b535b50e4222e238ae173eafa98b180dba95ef99b13beac5605ff\",",
+    "    \"plan_hash\": \"a59f1ffc29385bec62a5817007171d379bb82fc84924fa5cc23d481ca6e78c5b\",",
+    "    \"preset\": \"custom\",",
+    "    \"seeds\": [",
+    "      1,",
+    "      2,",
+    "      3,",
+    "      4,",
+    "      5",
+    "    ],",
+    "    \"seed_list_hash\": \"0c049903ce2330190375d4c1f2e489888c9ebe39daf75b2564e591e8bc1afe72\"",
+    "  }",
+    "}"
+   ],
+   "err": []
+  },
+  "config row": "config ok tasks.toml: faults at 0 and 1 on your tools (payments), 5 chosen tasks each, against gpt-6-luna",
+  "files": {
+   "again/eval-faults-f0.json": "{\n  \"env\": {\n    \"taskset\": {\n      \"id\": \"poisson-tasks-own\",\n      \"arm\": {\n        \"knob\": \"faults\",\n        \"level\": 0,\n        \"control\": null,\n        \"strictness\": \"strict\",\n        \"split\": \"eval\",\n        \"generator_version\": \"own-4\"\n      },\n      \"seeds\": [\n        1,\n        2,\n        3,\n        4,\n        5\n      ],\n      \"own\": {\n        \"file\": \"<folder>/tools.json\",\n        \"format\": \"auto\",\n        \"name\": \"payments\",\n        \"read\": [],\n        \"write\": [],\n        \"intents\": {\n          \"find_payment\": \"look up the payment that paid for an order\",\n          \"get_last_refund\": \"look up the last refund made on a payment\",\n          \"find_ledger_entry\": \"look up the open ledger entry of a payment\",\n          \"refund_payment\": \"give part of a payment back to the customer\",\n          \"post_ledger_entry\": \"record a refund in the books\",\n          \"match_entry\": \"tick a ledger entry off against a bank statement line\",\n          \"notify_customer\": \"tell a customer about their refund\"\n        },\n        \"flows\": [\n          {\n            \"from\": \"refund_payment\",\n            \"field\": \"refund_id\",\n            \"to\": \"post_ledger_entry\",\n            \"param\": \"refund_id\"\n          }\n        ],\n        \"file_digest\": \"0a266e650b5b535b50e4222e238ae173eafa98b180dba95ef99b13beac5605ff\",\n        \"source_format\": \"mcp\",\n        \"tools\": 7\n      }\n    },\n    \"agent\": {\n      \"max_turns\": 32\n    }\n  },\n  \"model\": \"gpt-6-luna\",\n  \"client\": {\n    \"type\": \"eval\",\n    \"base_url\": \"https://api.openai.com/v1\",\n    \"api_key_var\": \"OPENAI_API_KEY\"\n  },\n  \"sampling\": {\n    \"temperature\": 1.0,\n    \"top_p\": 1.0,\n    \"reasoning_effort\": \"low\",\n    \"extra_body\": {\n      \"max_completion_tokens\": 2048\n    }\n  },\n  \"num_rollouts\": 1,\n  \"push\": false,\n  \"output_dir\": \"again\"\n}\n",
+   "again/eval-faults-f1.json": "{\n  \"env\": {\n    \"taskset\": {\n      \"id\": \"poisson-tasks-own\",\n      \"arm\": {\n        \"knob\": \"faults\",\n        \"level\": 1,\n        \"control\": null,\n        \"strictness\": \"strict\",\n        \"split\": \"eval\",\n        \"generator_version\": \"own-4\"\n      },\n      \"seeds\": [\n        1,\n        2,\n        3,\n        4,\n        5\n      ],\n      \"own\": {\n        \"file\": \"<folder>/tools.json\",\n        \"format\": \"auto\",\n        \"name\": \"payments\",\n        \"read\": [],\n        \"write\": [],\n        \"intents\": {\n          \"find_payment\": \"look up the payment that paid for an order\",\n          \"get_last_refund\": \"look up the last refund made on a payment\",\n          \"find_ledger_entry\": \"look up the open ledger entry of a payment\",\n          \"refund_payment\": \"give part of a payment back to the customer\",\n          \"post_ledger_entry\": \"record a refund in the books\",\n          \"match_entry\": \"tick a ledger entry off against a bank statement line\",\n          \"notify_customer\": \"tell a customer about their refund\"\n        },\n        \"flows\": [\n          {\n            \"from\": \"refund_payment\",\n            \"field\": \"refund_id\",\n            \"to\": \"post_ledger_entry\",\n            \"param\": \"refund_id\"\n          }\n        ],\n        \"file_digest\": \"0a266e650b5b535b50e4222e238ae173eafa98b180dba95ef99b13beac5605ff\",\n        \"source_format\": \"mcp\",\n        \"tools\": 7\n      }\n    },\n    \"agent\": {\n      \"max_turns\": 32\n    }\n  },\n  \"model\": \"gpt-6-luna\",\n  \"client\": {\n    \"type\": \"eval\",\n    \"base_url\": \"https://api.openai.com/v1\",\n    \"api_key_var\": \"OPENAI_API_KEY\"\n  },\n  \"sampling\": {\n    \"temperature\": 1.0,\n    \"top_p\": 1.0,\n    \"reasoning_effort\": \"low\",\n    \"extra_body\": {\n      \"max_completion_tokens\": 2048\n    }\n  },\n  \"num_rollouts\": 1,\n  \"push\": false,\n  \"output_dir\": \"again\"\n}\n",
+   "again/produced_by.json": "{\n  \"schema\": \"poisson-tasks.produced-by/1\",\n  \"poisson_tasks_version\": \"<version>\",\n  \"verifiers_version\": \"0.3.1\",\n  \"generator_version\": \"own-4\",\n  \"builtin_generator_hash\": \"98cbd21dc912bed4dbde5398748b832aae4711c2096f0092c296eab77b52eac3\",\n  \"own_generator_hash\": \"f01bcf327965f6c8c5351cc7c985b9e1bf6cf5caacbeb8fbba2cc06215886032\",\n  \"engine_hash\": \"03ade70a2fb8c7dbd9369fef45f1e3dac9b409b8965cdf79ad372a80a5ab640c\",\n  \"vocabulary_hash\": \"9f3a8c4f4711574e947ec8b3396ff552c9b7aa730fbb5d565db4f10776653037\",\n  \"tool_format\": \"mcp\",\n  \"tool_spec_hash\": \"0ea3ae2982bbfd53db2898220e1b69904921fe28fbe21d8a61ce083995f5080f\",\n  \"tool_file_sha256\": \"0a266e650b5b535b50e4222e238ae173eafa98b180dba95ef99b13beac5605ff\",\n  \"plan_hash\": \"a59f1ffc29385bec62a5817007171d379bb82fc84924fa5cc23d481ca6e78c5b\",\n  \"preset\": \"custom\",\n  \"seeds\": [\n    1,\n    2,\n    3,\n    4,\n    5\n  ],\n  \"seed_list_hash\": \"0c049903ce2330190375d4c1f2e489888c9ebe39daf75b2564e591e8bc1afe72\"\n}\n",
+   "export/eval-faults-f0.json": "{\n  \"env\": {\n    \"taskset\": {\n      \"id\": \"poisson-tasks-own\",\n      \"arm\": {\n        \"knob\": \"faults\",\n        \"level\": 0,\n        \"control\": null,\n        \"strictness\": \"strict\",\n        \"split\": \"eval\",\n        \"generator_version\": \"own-4\"\n      },\n      \"seeds\": [\n        1,\n        2,\n        3,\n        4,\n        5\n      ],\n      \"own\": {\n        \"file\": \"<folder>/tools.json\",\n        \"format\": \"auto\",\n        \"name\": \"payments\",\n        \"read\": [],\n        \"write\": [],\n        \"intents\": {\n          \"find_payment\": \"look up the payment that paid for an order\",\n          \"get_last_refund\": \"look up the last refund made on a payment\",\n          \"find_ledger_entry\": \"look up the open ledger entry of a payment\",\n          \"refund_payment\": \"give part of a payment back to the customer\",\n          \"post_ledger_entry\": \"record a refund in the books\",\n          \"match_entry\": \"tick a ledger entry off against a bank statement line\",\n          \"notify_customer\": \"tell a customer about their refund\"\n        },\n        \"flows\": [\n          {\n            \"from\": \"refund_payment\",\n            \"field\": \"refund_id\",\n            \"to\": \"post_ledger_entry\",\n            \"param\": \"refund_id\"\n          }\n        ],\n        \"file_digest\": \"0a266e650b5b535b50e4222e238ae173eafa98b180dba95ef99b13beac5605ff\",\n        \"source_format\": \"mcp\",\n        \"tools\": 7\n      }\n    },\n    \"agent\": {\n      \"max_turns\": 32\n    }\n  },\n  \"model\": \"gpt-6-luna\",\n  \"client\": {\n    \"type\": \"eval\",\n    \"base_url\": \"https://api.openai.com/v1\",\n    \"api_key_var\": \"OPENAI_API_KEY\"\n  },\n  \"sampling\": {\n    \"temperature\": 1.0,\n    \"top_p\": 1.0,\n    \"reasoning_effort\": \"low\",\n    \"extra_body\": {\n      \"max_completion_tokens\": 2048\n    }\n  },\n  \"num_rollouts\": 1,\n  \"push\": false,\n  \"output_dir\": \"export\"\n}\n",
+   "export/eval-faults-f1.json": "{\n  \"env\": {\n    \"taskset\": {\n      \"id\": \"poisson-tasks-own\",\n      \"arm\": {\n        \"knob\": \"faults\",\n        \"level\": 1,\n        \"control\": null,\n        \"strictness\": \"strict\",\n        \"split\": \"eval\",\n        \"generator_version\": \"own-4\"\n      },\n      \"seeds\": [\n        1,\n        2,\n        3,\n        4,\n        5\n      ],\n      \"own\": {\n        \"file\": \"<folder>/tools.json\",\n        \"format\": \"auto\",\n        \"name\": \"payments\",\n        \"read\": [],\n        \"write\": [],\n        \"intents\": {\n          \"find_payment\": \"look up the payment that paid for an order\",\n          \"get_last_refund\": \"look up the last refund made on a payment\",\n          \"find_ledger_entry\": \"look up the open ledger entry of a payment\",\n          \"refund_payment\": \"give part of a payment back to the customer\",\n          \"post_ledger_entry\": \"record a refund in the books\",\n          \"match_entry\": \"tick a ledger entry off against a bank statement line\",\n          \"notify_customer\": \"tell a customer about their refund\"\n        },\n        \"flows\": [\n          {\n            \"from\": \"refund_payment\",\n            \"field\": \"refund_id\",\n            \"to\": \"post_ledger_entry\",\n            \"param\": \"refund_id\"\n          }\n        ],\n        \"file_digest\": \"0a266e650b5b535b50e4222e238ae173eafa98b180dba95ef99b13beac5605ff\",\n        \"source_format\": \"mcp\",\n        \"tools\": 7\n      }\n    },\n    \"agent\": {\n      \"max_turns\": 32\n    }\n  },\n  \"model\": \"gpt-6-luna\",\n  \"client\": {\n    \"type\": \"eval\",\n    \"base_url\": \"https://api.openai.com/v1\",\n    \"api_key_var\": \"OPENAI_API_KEY\"\n  },\n  \"sampling\": {\n    \"temperature\": 1.0,\n    \"top_p\": 1.0,\n    \"reasoning_effort\": \"low\",\n    \"extra_body\": {\n      \"max_completion_tokens\": 2048\n    }\n  },\n  \"num_rollouts\": 1,\n  \"push\": false,\n  \"output_dir\": \"export\"\n}\n",
+   "export/produced_by.json": "{\n  \"schema\": \"poisson-tasks.produced-by/1\",\n  \"poisson_tasks_version\": \"<version>\",\n  \"verifiers_version\": \"0.3.1\",\n  \"generator_version\": \"own-4\",\n  \"builtin_generator_hash\": \"98cbd21dc912bed4dbde5398748b832aae4711c2096f0092c296eab77b52eac3\",\n  \"own_generator_hash\": \"f01bcf327965f6c8c5351cc7c985b9e1bf6cf5caacbeb8fbba2cc06215886032\",\n  \"engine_hash\": \"03ade70a2fb8c7dbd9369fef45f1e3dac9b409b8965cdf79ad372a80a5ab640c\",\n  \"vocabulary_hash\": \"9f3a8c4f4711574e947ec8b3396ff552c9b7aa730fbb5d565db4f10776653037\",\n  \"tool_format\": \"mcp\",\n  \"tool_spec_hash\": \"0ea3ae2982bbfd53db2898220e1b69904921fe28fbe21d8a61ce083995f5080f\",\n  \"tool_file_sha256\": \"0a266e650b5b535b50e4222e238ae173eafa98b180dba95ef99b13beac5605ff\",\n  \"plan_hash\": \"a59f1ffc29385bec62a5817007171d379bb82fc84924fa5cc23d481ca6e78c5b\",\n  \"preset\": \"custom\",\n  \"seeds\": [\n    1,\n    2,\n    3,\n    4,\n    5\n  ],\n  \"seed_list_hash\": \"0c049903ce2330190375d4c1f2e489888c9ebe39daf75b2564e591e8bc1afe72\"\n}\n",
+   "tasks.toml": "# Poisson Tasks: what to run, against which model, and when to stop.\n# Edit it freely.  It never holds a key, only the name of the variable that does.\nversion = 1\n\n[model]\nprovider = \"openai\"                 # openai | anthropic | ollama | vllm | openai-compatible\nname = \"gpt-6-luna\"                 # the model id the endpoint expects\nbase_url = \"https://api.openai.com/v1\"\napi_key_env = \"OPENAI_API_KEY\"      # the NAME of the variable that holds the key; \"\" for none.\n                                    # Its name must contain API_KEY, which keeps the key from the program under test.\n# allow_plain_http_key = false      # send the key over plain http to another machine\n\n[model.price]                       # dollars per million tokens, from your provider's price page\ninput = 0.1\ncached_input = 0.01\noutput = 0.5\nread_on = \"2026-11-15\"              # when you read them\n\n[measure]\npreset = \"custom\"                   # first-look | tool-choice | error-recovery | long-sessions | planning | reading-and-filling | profile | card | custom\nknob = \"faults\"                     # similarity, faults, history, block, arguments, spread, depth, shape, timeouts, ratelimits, landed, baddata or lagged\nlevels = [0, 1]\nstrictness = \"strict\"               # strict | leaky\n\n[tasks]\nseeds = [1, 2, 3, 4, 5]             # one task per seed, at each level; or:\n# per_level = 10\nattempts = 1\n# generator_version = \"4\"           # leave unset: another version moves every task id\n\n[decoding]                          # sent with every model call; \"not sent\" leaves a field out\ntemperature = 1.0\ntop_p = 1.0\nreasoning_effort = \"low\"\nmax_tokens = 2048\n\n[limits]\nspend_usd = 1.00                    # the run stops once it has spent this\n# tokens = 2_000_000\nmax_model_calls = 32                # per episode\nconcurrency = 8\n\n[output]\nruns = \"runs\"                       # run folders go here, beside this file\ntasks = \"tasks\"\n\n[own]                               # your tools: the tasks are made on them, with simulated responses\nfile = \"tools.json\"                 # an OpenAI tools file, an MCP tool list, or an OpenAPI document\nformat = \"auto\"                     # auto | openai | mcp | openapi\nname = \"payments\"                   # shown on the card\nread = []                           # effects Tasks could not read from the file\nwrite = []\n\n[own.intents]                       # one line per tool: what a request says instead of its name\n\"find_payment\" = \"look up the payment that paid for an order\"\n\"get_last_refund\" = \"look up the last refund made on a payment\"\n\"find_ledger_entry\" = \"look up the open ledger entry of a payment\"\n\"refund_payment\" = \"give part of a payment back to the customer\"\n\"post_ledger_entry\" = \"record a refund in the books\"\n\"match_entry\" = \"tick a ledger entry off against a bank statement line\"\n\"notify_customer\" = \"tell a customer about their refund\"\n\n[[own.flow]]                        # a value from one tool's output into another's input\nfrom = \"refund_payment\"\nfield = \"refund_id\"\nto = \"post_ledger_entry\"\nparam = \"refund_id\"\n"
+  }
+ },
+ "built-in tasks": {
+  "init": {
+   "code": 0,
+   "out": [
+    "ok  wrote tasks.toml: depth at 1 and 2, 5 chosen tasks each, against gpt-6-luna",
+    "  tokenizer       present",
+    "  key             OPENAI_API_KEY is set (not checked)",
+    "  as one command  poisson-tasks doctor --show-command prints it",
+    "next: poisson-tasks run"
+   ],
+   "err": []
+  },
+  "plan": {
+   "preset": "custom",
+   "arms": [
+    {
+     "knob": "depth",
+     "level": 1,
+     "control": null,
+     "strictness": "strict",
+     "split": "eval",
+     "generator_version": "4"
+    },
+    {
+     "knob": "depth",
+     "level": 2,
+     "control": null,
+     "strictness": "strict",
+     "split": "eval",
+     "generator_version": "4"
+    }
+   ],
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "attempts": 1,
+   "model": {
+    "provider": "openai",
+    "name": "gpt-6-luna",
+    "base_url": "https://api.openai.com/v1",
+    "api_key_env": "OPENAI_API_KEY",
+    "allow_plain_http_key": false,
+    "price": {
+     "input": 0.1,
+     "cached_input": 0.01,
+     "output": 0.5,
+     "read_on": "2026-11-15"
+    }
+   },
+   "decoding": {
+    "temperature": 1.0,
+    "top_p": 1.0,
+    "reasoning_effort": "low",
+    "max_tokens": 2048
+   },
+   "max_model_calls": 32
+  },
+  "plan_hash": "664e451849e8a73697b302847c4adb30431730d9f44cdb32df834ec35db0e7b3",
+  "run --dry-run --offline": {
+   "code": 0,
+   "out": [
+    "plan  10 episodes against gpt-6-luna: about $0.009, and the run stops at $1.00",
+    "  tasks     depth at 1 and 2, 5 tasks each · strict",
+    "  model     gpt-6-luna at api.openai.com · key in OPENAI_API_KEY: not checked (--offline)",
+    "  calls     25 if every task is solved the shortest way · about 50 expected · at most 320 (32 per episode)",
+    "  cost      about $0.009 expected · the run stops at $1.00",
+    "  estimate  from the published gpt-5-nano card; your model's usage will differ, and the cap is what holds",
+    "  harness   the first episode sets up uv with astral.sh's installer unless uv 0.6.10 or later is already on your PATH, and fetches four packages and their dependencies from PyPI",
+    "  folder    runs/custom-gpt-6-luna (a new run)"
+   ],
+   "err": []
+  },
+  "run --dry-run --offline --json": {
+   "code": 0,
+   "out": [
+    "{",
+    "  \"schema\": \"poisson-tasks.run/1\",",
+    "  \"verdict\": \"plan\",",
+    "  \"sentence\": \"10 episodes against gpt-6-luna: about $0.009, and the run stops at $1.00\",",
+    "  \"episodes\": 10,",
+    "  \"left\": 10,",
+    "  \"model\": \"gpt-6-luna\",",
+    "  \"folder\": \"custom-gpt-6-luna\",",
+    "  \"estimate\": {",
+    "    \"dollars\": 0.008902647,",
+    "    \"tokens\": 56151.816666666666,",
+    "    \"source\": \"gpt-5-nano\",",
+    "    \"same_model\": false",
+    "  },",
+    "  \"cap\": {",
+    "    \"spend_usd\": 1.0,",
+    "    \"tokens\": null",
+    "  }",
+    "}"
+   ],
+   "err": []
+  },
+  "export --to verifiers": {
+   "code": 0,
+   "out": [
+    "ok  wrote 2 verifiers configs, one per arm: depth at 1 and 2, 5 tasks each",
+    "  note  run that way, eval leaves out what run adds (the plan, the instrument tally, the out-of-credit stop, the failure-streak stop and the watchdog), and it exits 0 when every episode errored",
+    "  note  eval marks [success ] on every episode that ended without an error, whatever it scored (reward= is the score), and its usage line counts each conversation once, so the dollars it implies are less than the run spent",
+    "",
+    "Each of these runs calls the model and spends money with no cap; poisson-tasks run is the way with a cap.",
+    "  <bin>/eval @ export/eval-depth-d1.json",
+    "  <bin>/eval @ export/eval-depth-d2.json"
+   ],
+   "err": []
+  },
+  "export --to verifiers --out again --json": {
+   "code": 0,
+   "out": [
+    "{",
+    "  \"schema\": \"poisson-tasks.export/1\",",
+    "  \"verdict\": \"ok\",",
+    "  \"sentence\": \"wrote 2 verifiers configs, one per arm: depth at 1 and 2, 5 tasks each\",",
+    "  \"files\": [",
+    "    \"again/eval-depth-d1.json\",",
+    "    \"again/eval-depth-d2.json\"",
+    "  ],",
+    "  \"commands\": [",
+    "    \"<bin>/eval @ again/eval-depth-d1.json\",",
+    "    \"<bin>/eval @ again/eval-depth-d2.json\"",
+    "  ],",
+    "  \"notes\": [",
+    "    \"run that way, eval leaves out what run adds (the plan, the instrument tally, the out-of-credit stop, the failure-streak stop and the watchdog), and it exits 0 when every episode errored\",",
+    "    \"eval marks [success ] on every episode that ended without an error, whatever it scored (reward= is the score), and its usage line counts each conversation once, so the dollars it implies are less than the run spent\"",
+    "  ],",
+    "  \"produced_by\": {",
+    "    \"schema\": \"poisson-tasks.produced-by/1\",",
+    "    \"poisson_tasks_version\": \"<version>\",",
+    "    \"verifiers_version\": \"0.3.1\",",
+    "    \"generator_version\": \"4\",",
+    "    \"builtin_generator_hash\": \"98cbd21dc912bed4dbde5398748b832aae4711c2096f0092c296eab77b52eac3\",",
+    "    \"own_generator_hash\": null,",
+    "    \"engine_hash\": \"03ade70a2fb8c7dbd9369fef45f1e3dac9b409b8965cdf79ad372a80a5ab640c\",",
+    "    \"vocabulary_hash\": \"9f3a8c4f4711574e947ec8b3396ff552c9b7aa730fbb5d565db4f10776653037\",",
+    "    \"tool_format\": null,",
+    "    \"tool_spec_hash\": null,",
+    "    \"tool_file_sha256\": null,",
+    "    \"plan_hash\": \"664e451849e8a73697b302847c4adb30431730d9f44cdb32df834ec35db0e7b3\",",
+    "    \"preset\": \"custom\",",
+    "    \"seeds\": [",
+    "      1,",
+    "      2,",
+    "      3,",
+    "      4,",
+    "      5",
+    "    ],",
+    "    \"seed_list_hash\": \"0c049903ce2330190375d4c1f2e489888c9ebe39daf75b2564e591e8bc1afe72\"",
+    "  }",
+    "}"
+   ],
+   "err": []
+  },
+  "config row": "config ok tasks.toml: depth at 1 and 2, 5 chosen tasks each, against gpt-6-luna",
+  "files": {
+   "again/eval-depth-d1.json": "{\n  \"env\": {\n    \"taskset\": {\n      \"id\": \"poisson-tasks\",\n      \"arm\": {\n        \"knob\": \"depth\",\n        \"level\": 1,\n        \"control\": null,\n        \"strictness\": \"strict\",\n        \"split\": \"eval\",\n        \"generator_version\": \"4\"\n      },\n      \"seeds\": [\n        1,\n        2,\n        3,\n        4,\n        5\n      ]\n    },\n    \"agent\": {\n      \"max_turns\": 32\n    }\n  },\n  \"model\": \"gpt-6-luna\",\n  \"client\": {\n    \"type\": \"eval\",\n    \"base_url\": \"https://api.openai.com/v1\",\n    \"api_key_var\": \"OPENAI_API_KEY\"\n  },\n  \"sampling\": {\n    \"temperature\": 1.0,\n    \"top_p\": 1.0,\n    \"reasoning_effort\": \"low\",\n    \"extra_body\": {\n      \"max_completion_tokens\": 2048\n    }\n  },\n  \"num_rollouts\": 1,\n  \"push\": false,\n  \"output_dir\": \"again\"\n}\n",
+   "again/eval-depth-d2.json": "{\n  \"env\": {\n    \"taskset\": {\n      \"id\": \"poisson-tasks\",\n      \"arm\": {\n        \"knob\": \"depth\",\n        \"level\": 2,\n        \"control\": null,\n        \"strictness\": \"strict\",\n        \"split\": \"eval\",\n        \"generator_version\": \"4\"\n      },\n      \"seeds\": [\n        1,\n        2,\n        3,\n        4,\n        5\n      ]\n    },\n    \"agent\": {\n      \"max_turns\": 32\n    }\n  },\n  \"model\": \"gpt-6-luna\",\n  \"client\": {\n    \"type\": \"eval\",\n    \"base_url\": \"https://api.openai.com/v1\",\n    \"api_key_var\": \"OPENAI_API_KEY\"\n  },\n  \"sampling\": {\n    \"temperature\": 1.0,\n    \"top_p\": 1.0,\n    \"reasoning_effort\": \"low\",\n    \"extra_body\": {\n      \"max_completion_tokens\": 2048\n    }\n  },\n  \"num_rollouts\": 1,\n  \"push\": false,\n  \"output_dir\": \"again\"\n}\n",
+   "again/produced_by.json": "{\n  \"schema\": \"poisson-tasks.produced-by/1\",\n  \"poisson_tasks_version\": \"<version>\",\n  \"verifiers_version\": \"0.3.1\",\n  \"generator_version\": \"4\",\n  \"builtin_generator_hash\": \"98cbd21dc912bed4dbde5398748b832aae4711c2096f0092c296eab77b52eac3\",\n  \"own_generator_hash\": null,\n  \"engine_hash\": \"03ade70a2fb8c7dbd9369fef45f1e3dac9b409b8965cdf79ad372a80a5ab640c\",\n  \"vocabulary_hash\": \"9f3a8c4f4711574e947ec8b3396ff552c9b7aa730fbb5d565db4f10776653037\",\n  \"tool_format\": null,\n  \"tool_spec_hash\": null,\n  \"tool_file_sha256\": null,\n  \"plan_hash\": \"664e451849e8a73697b302847c4adb30431730d9f44cdb32df834ec35db0e7b3\",\n  \"preset\": \"custom\",\n  \"seeds\": [\n    1,\n    2,\n    3,\n    4,\n    5\n  ],\n  \"seed_list_hash\": \"0c049903ce2330190375d4c1f2e489888c9ebe39daf75b2564e591e8bc1afe72\"\n}\n",
+   "export/eval-depth-d1.json": "{\n  \"env\": {\n    \"taskset\": {\n      \"id\": \"poisson-tasks\",\n      \"arm\": {\n        \"knob\": \"depth\",\n        \"level\": 1,\n        \"control\": null,\n        \"strictness\": \"strict\",\n        \"split\": \"eval\",\n        \"generator_version\": \"4\"\n      },\n      \"seeds\": [\n        1,\n        2,\n        3,\n        4,\n        5\n      ]\n    },\n    \"agent\": {\n      \"max_turns\": 32\n    }\n  },\n  \"model\": \"gpt-6-luna\",\n  \"client\": {\n    \"type\": \"eval\",\n    \"base_url\": \"https://api.openai.com/v1\",\n    \"api_key_var\": \"OPENAI_API_KEY\"\n  },\n  \"sampling\": {\n    \"temperature\": 1.0,\n    \"top_p\": 1.0,\n    \"reasoning_effort\": \"low\",\n    \"extra_body\": {\n      \"max_completion_tokens\": 2048\n    }\n  },\n  \"num_rollouts\": 1,\n  \"push\": false,\n  \"output_dir\": \"export\"\n}\n",
+   "export/eval-depth-d2.json": "{\n  \"env\": {\n    \"taskset\": {\n      \"id\": \"poisson-tasks\",\n      \"arm\": {\n        \"knob\": \"depth\",\n        \"level\": 2,\n        \"control\": null,\n        \"strictness\": \"strict\",\n        \"split\": \"eval\",\n        \"generator_version\": \"4\"\n      },\n      \"seeds\": [\n        1,\n        2,\n        3,\n        4,\n        5\n      ]\n    },\n    \"agent\": {\n      \"max_turns\": 32\n    }\n  },\n  \"model\": \"gpt-6-luna\",\n  \"client\": {\n    \"type\": \"eval\",\n    \"base_url\": \"https://api.openai.com/v1\",\n    \"api_key_var\": \"OPENAI_API_KEY\"\n  },\n  \"sampling\": {\n    \"temperature\": 1.0,\n    \"top_p\": 1.0,\n    \"reasoning_effort\": \"low\",\n    \"extra_body\": {\n      \"max_completion_tokens\": 2048\n    }\n  },\n  \"num_rollouts\": 1,\n  \"push\": false,\n  \"output_dir\": \"export\"\n}\n",
+   "export/produced_by.json": "{\n  \"schema\": \"poisson-tasks.produced-by/1\",\n  \"poisson_tasks_version\": \"<version>\",\n  \"verifiers_version\": \"0.3.1\",\n  \"generator_version\": \"4\",\n  \"builtin_generator_hash\": \"98cbd21dc912bed4dbde5398748b832aae4711c2096f0092c296eab77b52eac3\",\n  \"own_generator_hash\": null,\n  \"engine_hash\": \"03ade70a2fb8c7dbd9369fef45f1e3dac9b409b8965cdf79ad372a80a5ab640c\",\n  \"vocabulary_hash\": \"9f3a8c4f4711574e947ec8b3396ff552c9b7aa730fbb5d565db4f10776653037\",\n  \"tool_format\": null,\n  \"tool_spec_hash\": null,\n  \"tool_file_sha256\": null,\n  \"plan_hash\": \"664e451849e8a73697b302847c4adb30431730d9f44cdb32df834ec35db0e7b3\",\n  \"preset\": \"custom\",\n  \"seeds\": [\n    1,\n    2,\n    3,\n    4,\n    5\n  ],\n  \"seed_list_hash\": \"0c049903ce2330190375d4c1f2e489888c9ebe39daf75b2564e591e8bc1afe72\"\n}\n",
+   "tasks.toml": "# Poisson Tasks: what to run, against which model, and when to stop.\n# Edit it freely.  It never holds a key, only the name of the variable that does.\nversion = 1\n\n[model]\nprovider = \"openai\"                 # openai | anthropic | ollama | vllm | openai-compatible\nname = \"gpt-6-luna\"                 # the model id the endpoint expects\nbase_url = \"https://api.openai.com/v1\"\napi_key_env = \"OPENAI_API_KEY\"      # the NAME of the variable that holds the key; \"\" for none.\n                                    # Its name must contain API_KEY, which keeps the key from the program under test.\n# allow_plain_http_key = false      # send the key over plain http to another machine\n\n[model.price]                       # dollars per million tokens, from your provider's price page\ninput = 0.1\ncached_input = 0.01\noutput = 0.5\nread_on = \"2026-11-15\"              # when you read them\n\n[measure]\npreset = \"custom\"                   # first-look | error-recovery | long-sessions | planning | profile | card | custom\nknob = \"depth\"                      # depth | distractor | timeouts | ratelimits | baddata (experimental)\nlevels = [1, 2]\ncontrols = false\nstrictness = \"strict\"               # strict | leaky\n\n[tasks]\nseeds = [1, 2, 3, 4, 5]             # one task per seed, at each level; or:\n# per_level = 10\nattempts = 1\n# generator_version = \"4\"           # leave unset: another version moves every task id\n\n[decoding]                          # sent with every model call; \"not sent\" leaves a field out\ntemperature = 1.0\ntop_p = 1.0\nreasoning_effort = \"low\"\nmax_tokens = 2048\n\n[limits]\nspend_usd = 1.00                    # the run stops once it has spent this\n# tokens = 2_000_000\nmax_model_calls = 32                # per episode\nconcurrency = 8\n\n[output]\nruns = \"runs\"                       # run folders go here, beside this file\ntasks = \"tasks\"\n"
+  }
+ }
+}

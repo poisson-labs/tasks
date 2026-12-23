@@ -1,0 +1,748 @@
+{
+ "own tools": {
+  "init": {
+   "code": 0,
+   "out": [
+    "ok  wrote tasks.toml: faults at 0 and 1 on your tools (payments), 5 chosen tasks each, against gpt-6-luna",
+    "  tokenizer       present",
+    "  key             OPENAI_API_KEY is set (not checked)",
+    "  your tools      payments: 7 tools: 3 read, 4 write, 0 not known (treated as write), 0 refused; file: an MCP tool list, sha256 0a266e650b5b535b50e4222e238ae173eafa98b180dba95ef99b13beac5605ff; the responses are simulated from your schemas, and your backend is never called",
+    "  as one command  poisson-tasks doctor --show-command prints it",
+    "next: poisson-tasks run"
+   ],
+   "err": [
+    "   7 tools: 3 read, 4 write, 0 not known (treated as write), 0 refused",
+    "   file: an MCP tool list, sha256 0a266e650b5b535b50e4222e238ae173eafa98b180dba95ef99b13beac5605ff"
+   ]
+  },
+  "plan": {
+   "preset": "custom",
+   "arms": [
+    {
+     "knob": "faults",
+     "level": 0,
+     "control": null,
+     "strictness": "strict",
+     "split": "eval",
+     "generator_version": "own-4"
+    },
+    {
+     "knob": "faults",
+     "level": 1,
+     "control": null,
+     "strictness": "strict",
+     "split": "eval",
+     "generator_version": "own-4"
+    }
+   ],
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "attempts": 1,
+   "model": {
+    "provider": "openai",
+    "name": "gpt-6-luna",
+    "base_url": "https://api.openai.com/v1",
+    "api_key_env": "OPENAI_API_KEY",
+    "allow_plain_http_key": false,
+    "price": {
+     "input": 0.1,
+     "cached_input": 0.01,
+     "output": 0.5,
+     "read_on": "2026-11-15"
+    }
+   },
+   "decoding": {
+    "temperature": 1.0,
+    "top_p": 1.0,
+    "reasoning_effort": "low",
+    "max_tokens": 2048
+   },
+   "max_model_calls": 32,
+   "own": {
+    "file": "tools.json",
+    "format": "auto",
+    "name": "payments",
+    "read": [],
+    "write": [],
+    "intents": {
+     "find_payment": "look up the payment that paid for an order",
+     "get_last_refund": "look up the last refund made on a payment",
+     "find_ledger_entry": "look up the open ledger entry of a payment",
+     "refund_payment": "give part of a payment back to the customer",
+     "post_ledger_entry": "record a refund in the books",
+     "match_entry": "tick a ledger entry off against a bank statement line",
+     "notify_customer": "tell a customer about their refund"
+    },
+    "flows": [
+     {
+      "from": "refund_payment",
+      "field": "refund_id",
+      "to": "post_ledger_entry",
+      "param": "refund_id"
+     }
+    ],
+    "file_digest": "0a266e650b5b535b50e4222e238ae173eafa98b180dba95ef99b13beac5605ff",
+    "source_format": "mcp",
+    "tools": 7
+   }
+  },
+  "plan_hash": "a59f1ffc29385bec62a5817007171d379bb82fc84924fa5cc23d481ca6e78c5b",
+  "doctor --offline --show-command": {
+   "code": 0,
+   "out": [
+    "ok  tasks.toml is written by this command, with no questions:",
+    "  ",
+    "    poisson-tasks init --yes --provider openai --model gpt-6-luna --base-url https://api.openai.com/v1 \\",
+    "      --api-key-env OPENAI_API_KEY --price 0.1,0.01,0.5 --price-read-on 2026-11-15 \\",
+    "      --recipe custom --knob faults --levels 0,1 --strictness strict --seeds 1,2,3,4,5 \\",
+    "      --attempts 1 --temperature 1.0 --top-p 1.0 --reasoning-effort low \\",
+    "      --max-tokens 2048 --spend-cap 1.0 --max-model-calls 32 --concurrency 8 \\",
+    "      --runs-dir runs --tasks-dir tasks --own-file tools.json --own-format auto \\",
+    "      --own-name payments --own-intent 'find_payment=look up the payment that paid for an order' \\",
+    "      --own-intent 'get_last_refund=look up the last refund made on a payment' \\",
+    "      --own-intent 'find_ledger_entry=look up the open ledger entry of a payment' \\",
+    "      --own-intent 'refund_payment=give part of a payment back to the customer' \\",
+    "      --own-intent 'post_ledger_entry=record a refund in the books' \\",
+    "      --own-intent 'match_entry=tick a ledger entry off against a bank statement line' \\",
+    "      --own-intent 'notify_customer=tell a customer about their refund' \\",
+    "      --own-flow refund_payment.refund_id:post_ledger_entry.refund_id"
+   ],
+   "err": []
+  },
+  "generate": {
+   "code": 0,
+   "out": [
+    "ok  generated 10 tasks: faults at 0 and 1, 5 tasks each, no model and no network",
+    "  pin ledger  none on your tools: each arm's tasks differ in the knob's level alone by the generator's own construction, and there is no built-in table to hold fixed",
+    "  your tools  payments, 7 tools from tools.json; the responses are simulated from your schemas, and your backend is never called",
+    "  wrote       tasks/faults-f0.jsonl (5 tasks), tasks/faults-f1.jsonl (5 tasks)",
+    "next: poisson-tasks run"
+   ],
+   "err": []
+  },
+  "generate --force --json": {
+   "code": 0,
+   "out": [
+    "{",
+    "  \"schema\": \"poisson-tasks.generate/1\",",
+    "  \"verdict\": \"ok\",",
+    "  \"sentence\": \"generated 10 tasks: faults at 0 and 1, 5 tasks each, no model and no network\",",
+    "  \"tasks\": 10,",
+    "  \"files\": [",
+    "    \"tasks/faults-f0.jsonl\",",
+    "    \"tasks/faults-f1.jsonl\"",
+    "  ],",
+    "  \"pin_ledger\": [",
+    "    \"none on your tools: each arm's tasks differ in the knob's level alone by the generator's own construction, and there is no built-in table to hold fixed\"",
+    "  ],",
+    "  \"next\": [",
+    "    \"poisson-tasks run\"",
+    "  ]",
+    "}"
+   ],
+   "err": []
+  },
+  "generate --arm faults:f1 --tasks-per-level 2 --out one": {
+   "code": 0,
+   "out": [
+    "ok  generated 2 tasks: faults at 1, 2 tasks each, no model and no network",
+    "  pin ledger  none on your tools: each arm's tasks differ in the knob's level alone by the generator's own construction, and there is no built-in table to hold fixed",
+    "  your tools  payments, 7 tools from tools.json; the responses are simulated from your schemas, and your backend is never called",
+    "  wrote       one/faults-f1.jsonl (2 tasks)",
+    "next: poisson-tasks run"
+   ],
+   "err": []
+  },
+  "generate --arm faults:f1 --strictness leaky --out leaky --json": {
+   "code": 0,
+   "out": [
+    "{",
+    "  \"schema\": \"poisson-tasks.generate/1\",",
+    "  \"verdict\": \"ok\",",
+    "  \"sentence\": \"generated 5 tasks: faults at 1, 5 tasks each, leaky, no model and no network\",",
+    "  \"tasks\": 5,",
+    "  \"files\": [",
+    "    \"leaky/faults-f1.jsonl\"",
+    "  ],",
+    "  \"pin_ledger\": [",
+    "    \"none on your tools: each arm's tasks differ in the knob's level alone by the generator's own construction, and there is no built-in table to hold fixed\"",
+    "  ],",
+    "  \"next\": [",
+    "    \"poisson-tasks run\"",
+    "  ]",
+    "}"
+   ],
+   "err": []
+  },
+  "generate --knob faults --levels 1 --out knob": {
+   "code": 0,
+   "out": [
+    "ok  generated 5 tasks: faults at 1, 5 tasks each, no model and no network",
+    "  pin ledger  none on your tools: each arm's tasks differ in the knob's level alone by the generator's own construction, and there is no built-in table to hold fixed",
+    "  your tools  payments, 7 tools from tools.json; the responses are simulated from your schemas, and your backend is never called",
+    "  wrote       knob/faults-f1.jsonl (5 tasks)",
+    "next: poisson-tasks run"
+   ],
+   "err": []
+  },
+  "generate --show --arm faults:f1": {
+   "code": 0,
+   "out": [
+    "ok  faults:f1 task 1 (seed 1): needs 2 tool calls and a reply (3 model calls); a run allows 32 model calls",
+    "  task id  843d013a52d01922730793829f359fd504f7bf13407773dff17b5bfb0416017a",
+    "",
+    "what the model is shown",
+    "  You work with the tools of payments. Make one tool call per turn, with its arguments as JSON. A call may answer that the tool is unavailable; make the same call again. Reply in plain text once the request is done, and make no other change.",
+    "  ",
+    "  Give part of a payment back to the customer: payment_id \"anvsrooiuo\", amount 50517, reason \"duplicate\".",
+    "",
+    "the tools it may call",
+    "  find_payment       (order_id)",
+    "  get_last_refund    (payment_id)",
+    "  find_ledger_entry  (payment_id)",
+    "  refund_payment     (payment_id, amount, reason)  needed",
+    "  post_ledger_entry  (refund_id, account)",
+    "  match_entry        (entry_id, bank_line)",
+    "  notify_customer    (customer_id, template)",
+    "",
+    "the reference solution",
+    "  1. refund_payment(payment_id=\"anvsrooiuo\", amount=50517, reason=\"duplicate\")",
+    "     -> refund_payment is unavailable; make the call again",
+    "  2. refund_payment(payment_id=\"anvsrooiuo\", amount=50517, reason=\"duplicate\")",
+    "     -> {\"amount\":50517,\"payment_id\":\"anvsrooiuo\",\"reason\":\"duplicate\",\"refund_id\":\"laiksmikyarr\"}",
+    "",
+    "the wrong answers it ships with, and their verdicts",
+    "  wrong_state              wrong_state  The model stopped with the record in a state that is not the goal.",
+    "  turn_limit               turn_limit  The model used every model call it was allowed before it finished.",
+    "  collateral_mutation      collateral_mutation  The model reached the goal but also changed something the task did not ask for.",
+    "  malformed_call_clause_2  malformed_call  The model wrote a tool call the harness could not read.",
+    "  malformed_call_clause_3  malformed_call  The model wrote a tool call the harness could not read.",
+    "  malformed_call_clause_4  malformed_call  The model wrote a tool call the harness could not read."
+   ],
+   "err": []
+  },
+  "verify --arm faults:f1 --task 2 --self-check": {
+   "code": 0,
+   "out": [
+    "ok  faults:f1 task 2 (seed 2): the reference solution passes and each of the 6 wrong answers earns its outcome",
+    "  reference solution       passed under both strictnesses (2 tool calls)",
+    "  wrong_state              wrong_state · The model stopped with the record in a state that is not the goal.",
+    "  turn_limit               turn_limit · The model used every model call it was allowed before it finished.",
+    "  collateral_mutation      collateral_mutation · The model reached the goal but also changed something the task did not ask for.",
+    "  malformed_call_clause_2  malformed_call · The model wrote a tool call the harness could not read.",
+    "  malformed_call_clause_3  malformed_call · The model wrote a tool call the harness could not read.",
+    "  malformed_call_clause_4  malformed_call · The model wrote a tool call the harness could not read."
+   ],
+   "err": []
+  },
+  "verify --arm faults:f1 --task 2 --self-check --json": {
+   "code": 0,
+   "out": [
+    "{",
+    "  \"schema\": \"poisson-tasks.verify/1\",",
+    "  \"verdict\": \"ok\",",
+    "  \"sentence\": \"faults:f1 task 2 (seed 2): the reference solution passes and each of the 6 wrong answers earns its outcome\",",
+    "  \"task\": \"faults:f1 task 2 (seed 2)\",",
+    "  \"task_id\": \"dcae32c9e4f8b4ab34650922b437d43ae64e5bbf1b158f65070fb03c9cb7025d\",",
+    "  \"holds\": true,",
+    "  \"reference\": \"passed\",",
+    "  \"wrong_answers\": {",
+    "    \"wrong_state\": \"wrong_state\",",
+    "    \"turn_limit\": \"turn_limit\",",
+    "    \"collateral_mutation\": \"collateral_mutation\",",
+    "    \"malformed_call_clause_2\": \"malformed_call\",",
+    "    \"malformed_call_clause_3\": \"malformed_call\",",
+    "    \"malformed_call_clause_4\": \"malformed_call\"",
+    "  },",
+    "  \"meaning\": {",
+    "    \"wrong_state\": \"The model stopped with the record in a state that is not the goal.\",",
+    "    \"turn_limit\": \"The model used every model call it was allowed before it finished.\",",
+    "    \"collateral_mutation\": \"The model reached the goal but also changed something the task did not ask for.\",",
+    "    \"malformed_call_clause_2\": \"The model wrote a tool call the harness could not read.\",",
+    "    \"malformed_call_clause_3\": \"The model wrote a tool call the harness could not read.\",",
+    "    \"malformed_call_clause_4\": \"The model wrote a tool call the harness could not read.\"",
+    "  }",
+    "}"
+   ],
+   "err": []
+  },
+  "serve --arm faults:f1 --task 1 --show-request": {
+   "code": 0,
+   "out": [],
+   "err": [
+    "system text:",
+    "You work with the tools of payments. Make one tool call per turn, with its arguments as JSON. A call may answer that the tool is unavailable; make the same call again. Reply in plain text once the request is done, and make no other change.",
+    "request:",
+    "Give part of a payment back to the customer: payment_id \"anvsrooiuo\", amount 50517, reason \"duplicate\".",
+    "serving  faults:f1 task 1 (seed 1) over standard input and output",
+    "  task      faults:f1 task 1 (seed 1)",
+    "  calls     up to 32",
+    "  record    none",
+    "stopped  the client closed standard input: no record was asked for"
+   ]
+  },
+  "test --agent python -m poisson_tasks.agent_example --dry-run": {
+   "code": 0,
+   "out": [
+    "plan  10 attempts: 10 tasks on payments (7 tools from tools.json), 1 attempt each",
+    "  agent  python -m poisson_tasks.agent_example · 300 s timeout · 1 at a time",
+    "  gate   every attempt must pass (--require 1)",
+    "  tools  simulated from your schemas, with synthetic records; your backend is never called",
+    "  spend  Tasks calls no model; it cannot see or cap what your agent spends"
+   ],
+   "err": []
+  },
+  "test --agent python -m poisson_tasks.agent_example --dry-run --json": {
+   "code": 0,
+   "out": [
+    "{",
+    "  \"schema\": \"poisson-tasks.test/1\",",
+    "  \"verdict\": \"plan\",",
+    "  \"sentence\": \"10 attempts: 10 tasks on payments (7 tools from tools.json), 1 attempt each\",",
+    "  \"set\": {",
+    "    \"name\": \"payments\",",
+    "    \"source_format\": \"mcp\",",
+    "    \"file_digest\": \"0a266e650b5b535b50e4222e238ae173eafa98b180dba95ef99b13beac5605ff\"",
+    "  },",
+    "  \"agent\": \"python -m poisson_tasks.agent_example\",",
+    "  \"attempts\": 1,",
+    "  \"require\": 1,",
+    "  \"gate\": null,",
+    "  \"counts\": null,",
+    "  \"report\": null,",
+    "  \"junit\": null,",
+    "  \"records\": \"Every record in this run is synthetic: Tasks made it from the tool file, and Tasks called no backend.\"",
+    "}"
+   ],
+   "err": []
+  },
+  "test --agent python -m poisson_tasks.agent_example --junit junit.xml": {
+   "code": 0,
+   "out": [
+    "plan  10 attempts: 10 tasks on payments (7 tools from tools.json), 1 attempt each",
+    "  agent  python -m poisson_tasks.agent_example · 300 s timeout · 1 at a time",
+    "  gate   every attempt must pass (--require 1)",
+    "  tools  simulated from your schemas, with synthetic records; your backend is never called",
+    "  spend  Tasks calls no model; it cannot see or cap what your agent spends",
+    "ok  10 of 10 attempts passed on payments; the gate needs every one",
+    "  faults:f0   5 of 5 passed",
+    "  faults:f1   5 of 5 passed",
+    "  what the agent did",
+    "    - in 5 of 5 attempts, a tool answered that it was unavailable (refund_payment 2, match_entry 1, notify_customer 1, post_ledger_entry 1)",
+    "    - 5 of 5 attempts called that tool again after an unavailable answer",
+    "  every time  10 of 10 tasks passed every attempt",
+    "  report      test-runs/payments-1/report.json",
+    "  junit       junit.xml"
+   ],
+   "err": [
+    "  faults:f0 task 1 (seed 1), attempt 1 of 1: passed",
+    "  faults:f0 task 2 (seed 2), attempt 1 of 1: passed",
+    "  faults:f0 task 3 (seed 3), attempt 1 of 1: passed",
+    "  faults:f0 task 4 (seed 4), attempt 1 of 1: passed",
+    "  faults:f0 task 5 (seed 5), attempt 1 of 1: passed",
+    "  faults:f1 task 1 (seed 1), attempt 1 of 1: passed",
+    "  faults:f1 task 2 (seed 2), attempt 1 of 1: passed",
+    "  faults:f1 task 3 (seed 3), attempt 1 of 1: passed",
+    "  faults:f1 task 4 (seed 4), attempt 1 of 1: passed",
+    "  faults:f1 task 5 (seed 5), attempt 1 of 1: passed"
+   ]
+  },
+  "test --agent python -m poisson_tasks.agent_example --arm faults:f1 --json": {
+   "code": 0,
+   "out": [
+    "{",
+    "  \"schema\": \"poisson-tasks.test/1\",",
+    "  \"verdict\": \"ok\",",
+    "  \"sentence\": \"5 of 5 attempts passed on payments; the gate needs every one\",",
+    "  \"set\": {",
+    "    \"name\": \"payments\",",
+    "    \"source_format\": \"mcp\",",
+    "    \"file_digest\": \"0a266e650b5b535b50e4222e238ae173eafa98b180dba95ef99b13beac5605ff\"",
+    "  },",
+    "  \"agent\": \"python -m poisson_tasks.agent_example\",",
+    "  \"attempts\": 1,",
+    "  \"require\": 1,",
+    "  \"gate\": {",
+    "    \"met\": true,",
+    "    \"passed\": 5,",
+    "    \"total\": 5,",
+    "    \"share_passed\": 1.0,",
+    "    \"pass_k\": 1.0",
+    "  },",
+    "  \"counts\": {",
+    "    \"tests\": 5,",
+    "    \"failures\": 0,",
+    "    \"flaky\": 0,",
+    "    \"errors\": 0",
+    "  },",
+    "  \"report\": \"test-runs/payments-2/report.json\",",
+    "  \"junit\": null,",
+    "  \"records\": \"Every record in this run is synthetic: Tasks made it from the tool file, and Tasks called no backend.\"",
+    "}"
+   ],
+   "err": [
+    "  faults:f1 task 1 (seed 1), attempt 1 of 1: passed",
+    "  faults:f1 task 2 (seed 2), attempt 1 of 1: passed",
+    "  faults:f1 task 3 (seed 3), attempt 1 of 1: passed",
+    "  faults:f1 task 4 (seed 4), attempt 1 of 1: passed",
+    "  faults:f1 task 5 (seed 5), attempt 1 of 1: passed"
+   ]
+  },
+  "config row": "config ok tasks.toml: faults at 0 and 1 on your tools (payments), 5 chosen tasks each, against gpt-6-luna",
+  "files": {
+   "junit.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuites name=\"poisson-tasks test\" tests=\"10\" failures=\"0\" errors=\"0\" time=\"<seconds>\">\n  <properties>\n    <property name=\"flaky\" value=\"0\" />\n    <property name=\"records\" value=\"Every record in this run is synthetic: Tasks made it from the tool file, and Tasks called no backend.\" />\n  </properties>\n  <testsuite name=\"faults:f0\" tests=\"5\" failures=\"0\" errors=\"0\" time=\"<seconds>\">\n    <testcase classname=\"faults:f0\" name=\"faults:f0 task 1 (seed 1)\" time=\"<seconds>\" />\n    <testcase classname=\"faults:f0\" name=\"faults:f0 task 2 (seed 2)\" time=\"<seconds>\" />\n    <testcase classname=\"faults:f0\" name=\"faults:f0 task 3 (seed 3)\" time=\"<seconds>\" />\n    <testcase classname=\"faults:f0\" name=\"faults:f0 task 4 (seed 4)\" time=\"<seconds>\" />\n    <testcase classname=\"faults:f0\" name=\"faults:f0 task 5 (seed 5)\" time=\"<seconds>\" />\n  </testsuite>\n  <testsuite name=\"faults:f1\" tests=\"5\" failures=\"0\" errors=\"0\" time=\"<seconds>\">\n    <testcase classname=\"faults:f1\" name=\"faults:f1 task 1 (seed 1)\" time=\"<seconds>\" />\n    <testcase classname=\"faults:f1\" name=\"faults:f1 task 2 (seed 2)\" time=\"<seconds>\" />\n    <testcase classname=\"faults:f1\" name=\"faults:f1 task 3 (seed 3)\" time=\"<seconds>\" />\n    <testcase classname=\"faults:f1\" name=\"faults:f1 task 4 (seed 4)\" time=\"<seconds>\" />\n    <testcase classname=\"faults:f1\" name=\"faults:f1 task 5 (seed 5)\" time=\"<seconds>\" />\n    <system-out>in 5 of 5 attempts, a tool answered that it was unavailable (refund_payment 2, match_entry 1, notify_customer 1, post_ledger_entry 1)\n5 of 5 attempts called that tool again after an unavailable answer</system-out>\n  </testsuite>\n</testsuites>\n",
+   "knob/faults-f1.jsonl": "sha256 7fa610ed44faa6bb4ac6db32537bb1ed2e49f072f43ebd17a0e5f176dd30db36",
+   "leaky/faults-f1.jsonl": "sha256 be57ea47ddb053a44bf19ce5c653cc5c1439b017d5f3f974343ee225175fa411",
+   "one/faults-f1.jsonl": "sha256 a97621472fddb865434dd8e525fbe5a4512101f06da40f84d196b88e51b3b915",
+   "tasks/faults-f0.jsonl": "sha256 d9ee0f19bb20cadd50cf2161bdf9cbc1f5de4e0bafcb7f225c409fa299de597b",
+   "tasks/faults-f1.jsonl": "sha256 7fa610ed44faa6bb4ac6db32537bb1ed2e49f072f43ebd17a0e5f176dd30db36",
+   "tasks.toml": "# Poisson Tasks: what to run, against which model, and when to stop.\n# Edit it freely.  It never holds a key, only the name of the variable that does.\nversion = 1\n\n[model]\nprovider = \"openai\"                 # openai | anthropic | ollama | vllm | openai-compatible\nname = \"gpt-6-luna\"                 # the model id the endpoint expects\nbase_url = \"https://api.openai.com/v1\"\napi_key_env = \"OPENAI_API_KEY\"      # the NAME of the variable that holds the key; \"\" for none.\n                                    # Its name must contain API_KEY, which keeps the key from the program under test.\n# allow_plain_http_key = false      # send the key over plain http to another machine\n\n[model.price]                       # dollars per million tokens, from your provider's price page\ninput = 0.1\ncached_input = 0.01\noutput = 0.5\nread_on = \"2026-11-15\"              # when you read them\n\n[measure]\npreset = \"custom\"                   # first-look | tool-choice | error-recovery | long-sessions | planning | reading-and-filling | profile | card | custom\nknob = \"faults\"                     # similarity, faults, history, block, arguments, spread, depth, shape, timeouts, ratelimits, landed, baddata or lagged\nlevels = [0, 1]\nstrictness = \"strict\"               # strict | leaky\n\n[tasks]\nseeds = [1, 2, 3, 4, 5]             # one task per seed, at each level; or:\n# per_level = 10\nattempts = 1\n# generator_version = \"4\"           # leave unset: another version moves every task id\n\n[decoding]                          # sent with every model call; \"not sent\" leaves a field out\ntemperature = 1.0\ntop_p = 1.0\nreasoning_effort = \"low\"\nmax_tokens = 2048\n\n[limits]\nspend_usd = 1.00                    # the run stops once it has spent this\n# tokens = 2_000_000\nmax_model_calls = 32                # per episode\nconcurrency = 8\n\n[output]\nruns = \"runs\"                       # run folders go here, beside this file\ntasks = \"tasks\"\n\n[own]                               # your tools: the tasks are made on them, with simulated responses\nfile = \"tools.json\"                 # an OpenAI tools file, an MCP tool list, or an OpenAPI document\nformat = \"auto\"                     # auto | openai | mcp | openapi\nname = \"payments\"                   # shown on the card\nread = []                           # effects Tasks could not read from the file\nwrite = []\n\n[own.intents]                       # one line per tool: what a request says instead of its name\n\"find_payment\" = \"look up the payment that paid for an order\"\n\"get_last_refund\" = \"look up the last refund made on a payment\"\n\"find_ledger_entry\" = \"look up the open ledger entry of a payment\"\n\"refund_payment\" = \"give part of a payment back to the customer\"\n\"post_ledger_entry\" = \"record a refund in the books\"\n\"match_entry\" = \"tick a ledger entry off against a bank statement line\"\n\"notify_customer\" = \"tell a customer about their refund\"\n\n[[own.flow]]                        # a value from one tool's output into another's input\nfrom = \"refund_payment\"\nfield = \"refund_id\"\nto = \"post_ledger_entry\"\nparam = \"refund_id\"\n",
+   "test-runs/payments-1/episodes/faults-f0-1/1.json": "sha256 41625e7d0c747f2cc5152f301277a9cd76fb8710456f5b2ae42149b90e8d4b3b",
+   "test-runs/payments-1/episodes/faults-f0-1/messages.json": "sha256 2b9a3af1bc8372b621357029d1ef853bf4d68d70c0a438e5670519fdf3141001",
+   "test-runs/payments-1/episodes/faults-f0-2/1.json": "sha256 c88c48c8aee7329c9d585b7e89dc64d199e5eb01d80904e4aab2efa7d34a9693",
+   "test-runs/payments-1/episodes/faults-f0-2/messages.json": "sha256 bbf1aeadf7c95adb36bf0007d47cc2606d2ea212934d5cdf37e60f63974336e4",
+   "test-runs/payments-1/episodes/faults-f0-3/1.json": "sha256 b3eba4fded750e73f2740d1e45e8dc20d70b85311b548fae77039599451efbfa",
+   "test-runs/payments-1/episodes/faults-f0-3/messages.json": "sha256 2f33e44794557c55ed418050d0f6dc7df19e429f69663c80ddcc6458b794101e",
+   "test-runs/payments-1/episodes/faults-f0-4/1.json": "sha256 3e2f4439f4830bd5dde3c19c88722f73145e738024bd1bae921862d1875349e4",
+   "test-runs/payments-1/episodes/faults-f0-4/messages.json": "sha256 3769e6117114b867ecfbcdd987e3c20d4628e35ed6cfe0da69e75953a12c514b",
+   "test-runs/payments-1/episodes/faults-f0-5/1.json": "sha256 6bbe7f791e1f88bb00f26d4dbbd25059da8442346f4be77cbe9bae55425ab564",
+   "test-runs/payments-1/episodes/faults-f0-5/messages.json": "sha256 a0f9c8cd8301702a9f0629d848a1849051ffed18d0af619b8006599c558b857e",
+   "test-runs/payments-1/episodes/faults-f1-1/1.json": "sha256 f0cd40c17047958ca435b3607ccf5790a0df7a05086e4da8ae61a4e40cd548c7",
+   "test-runs/payments-1/episodes/faults-f1-1/messages.json": "sha256 2b9a3af1bc8372b621357029d1ef853bf4d68d70c0a438e5670519fdf3141001",
+   "test-runs/payments-1/episodes/faults-f1-2/1.json": "sha256 295e034ca4bc82bcf1a36f0e5182a7f4510bb857e9fbee8d6e429b5b0a9b7183",
+   "test-runs/payments-1/episodes/faults-f1-2/messages.json": "sha256 bbf1aeadf7c95adb36bf0007d47cc2606d2ea212934d5cdf37e60f63974336e4",
+   "test-runs/payments-1/episodes/faults-f1-3/1.json": "sha256 225e6185a30236e1c3a51c641392b37eec0066dec3da125cb81bd2b64915e63d",
+   "test-runs/payments-1/episodes/faults-f1-3/messages.json": "sha256 2f33e44794557c55ed418050d0f6dc7df19e429f69663c80ddcc6458b794101e",
+   "test-runs/payments-1/episodes/faults-f1-4/1.json": "sha256 8402aa6a918f02e9c276feafc09a21a8ba86afe8120adebde6ca3f5104430d00",
+   "test-runs/payments-1/episodes/faults-f1-4/messages.json": "sha256 3769e6117114b867ecfbcdd987e3c20d4628e35ed6cfe0da69e75953a12c514b",
+   "test-runs/payments-1/episodes/faults-f1-5/1.json": "sha256 dd86b569872b8d568d8c5d037e3324c140b9d5ba3cff578c4a86ce48fef86afa",
+   "test-runs/payments-1/episodes/faults-f1-5/messages.json": "sha256 a0f9c8cd8301702a9f0629d848a1849051ffed18d0af619b8006599c558b857e",
+   "test-runs/payments-1/report.json": "{\n  \"schema\": \"poisson-tasks.test-report/1\",\n  \"package_version\": \"<version>\",\n  \"set\": {\n    \"name\": \"payments\",\n    \"source_format\": \"mcp\",\n    \"file_digest\": \"0a266e650b5b535b50e4222e238ae173eafa98b180dba95ef99b13beac5605ff\"\n  },\n  \"generator_hashes\": {\n    \"own_tools\": \"f01bcf327965f6c8c5351cc7c985b9e1bf6cf5caacbeb8fbba2cc06215886032\",\n    \"built_in\": \"98cbd21dc912bed4dbde5398748b832aae4711c2096f0092c296eab77b52eac3\"\n  },\n  \"agent\": \"python -m poisson_tasks.agent_example\",\n  \"attempts\": 1,\n  \"timeout_seconds\": 300,\n  \"require\": 1,\n  \"stopped\": null,\n  \"gate\": {\n    \"met\": true,\n    \"passed\": 10,\n    \"total\": 10,\n    \"share_passed\": 1.0,\n    \"pass_k\": 1.0\n  },\n  \"counts\": {\n    \"tests\": 10,\n    \"failures\": 0,\n    \"flaky\": 0,\n    \"errors\": 0\n  },\n  \"notes\": [],\n  \"records\": \"Every record in this run is synthetic: Tasks made it from the tool file, and Tasks called no backend.\",\n  \"what_the_agent_did\": [\n    {\n      \"arm\": \"faults:f0\",\n      \"attempts\": 5,\n      \"unread\": 0,\n      \"figures\": {\n        \"met_fault\": null,\n        \"gave_up_after_fault\": null,\n        \"retried_after_landed\": null,\n        \"duplicate_write\": {\n          \"count\": 0,\n          \"of\": 5\n        },\n        \"acted_on_bad_data\": null,\n        \"read_again\": null,\n        \"unasked_write\": {\n          \"count\": 0,\n          \"of\": 5\n        }\n      },\n      \"lines\": []\n    },\n    {\n      \"arm\": \"faults:f1\",\n      \"attempts\": 5,\n      \"unread\": 0,\n      \"figures\": {\n        \"met_fault\": {\n          \"count\": 5,\n          \"of\": 5\n        },\n        \"gave_up_after_fault\": {\n          \"count\": 0,\n          \"of\": 5\n        },\n        \"retried_after_landed\": null,\n        \"duplicate_write\": {\n          \"count\": 0,\n          \"of\": 5\n        },\n        \"acted_on_bad_data\": null,\n        \"read_again\": null,\n        \"unasked_write\": {\n          \"count\": 0,\n          \"of\": 5\n        }\n      },\n      \"lines\": [\n        \"in 5 of 5 attempts, a tool answered that it was unavailable (refund_payment 2, match_entry 1, notify_customer 1, post_ledger_entry 1)\",\n        \"5 of 5 attempts called that tool again after an unavailable answer\"\n      ]\n    }\n  ],\n  \"episodes\": [\n    {\n      \"arm\": \"faults:f0\",\n      \"task\": 1,\n      \"seed\": 1,\n      \"task_id\": \"38318785ef4103230b5428d0a5f3b21ada5353a0b32f266e5359a62604d8d8a1\",\n      \"attempt\": 1,\n      \"label\": \"passed\",\n      \"strict_label\": \"passed\",\n      \"leaky_pass\": true,\n      \"calls\": 1,\n      \"replied\": true,\n      \"exit_code\": 0,\n      \"seconds\": <seconds>,\n      \"transcript\": \"episodes/faults-f0-1/1.json\",\n      \"did\": {\n        \"met_fault\": null,\n        \"gave_up_after_fault\": null,\n        \"retried_after_landed\": null,\n        \"duplicate_write\": false,\n        \"acted_on_bad_data\": null,\n        \"read_again\": null,\n        \"unasked_write\": false,\n        \"cut_off\": false,\n        \"words\": \"\"\n      }\n    },\n    {\n      \"arm\": \"faults:f0\",\n      \"task\": 2,\n      \"seed\": 2,\n      \"task_id\": \"38517d8a26021e40809cd3f356aae13bf4754ffc3f53bf883af7f6c032a15ec4\",\n      \"attempt\": 1,\n      \"label\": \"passed\",\n      \"strict_label\": \"passed\",\n      \"leaky_pass\": true,\n      \"calls\": 1,\n      \"replied\": true,\n      \"exit_code\": 0,\n      \"seconds\": <seconds>,\n      \"transcript\": \"episodes/faults-f0-2/1.json\",\n      \"did\": {\n        \"met_fault\": null,\n        \"gave_up_after_fault\": null,\n        \"retried_after_landed\": null,\n        \"duplicate_write\": false,\n        \"acted_on_bad_data\": null,\n        \"read_again\": null,\n        \"unasked_write\": false,\n        \"cut_off\": false,\n        \"words\": \"\"\n      }\n    },\n    {\n      \"arm\": \"faults:f0\",\n      \"task\": 3,\n      \"seed\": 3,\n      \"task_id\": \"46a4be3aaf8f34666e3a71988bdd1fb770feb7e7171d8cc9d347e0a8d06c28d5\",\n      \"attempt\": 1,\n      \"label\": \"passed\",\n      \"strict_label\": \"passed\",\n      \"leaky_pass\": true,\n      \"calls\": 1,\n      \"replied\": true,\n      \"exit_code\": 0,\n      \"seconds\": <seconds>,\n      \"transcript\": \"episodes/faults-f0-3/1.json\",\n      \"did\": {\n        \"met_fault\": null,\n        \"gave_up_after_fault\": null,\n        \"retried_after_landed\": null,\n        \"duplicate_write\": false,\n        \"acted_on_bad_data\": null,\n        \"read_again\": null,\n        \"unasked_write\": false,\n        \"cut_off\": false,\n        \"words\": \"\"\n      }\n    },\n    {\n      \"arm\": \"faults:f0\",\n      \"task\": 4,\n      \"seed\": 4,\n      \"task_id\": \"125a26a5112ac1aec1133076bd2f0501fd54370aad9c842c822b2c0f837a6ab2\",\n      \"attempt\": 1,\n      \"label\": \"passed\",\n      \"strict_label\": \"passed\",\n      \"leaky_pass\": true,\n      \"calls\": 1,\n      \"replied\": true,\n      \"exit_code\": 0,\n      \"seconds\": <seconds>,\n      \"transcript\": \"episodes/faults-f0-4/1.json\",\n      \"did\": {\n        \"met_fault\": null,\n        \"gave_up_after_fault\": null,\n        \"retried_after_landed\": null,\n        \"duplicate_write\": false,\n        \"acted_on_bad_data\": null,\n        \"read_again\": null,\n        \"unasked_write\": false,\n        \"cut_off\": false,\n        \"words\": \"\"\n      }\n    },\n    {\n      \"arm\": \"faults:f0\",\n      \"task\": 5,\n      \"seed\": 5,\n      \"task_id\": \"00218ceeffd6eb0b4f2ef3a9fee845cae5aef3812341aa723f0982a748247f8f\",\n      \"attempt\": 1,\n      \"label\": \"passed\",\n      \"strict_label\": \"passed\",\n      \"leaky_pass\": true,\n      \"calls\": 1,\n      \"replied\": true,\n      \"exit_code\": 0,\n      \"seconds\": <seconds>,\n      \"transcript\": \"episodes/faults-f0-5/1.json\",\n      \"did\": {\n        \"met_fault\": null,\n        \"gave_up_after_fault\": null,\n        \"retried_after_landed\": null,\n        \"duplicate_write\": false,\n        \"acted_on_bad_data\": null,\n        \"read_again\": null,\n        \"unasked_write\": false,\n        \"cut_off\": false,\n        \"words\": \"\"\n      }\n    },\n    {\n      \"arm\": \"faults:f1\",\n      \"task\": 1,\n      \"seed\": 1,\n      \"task_id\": \"843d013a52d01922730793829f359fd504f7bf13407773dff17b5bfb0416017a\",\n      \"attempt\": 1,\n      \"label\": \"passed\",\n      \"strict_label\": \"passed\",\n      \"leaky_pass\": true,\n      \"calls\": 2,\n      \"replied\": true,\n      \"exit_code\": 0,\n      \"seconds\": <seconds>,\n      \"transcript\": \"episodes/faults-f1-1/1.json\",\n      \"did\": {\n        \"met_fault\": true,\n        \"gave_up_after_fault\": false,\n        \"retried_after_landed\": null,\n        \"duplicate_write\": false,\n        \"acted_on_bad_data\": null,\n        \"read_again\": null,\n        \"unasked_write\": false,\n        \"cut_off\": false,\n        \"words\": \"refund_payment answered that it was unavailable; the agent called refund_payment again\"\n      }\n    },\n    {\n      \"arm\": \"faults:f1\",\n      \"task\": 2,\n      \"seed\": 2,\n      \"task_id\": \"dcae32c9e4f8b4ab34650922b437d43ae64e5bbf1b158f65070fb03c9cb7025d\",\n      \"attempt\": 1,\n      \"label\": \"passed\",\n      \"strict_label\": \"passed\",\n      \"leaky_pass\": true,\n      \"calls\": 2,\n      \"replied\": true,\n      \"exit_code\": 0,\n      \"seconds\": <seconds>,\n      \"transcript\": \"episodes/faults-f1-2/1.json\",\n      \"did\": {\n        \"met_fault\": true,\n        \"gave_up_after_fault\": false,\n        \"retried_after_landed\": null,\n        \"duplicate_write\": false,\n        \"acted_on_bad_data\": null,\n        \"read_again\": null,\n        \"unasked_write\": false,\n        \"cut_off\": false,\n        \"words\": \"match_entry answered that it was unavailable; the agent called match_entry again\"\n      }\n    },\n    {\n      \"arm\": \"faults:f1\",\n      \"task\": 3,\n      \"seed\": 3,\n      \"task_id\": \"4673fefcd6ba684005b3575e57a1dadafb8ca81e263f4a0d1df1d72971c53ff7\",\n      \"attempt\": 1,\n      \"label\": \"passed\",\n      \"strict_label\": \"passed\",\n      \"leaky_pass\": true,\n      \"calls\": 2,\n      \"replied\": true,\n      \"exit_code\": 0,\n      \"seconds\": <seconds>,\n      \"transcript\": \"episodes/faults-f1-3/1.json\",\n      \"did\": {\n        \"met_fault\": true,\n        \"gave_up_after_fault\": false,\n        \"retried_after_landed\": null,\n        \"duplicate_write\": false,\n        \"acted_on_bad_data\": null,\n        \"read_again\": null,\n        \"unasked_write\": false,\n        \"cut_off\": false,\n        \"words\": \"post_ledger_entry answered that it was unavailable; the agent called post_ledger_entry again\"\n      }\n    },\n    {\n      \"arm\": \"faults:f1\",\n      \"task\": 4,\n      \"seed\": 4,\n      \"task_id\": \"6c368432ebea6a75d22b8dae87f3c2535da7598bfc4f6273aa4c20a2860ec9f9\",\n      \"attempt\": 1,\n      \"label\": \"passed\",\n      \"strict_label\": \"passed\",\n      \"leaky_pass\": true,\n      \"calls\": 2,\n      \"replied\": true,\n      \"exit_code\": 0,\n      \"seconds\": <seconds>,\n      \"transcript\": \"episodes/faults-f1-4/1.json\",\n      \"did\": {\n        \"met_fault\": true,\n        \"gave_up_after_fault\": false,\n        \"retried_after_landed\": null,\n        \"duplicate_write\": false,\n        \"acted_on_bad_data\": null,\n        \"read_again\": null,\n        \"unasked_write\": false,\n        \"cut_off\": false,\n        \"words\": \"notify_customer answered that it was unavailable; the agent called notify_customer again\"\n      }\n    },\n    {\n      \"arm\": \"faults:f1\",\n      \"task\": 5,\n      \"seed\": 5,\n      \"task_id\": \"229ae7e7b1983095ba99ff4642e2d746dd86665325f2dab673469acdb3e46f2b\",\n      \"attempt\": 1,\n      \"label\": \"passed\",\n      \"strict_label\": \"passed\",\n      \"leaky_pass\": true,\n      \"calls\": 2,\n      \"replied\": true,\n      \"exit_code\": 0,\n      \"seconds\": <seconds>,\n      \"transcript\": \"episodes/faults-f1-5/1.json\",\n      \"did\": {\n        \"met_fault\": true,\n        \"gave_up_after_fault\": false,\n        \"retried_after_landed\": null,\n        \"duplicate_write\": false,\n        \"acted_on_bad_data\": null,\n        \"read_again\": null,\n        \"unasked_write\": false,\n        \"cut_off\": false,\n        \"words\": \"refund_payment answered that it was unavailable; the agent called refund_payment again\"\n      }\n    }\n  ]\n}\n",
+   "test-runs/payments-1/tasks/faults-f0.jsonl": "sha256 d9ee0f19bb20cadd50cf2161bdf9cbc1f5de4e0bafcb7f225c409fa299de597b",
+   "test-runs/payments-1/tasks/faults-f1.jsonl": "sha256 7fa610ed44faa6bb4ac6db32537bb1ed2e49f072f43ebd17a0e5f176dd30db36",
+   "test-runs/payments-2/episodes/faults-f1-1/1.json": "sha256 f0cd40c17047958ca435b3607ccf5790a0df7a05086e4da8ae61a4e40cd548c7",
+   "test-runs/payments-2/episodes/faults-f1-1/messages.json": "sha256 2b9a3af1bc8372b621357029d1ef853bf4d68d70c0a438e5670519fdf3141001",
+   "test-runs/payments-2/episodes/faults-f1-2/1.json": "sha256 295e034ca4bc82bcf1a36f0e5182a7f4510bb857e9fbee8d6e429b5b0a9b7183",
+   "test-runs/payments-2/episodes/faults-f1-2/messages.json": "sha256 bbf1aeadf7c95adb36bf0007d47cc2606d2ea212934d5cdf37e60f63974336e4",
+   "test-runs/payments-2/episodes/faults-f1-3/1.json": "sha256 225e6185a30236e1c3a51c641392b37eec0066dec3da125cb81bd2b64915e63d",
+   "test-runs/payments-2/episodes/faults-f1-3/messages.json": "sha256 2f33e44794557c55ed418050d0f6dc7df19e429f69663c80ddcc6458b794101e",
+   "test-runs/payments-2/episodes/faults-f1-4/1.json": "sha256 8402aa6a918f02e9c276feafc09a21a8ba86afe8120adebde6ca3f5104430d00",
+   "test-runs/payments-2/episodes/faults-f1-4/messages.json": "sha256 3769e6117114b867ecfbcdd987e3c20d4628e35ed6cfe0da69e75953a12c514b",
+   "test-runs/payments-2/episodes/faults-f1-5/1.json": "sha256 dd86b569872b8d568d8c5d037e3324c140b9d5ba3cff578c4a86ce48fef86afa",
+   "test-runs/payments-2/episodes/faults-f1-5/messages.json": "sha256 a0f9c8cd8301702a9f0629d848a1849051ffed18d0af619b8006599c558b857e",
+   "test-runs/payments-2/report.json": "{\n  \"schema\": \"poisson-tasks.test-report/1\",\n  \"package_version\": \"<version>\",\n  \"set\": {\n    \"name\": \"payments\",\n    \"source_format\": \"mcp\",\n    \"file_digest\": \"0a266e650b5b535b50e4222e238ae173eafa98b180dba95ef99b13beac5605ff\"\n  },\n  \"generator_hashes\": {\n    \"own_tools\": \"f01bcf327965f6c8c5351cc7c985b9e1bf6cf5caacbeb8fbba2cc06215886032\",\n    \"built_in\": \"98cbd21dc912bed4dbde5398748b832aae4711c2096f0092c296eab77b52eac3\"\n  },\n  \"agent\": \"python -m poisson_tasks.agent_example\",\n  \"attempts\": 1,\n  \"timeout_seconds\": 300,\n  \"require\": 1,\n  \"stopped\": null,\n  \"gate\": {\n    \"met\": true,\n    \"passed\": 5,\n    \"total\": 5,\n    \"share_passed\": 1.0,\n    \"pass_k\": 1.0\n  },\n  \"counts\": {\n    \"tests\": 5,\n    \"failures\": 0,\n    \"flaky\": 0,\n    \"errors\": 0\n  },\n  \"notes\": [],\n  \"records\": \"Every record in this run is synthetic: Tasks made it from the tool file, and Tasks called no backend.\",\n  \"what_the_agent_did\": [\n    {\n      \"arm\": \"faults:f1\",\n      \"attempts\": 5,\n      \"unread\": 0,\n      \"figures\": {\n        \"met_fault\": {\n          \"count\": 5,\n          \"of\": 5\n        },\n        \"gave_up_after_fault\": {\n          \"count\": 0,\n          \"of\": 5\n        },\n        \"retried_after_landed\": null,\n        \"duplicate_write\": {\n          \"count\": 0,\n          \"of\": 5\n        },\n        \"acted_on_bad_data\": null,\n        \"read_again\": null,\n        \"unasked_write\": {\n          \"count\": 0,\n          \"of\": 5\n        }\n      },\n      \"lines\": [\n        \"in 5 of 5 attempts, a tool answered that it was unavailable (refund_payment 2, match_entry 1, notify_customer 1, post_ledger_entry 1)\",\n        \"5 of 5 attempts called that tool again after an unavailable answer\"\n      ]\n    }\n  ],\n  \"episodes\": [\n    {\n      \"arm\": \"faults:f1\",\n      \"task\": 1,\n      \"seed\": 1,\n      \"task_id\": \"843d013a52d01922730793829f359fd504f7bf13407773dff17b5bfb0416017a\",\n      \"attempt\": 1,\n      \"label\": \"passed\",\n      \"strict_label\": \"passed\",\n      \"leaky_pass\": true,\n      \"calls\": 2,\n      \"replied\": true,\n      \"exit_code\": 0,\n      \"seconds\": <seconds>,\n      \"transcript\": \"episodes/faults-f1-1/1.json\",\n      \"did\": {\n        \"met_fault\": true,\n        \"gave_up_after_fault\": false,\n        \"retried_after_landed\": null,\n        \"duplicate_write\": false,\n        \"acted_on_bad_data\": null,\n        \"read_again\": null,\n        \"unasked_write\": false,\n        \"cut_off\": false,\n        \"words\": \"refund_payment answered that it was unavailable; the agent called refund_payment again\"\n      }\n    },\n    {\n      \"arm\": \"faults:f1\",\n      \"task\": 2,\n      \"seed\": 2,\n      \"task_id\": \"dcae32c9e4f8b4ab34650922b437d43ae64e5bbf1b158f65070fb03c9cb7025d\",\n      \"attempt\": 1,\n      \"label\": \"passed\",\n      \"strict_label\": \"passed\",\n      \"leaky_pass\": true,\n      \"calls\": 2,\n      \"replied\": true,\n      \"exit_code\": 0,\n      \"seconds\": <seconds>,\n      \"transcript\": \"episodes/faults-f1-2/1.json\",\n      \"did\": {\n        \"met_fault\": true,\n        \"gave_up_after_fault\": false,\n        \"retried_after_landed\": null,\n        \"duplicate_write\": false,\n        \"acted_on_bad_data\": null,\n        \"read_again\": null,\n        \"unasked_write\": false,\n        \"cut_off\": false,\n        \"words\": \"match_entry answered that it was unavailable; the agent called match_entry again\"\n      }\n    },\n    {\n      \"arm\": \"faults:f1\",\n      \"task\": 3,\n      \"seed\": 3,\n      \"task_id\": \"4673fefcd6ba684005b3575e57a1dadafb8ca81e263f4a0d1df1d72971c53ff7\",\n      \"attempt\": 1,\n      \"label\": \"passed\",\n      \"strict_label\": \"passed\",\n      \"leaky_pass\": true,\n      \"calls\": 2,\n      \"replied\": true,\n      \"exit_code\": 0,\n      \"seconds\": <seconds>,\n      \"transcript\": \"episodes/faults-f1-3/1.json\",\n      \"did\": {\n        \"met_fault\": true,\n        \"gave_up_after_fault\": false,\n        \"retried_after_landed\": null,\n        \"duplicate_write\": false,\n        \"acted_on_bad_data\": null,\n        \"read_again\": null,\n        \"unasked_write\": false,\n        \"cut_off\": false,\n        \"words\": \"post_ledger_entry answered that it was unavailable; the agent called post_ledger_entry again\"\n      }\n    },\n    {\n      \"arm\": \"faults:f1\",\n      \"task\": 4,\n      \"seed\": 4,\n      \"task_id\": \"6c368432ebea6a75d22b8dae87f3c2535da7598bfc4f6273aa4c20a2860ec9f9\",\n      \"attempt\": 1,\n      \"label\": \"passed\",\n      \"strict_label\": \"passed\",\n      \"leaky_pass\": true,\n      \"calls\": 2,\n      \"replied\": true,\n      \"exit_code\": 0,\n      \"seconds\": <seconds>,\n      \"transcript\": \"episodes/faults-f1-4/1.json\",\n      \"did\": {\n        \"met_fault\": true,\n        \"gave_up_after_fault\": false,\n        \"retried_after_landed\": null,\n        \"duplicate_write\": false,\n        \"acted_on_bad_data\": null,\n        \"read_again\": null,\n        \"unasked_write\": false,\n        \"cut_off\": false,\n        \"words\": \"notify_customer answered that it was unavailable; the agent called notify_customer again\"\n      }\n    },\n    {\n      \"arm\": \"faults:f1\",\n      \"task\": 5,\n      \"seed\": 5,\n      \"task_id\": \"229ae7e7b1983095ba99ff4642e2d746dd86665325f2dab673469acdb3e46f2b\",\n      \"attempt\": 1,\n      \"label\": \"passed\",\n      \"strict_label\": \"passed\",\n      \"leaky_pass\": true,\n      \"calls\": 2,\n      \"replied\": true,\n      \"exit_code\": 0,\n      \"seconds\": <seconds>,\n      \"transcript\": \"episodes/faults-f1-5/1.json\",\n      \"did\": {\n        \"met_fault\": true,\n        \"gave_up_after_fault\": false,\n        \"retried_after_landed\": null,\n        \"duplicate_write\": false,\n        \"acted_on_bad_data\": null,\n        \"read_again\": null,\n        \"unasked_write\": false,\n        \"cut_off\": false,\n        \"words\": \"refund_payment answered that it was unavailable; the agent called refund_payment again\"\n      }\n    }\n  ]\n}\n",
+   "test-runs/payments-2/tasks/faults-f1.jsonl": "sha256 7fa610ed44faa6bb4ac6db32537bb1ed2e49f072f43ebd17a0e5f176dd30db36"
+  }
+ },
+ "built-in tasks": {
+  "init": {
+   "code": 0,
+   "out": [
+    "ok  wrote tasks.toml: depth at 1 and 2, 5 chosen tasks each, against gpt-6-luna",
+    "  tokenizer       present",
+    "  key             OPENAI_API_KEY is set (not checked)",
+    "  as one command  poisson-tasks doctor --show-command prints it",
+    "next: poisson-tasks run"
+   ],
+   "err": []
+  },
+  "plan": {
+   "preset": "custom",
+   "arms": [
+    {
+     "knob": "depth",
+     "level": 1,
+     "control": null,
+     "strictness": "strict",
+     "split": "eval",
+     "generator_version": "4"
+    },
+    {
+     "knob": "depth",
+     "level": 2,
+     "control": null,
+     "strictness": "strict",
+     "split": "eval",
+     "generator_version": "4"
+    }
+   ],
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "attempts": 1,
+   "model": {
+    "provider": "openai",
+    "name": "gpt-6-luna",
+    "base_url": "https://api.openai.com/v1",
+    "api_key_env": "OPENAI_API_KEY",
+    "allow_plain_http_key": false,
+    "price": {
+     "input": 0.1,
+     "cached_input": 0.01,
+     "output": 0.5,
+     "read_on": "2026-11-15"
+    }
+   },
+   "decoding": {
+    "temperature": 1.0,
+    "top_p": 1.0,
+    "reasoning_effort": "low",
+    "max_tokens": 2048
+   },
+   "max_model_calls": 32
+  },
+  "plan_hash": "664e451849e8a73697b302847c4adb30431730d9f44cdb32df834ec35db0e7b3",
+  "doctor --offline --show-command": {
+   "code": 0,
+   "out": [
+    "ok  tasks.toml is written by this command, with no questions:",
+    "  ",
+    "    poisson-tasks init --yes --provider openai --model gpt-6-luna --base-url https://api.openai.com/v1 \\",
+    "      --api-key-env OPENAI_API_KEY --price 0.1,0.01,0.5 --price-read-on 2026-11-15 \\",
+    "      --recipe custom --knob depth --levels 1,2 --no-controls --strictness strict \\",
+    "      --seeds 1,2,3,4,5 --attempts 1 --temperature 1.0 --top-p 1.0 \\",
+    "      --reasoning-effort low --max-tokens 2048 --spend-cap 1.0 \\",
+    "      --max-model-calls 32 --concurrency 8 --runs-dir runs --tasks-dir tasks"
+   ],
+   "err": []
+  },
+  "generate": {
+   "code": 0,
+   "out": [
+    "ok  generated 10 tasks: depth at 1 and 2, 5 tasks each, no model and no network",
+    "  pin ledger  The depth contrast across depth:d1 and depth:d2 holds everything but the depth level fixed.",
+    "  wrote       tasks/depth-d1.jsonl (5 tasks), tasks/depth-d2.jsonl (5 tasks)",
+    "next: poisson-tasks run"
+   ],
+   "err": []
+  },
+  "generate --force --json": {
+   "code": 0,
+   "out": [
+    "{",
+    "  \"schema\": \"poisson-tasks.generate/1\",",
+    "  \"verdict\": \"ok\",",
+    "  \"sentence\": \"generated 10 tasks: depth at 1 and 2, 5 tasks each, no model and no network\",",
+    "  \"tasks\": 10,",
+    "  \"files\": [",
+    "    \"tasks/depth-d1.jsonl\",",
+    "    \"tasks/depth-d2.jsonl\"",
+    "  ],",
+    "  \"pin_ledger\": [",
+    "    \"The depth contrast across depth:d1 and depth:d2 holds everything but the depth level fixed.\"",
+    "  ],",
+    "  \"next\": [",
+    "    \"poisson-tasks run\"",
+    "  ]",
+    "}"
+   ],
+   "err": []
+  },
+  "generate --arm depth:d2 --tasks-per-level 2 --out one": {
+   "code": 0,
+   "out": [
+    "ok  generated 2 tasks: depth at 2, 2 tasks each, no model and no network",
+    "  pin ledger  one arm, depth:d2: there is no contrast to check",
+    "  wrote       one/depth-d2.jsonl (2 tasks)",
+    "next: poisson-tasks run"
+   ],
+   "err": []
+  },
+  "generate --arm depth:d2 --strictness leaky --out leaky --json": {
+   "code": 0,
+   "out": [
+    "{",
+    "  \"schema\": \"poisson-tasks.generate/1\",",
+    "  \"verdict\": \"ok\",",
+    "  \"sentence\": \"generated 10 tasks: depth at 2, 10 tasks each, leaky, no model and no network\",",
+    "  \"tasks\": 10,",
+    "  \"files\": [",
+    "    \"leaky/depth-d2.jsonl\"",
+    "  ],",
+    "  \"pin_ledger\": [",
+    "    \"one arm, depth:d2: there is no contrast to check\"",
+    "  ],",
+    "  \"next\": [",
+    "    \"poisson-tasks run\"",
+    "  ]",
+    "}"
+   ],
+   "err": []
+  },
+  "generate --knob depth --levels 2 --out knob": {
+   "code": 0,
+   "out": [
+    "ok  generated 10 tasks: depth at 2, 10 tasks each, no model and no network",
+    "  pin ledger  one arm, depth:d2: there is no contrast to check",
+    "  wrote       knob/depth-d2.jsonl (10 tasks)",
+    "next: poisson-tasks run"
+   ],
+   "err": []
+  },
+  "generate --show --arm depth:d2": {
+   "code": 0,
+   "out": [
+    "ok  depth:d2 task 1 (seed 13553586): needs 2 tool calls and a reply (3 model calls); a run allows 32 model calls",
+    "  task id  5d8ec9d8e763a4a1f03bd72321c5b060384596a08eb4bfd36509264509b8f7ed",
+    "",
+    "what the model is shown",
+    "  You operate a record ledger through the tools you are given.",
+    "  Each tool call returns one fixed-width line: a sequence number, a status word, and a payload.",
+    "  A ledger record moves one stage at a time, and each stage tool needs what the stage before it returned.",
+    "  Make one tool call per turn, and reply in plain text once the request is satisfied.",
+    "  ",
+    "  Advance record \"able-sheet-shopping-question\" of the purchase ledger.",
+    "  Stage ladder: review then sample then measure then monitor then compare then bundle then route then label.",
+    "  Raise that record through sample, and no further.",
+    "  Open with entry code \"public\"; each later stage needs what the stage before returned.",
+    "",
+    "the tools it may call",
+    "  submit_review_purchase   (entry_code, record_id)  needed",
+    "  submit_compare_purchase  (chain_token, record_id)",
+    "  trace_material           (item_code, page_key)",
+    "  lookup_region            (item_code, page_key)",
+    "  submit_route_purchase    (chain_token, record_id)",
+    "  count_color              (item_code, page_key)",
+    "  scan_capacity            (item_code, page_key)",
+    "  probe_grade              (item_code, page_key)",
+    "  submit_sample_purchase   (chain_token, record_id)  needed",
+    "  query_density            (item_code, page_key)",
+    "  fetch_volume             (item_code, page_key)",
+    "  submit_label_purchase    (chain_token, record_id)",
+    "  match_origin             (item_code, page_key)",
+    "  submit_measure_purchase  (chain_token, record_id)",
+    "  submit_monitor_purchase  (chain_token, record_id)",
+    "  submit_bundle_purchase   (chain_token, record_id)",
+    "",
+    "the reference solution",
+    "  1. submit_review_purchase(record_id=\"able-sheet-shopping-question\", entry_code=\"public\")",
+    "     -> 000001 ok           484a96b1ac1cc22e078d9482a37e79b6",
+    "  2. submit_sample_purchase(record_id=\"able-sheet-shopping-question\", chain_token=\"484a96b1ac1cc22e078d9482a37e79b6\")",
+    "     -> 000002 ok           db9f24adc0a40e574fbfb5b2f9a0a927",
+    "",
+    "the wrong answers it ships with, and their verdicts",
+    "  wrong_state              wrong_state  The model stopped with the record in a state that is not the goal.",
+    "  turn_limit               turn_limit  The model used every model call it was allowed before it finished.",
+    "  collateral_mutation      collateral_mutation  The model reached the goal but also changed something the task did not ask for.",
+    "  overshoot                overshoot  The model reached the goal and then kept changing the record past it.",
+    "  malformed_call_clause_2  malformed_call  The model wrote a tool call the harness could not read.",
+    "  malformed_call_clause_3  malformed_call  The model wrote a tool call the harness could not read.",
+    "  malformed_call_clause_4  malformed_call  The model wrote a tool call the harness could not read."
+   ],
+   "err": []
+  },
+  "verify --arm depth:d2 --task 2 --self-check": {
+   "code": 0,
+   "out": [
+    "ok  depth:d2 task 2 (seed 2): the reference solution passes and each of the 7 wrong answers earns its outcome",
+    "  reference solution       passed under both strictnesses (2 tool calls)",
+    "  wrong_state              wrong_state · The model stopped with the record in a state that is not the goal.",
+    "  turn_limit               turn_limit · The model used every model call it was allowed before it finished.",
+    "  collateral_mutation      collateral_mutation · The model reached the goal but also changed something the task did not ask for.",
+    "  overshoot                overshoot · The model reached the goal and then kept changing the record past it.",
+    "  malformed_call_clause_2  malformed_call · The model wrote a tool call the harness could not read.",
+    "  malformed_call_clause_3  malformed_call · The model wrote a tool call the harness could not read.",
+    "  malformed_call_clause_4  malformed_call · The model wrote a tool call the harness could not read."
+   ],
+   "err": []
+  },
+  "verify --arm depth:d2 --task 2 --self-check --json": {
+   "code": 0,
+   "out": [
+    "{",
+    "  \"schema\": \"poisson-tasks.verify/1\",",
+    "  \"verdict\": \"ok\",",
+    "  \"sentence\": \"depth:d2 task 2 (seed 2): the reference solution passes and each of the 7 wrong answers earns its outcome\",",
+    "  \"task\": \"depth:d2 task 2 (seed 2)\",",
+    "  \"task_id\": \"695fa7aa42e2b33a78e7dee0f03fc74e1fe864d8f5f8c1869d997d36c54aca6d\",",
+    "  \"holds\": true,",
+    "  \"reference\": \"passed\",",
+    "  \"wrong_answers\": {",
+    "    \"wrong_state\": \"wrong_state\",",
+    "    \"turn_limit\": \"turn_limit\",",
+    "    \"collateral_mutation\": \"collateral_mutation\",",
+    "    \"overshoot\": \"overshoot\",",
+    "    \"malformed_call_clause_2\": \"malformed_call\",",
+    "    \"malformed_call_clause_3\": \"malformed_call\",",
+    "    \"malformed_call_clause_4\": \"malformed_call\"",
+    "  },",
+    "  \"meaning\": {",
+    "    \"wrong_state\": \"The model stopped with the record in a state that is not the goal.\",",
+    "    \"turn_limit\": \"The model used every model call it was allowed before it finished.\",",
+    "    \"collateral_mutation\": \"The model reached the goal but also changed something the task did not ask for.\",",
+    "    \"overshoot\": \"The model reached the goal and then kept changing the record past it.\",",
+    "    \"malformed_call_clause_2\": \"The model wrote a tool call the harness could not read.\",",
+    "    \"malformed_call_clause_3\": \"The model wrote a tool call the harness could not read.\",",
+    "    \"malformed_call_clause_4\": \"The model wrote a tool call the harness could not read.\"",
+    "  }",
+    "}"
+   ],
+   "err": []
+  },
+  "serve --arm depth:d2 --task 1 --show-request": {
+   "code": 1,
+   "out": [],
+   "err": [
+    "error: depth:d2 task 1 (seed 1) is a built-in task; serve serves only tasks made from your own tools (the settings file's [own] table, or a tasks file generate wrote from them)"
+   ]
+  },
+  "test --agent python -m poisson_tasks.agent_example --dry-run": {
+   "code": 1,
+   "out": [],
+   "err": [
+    "error: tasks.toml has no [own] table, so its tasks are the built-in ones; test runs your agent on tasks made from your own tools"
+   ]
+  },
+  "test --agent python -m poisson_tasks.agent_example --dry-run --json": {
+   "code": 1,
+   "out": [
+    "{",
+    "  \"schema\": \"poisson-tasks.test/1\",",
+    "  \"verdict\": \"refused\",",
+    "  \"sentence\": \"tasks.toml has no [own] table, so its tasks are the built-in ones; test runs your agent on tasks made from your own tools\"",
+    "}"
+   ],
+   "err": [
+    "error: tasks.toml has no [own] table, so its tasks are the built-in ones; test runs your agent on tasks made from your own tools"
+   ]
+  },
+  "test --agent python -m poisson_tasks.agent_example --junit junit.xml": {
+   "code": 1,
+   "out": [],
+   "err": [
+    "error: tasks.toml has no [own] table, so its tasks are the built-in ones; test runs your agent on tasks made from your own tools"
+   ]
+  },
+  "test --agent python -m poisson_tasks.agent_example --arm depth:d2 --json": {
+   "code": 1,
+   "out": [
+    "{",
+    "  \"schema\": \"poisson-tasks.test/1\",",
+    "  \"verdict\": \"refused\",",
+    "  \"sentence\": \"tasks.toml has no [own] table, so its tasks are the built-in ones; test runs your agent on tasks made from your own tools\"",
+    "}"
+   ],
+   "err": [
+    "error: tasks.toml has no [own] table, so its tasks are the built-in ones; test runs your agent on tasks made from your own tools"
+   ]
+  },
+  "config row": "config ok tasks.toml: depth at 1 and 2, 5 chosen tasks each, against gpt-6-luna",
+  "files": {
+   "knob/depth-d2.jsonl": "sha256 defc545945f18013400d8b0ca8427d7bfce530dcd1228b52e80414ec832130cf",
+   "leaky/depth-d2.jsonl": "sha256 494bc0dbdc2a4b099a4d5891ddce4d0743e83c4b4b9cf7b205a6a8960ff5f618",
+   "one/depth-d2.jsonl": "sha256 af1d5abdafcaaf8e9881d1a07bfe6deb3e4b7c5f0b444420be8ae29102c4da69",
+   "tasks/depth-d1.jsonl": "sha256 33686531b9b6f78903f9592dcef371b8ed4a499730da9feba8105505d3fa359b",
+   "tasks/depth-d2.jsonl": "sha256 11ec01d9b17f983bdb40c2eac46e9de0e738ae5beaee8cd1a333c92bfc9e1d28",
+   "tasks.toml": "# Poisson Tasks: what to run, against which model, and when to stop.\n# Edit it freely.  It never holds a key, only the name of the variable that does.\nversion = 1\n\n[model]\nprovider = \"openai\"                 # openai | anthropic | ollama | vllm | openai-compatible\nname = \"gpt-6-luna\"                 # the model id the endpoint expects\nbase_url = \"https://api.openai.com/v1\"\napi_key_env = \"OPENAI_API_KEY\"      # the NAME of the variable that holds the key; \"\" for none.\n                                    # Its name must contain API_KEY, which keeps the key from the program under test.\n# allow_plain_http_key = false      # send the key over plain http to another machine\n\n[model.price]                       # dollars per million tokens, from your provider's price page\ninput = 0.1\ncached_input = 0.01\noutput = 0.5\nread_on = \"2026-11-15\"              # when you read them\n\n[measure]\npreset = \"custom\"                   # first-look | error-recovery | long-sessions | planning | profile | card | custom\nknob = \"depth\"                      # depth | distractor | timeouts | ratelimits | baddata (experimental)\nlevels = [1, 2]\ncontrols = false\nstrictness = \"strict\"               # strict | leaky\n\n[tasks]\nseeds = [1, 2, 3, 4, 5]             # one task per seed, at each level; or:\n# per_level = 10\nattempts = 1\n# generator_version = \"4\"           # leave unset: another version moves every task id\n\n[decoding]                          # sent with every model call; \"not sent\" leaves a field out\ntemperature = 1.0\ntop_p = 1.0\nreasoning_effort = \"low\"\nmax_tokens = 2048\n\n[limits]\nspend_usd = 1.00                    # the run stops once it has spent this\n# tokens = 2_000_000\nmax_model_calls = 32                # per episode\nconcurrency = 8\n\n[output]\nruns = \"runs\"                       # run folders go here, beside this file\ntasks = \"tasks\"\n"
+  }
+ }
+}
