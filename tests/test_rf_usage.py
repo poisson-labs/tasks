@@ -13,6 +13,9 @@ and the case reaches the site it is for.  A `Usage` site added without a case fa
 
 The two cases that need the verifiers extra (`card RUN --compare RUN` and `run --offline`, both
 behind the verb's check for the extra) are on `tests/needs_verifiers.txt`.
+
+Retrofitted for 0.6.0: `generate` refuses an option that is read only with `--knob` or `--arm` and
+is given alone, one more `raise Usage`, so 30 in place of 29.
 """
 
 from __future__ import annotations
@@ -86,6 +89,7 @@ CORPUS = [
              "the same knob, level and control; it changes only the strictness and the generator "
              "version, which `ArmSpec` does not check, and `ArmSpec` refuses only on knob, level "
              "and control")),
+    Case("_generate.py:_refuse_alone#1", ("generate", "--levels", "1"), "--levels with no --knob"),
     Case("_generate.py:_plan#1", ("generate", "--arm", "depth:d1", "--knob", "depth"),
          "--arm and --knob together"),
     Case("_generate.py:generate#1", ("generate", "--print", "--arm", "depth:d1"),
@@ -139,7 +143,7 @@ def test_rf_i14_4_every_raise_usage_in_the_commands_has_a_case() -> None:
                    and ":" in case.site and not case.site.startswith("parser"))
     assert cased == scanned, {"no case": sorted(set(scanned) - set(cased)),
                               "no site": sorted(set(cased) - set(scanned))}
-    assert len([s for s in scanned if not s.startswith("_parser.py")]) == 29, scanned
+    assert len([s for s in scanned if not s.startswith("_parser.py")]) == 30, scanned
 
 
 RUN = [case for case in CORPUS if case.unreachable is None]
