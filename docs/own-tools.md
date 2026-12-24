@@ -85,12 +85,13 @@ poisson-tasks init --yes --no-check-key --own-file tools.json --own-name acme --
 ok  wrote tasks.toml: the first-look recipe on your tools (acme), 10 tasks each, against gpt-6-luna
   tokenizer       …
   key             …
+  decoding        …
   your tools      acme: 5 tools: 3 read, 0 write, 2 not known (treated as write), 0 refused; file: an OpenAI tools file, sha256 bf34e029e3fa609162c90e8709251c32db608d8aa0afd1f23432d500bd007ece; the responses are simulated from your schemas, and your backend is never called
   as one command  poisson-tasks doctor --show-command prints it
 next: poisson-tasks run
 ```
 
-The first lines are the summary of your file: how many tools, how many read and write, how many Tasks could not use, and the file's digest.
+The first lines summarise your file: how many tools, how many read and write, how many Tasks could not use, and the file's digest.
 
 - The read and write counts are of your set as you declared it: the three tools named with `--own-read` count as reads, and the two nothing was said about stay "not known (treated as write)".
 - The digest goes into every task's id, so a task is a pure function of your file's bytes, the arm and the seed.

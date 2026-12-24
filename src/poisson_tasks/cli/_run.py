@@ -1,11 +1,11 @@
 """`run`: show the plan and its cost, ask, then run the tasks against the model.
 
-The order of events: the platform, the tokenizer file, the settings file and the
-plan, the key's presence, the run folder, the free key check, the tasks and their contrast, what
-produces them against what started the folder, the plan on stdout, the question on stderr, then
-the run.  Nothing costs money before the run.  A plan expected to cost more than its cap is
-refused before the question, with a cap that would let it finish; a dry run shows the plan and
-stops.
+The order of events: the platform, the tokenizer file, the settings file and the plan, the key's
+presence, the run folder, whether the model takes a run's calls at all, the free key check, the
+tasks and their contrast, what produces them against what started the folder, the plan on stdout,
+the question on stderr, then the run. Nothing costs money before the run. A plan expected to cost
+more than its cap is refused before the question, with a cap that would let it finish; a dry run
+shows the plan and stops.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ import contextlib
 import json
 import math
 import os
+import re
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -26,6 +27,7 @@ from poisson_tasks.cli._common import (
     WINDOWS_LINE,
     Context,
     arm_folder,
+    effort_command,
     is_windows,
     load_settings,
     model_words,
@@ -33,6 +35,7 @@ from poisson_tasks.cli._common import (
     need_verifiers,
     own_plan_words,
     plan_words,
+    refused_next,
     resolve,
     settings_root,
     shown,
@@ -147,8 +150,11 @@ def run(ctx: Context) -> Result:
             raise Refusal(str(refused)) from None
     model = settings.model
 
-    # the key's presence, with no network
-    if model.api_key_env and not args.offline and not providers.key_is_set(model.api_key_env):
+    # the key's presence, with no network; a run its provider would refuse is refused as that,
+    # below, whether or not the key is set
+    takes_none = config.tool_calls_refused(settings)
+    if (takes_none is None and model.api_key_env and not args.offline
+            and not providers.key_is_set(model.api_key_env)):
         found = providers.check_key(model)
         raise Refusal(f"{found.detail}; nothing was spent")
 
@@ -157,6 +163,9 @@ def run(ctx: Context) -> Result:
     try:
         folder = runs.find_run(plan, Path(ctx.config_path).parent / settings.output.runs,
                                again=args.again, name=args.run)
+        # a complete run sends nothing more, so it still reports itself
+        if takes_none is not None and folder.status != "complete":
+            raise takes_none
         # a folder on the user's own tools that an earlier version scored with its calls out of
         # order can never be carded, so it is not resumed: the episodes left would be paid for,
         # and it is refused before the endpoint is asked anything (a `ValueError`)
@@ -165,7 +174,8 @@ def run(ctx: Context) -> Result:
 
             calibration.refuse_scored_out_of_order(Path(folder.path))
     except ValueError as refused:
-        raise Refusal(str(refused)) from None
+        raise Refusal(str(refused), refused_next(ctx, settings, refused)
+                      if refused is takes_none else ()) from None
 
     _refuse_held(Path(folder.path))
     spent_dollars, spent_tokens = _spent(folder, settings)
@@ -359,7 +369,7 @@ def run(ctx: Context) -> Result:
                      f"kept{_spent_words(spent_now)}; nothing was lost",
             next=[_resume_command(ctx, folder)], exit=130,
         )) from None
-    return _ended(ctx, plan, folder, result, total)
+    return _ended(ctx, settings, plan, folder, result, total)
 
 
 LOCK_FILE = "run.lock"
@@ -503,7 +513,19 @@ def _done(ctx: Context, plan: Any, folder: Any, kept: int, total: int, owed: int
     )
 
 
-def _ended(ctx: Context, plan: Any, folder: Any, result: Any, total: int) -> Result:
+def _effort_to_try(error: str, effort: str) -> str | None:
+    """The reasoning effort to set when every episode ended in `error`, or `None` when the error is
+    not about it: a 400 that names `reasoning_effort`.  `"none"` when the provider says so or the
+    model's own default was refused, else the field left out of the request."""
+    if not re.match(r"400\b", error) or "reasoning_effort" not in error:
+        return None
+    if effort != "none" and (effort == "not sent" or re.search(r"""['"`]none['"`]""", error)):
+        return "none"
+    return "not sent"
+
+
+def _ended(ctx: Context, settings: Any, plan: Any, folder: Any, result: Any,
+           total: int) -> Result:
     kept = result.episodes_kept + result.episodes_run - result.episodes_owed
     kept = min(max(kept, 0), total)
     spent = result.spend
@@ -542,6 +564,9 @@ def _ended(ctx: Context, plan: Any, folder: Any, result: Any, total: int) -> Res
         first = result.first_error or "no error was recorded"
         sentence = (f"the first {_format.count(result.episodes_run)} episodes all failed before "
                     f"the model answered: {first}; nothing was scored")
+        effort = _effort_to_try(first, settings.decoding.reasoning_effort)
+        if effort is not None:
+            nexts.append(effort_command(ctx, settings, effort))
     elif reason == "watchdog":
         sentence = ("nothing happened: no model call and no finished episode before the "
                     "start-up watchdog fired; the last lines of run.log follow")

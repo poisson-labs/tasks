@@ -6,6 +6,7 @@
     "ok  wrote tasks.toml: faults at 0 and 1 on your tools (payments), 5 chosen tasks each, against gpt-6-luna",
     "  tokenizer       present",
     "  key             OPENAI_API_KEY is set (not checked)",
+    "  decoding        the reasoning effort is \"none\", so gpt-6-luna runs with no reasoning: OpenAI takes its tool calls on Chat Completions, the interface every run uses, at no other effort",
     "  your tools      payments: 7 tools: 3 read, 4 write, 0 not known (treated as write), 0 refused; file: an MCP tool list, sha256 0a266e650b5b535b50e4222e238ae173eafa98b180dba95ef99b13beac5605ff; the responses are simulated from your schemas, and your backend is never called",
     "  as one command  poisson-tasks doctor --show-command prints it",
     "next: poisson-tasks run"
@@ -59,7 +60,7 @@
    "decoding": {
     "temperature": 1.0,
     "top_p": 1.0,
-    "reasoning_effort": "low",
+    "reasoning_effort": "none",
     "max_tokens": 2048
    },
    "max_model_calls": 32,
@@ -91,7 +92,7 @@
     "tools": 7
    }
   },
-  "plan_hash": "a59f1ffc29385bec62a5817007171d379bb82fc84924fa5cc23d481ca6e78c5b",
+  "plan_hash": "cc57854578ad72edfd079432fbc3053daf7b0f46ea51b9dc4fe24ef90c09c818",
   "doctor --offline --show-command": {
    "code": 0,
    "out": [
@@ -100,7 +101,7 @@
     "    poisson-tasks init --yes --provider openai --model gpt-6-luna --base-url https://api.openai.com/v1 \\",
     "      --api-key-env OPENAI_API_KEY --price 0.1,0.01,0.5 --price-read-on 2026-11-15 \\",
     "      --recipe custom --knob faults --levels 0,1 --strictness strict --seeds 1,2,3,4,5 \\",
-    "      --attempts 1 --temperature 1.0 --top-p 1.0 --reasoning-effort low \\",
+    "      --attempts 1 --temperature 1.0 --top-p 1.0 --reasoning-effort none \\",
     "      --max-tokens 2048 --spend-cap 1.0 --max-model-calls 32 --concurrency 8 \\",
     "      --runs-dir runs --tasks-dir tasks --own-file tools.json --own-format auto \\",
     "      --own-name payments --own-intent 'find_payment=look up the payment that paid for an order' \\",
@@ -401,7 +402,7 @@
    "one/faults-f1.jsonl": "sha256 a97621472fddb865434dd8e525fbe5a4512101f06da40f84d196b88e51b3b915",
    "tasks/faults-f0.jsonl": "sha256 d9ee0f19bb20cadd50cf2161bdf9cbc1f5de4e0bafcb7f225c409fa299de597b",
    "tasks/faults-f1.jsonl": "sha256 7fa610ed44faa6bb4ac6db32537bb1ed2e49f072f43ebd17a0e5f176dd30db36",
-   "tasks.toml": "# Poisson Tasks: what to run, against which model, and when to stop.\n# Edit it freely.  It never holds a key, only the name of the variable that does.\nversion = 1\n\n[model]\nprovider = \"openai\"                 # openai | anthropic | ollama | vllm | openai-compatible\nname = \"gpt-6-luna\"                 # the model id the endpoint expects\nbase_url = \"https://api.openai.com/v1\"\napi_key_env = \"OPENAI_API_KEY\"      # the NAME of the variable that holds the key; \"\" for none.\n                                    # Its name must contain API_KEY, which keeps the key from the program under test.\n# allow_plain_http_key = false      # send the key over plain http to another machine\n\n[model.price]                       # dollars per million tokens, from your provider's price page\ninput = 0.1\ncached_input = 0.01\noutput = 0.5\nread_on = \"2026-11-15\"              # when you read them\n\n[measure]\npreset = \"custom\"                   # first-look | tool-choice | error-recovery | long-sessions | planning | reading-and-filling | profile | card | custom\nknob = \"faults\"                     # similarity, faults, history, block, arguments, spread, depth, shape, timeouts, ratelimits, landed, baddata or lagged\nlevels = [0, 1]\nstrictness = \"strict\"               # strict | leaky\n\n[tasks]\nseeds = [1, 2, 3, 4, 5]             # one task per seed, at each level; or:\n# per_level = 10\nattempts = 1\n# generator_version = \"4\"           # leave unset: another version moves every task id\n\n[decoding]                          # sent with every model call; \"not sent\" leaves a field out\ntemperature = 1.0\ntop_p = 1.0\nreasoning_effort = \"low\"\nmax_tokens = 2048\n\n[limits]\nspend_usd = 1.00                    # the run stops once it has spent this\n# tokens = 2_000_000\nmax_model_calls = 32                # per episode\nconcurrency = 8\n\n[output]\nruns = \"runs\"                       # run folders go here, beside this file\ntasks = \"tasks\"\n\n[own]                               # your tools: the tasks are made on them, with simulated responses\nfile = \"tools.json\"                 # an OpenAI tools file, an MCP tool list, or an OpenAPI document\nformat = \"auto\"                     # auto | openai | mcp | openapi\nname = \"payments\"                   # shown on the card\nread = []                           # effects Tasks could not read from the file\nwrite = []\n\n[own.intents]                       # one line per tool: what a request says instead of its name\n\"find_payment\" = \"look up the payment that paid for an order\"\n\"get_last_refund\" = \"look up the last refund made on a payment\"\n\"find_ledger_entry\" = \"look up the open ledger entry of a payment\"\n\"refund_payment\" = \"give part of a payment back to the customer\"\n\"post_ledger_entry\" = \"record a refund in the books\"\n\"match_entry\" = \"tick a ledger entry off against a bank statement line\"\n\"notify_customer\" = \"tell a customer about their refund\"\n\n[[own.flow]]                        # a value from one tool's output into another's input\nfrom = \"refund_payment\"\nfield = \"refund_id\"\nto = \"post_ledger_entry\"\nparam = \"refund_id\"\n",
+   "tasks.toml": "# Poisson Tasks: what to run, against which model, and when to stop.\n# Edit it freely.  It never holds a key, only the name of the variable that does.\nversion = 1\n\n[model]\nprovider = \"openai\"                 # openai | anthropic | ollama | vllm | openai-compatible\nname = \"gpt-6-luna\"                 # the model id the endpoint expects\nbase_url = \"https://api.openai.com/v1\"\napi_key_env = \"OPENAI_API_KEY\"      # the NAME of the variable that holds the key; \"\" for none.\n                                    # Its name must contain API_KEY, which keeps the key from the program under test.\n# allow_plain_http_key = false      # send the key over plain http to another machine\n\n[model.price]                       # dollars per million tokens, from your provider's price page\ninput = 0.1\ncached_input = 0.01\noutput = 0.5\nread_on = \"2026-11-15\"              # when you read them\n\n[measure]\npreset = \"custom\"                   # first-look | tool-choice | error-recovery | long-sessions | planning | reading-and-filling | profile | card | custom\nknob = \"faults\"                     # similarity, faults, history, block, arguments, spread, depth, shape, timeouts, ratelimits, landed, baddata or lagged\nlevels = [0, 1]\nstrictness = \"strict\"               # strict | leaky\n\n[tasks]\nseeds = [1, 2, 3, 4, 5]             # one task per seed, at each level; or:\n# per_level = 10\nattempts = 1\n# generator_version = \"4\"           # leave unset: another version moves every task id\n\n[decoding]                          # sent with every model call; \"not sent\" leaves a field out\ntemperature = 1.0\ntop_p = 1.0\nreasoning_effort = \"none\"\nmax_tokens = 2048\n\n[limits]\nspend_usd = 1.00                    # the run stops once it has spent this\n# tokens = 2_000_000\nmax_model_calls = 32                # per episode\nconcurrency = 8\n\n[output]\nruns = \"runs\"                       # run folders go here, beside this file\ntasks = \"tasks\"\n\n[own]                               # your tools: the tasks are made on them, with simulated responses\nfile = \"tools.json\"                 # an OpenAI tools file, an MCP tool list, or an OpenAPI document\nformat = \"auto\"                     # auto | openai | mcp | openapi\nname = \"payments\"                   # shown on the card\nread = []                           # effects Tasks could not read from the file\nwrite = []\n\n[own.intents]                       # one line per tool: what a request says instead of its name\n\"find_payment\" = \"look up the payment that paid for an order\"\n\"get_last_refund\" = \"look up the last refund made on a payment\"\n\"find_ledger_entry\" = \"look up the open ledger entry of a payment\"\n\"refund_payment\" = \"give part of a payment back to the customer\"\n\"post_ledger_entry\" = \"record a refund in the books\"\n\"match_entry\" = \"tick a ledger entry off against a bank statement line\"\n\"notify_customer\" = \"tell a customer about their refund\"\n\n[[own.flow]]                        # a value from one tool's output into another's input\nfrom = \"refund_payment\"\nfield = \"refund_id\"\nto = \"post_ledger_entry\"\nparam = \"refund_id\"\n",
    "test-runs/payments-1/episodes/faults-f0-1/1.json": "sha256 41625e7d0c747f2cc5152f301277a9cd76fb8710456f5b2ae42149b90e8d4b3b",
    "test-runs/payments-1/episodes/faults-f0-1/messages.json": "sha256 2b9a3af1bc8372b621357029d1ef853bf4d68d70c0a438e5670519fdf3141001",
    "test-runs/payments-1/episodes/faults-f0-2/1.json": "sha256 c88c48c8aee7329c9d585b7e89dc64d199e5eb01d80904e4aab2efa7d34a9693",
@@ -446,6 +447,7 @@
     "ok  wrote tasks.toml: depth at 1 and 2, 5 chosen tasks each, against gpt-6-luna",
     "  tokenizer       present",
     "  key             OPENAI_API_KEY is set (not checked)",
+    "  decoding        the reasoning effort is \"none\", so gpt-6-luna runs with no reasoning: OpenAI takes its tool calls on Chat Completions, the interface every run uses, at no other effort",
     "  as one command  poisson-tasks doctor --show-command prints it",
     "next: poisson-tasks run"
    ],
@@ -495,12 +497,12 @@
    "decoding": {
     "temperature": 1.0,
     "top_p": 1.0,
-    "reasoning_effort": "low",
+    "reasoning_effort": "none",
     "max_tokens": 2048
    },
    "max_model_calls": 32
   },
-  "plan_hash": "664e451849e8a73697b302847c4adb30431730d9f44cdb32df834ec35db0e7b3",
+  "plan_hash": "dad4aad24229b1a0fd84f27d1214dd9d49651310cb0fe352a3ce6c5cc1410f96",
   "doctor --offline --show-command": {
    "code": 0,
    "out": [
@@ -510,7 +512,7 @@
     "      --api-key-env OPENAI_API_KEY --price 0.1,0.01,0.5 --price-read-on 2026-11-15 \\",
     "      --recipe custom --knob depth --levels 1,2 --no-controls --strictness strict \\",
     "      --seeds 1,2,3,4,5 --attempts 1 --temperature 1.0 --top-p 1.0 \\",
-    "      --reasoning-effort low --max-tokens 2048 --spend-cap 1.0 \\",
+    "      --reasoning-effort none --max-tokens 2048 --spend-cap 1.0 \\",
     "      --max-model-calls 32 --concurrency 8 --runs-dir runs --tasks-dir tasks"
    ],
    "err": []
@@ -742,7 +744,7 @@
    "one/depth-d2.jsonl": "sha256 af1d5abdafcaaf8e9881d1a07bfe6deb3e4b7c5f0b444420be8ae29102c4da69",
    "tasks/depth-d1.jsonl": "sha256 33686531b9b6f78903f9592dcef371b8ed4a499730da9feba8105505d3fa359b",
    "tasks/depth-d2.jsonl": "sha256 11ec01d9b17f983bdb40c2eac46e9de0e738ae5beaee8cd1a333c92bfc9e1d28",
-   "tasks.toml": "# Poisson Tasks: what to run, against which model, and when to stop.\n# Edit it freely.  It never holds a key, only the name of the variable that does.\nversion = 1\n\n[model]\nprovider = \"openai\"                 # openai | anthropic | ollama | vllm | openai-compatible\nname = \"gpt-6-luna\"                 # the model id the endpoint expects\nbase_url = \"https://api.openai.com/v1\"\napi_key_env = \"OPENAI_API_KEY\"      # the NAME of the variable that holds the key; \"\" for none.\n                                    # Its name must contain API_KEY, which keeps the key from the program under test.\n# allow_plain_http_key = false      # send the key over plain http to another machine\n\n[model.price]                       # dollars per million tokens, from your provider's price page\ninput = 0.1\ncached_input = 0.01\noutput = 0.5\nread_on = \"2026-11-15\"              # when you read them\n\n[measure]\npreset = \"custom\"                   # first-look | error-recovery | long-sessions | planning | profile | card | custom\nknob = \"depth\"                      # depth | distractor | timeouts | ratelimits | baddata (experimental)\nlevels = [1, 2]\ncontrols = false\nstrictness = \"strict\"               # strict | leaky\n\n[tasks]\nseeds = [1, 2, 3, 4, 5]             # one task per seed, at each level; or:\n# per_level = 10\nattempts = 1\n# generator_version = \"4\"           # leave unset: another version moves every task id\n\n[decoding]                          # sent with every model call; \"not sent\" leaves a field out\ntemperature = 1.0\ntop_p = 1.0\nreasoning_effort = \"low\"\nmax_tokens = 2048\n\n[limits]\nspend_usd = 1.00                    # the run stops once it has spent this\n# tokens = 2_000_000\nmax_model_calls = 32                # per episode\nconcurrency = 8\n\n[output]\nruns = \"runs\"                       # run folders go here, beside this file\ntasks = \"tasks\"\n"
+   "tasks.toml": "# Poisson Tasks: what to run, against which model, and when to stop.\n# Edit it freely.  It never holds a key, only the name of the variable that does.\nversion = 1\n\n[model]\nprovider = \"openai\"                 # openai | anthropic | ollama | vllm | openai-compatible\nname = \"gpt-6-luna\"                 # the model id the endpoint expects\nbase_url = \"https://api.openai.com/v1\"\napi_key_env = \"OPENAI_API_KEY\"      # the NAME of the variable that holds the key; \"\" for none.\n                                    # Its name must contain API_KEY, which keeps the key from the program under test.\n# allow_plain_http_key = false      # send the key over plain http to another machine\n\n[model.price]                       # dollars per million tokens, from your provider's price page\ninput = 0.1\ncached_input = 0.01\noutput = 0.5\nread_on = \"2026-11-15\"              # when you read them\n\n[measure]\npreset = \"custom\"                   # first-look | error-recovery | long-sessions | planning | profile | card | custom\nknob = \"depth\"                      # depth | distractor | timeouts | ratelimits | baddata (experimental)\nlevels = [1, 2]\ncontrols = false\nstrictness = \"strict\"               # strict | leaky\n\n[tasks]\nseeds = [1, 2, 3, 4, 5]             # one task per seed, at each level; or:\n# per_level = 10\nattempts = 1\n# generator_version = \"4\"           # leave unset: another version moves every task id\n\n[decoding]                          # sent with every model call; \"not sent\" leaves a field out\ntemperature = 1.0\ntop_p = 1.0\nreasoning_effort = \"none\"\nmax_tokens = 2048\n\n[limits]\nspend_usd = 1.00                    # the run stops once it has spent this\n# tokens = 2_000_000\nmax_model_calls = 32                # per episode\nconcurrency = 8\n\n[output]\nruns = \"runs\"                       # run folders go here, beside this file\ntasks = \"tasks\"\n"
   }
  }
 }

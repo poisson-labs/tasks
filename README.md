@@ -79,12 +79,12 @@ It refuses to publish when more than 10% of the attempts at a level made no tool
 
 ## What a first run costs, and what it writes
 
-A first look is 30 episodes against `gpt-6-luna`: about three cents. Every run has a finite cap, by default the larger of $1.00 and twice the estimate, rounded up to a whole dollar.
+A first look is 30 episodes against `gpt-6-luna` with no reasoning: about three cents. Every run has a finite cap, by default the larger of $1.00 and twice the estimate, rounded up to a whole dollar.
 
 `init` and `run` write only to the folder you work in, apart from:
 
 - the tokenizer file, fetched once into the installed package;
-- uv, for the harness: with uv 0.6.10 or later already on your `PATH`, the installer is not fetched and your uv is left as it is; without one, uv's installer from astral.sh puts one in `~/.local/bin`;
+- uv, for the harness: with uv 0.6.10 or later already on your `PATH`, the installer is not fetched and your uv is left alone; without one, uv's installer from astral.sh puts one in `~/.local/bin`;
 - verifiers' cache, and temporary files verifiers and uv leave behind.
 
 A run sends your key to your model's endpoint and nowhere else, and uploads nothing. [before-a-run.md](https://github.com/poisson-labs/tasks/blob/main/docs/before-a-run.md) has every item, the limit on open files a run raises, and the commands verifiers installs beside `poisson-tasks`.

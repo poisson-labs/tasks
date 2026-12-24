@@ -163,6 +163,27 @@ def resolve(settings: Any, root: str | os.PathLike[str] | None = None) -> Any:
         raise Refusal(str(refused)) from None
 
 
+def effort_command(ctx: Context, settings: Any, effort: str) -> str:
+    """The command that writes the settings file again with another reasoning effort and every other
+    setting as it is.  For a file no `init` command writes it is `doctor`, which checks the file
+    once it is edited."""
+    decoding = dataclasses.replace(settings.decoding, reasoning_effort=effort)
+    try:
+        words = config.equivalent_init_command(
+            dataclasses.replace(settings, decoding=decoding), prog="poisson-tasks")
+    except config.ConfigError:
+        return ctx.command("doctor")
+    return ctx.command("init", "--force", *words[2:])
+
+
+def refused_next(ctx: Context, settings: Any, refused: Any) -> list[str]:
+    """The next command after `config.tool_calls_refused`: the file with the effort that works,
+    or `init`'s questions again for a model that no effort helps."""
+    if refused.key == "model.name":
+        return [ctx.command("init", "--force")]
+    return [effort_command(ctx, settings, "none")]
+
+
 def settings_root(ctx: Context) -> Path:
     """The settings file's folder: where `[own] file`, the runs and the tasks are relative to."""
     return Path(ctx.config_path).parent

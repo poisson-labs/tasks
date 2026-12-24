@@ -85,7 +85,7 @@ def test_fd4_1_the_card_preset_is_measured_as_the_published_cards_were(
         real = cal._metadata.version
         monkeypatch.setattr(cal._metadata, "version",
                             lambda name: version if name == "poisson-tasks" else real(name))
-    plan = resolved("--provider", "openai", "--measure", "card")
+    plan = resolved("--provider", "openai", "--measure", "card", "--reasoning-effort", "low")
     serving = hosted(plan.model)
     price = plan.model.price
     entry = {"id": plan.model.name, "revision": plan.model.name,
@@ -111,7 +111,7 @@ def test_fd4_1_the_card_preset_differs_from_each_published_block_only_where_that
     the card is stale.  So while both cards are stale, no run made today can be read beside them
     (`card --compare published` refuses every run until the new cards land); once they are
     current, a `card` preset run can."""
-    plan = resolved("--provider", "openai", "--measure", "card")
+    plan = resolved("--provider", "openai", "--measure", "card", "--reasoning-effort", "low")
     mine = for_plan(plan)
     for artifact in shipped_artifacts():
         stale = artifact.provenance.generator_hash != package_generator_hash()

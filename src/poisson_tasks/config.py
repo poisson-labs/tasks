@@ -94,6 +94,8 @@ __all__ = [
     "Plan",
     "resolve_plan",
     "refuse_left_generator_version",
+    "tool_calls_refused",
+    "runs_with_no_reasoning",
     "plan_hash",
     "plan_toolset",
     "read_own_tools",
@@ -200,6 +202,58 @@ _PUBLISHED_MODEL = "gpt-6-luna"
 # neither is sent and the model runs at its own defaults.
 _UNSENT_BY_DEFAULT: dict[str, tuple[tuple[str, str], ...]] = {
     "anthropic": (("--top-p", "top_p"), ("--reasoning-effort", "reasoning_effort")),
+}
+
+
+@dataclasses.dataclass(frozen=True)
+class _ToolCalls:
+    """What OpenAI says of one model's function tools on Chat Completions, which every episode of
+    a run sends: the one effort they are taken `at` (`None`: at none), the effort the model runs
+    at when none is `unsent`, and the page that says so, with the date it was read."""
+
+    at: str | None
+    unsent: str | None
+    page: str
+    read_on: str
+
+
+# OpenAI answers a request with function tools at any other effort with a 400, so these are the
+# models `init` writes another default for, and the runs refused before they start.  A model is
+# here because OpenAI's page says it, and a model not here is never refused.  The migration guide
+# says it of every model since GPT-5.4; GPT-6.3 Astra's own page lists its efforts, and `none` is
+# not one.
+_OPENAI_TOOL_CALLS: dict[str, _ToolCalls] = {
+    name: _ToolCalls(at, unsent, "developers.openai.com/api/docs/" + page, read_on)
+    for name, at, unsent, page, read_on in (
+        ("gpt-6-luna", "none", "medium", "models/gpt-6-luna", "2026-12-24"),
+        ("gpt-6-sol", "none", "medium", "models/gpt-6-sol", "2026-12-24"),
+        ("gpt-5.6", "none", "medium", "guides/upgrading-to-gpt-5p6-sol", "2026-12-24"),
+        ("gpt-5.6-sol", "none", "medium", "guides/upgrading-to-gpt-5p6-sol", "2026-12-24"),
+        ("gpt-5.6-terra", "none", "medium", "guides/upgrading-to-gpt-5p6-sol", "2026-12-24"),
+        ("gpt-5.6-luna", "none", "medium", "guides/upgrading-to-gpt-5p6-sol", "2026-12-24"),
+        ("gpt-5.5", "none", "medium", "guides/migrate-to-responses", "2026-12-24"),
+        ("gpt-5.5-2026-04-23", "none", "medium", "guides/migrate-to-responses", "2026-12-24"),
+        ("gpt-5.4", "none", "none", "guides/migrate-to-responses", "2026-12-24"),
+        ("gpt-5.4-2026-03-05", "none", "none", "guides/migrate-to-responses", "2026-12-24"),
+        ("gpt-5.4-mini", "none", "none", "guides/migrate-to-responses", "2026-12-24"),
+        ("gpt-5.4-mini-2026-03-17", "none", "none", "guides/migrate-to-responses", "2026-12-24"),
+        ("gpt-5.4-nano", "none", "none", "guides/migrate-to-responses", "2026-12-24"),
+        ("gpt-5.4-nano-2026-03-17", "none", "none", "guides/migrate-to-responses", "2026-12-24"),
+        ("gpt-6-astra", None, None, "guides/function-calling", "2026-12-24"),
+        ("gpt-6.1-sol", None, None, "models/gpt-6.1-sol", "2026-12-24"),
+        ("gpt-6.1-terra", None, None, "models/gpt-6.1-terra", "2026-12-24"),
+        ("gpt-6.2-astra", None, None, "guides/latest-model/gpt-6.2-astra", "2026-12-24"),
+        ("gpt-6.2-sol", None, None, "guides/latest-model/gpt-6.2-astra", "2026-12-24"),
+        ("gpt-6.3-astra", None, None, "guides/migrate-to-responses", "2026-12-24"),
+        # served by the Responses API alone
+        ("gpt-6-cyber", None, None, "models/gpt-6-cyber", "2026-12-24"),
+        ("gpt-6.2-cyber", None, None, "models/gpt-6.2-cyber", "2026-12-24"),
+        ("gpt-5.6-cyber", None, None, "models/gpt-5.6-cyber", "2026-12-24"),
+        ("gpt-5.5-pro", None, None, "models/gpt-5.5-pro", "2026-12-24"),
+        ("gpt-5.5-pro-2026-04-23", None, None, "models/gpt-5.5-pro", "2026-12-24"),
+        ("gpt-5.4-pro", None, None, "models/gpt-5.4-pro", "2026-12-24"),
+        ("gpt-5.4-pro-2026-03-05", None, None, "models/gpt-5.4-pro", "2026-12-24"),
+    )
 }
 
 _DEFAULT_TOKEN_CAP = 2_000_000
@@ -390,6 +444,16 @@ def published_price(provider: str, model: str) -> PriceConfig | None:
     if PUBLISHED_PRICE_PRESETS.get(model) != provider:
         return None
     return PUBLISHED_PRICES[model]
+
+
+def _at_openai(base_url: str) -> bool:
+    """Whether an endpoint is OpenAI's own: api.openai.com, or one of its regional addresses
+    (`us.api.openai.com`)."""
+    try:
+        host = urllib.parse.urlsplit(base_url).hostname or ""
+    except ValueError:
+        return False
+    return host == "api.openai.com" or host.endswith(".api.openai.com")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1991,6 +2055,9 @@ def config_from_init_args(
     for flag, field in _UNSENT_BY_DEFAULT.get(provider, ()):
         if flag not in given:
             decoding[field] = _NOT_SENT
+    held = _OPENAI_TOOL_CALLS.get(name) if provider == "openai" or _at_openai(base_url) else None
+    if held is not None and held.at is not None and "--reasoning-effort" not in given:
+        decoding["reasoning_effort"] = held.at
     plain = custom["dials"] is _MISSING and "split" not in tasks
     document = {
         "version": SCHEMA_VERSION if plain else _DIALS_VERSION,
@@ -2358,6 +2425,43 @@ def refuse_left_generator_version(config: ProjectConfig) -> None:
                 f'tools are made by the generator "{_OWN_GENERATOR_VERSION}", so leave it unset',
                 key="tasks.generator_version",
             )
+
+
+def tool_calls_refused(config: ProjectConfig) -> ConfigError | None:
+    """Why OpenAI would refuse every call of a run of `config`, as a `ConfigError` of one line, or
+    `None`.  A run's calls carry function tools on Chat Completions, and OpenAI's pages say which
+    models take them there at one reasoning effort, or at none; `.key` is the setting to change.
+    Only at OpenAI's own address: what another endpoint serves under the same name is its own.
+    `init`, `doctor` and `run` ask; a file is still read, and `resolve_plan` still resolves it."""
+    name, effort = config.model.name, config.decoding.reasoning_effort
+    held = _OPENAI_TOOL_CALLS.get(name)
+    if held is None or not _at_openai(config.model.base_url):
+        return None
+    where = f"({held.page}, read {held.read_on})"
+    if held.at is None:
+        return ConfigError(
+            f"[model] name is {_show(name)}, and OpenAI takes no tool calls from that model on "
+            "Chat Completions, the interface every run uses, at any reasoning effort; name "
+            f"another model {where}",
+            key="model.name",
+        )
+    if (held.unsent if effort == _NOT_SENT else effort) == held.at:
+        return None
+    return ConfigError(
+        f"[decoding] reasoning_effort is {_show(effort)}, and OpenAI takes tool calls from {name} "
+        f"on Chat Completions, the interface every run uses, only at {_show(held.at)}; set it to "
+        f"{_show(held.at)} {where}",
+        key="decoding.reasoning_effort",
+    )
+
+
+def runs_with_no_reasoning(config: ProjectConfig) -> bool:
+    """Whether `config` runs a model at `reasoning_effort = "none"` because OpenAI takes its tool
+    calls at no other effort: what `init` says when it writes such a file."""
+    held = _OPENAI_TOOL_CALLS.get(config.model.name)
+    asked = config.model.provider == "openai" or _at_openai(config.model.base_url)
+    return (asked and held is not None and held.at is not None
+            and config.decoding.reasoning_effort == held.at)
 
 
 def resolve_plan(config: ProjectConfig, *, root: str | os.PathLike[str] | None = None) -> Plan:

@@ -41,6 +41,7 @@ from poisson_tasks.cli._common import (
     config_words,
     host_of,
     own_summary,
+    refused_next,
     tokenizer_present,
 )
 from poisson_tasks.cli._result import Refusal, Result, Row, Stopped, Usage
@@ -286,9 +287,13 @@ def init(ctx: Context) -> Result:
                                      f"{ctx.command('doctor', '--fix', '--yes', settings=False)} "
                                      "fetches it"))
     rows.append(Row("key", _key_words(made, found, check)))
-    unsent = _unsent_words(made)
-    if unsent is not None:
-        rows.append(Row("decoding", unsent))
+    decoding = [words for words in (_unsent_words(made), _no_reasoning_words(made)) if words]
+    if decoding:
+        rows.append(Row("decoding", "; ".join(decoding)))
+    refusal = config.tool_calls_refused(made)
+    if refusal is not None:
+        table = str(refusal.key).split(".")[0]
+        rows.append(Row(table, f"a run of this file is refused: {refusal}"))
     data: dict[str, Any] = {}
     if own_setup is not None:
         rows.append(Row("your tools", _tools_row(own_setup)))
@@ -299,7 +304,7 @@ def init(ctx: Context) -> Result:
     sentence = f"wrote {ctx.config_path}: {config_words(made)}, against {made.model.name}"
     return Result(
         schema=SCHEMA, verdict="ok", sentence=sentence, rows=rows,
-        next=[ctx.command("run")],
+        next=[ctx.command("run")] if refusal is None else refused_next(ctx, made, refusal),
         data={
             "wrote": str(path), "tokenizer": tokenizer,
             "key": {"variable": made.model.api_key_env,
@@ -357,6 +362,15 @@ def _unsent_words(made: Any) -> str | None:
     verb, each = ("is", "it") if len(names) == 1 else ("are", "each")
     return (f"{listed} {verb} not sent with a model call, so the model runs at its own default "
             f"for {each}; [decoding] in the file sets {'it' if len(names) == 1 else 'them'}")
+
+
+def _no_reasoning_words(made: Any) -> str | None:
+    """That the model runs with no reasoning, and why, for a file that says so."""
+    if not config.runs_with_no_reasoning(made):
+        return None
+    return (f'the reasoning effort is "{made.decoding.reasoning_effort}", so {made.model.name} '
+            "runs with no reasoning: OpenAI takes its tool calls on Chat Completions, the "
+            "interface every run uses, at no other effort")
 
 
 def _key_words(made: Any, found: Any, check: bool | None) -> str:

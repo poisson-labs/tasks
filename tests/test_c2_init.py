@@ -76,7 +76,7 @@ def test_a_flag_still_sets_either_on_the_anthropic_preset() -> None:
 def test_every_other_preset_keeps_top_p_1_and_effort_low(flags: list[str]) -> None:
     made = config().config_from_init_args(flags)
     assert (made.decoding.temperature, made.decoding.top_p, made.decoding.reasoning_effort) == (
-        1.0, 1.0, "low")
+        1.0, 1.0, "none" if made.model.provider == "openai" else "low")
 
 
 def test_the_plan_of_the_settings_it_writes_sends_neither_field() -> None:
