@@ -474,7 +474,7 @@ jobs:
             tests/test_pb_docs.py tests/test_pb_edges.py \
             tests/test_ts_settings.py tests/test_ts_commands.py tests/test_ts_overlap.py \
             tests/test_ts_file.py tests/test_ts_log.py tests/test_ts_kept.py \
-            tests/test_ts_runs.py tests/test_ts_docs.py \
+            tests/test_ts_runs.py tests/test_ts_docs.py tests/test_holdout_edges.py \
             tests/test_lr_*.py
       - name: The wheel, at the same versions, shows its first screen
         run: |

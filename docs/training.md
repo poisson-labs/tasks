@@ -5,7 +5,7 @@ For people who train a model on these tasks and then measure it on others. Two t
 - **`split = "train"`** in a settings file makes tasks to train on. Every other file makes tasks to test on.
 - **`poisson-tasks holdout`** writes one file that names every task you hold out, refuses when a held-out task is also a training task, and later checks your training log against it.
 
-Neither calls a model or needs a key. Tasks does not train anything: your trainer reads the tasks and writes the log.
+Neither calls a model or needs a key. Tasks does not train anything: your trainer reads the tasks and writes the log. You need Tasks 0.6.0 or later (`pip install "poisson-tasks>=0.6.0"`), on Python 3.11 or later. The first `init` fetches the tokenizer file Tasks makes its tasks with.
 
 ## Three settings files
 
@@ -31,7 +31,7 @@ poisson-tasks --config test.toml init --yes --no-check-key --recipe custom \
   --dial faults=2 --dial lagged=1 --seeds 1-100
 ```
 
-`init` writes a model into each file and prints how to set its key. Nothing on this page reads either. `--seeds` takes numbers and ranges, and there is one task for each seed at each level, so `train.toml` makes 4 × 300 tasks.
+`init` writes a model into each file, prints how to set its key, and ends with a `next:` line that measures that model. Nothing on this page needs any of the three. `--seeds` takes numbers and ranges, and there is one task for each seed at each level, so `train.toml` makes 4 × 300 tasks.
 
 What to choose for each:
 
@@ -134,7 +134,7 @@ ok  holdout.json is the file with that hash
   compared  1,600 tasks on your own tools by request and right calls; no task is in two of train, validation and test
 ```
 
-Without the settings files it checks the hash and this install, and makes no task. A check that does not hold exits 4 and says what differs:
+Without the settings files it checks the hash and this install, and makes no task, so it does not see a tool file that changed. A check that does not hold exits 4 and says what differs:
 
 | first line | what it means |
 |---|---|
@@ -174,8 +174,8 @@ ok  holdout.json is the file with that hash, and every one of 2 trained episodes
 
 | key | what it holds |
 |---|---|
-| `world` | the name of the tools in `holdout.json`: your `--own-name`, or `built-in` |
-| `arm` | the arm's id. A line `generate` wrote calls it `arm_id`; in the log it is `arm` |
+| `world` | the name of the tools in `holdout.json`: your `--own-name`, the tool file's name without its ending when you gave none, or `built-in` |
+| `arm` | the arm's id, the dial and its level as in `faults:f1`. A line `generate` wrote calls it `arm_id`; in the log it is `arm` |
 | `split` | `eval` or `train` |
 | `seed` | the task's seed, a whole number |
 | `trained` | `true` when the episode gave a training step, `false` when it only measured |
