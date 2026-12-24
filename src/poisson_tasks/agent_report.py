@@ -151,14 +151,16 @@ def number(value: str | float) -> int | float:
 def report(*, package_version: str, set_: Mapping[str, Any], generator_hashes: Mapping[str, str],
            agent: str, attempts: int, timeout_seconds: float, require: str,
            stopped: str | None, notes: Sequence[str], what: Sequence[Mapping[str, Any]],
-           episodes: Sequence[Episode]) -> dict[str, Any]:
+           episodes: Sequence[Episode], split: str = "eval") -> dict[str, Any]:
     """The `report.json` document.  `agent` is the command as it was given, `require` the share
     as it was typed, `stopped` `None` or why the run stopped (`"interrupted"`,
     `"broken_agent"`, `"failure"`), `what` each arm's entry as `own_figures.entry` gives it, and
-    `episodes` the finished attempts in plan order."""
+    `episodes` the finished attempts in plan order.  `split` is the document's second key for
+    tasks to train on, and no key at all for tasks to test on: no mark means the eval split."""
     held = gate(episodes, require, stopped=stopped is not None)
     return {
         "schema": SCHEMA,
+        **({} if split == "eval" else {"split": split}),
         "package_version": package_version,
         "set": {key: set_[key] for key in ("name", "source_format", "file_digest")},
         "generator_hashes": {key: generator_hashes[key] for key in ("own_tools", "built_in")},
@@ -215,6 +217,8 @@ def junit(report_: Mapping[str, Any], names: Mapping[tuple[str, int], str]) -> s
     properties = ET.SubElement(root, "properties")
     ET.SubElement(properties, "property", {"name": "flaky", "value": str(held_counts["flaky"])})
     ET.SubElement(properties, "property", {"name": "records", "value": _clean(report_["records"])})
+    if "split" in report_:
+        ET.SubElement(properties, "property", {"name": "split", "value": report_["split"]})
     said = {held["arm"]: held["lines"] for held in report_["what_the_agent_did"]}
     tasks = by_task(episodes)
     for arm in dict.fromkeys(episode.arm for episode in episodes):

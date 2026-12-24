@@ -212,6 +212,12 @@ def split_words(split: str) -> str:
     return "" if split == "eval" else f" on the {split} split"
 
 
+def split_key(split: str) -> dict[str, Any]:
+    """What a `--json` document holds first of its own: `split` for tasks to train on, and nothing
+    for tasks to test on."""
+    return {} if split == "eval" else {"split": split}
+
+
 def plan_words(plan: Any) -> str:
     """`depth at 1, 3 and 8, 10 tasks each` for a resolved plan, with the split when it is not
     eval, the attempts when more than one and the strictness when leaky."""

@@ -41,6 +41,7 @@ from poisson_tasks.cli._common import (
     settings_exist,
     settings_root,
     shown,
+    split_key,
     split_of,
 )
 from poisson_tasks.cli._result import Part, Refusal, Result, Row, Usage
@@ -327,7 +328,8 @@ def generate(ctx: Context) -> Result:
                  "no network",
         rows=rows,
         next=[ctx.command("run")],
-        data={"tasks": total, "files": [str(path) for path in paths], "pin_ledger": sentences},
+        data={**split_key(split), "tasks": total, "files": [str(path) for path in paths],
+              "pin_ledger": sentences},
     )
 
 

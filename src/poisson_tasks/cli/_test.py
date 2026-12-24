@@ -73,6 +73,7 @@ from poisson_tasks.cli._common import (
     need_tokenizer,
     settings_root,
     shown,
+    split_key,
     split_of,
     split_words,
 )
@@ -317,7 +318,8 @@ class _Run:
         the file as it was named: on the plan, the one that would be written."""
         from poisson_tasks import agent_report
 
-        return {"set": dict(self.planned.set), "agent": self.agent, "attempts": self.attempts,
+        return {**split_key(self.planned.split), "set": dict(self.planned.set),
+                "agent": self.agent, "attempts": self.attempts,
                 "require": agent_report.number(self.require),
                 "gate": None if report is None else report["gate"],
                 "counts": None if report is None else report["counts"],
@@ -554,7 +556,7 @@ class _Run:
             require=self.require, stopped=stopped, notes=self.notes,
             what=[own_figures.entry(arm, by_arm[arm]) for arm in self.planned.arms
                   if arm in by_arm],
-            episodes=[finished[at] for at in sorted(finished)])
+            episodes=[finished[at] for at in sorted(finished)], split=self.planned.split)
         (self.folder / "report.json").write_text(
             json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
             encoding="utf-8")
