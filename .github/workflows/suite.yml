@@ -20,10 +20,10 @@
 # pyproject.toml allows (`uv pip install --resolution lowest-direct`), once with the verifiers
 # extra and once without, and runs the fast lane's tests there: the digest and published-content
 # tests, whose literals hold the two generator hashes, the plain install's own tests, `serve`'s
-# and `test`'s tests, those of what `test` says an agent did and of the payments set in `sets/`
-# included (without the extra its floor is the lowest `mcp` 1 allowed, the one whose server API is
-# furthest from the newest), and a wheel built from the tree, installed at the same floors and
-# started on a terminal.
+# and `test`'s tests, those of what `test` says an agent did, of the payments set in `sets/` and
+# of the train split and the held-out file included (without the extra its floor is the lowest
+# `mcp` 1 allowed, the one whose server API is furthest from the newest), and a wheel built from
+# the tree, installed at the same floors and started on a terminal.
 #
 # The shards are the table in SHARDS: a number, a colon, and the test files that shard runs.
 # The last shard is `rest`: every file the other shards do not name, so a new test file runs
@@ -45,7 +45,8 @@
 # test_k4_size.py and test_k5_length.py sit beside test_k4_kind.py and test_k5_fixed.py, which
 # build the same arms. Shard 12 holds the longer files that were in `rest`. The files that start an
 # agent for every attempt, test_ty_test.py, test_fr_report.py and test_pb_run.py, are in shards 3
-# and 4, moved there on 2026-12-23, when `rest` took 43 minutes on Python 3.12. The timeout is 60.
+# and 4, moved there on 2026-12-23, when `rest` took 43 minutes on Python 3.12. test_ts_runs.py,
+# which makes runs of its own, is in shard 5, which had room. The timeout is 60.
 # A file that grows past a few minutes is moved out of `rest` by name.
 #
 # Third-party actions are pinned to a commit, with the release it is in beside it. The steps
@@ -81,7 +82,7 @@ env:
     4: tests/test_fd5_run.py tests/test_fd3_stops.py tests/test_fd6_wheel.py tests/test_fd5_init.py
        tests/test_fd3_machine.py tests/test_pb_run.py tests/test_fr_report.py
     5: tests/test_cal_qwen_prep.py tests/test_fd5_fresh.py tests/test_fd6f2_card_line.py
-       tests/test_fd3_key_mask.py tests/test_o2_run.py
+       tests/test_fd3_key_mask.py tests/test_o2_run.py tests/test_ts_runs.py
     6: tests/test_k9_regate.py tests/test_k9_notebook.py tests/test_check3_fixes.py
        tests/test_fd5_card.py tests/test_o2_verdict.py
     7: tests/test_fd3_cap.py tests/test_fd5_look.py tests/test_fd4_card.py tests/test_nofile.py
@@ -471,6 +472,9 @@ jobs:
             tests/test_pb_set.py tests/test_pb_table.py tests/test_pb_commands.py \
             tests/test_pb_kept.py tests/test_pb_blind_retry.py tests/test_pb_run.py \
             tests/test_pb_docs.py tests/test_pb_edges.py \
+            tests/test_ts_settings.py tests/test_ts_commands.py tests/test_ts_overlap.py \
+            tests/test_ts_file.py tests/test_ts_log.py tests/test_ts_kept.py \
+            tests/test_ts_runs.py tests/test_ts_docs.py \
             tests/test_lr_*.py
       - name: The wheel, at the same versions, shows its first screen
         run: |

@@ -15,7 +15,8 @@ The two cases that need the verifiers extra (`card RUN --compare RUN` and `run -
 behind the verb's check for the extra) are on `tests/needs_verifiers.txt`.
 
 Retrofitted for 0.6.0: `generate` refuses an option that is read only with `--knob` or `--arm` and
-is given alone, one more `raise Usage`, so 30 in place of 29.
+is given alone, one more `raise Usage`, so 30 in place of 29.  Then `holdout` joined with six, so
+36: a list with no name or no file, no test list, and options that do not go together.
 """
 
 from __future__ import annotations
@@ -94,6 +95,15 @@ CORPUS = [
          "--arm and --knob together"),
     Case("_generate.py:generate#1", ("generate", "--print", "--arm", "depth:d1"),
          "--print with --json"),
+    Case("_holdout.py:__init__#1", ("holdout", "--test", "=test.toml"), "a list with no name"),
+    Case("_holdout.py:holdout#1", ("holdout", "--test", "test.toml", "--log", "log.jsonl"),
+         "--log without --check"),
+    Case("_holdout.py:holdout#2", ("holdout", "--train", "train.toml"), "no test list"),
+    Case("_holdout.py:holdout#3", ("holdout", "--check", "holdout.json", "--hash", "0" * 64,
+                                   "--force"), "--force with --check"),
+    Case("_holdout.py:holdout#4", ("holdout", "--check", "holdout.json"), "--check without --hash"),
+    Case("_holdout.py:holdout#5", ("holdout", "--check", "holdout.json", "--hash", "0a1b"),
+         "a hash cut short"),
     Case("_init.py:init#1", ("init", *QUIET, "--tasks-per-level", "0"),
          "a flag the library refuses"),
     Case("_init.py:init#2", ("init", *QUIET, "--own-file", "tools.json", "--recipe", "custom",
@@ -143,7 +153,7 @@ def test_rf_i14_4_every_raise_usage_in_the_commands_has_a_case() -> None:
                    and ":" in case.site and not case.site.startswith("parser"))
     assert cased == scanned, {"no case": sorted(set(scanned) - set(cased)),
                               "no site": sorted(set(cased) - set(scanned))}
-    assert len([s for s in scanned if not s.startswith("_parser.py")]) == 30, scanned
+    assert len([s for s in scanned if not s.startswith("_parser.py")]) == 36, scanned
 
 
 RUN = [case for case in CORPUS if case.unreachable is None]

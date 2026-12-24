@@ -27,9 +27,10 @@ again and runs the other form.  Both runs use the same paths, so stderr is compa
 and one run on own tools made here the same way), a faked Windows, a terminal's answers, the run
 lock held by another process (`tests/fd9_support.py`), the pin ledger patched to refuse, verifiers'
 scripts folder patched to be empty, and for the two guards no argv reaches, a wrapper of the
-library call that feeds them.  Three sites refuse a tool file that has changed since the plan was
+library call that feeds them.  Four sites refuse a tool file that has changed since the plan was
 made; no argv changes a file between two reads of one call, so their rows edit the file once the
-plan is read (`edit_after_resolve`).
+plan is read (`edit_after_resolve`), or for `holdout` once its hash is taken
+(`edit_before_tasks_are_made`).
 
 **What every expectation is computed from**: the source's own sites, the verb modules' `SCHEMA`
 constants, and what the same call prints without `--json`; never the dispatcher under test.
@@ -40,6 +41,7 @@ from __future__ import annotations
 import ast
 import contextlib
 import dataclasses
+import hashlib
 import importlib
 import json
 import os
@@ -55,6 +57,7 @@ from typing import Any
 
 import pytest
 
+from tests import ts_support as ts
 from tests.fd3_support import KEY, KEY_VAR
 from tests.fd5_support import (
     Answers,
@@ -93,6 +96,7 @@ VERB_MODULES = {
     "doctor": "poisson_tasks.cli._doctor",
     "export": "poisson_tasks.cli._export",
     "generate": "poisson_tasks.cli._generate",
+    "holdout": "poisson_tasks.cli._holdout",
     "init": "poisson_tasks.cli._init",
     "run": "poisson_tasks.cli._run",
     "serve": "poisson_tasks.cli._serve",
@@ -864,6 +868,72 @@ def _answers(*words: str) -> Callable[[], Any]:
     return lambda: Answers(list(words))
 
 
+def holdout_files(tools: str | None = None, **splits: Mapping[str, Any]) -> Callable[[RowWorld], None]:
+    """Makes the settings files `<name>.toml` for `holdout`, each with what `ts_support.settings`
+    takes: by default depth at 1 on the built-in tasks at seed 1."""
+    def prepare(rw: RowWorld) -> None:
+        for name, given in splits.items():
+            options = {"dials": {"depth": (1,)}, "seeds": (1,), "tools": tools, **given}
+            ts.settings(rw.work, f"{name}.toml", options.pop("dials"), **options)
+
+    return prepare
+
+
+def _write_text(rw: RowWorld, name: str, text: str) -> None:
+    (rw.work / name).write_text(text, encoding="utf-8")
+
+
+def _one_name_two_sets(rw: RowWorld) -> None:
+    holdout_files("payments", train={"dials": {"faults": (0,)}, "split": "train"})(rw)
+    holdout_files("acme", test={"dials": {"faults": (0,)}, "flags": (
+        "--own-file", "acme.json", "--own-name", "payments")})(rw)
+
+
+def _own_called_built_in(rw: RowWorld) -> None:
+    holdout_files("acme", test={"dials": {"faults": (0,)}, "flags": (
+        "--own-file", "acme.json", "--own-name", "built-in")})(rw)
+
+
+def edit_before_tasks_are_made(rw: RowWorld) -> None:
+    """The tool file changes after its hash is taken and before a task is made from it."""
+    from poisson_tasks import runs
+
+    real = runs.own_bundles
+
+    def edited(*args: Any, **kwargs: Any) -> Any:
+        path = rw.work / "tools.json"
+        path.write_bytes(path.read_bytes() + b"\n")
+        return real(*args, **kwargs)
+
+    patch_everywhere(rw.monkeypatch, "poisson_tasks.runs", "own_bundles", edited)
+
+
+HELD_OUT = ts.file_bytes({
+    "schema": ts.FILE_SCHEMA, "poisson_tasks_version": "0.6.0", **ts.HASHES,
+    "tokenizer": ts.TOKENIZER,
+    "worlds": {"built-in": {"tools": ["submit"], "generator_version": "4"}},
+    "train": [{"name": "train", "world": "built-in", "split": "train", "strictness": "strict",
+               "arms": ["depth:d1"], "seeds": [1], "seed_list_hash": ts.seed_list_hash([1])}],
+    "validation": [],
+    "test": [{"name": "test", "world": "built-in", "split": "eval", "strictness": "strict",
+              "arms": ["depth:d2"], "seeds": [1], "seed_list_hash": ts.seed_list_hash([1])}],
+})
+"""A held-out file written by hand, which a check reads as far as its log."""
+NO_KEYS = ts.file_bytes({"schema": ts.FILE_SCHEMA})
+TRAINED = {"world": "built-in", "arm": "depth:d1", "split": "train", "seed": 1, "trained": True}
+
+
+def _checked(data: bytes = HELD_OUT, log: str | None = None) -> dict[str, Any]:
+    """The argv and the folder of a check of a file with these bytes against its own hash."""
+    def prepare(rw: RowWorld) -> None:
+        (rw.work / "holdout.json").write_bytes(data)
+        if log is not None:
+            (rw.work / "log.jsonl").write_text(log, encoding="utf-8")
+
+    argv = ("holdout", "--check", "holdout.json", "--hash", hashlib.sha256(data).hexdigest())
+    return {"argv": argv if log is None else (*argv, "--log", "log.jsonl"), "prepare": prepare}
+
+
 WALK: list[Row] = [
     # _card.py
     Row("_card.py:_folder#1", "card", ("card",), "no run of the plan yet",
@@ -951,6 +1021,60 @@ WALK: list[Row] = [
     Row("_generate.py:pick_task#1", "generate",
         ("generate", "--show", "--arm", "depth:d1", "--tasks-per-level", "1", "--task", "5"),
         "--task out of range"),
+    # _holdout.py
+    Row("_holdout.py:__init__#1", "holdout", ("holdout", "--test", "nowhere.toml"),
+        "no settings file at the path"),
+    Row("_holdout.py:__init__#2", "holdout", ("holdout", "--test", "test.toml"),
+        "a settings file the library refuses",
+        prepare=lambda rw: _write_text(rw, "test.toml", "version = 1\n[measure\n")),
+    Row("_holdout.py:world_entry#1", "holdout", ("holdout", "--test", "tasks.toml"),
+        "a tool file JSON cannot carry", prepare=_nan_tool_file),
+    Row("_holdout.py:_refuse_lists#1", "holdout",
+        ("holdout", "--train", "train.toml", "--test", "test.toml"),
+        "--train on the eval split", prepare=holdout_files(train={}, test={"seeds": (2,)})),
+    Row("_holdout.py:_refuse_lists#2", "holdout", ("holdout", "--test", "test.toml"),
+        "--test on the train split", prepare=holdout_files(test={"split": "train"})),
+    Row("_holdout.py:_refuse_lists#3", "holdout", ("holdout", "--test", "test.toml"),
+        "own tools with the built-in tasks' name", prepare=_own_called_built_in),
+    Row("_holdout.py:_refuse_lists#4", "holdout",
+        ("holdout", "--test", "test.toml", "--test", "test=other.toml"),
+        "two lists of one role, name and world",
+        prepare=holdout_files(test={}, other={"seeds": (2,)})),
+    Row("_holdout.py:_worlds#1", "holdout",
+        ("holdout", "--train", "train.toml", "--test", "test.toml"),
+        "one name for two sets of tools", prepare=_one_name_two_sets),
+    Row("_holdout.py:_make#1", "holdout", ("holdout", "--test", "test.toml"),
+        "the tool file changed since its hash was taken",
+        prepare=holdout_files("payments", test={"dials": {"faults": (0,)}}),
+        patch=edit_before_tasks_are_made, writes=("tools.json",)),
+    Row("_holdout.py:_refuse_overlap#1", "holdout",
+        ("holdout", "--train", "train.toml", "--validation", "val.toml", "--test", "test.toml"),
+        "a seed in two roles", prepare=holdout_files(
+            train={"split": "train", "seeds": (1, 2)}, val={"split": "train", "seeds": (2, 3)},
+            test={})),
+    Row("_holdout.py:_write#1", "holdout",
+        ("holdout", "--test", "test.toml", "--out", "missing/holdout.json"),
+        "no folder for the file", prepare=holdout_files(test={})),
+    Row("_holdout.py:_held#1", "holdout", why="not a held-out file",
+        **_checked(b'{"schema": "another/1"}\n')),
+    Row("_holdout.py:need#1", "holdout", why="a held-out file without its keys",
+        **_checked(NO_KEYS)),
+    Row("_holdout.py:read_log#1", "holdout",
+        (*_checked()["argv"], "--log", "missing.jsonl"), "no log at the path",
+        prepare=_checked()["prepare"]),
+    Row("_holdout.py:read_log#2", "holdout", why="an empty log", **_checked(log="")),
+    Row("_holdout.py:read_log#3", "holdout", why="a log line with a key given twice",
+        **_checked(log=json.dumps(TRAINED)[:-1] + ', "trained": false}\n')),
+    Row("_holdout.py:read_log#4", "holdout", why="a log line that is no JSON object",
+        **_checked(log='{"world": "built')),
+    Row("_holdout.py:read_log#5", "holdout", why="a log line without a key",
+        **_checked(log='{"world": "built-in"}\n')),
+    Row("_holdout.py:read_log#6", "holdout", why="a log line with a value of the wrong kind",
+        **_checked(log=json.dumps({**TRAINED, "seed": True}) + "\n")),
+    Row("_holdout.py:_check#1", "holdout",
+        ("holdout", "--check", "missing.json", "--hash", "0" * 64), "no file at --check"),
+    Row("_holdout.py:_check#2", "holdout", why="a log with nothing trained on",
+        **_checked(log=json.dumps({**TRAINED, "trained": False}) + "\n")),
     # _init.py
     Row("_init.py:init#1", "init", ("init",), "stdin is not a terminal and no --yes"),
     Row("_init.py:init#2", "init", ("init", *QUIET), "tasks.toml is already there",

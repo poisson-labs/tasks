@@ -1,0 +1,5 @@
+[
+ {"type":"function","function":{"name":"get_light","description":"Read whether a room's light is on.","parameters":{"type":"object","properties":{"room":{"type":"string","enum":["kitchen","hall","office"]}},"required":["room"]}}},
+ {"type":"function","function":{"name":"set_light","description":"Turn a room's light on or off.","parameters":{"type":"object","properties":{"room":{"type":"string","enum":["kitchen","hall","office"]},"state":{"type":"string","enum":["on","off"]}},"required":["room","state"]}}},
+ {"type":"function","function":{"name":"set_heat","description":"Set a room's heating level.","parameters":{"type":"object","properties":{"room":{"type":"string","enum":["kitchen","hall","office"]},"level":{"type":"integer","minimum":1,"maximum":5}},"required":["room","level"]}}}
+]

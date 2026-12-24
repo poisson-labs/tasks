@@ -67,7 +67,7 @@ STANDARDS = ("repo-hygiene.md", "cli-look.md", "cli-look-notes.md", "releasing.m
 DOC_SET = {
     "before-a-run.md", "calibration.md", "cli-look.md", "cli-look-notes.md", "commands.md",
     "config.md", "knobs-and-arms.md",
-    "own-tools.md", "own-tools-reference.md", "prove.md", "published-cards.md", "python.md", "reading-a-card.md",
+    "own-tools.md", "own-tools-reference.md", "prove.md", "published-cards.md", "python.md", "reading-a-card.md", "training.md",
     "releasing.md", "repo-hygiene.md", "the-task.md", "verifiers-export.md",
 }
 LINKED_FROM_README = DOC_SET - set(STANDARDS) - {"prove.md"}
@@ -444,7 +444,8 @@ def test_everywhere_verify_is_documented_no_page_says_it_refuses_your_own_tools_
 # docs/commands.md is the help
 # ---------------------------------------------------------------------------
 
-VERBS = ("init", "generate", "run", "card", "verify", "serve", "test", "export", "doctor")
+VERBS = ("init", "generate", "run", "card", "verify", "serve", "test", "export", "holdout",
+         "doctor")
 
 
 def printed(*argv: str) -> str:

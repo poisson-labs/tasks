@@ -212,7 +212,7 @@ def test_cm_i7_6_where_argparse_takes_no_colour_keyword_the_parsers_build_withou
     from poisson_tasks.cli._parser import build_parser
 
     parsers = _parsers(build_parser("poisson-tasks"))
-    assert len(parsers) == 10, len(parsers)
+    assert len(parsers) == 11, len(parsers)
     assert [p.prog for p in parsers if getattr(p, "color", False) is not False] == []
 
 
@@ -231,6 +231,6 @@ def test_cm_i7_6_where_argparse_takes_colour_every_parser_has_it_off(
     monkeypatch.setattr(argparse.ArgumentParser, "__init__", init)
     with python_314(monkeypatch):
         parsers = _parsers(build_parser("poisson-tasks"))
-    assert len(parsers) == 10, len(parsers)
+    assert len(parsers) == 11, len(parsers)
     coloured = [p.prog for p in parsers if getattr(p, "color", None) is not False]
     assert coloured == [], f"colour is on for {coloured}"
