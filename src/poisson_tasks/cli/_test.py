@@ -28,10 +28,12 @@ that cannot be started counts as a shell counts it, 127 when it or its interpret
 `--jobs`, no attempt past those starts until one of them has ended another way, so the outcome
 does not depend on which attempt ends first.
 
-**What is written.**  `<out>/<set>-<n>/`, `<n>` one more than the highest there: the tasks as
-`generate` writes them, each task's opening messages, each attempt's transcript (the object
-`verify --transcript` reads) and standard error, and `report.json` (`agent_report.SCHEMA`); with
-`--junit FILE`, a JUnit file too.  The command is written into the report as it was given.
+**What is written.**  `<out>/<set>-<n>/`, `<n>` one more than the highest there: each task's opening
+messages before the first attempt, each attempt's transcript (the object `verify --transcript`
+reads) and standard error as it ends, and once the last attempt has ended the tasks as `generate`
+writes them, which hold each task's reference calls, and `report.json` (`agent_report.SCHEMA`);
+with `--junit FILE`, a JUnit file too.  Every ending that writes a report writes the tasks: they
+are what `verify` judges an attempt with.  The command is written into the report as it was given.
 Nothing of the environment is written anywhere, or printed.
 
 **What the agent did.**  When an attempt ends, its calls are stepped through the simulator again and
@@ -369,20 +371,26 @@ class _Run:
             self.folder = folder
             return
 
-    def write_tasks(self) -> None:
-        from poisson_tasks import task_lines
-
-        folder = self.folder / "tasks"
-        folder.mkdir()
-        for arm in self.planned.arms:
-            lines = [task_lines._own_data_from_bundle(task.bundle).model_dump_json() + "\n"
-                     for task in self.tasks if task.arm == arm]
-            (folder / f"{arm_folder(arm)}.jsonl").write_text("".join(lines), encoding="utf-8")
+    def write_messages(self) -> None:
+        """Each task's opening messages, which an attempt at it is handed: all the run folder holds
+        of a task while an agent runs."""
         for task in self.tasks:
             episode = self.folder / "episodes" / task.folder
             episode.mkdir(parents=True)
             (episode / "messages.json").write_text(
                 json.dumps(task.messages, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    def write_tasks(self) -> None:
+        """The tasks as `generate` writes them, with their reference calls: written once no agent
+        is running."""
+        from poisson_tasks import task_lines
+
+        folder = self.folder / "tasks"
+        folder.mkdir(exist_ok=True)
+        for arm in self.planned.arms:
+            lines = [task_lines._own_data_from_bundle(task.bundle).model_dump_json() + "\n"
+                     for task in self.tasks if task.arm == arm]
+            (folder / f"{arm_folder(arm)}.jsonl").write_text("".join(lines), encoding="utf-8")
 
     # -- one attempt -----------------------------------------------------------------------
 
@@ -480,7 +488,7 @@ class _Run:
         self.make_folder()
         finished: dict[int, Any] = {}
         try:
-            self.write_tasks()
+            self.write_messages()
             stopped = self.run_attempts(finished)
         except KeyboardInterrupt:
             stopped = "interrupted"
@@ -489,7 +497,7 @@ class _Run:
             # to the one line the command prints for it
             with _no_second_interrupt(), contextlib.suppress(Exception):
                 self.stop_agents()
-                self.write_report(finished, "failure")
+                self.write_ending(finished, "failure")
             raise
         with _no_second_interrupt():
             return self.result(finished, stopped)
@@ -536,6 +544,15 @@ class _Run:
 
     # -- the end ---------------------------------------------------------------------------
 
+    def write_ending(self, finished: dict[int, Any], stopped: str | None) -> dict[str, Any]:
+        """Write the tasks and the report, once every attempt has ended; the report.  It is written
+        also when the tasks cannot be, and that failure goes on."""
+        try:
+            self.write_tasks()
+        finally:
+            report = self.write_report(finished, stopped)
+        return report
+
     def write_report(self, finished: dict[int, Any], stopped: str | None) -> dict[str, Any]:
         """Write `report.json` for the finished attempts, and the JUnit file when one was asked
         for; the report."""
@@ -568,7 +585,7 @@ class _Run:
     def result(self, finished: dict[int, Any], stopped: str | None) -> Result:
         from poisson_tasks import agent_report
 
-        report = self.write_report(finished, stopped)
+        report = self.write_ending(finished, stopped)
         episodes = [finished[at] for at in sorted(finished)]
         by_task = agent_report.by_task(episodes)
         lines = {held["arm"]: held["lines"] for held in report["what_the_agent_did"]}

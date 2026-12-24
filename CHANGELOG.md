@@ -29,6 +29,7 @@ The report of `poisson-tasks test` says in plain words what your agent did under
 
 ### Fixes
 
+- **`test` writes the run folder's `tasks/` files once the last attempt has ended.** They hold each task's reference calls, and were written before the first attempt. Every run that writes a report writes them, a stopped one too, and the finished folder holds what it held. While an agent runs, the folder has the tasks' opening messages, and the transcripts and standard error of the attempts so far.
 - **A card's page names the split its tasks are from.** It said "seeds from the eval split" for a plan made in Python on the train split too.
 - **`generate` uses or refuses the options it dropped (#160).** With neither `--arm` nor `--knob` it took seven options without a word and made the settings file's plan. `--tasks-per-level`, `--seeds` and `--generator-version` now change that plan. `--levels`, `--controls`, `--no-controls` and `--strictness` are refused with exit 2, since they are read only beside `--knob` or `--arm`.
 - **`generate --arm` and `--knob` refuse the options they dropped (#167).** `--levels`, `--controls` and `--no-controls` beside `--arm`, and `--seeds` together with `--tasks-per-level` beside either, changed nothing and nothing said so. Each is now refused in one line with exit 2, and nothing is written.
