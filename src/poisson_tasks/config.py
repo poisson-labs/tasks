@@ -34,6 +34,12 @@ dial with its levels, in place of `knob` and `levels`, on your own tools and on 
 tasks.  A file that has it is version 2; every other file is still written as version 1.  A
 file's version is read before anything else in it, so one that a later Tasks wrote is refused as
 that, whatever keys it holds.  `tests/test_pb_table.py` pins this.
+
+**Tasks to train on**: `[tasks] split = "train"` puts every arm of the plan on the train split,
+from any recipe but the published cards'.  No split in the file means the eval split, and nothing
+that writes a file writes `split = "eval"`.  A file with the key is version 2 too, so a Tasks that
+does not know the key refuses the file and never makes test tasks from it.
+`tests/test_ts_settings.py` pins this.
 """
 
 from __future__ import annotations
@@ -50,6 +56,7 @@ import shlex
 import tomllib
 import types
 import urllib.parse
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
@@ -95,6 +102,7 @@ __all__ = [
     "own_file_path",
     "OWN_LIST_FILE",
     "equivalent_init_command",
+    "seeds_as_text",
     "Preset",
     "PRESETS",
     "PUBLISHED_PRICES",
@@ -168,8 +176,10 @@ _OWN_GENERATOR_VERSIONS_BEFORE = {"own-1": "0.3.0", "own-2": "0.4.0", "own-3": "
 OWN_LIST_FILE = "tools.mcp.json"
 """Where `init --mcp-command` saves the listed tools, beside the settings file."""
 _STRICTNESSES = ("strict", "leaky")
+_SPLITS = ("eval", "train")
 _FIRST_LOOK_LEVELS = (1, 3, 8)
 _SEED_SPACE = 2**32
+_MOST_SEEDS = 1_000_000  # the most seeds one `--seeds` names, its ranges counted together
 
 # The published cards' design: `calibration.S`, `calibration.N` and `calibration.DECODING`.
 _CARD_TASKS = 60
@@ -399,6 +409,8 @@ class TasksConfig:
     seeds: tuple[int, ...] | None
     attempts: int
     generator_version: str | None = None
+    split: str = "eval"
+    """`"eval"`, the tasks to test on, or `"train"`, the tasks to train on."""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -458,7 +470,7 @@ _KEYS: dict[str, tuple[str, ...]] = {
     "model.price": ("input", "cached_input", "output", "read_on"),
     "measure": ("preset", "knob", "levels", "controls", "strictness", "dials"),
     "measure.dials": (),  # its keys are dials, which `_Reader.dials` checks
-    "tasks": ("per_level", "seeds", "attempts", "generator_version"),
+    "tasks": ("split", "per_level", "seeds", "attempts", "generator_version"),
     "decoding": ("temperature", "top_p", "reasoning_effort", "max_tokens"),
     "limits": ("spend_usd", "tokens", "max_model_calls", "concurrency"),
     "output": ("runs", "tasks"),
@@ -732,7 +744,7 @@ class _Reader:
             )
         if not value:
             raise self.refusal(key, f"{self.name(key)} is empty; it must hold at least one {what}")
-        repeated = sorted({item for item in value if value.count(item) > 1})
+        repeated = sorted(item for item, times in Counter(value).items() if times > 1)
         if repeated:
             raise self.refusal(
                 key,
@@ -1098,6 +1110,7 @@ class _Reader:
             version = self.text(
                 "tasks.generator_version", given["generator_version"], "a generator version"
             )
+        split = self.split(given["split"], card=card)
         if card:
             return self.card_tasks(given, version)
 
@@ -1111,7 +1124,10 @@ class _Reader:
                     f"{self.name(key)} and {self.name('tasks.per_level')} are both set; a plan "
                     "takes its tasks from one of them",
                 )
-            seeds = self.whole_list(key, given["seeds"], "seed")
+            written = given["seeds"]
+            if self.source is None and isinstance(written, str):
+                written = self.seed_ranges(key, written)
+            seeds = self.whole_list(key, written, "seed")
             outside = [seed for seed in seeds if not 0 <= seed < _SEED_SPACE]
             if outside:
                 raise self.refusal(
@@ -1124,8 +1140,58 @@ class _Reader:
             per_level = self.whole(key, self.need(key), low=1, high=_CARD_TASKS)
         attempts = self.whole("tasks.attempts", self.need("tasks.attempts"), low=1)
         return TasksConfig(
-            per_level=per_level, seeds=seeds, attempts=attempts, generator_version=version
+            per_level=per_level,
+            seeds=seeds,
+            attempts=attempts,
+            generator_version=version,
+            split=split,
         )
+
+    def split(self, value: Any, *, card: bool) -> str:
+        """`[tasks] split`, which is `eval` when it is not there.  A file has to be version 2 to
+        hold it, and the published cards' design is on the eval split alone."""
+        key = "tasks.split"
+        if value is _MISSING:
+            return "eval"
+        if self.source is not None and self.version() < _DIALS_VERSION:
+            raise self.refusal(
+                key,
+                f"{self.name(key)} is read from version {_DIALS_VERSION} of this file on; write "
+                f"version = {_DIALS_VERSION} at its top",
+            )
+        split = self.choice(key, value, _SPLITS, "a split")
+        if card and split != "eval":
+            raise self.refusal(
+                key,
+                f"{self.name(key)} is {_show(split)}; the published cards' design is on the eval "
+                "split, and a plan that says anything else is not that design",
+            )
+        return split
+
+    def seed_ranges(self, key: str, text: str) -> list[int]:
+        """The seeds an option names, `1-300,404`: whole numbers and ranges with both ends in.
+        They are counted before any list is made."""
+        spans: list[tuple[int, int]] = []
+        problem = ""
+        for part in (part.strip() for part in text.split(",")):
+            found = re.fullmatch(r"([0-9]+)-([0-9]+)", part)
+            if found is not None:
+                low, high = int(found[1]), int(found[2])
+                if high < low:
+                    problem = f"{part} runs backward; write {high}-{low}"
+                    break
+                spans.append((low, high))
+            elif re.fullmatch(r"[+-]?[0-9]+", part):
+                spans.append((int(part), int(part)))
+            else:
+                problem = "it takes whole numbers and ranges, as 1-300,404"
+                break
+        count = sum(high - low + 1 for low, high in spans)
+        if not problem and count > _MOST_SEEDS:
+            problem = f"that is {count:,} seeds, and one list holds at most {_MOST_SEEDS:,}"
+        if problem:
+            raise self.refusal(key, f"{self.name(key)} is {_show(text)}; {problem}")
+        return [seed for low, high in spans for seed in range(low, high + 1)]
 
     def card_tasks(self, given: Mapping[str, Any], version: str | None) -> TasksConfig:
         """The card preset's `[tasks]`: absent, or exactly the published design."""
@@ -1483,6 +1549,13 @@ def dump_config(config: ProjectConfig) -> str:
             "",
         ]
     out.append("[tasks]")
+    if tasks.split != "eval":
+        out.append(
+            _line(
+                f"split = {_toml(tasks.split)}",
+                "tasks to train on; test tasks come from a file without this line",
+            )
+        )
     if tasks.seeds is None:
         out += [
             _line(
@@ -1626,7 +1699,8 @@ INIT_FLAGS: tuple[InitFlag, ...] = (
     InitFlag("--no-controls", "measure.controls", "switch", False),
     InitFlag("--strictness", "measure.strictness", "choice", "strict"),
     InitFlag("--tasks-per-level", "tasks.per_level", "integer", 10),
-    InitFlag("--seeds", "tasks.seeds", "integers", None),
+    InitFlag("--seeds", "tasks.seeds", "seeds", None),
+    InitFlag("--split", "tasks.split", "choice", "eval"),
     InitFlag("--attempts", "tasks.attempts", "integer", 1),
     InitFlag("--generator-version", "tasks.generator_version", "text", None),
     InitFlag("--temperature", "decoding.temperature", "number", _CARD_DECODING["temperature"]),
@@ -1682,9 +1756,24 @@ def _name_as_flag(key: str) -> str:
     return "the cap"
 
 
+def seeds_as_text(seeds: Sequence[int]) -> str:
+    """Seeds as `--seeds` takes them, in their own order: three or more in a row as a range."""
+    runs: list[list[int]] = []
+    for seed in seeds:
+        if runs and seed == runs[-1][-1] + 1:
+            runs[-1].append(seed)
+        else:
+            runs.append([seed])
+    return ",".join(
+        f"{run[0]}-{run[-1]}" if len(run) > 2 else ",".join(str(seed) for seed in run)
+        for run in runs
+    )
+
+
 def _flag_value(flag: InitFlag, text: str) -> Any:
     """A flag's text as the value the file would hold.  Text that is not of the flag's kind is
-    left as text, and the reader refuses it under the flag's key."""
+    left as text, and the reader refuses it under the flag's key.  A list of seeds is left as text
+    too: the reader takes its ranges apart, and says what is wrong with one."""
     if flag.type == "integer" and re.fullmatch(r"[+-]?[0-9]+", text):
         return int(text)
     if flag.type == "number":
@@ -1876,6 +1965,8 @@ def config_from_init_args(
     tasks["attempts"] = given.get("--attempts", attempts)
     if "--generator-version" in given:
         tasks["generator_version"] = given["--generator-version"]
+    if given.get("--split", "eval") != "eval":  # the file never says `split = "eval"`
+        tasks["split"] = given["--split"]
 
     limits: dict[str, Any] = {}
     if "--spend-cap" in given:
@@ -1899,8 +1990,9 @@ def config_from_init_args(
     for flag, field in _UNSENT_BY_DEFAULT.get(provider, ()):
         if flag not in given:
             decoding[field] = _NOT_SENT
+    plain = custom["dials"] is _MISSING and "split" not in tasks
     document = {
-        "version": SCHEMA_VERSION if custom["dials"] is _MISSING else _DIALS_VERSION,
+        "version": SCHEMA_VERSION if plain else _DIALS_VERSION,
         "model": model,
         "measure": measure,
         "tasks": tasks,
@@ -2033,8 +2125,12 @@ def equivalent_init_command(config: ProjectConfig, *, prog: str) -> list[str]:
             if config.own is None:
                 command.append("--controls" if measure.controls else "--no-controls")
         command += ["--strictness", str(measure.strictness)]
+    if tasks.split != "eval":
+        command += ["--split", tasks.split]
     if tasks.seeds is not None:
-        command += ["--seeds", joined(tasks.seeds)]
+        # A version 1 file's command is the one it always was, with every seed written out.
+        listed = joined if config.version == SCHEMA_VERSION else seeds_as_text
+        command += ["--seeds", listed(tasks.seeds)]
     else:
         command += ["--tasks-per-level", str(tasks.per_level)]
     command += ["--attempts", str(tasks.attempts)]
@@ -2335,6 +2431,8 @@ def resolve_plan(config: ProjectConfig, *, root: str | os.PathLike[str] | None =
             )
             for spec in (*plain, *controls)
         )
+    if tasks.split != "eval":
+        arms = tuple(dataclasses.replace(spec, split=tasks.split) for spec in arms)
 
     if tasks.seeds is not None:
         seeds = tasks.seeds

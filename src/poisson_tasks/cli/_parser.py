@@ -150,7 +150,8 @@ _SETTING_HELP: dict[str, str] = {
     "--no-controls": "with --recipe custom: no control arms",
     "--strictness": "with --recipe custom: strict or leaky",
     "--tasks-per-level": "how many tasks per level",
-    "--seeds": "the tasks' seeds, comma-separated, instead of --tasks-per-level",
+    "--seeds": "the tasks' seeds, as 1-300,404, instead of --tasks-per-level",
+    "--split": "which tasks: eval to test on, or train to train on",
     "--attempts": "how many attempts at each task",
     "--generator-version": "the label that enters every task id",
     "--temperature": "the decoding's temperature",
@@ -222,7 +223,7 @@ def _add_setting_flags(parser: Parser) -> None:
             parser.add_argument(flag.flag, action=_Setting, nargs=0, help=help_text)
         else:
             metavar = {"integer": "N", "number": "X", "integers": "L,L,…", "prices": "I,C,O",
-                       "dials": "DIAL=L,L",
+                       "dials": "DIAL=L,L", "seeds": "S,S-S,…",
                        "date": "DATE", "choice": "NAME", "text": "TEXT"}.get(flag.type, "VALUE")
             if flag.flag == "--base-url":
                 metavar = "URL"
