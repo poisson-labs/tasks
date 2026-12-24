@@ -79,7 +79,8 @@ def _plan_from_flags(ctx: Context, split: str) -> tuple[Any, Path]:
             for arm_id in args.arm
         ))
         try:
-            made = config.config_from_init_args([flag for flag in flags])
+            made = config.config_from_init_args(flags)
+            decoding = config.resolve_plan(made).decoding
         except config.ConfigError as refused:
             raise Usage(str(refused)) from None
         if made.tasks.seeds is not None:
@@ -90,7 +91,7 @@ def _plan_from_flags(ctx: Context, split: str) -> tuple[Any, Path]:
             seeds = calibration.seed_list()[: made.tasks.per_level or 10]
         plan = config.Plan(
             preset="custom", arms=specs, seeds=tuple(seeds), attempts=made.tasks.attempts,
-            model=made.model, decoding=config.resolve_plan(made).decoding,
+            model=made.model, decoding=decoding,
             max_model_calls=made.limits.max_model_calls,
         )
         return plan, Path("tasks")
