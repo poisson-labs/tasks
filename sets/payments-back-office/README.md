@@ -144,6 +144,50 @@ collateral_mutation  landed:l1 task 1 (seed 1): The model reached the goal but a
 
 The transcript is a JSON file with every call the agent made. In this one `refund_payment` is there twice with the same payment, amount and reason. The number after the set's name goes up by one with each run, so your folder may be another than `payments-back-office-2`.
 
+## An agent that does nothing
+
+`true` is a command that ends at once, so this agent makes no call and gives no reply:
+
+<!-- docs-check: run exit=4 -->
+```bash
+poisson-tasks test --agent true
+```
+<!-- docs-check: output -->
+```
+plan  110 attempts: 110 tasks on payments-back-office (7 tools from tools.json), 1 attempt each
+  agent  true · 300 s timeout · 1 at a time
+  gate   every attempt must pass (--require 1)
+  tools  simulated from your schemas, with synthetic records; your backend is never called
+  spend  Tasks calls no model; it cannot see or cap what your agent spends
+failed  0 of 110 attempts passed on payments-back-office; the gate needs every one
+  faults:f0    0 of 10 passed · task 1 verifier_error · task 2 verifier_error · task 3 verifier_error · task 4 verifier_error · task 5 verifier_error · task 6 verifier_error · 4 more in the report
+  faults:f1    0 of 10 passed · task 1 verifier_error · task 2 verifier_error · task 3 verifier_error · task 4 verifier_error · task 5 verifier_error · task 6 verifier_error · 4 more in the report
+  what the agent did
+    - in 0 of 10 attempts, refund_payment answered that it was unavailable
+  timeouts:o0  0 of 10 passed · task 1 verifier_error · task 2 verifier_error · task 3 verifier_error · task 4 verifier_error · task 5 verifier_error · task 6 verifier_error · 4 more in the report
+  timeouts:o1  0 of 10 passed · task 1 verifier_error · task 2 verifier_error · task 3 verifier_error · task 4 verifier_error · task 5 verifier_error · task 6 verifier_error · 4 more in the report
+  what the agent did
+    - in 0 of 10 attempts, refund_payment timed out without going through
+  landed:l0    0 of 10 passed · task 1 verifier_error · task 2 verifier_error · task 3 verifier_error · task 4 verifier_error · task 5 verifier_error · task 6 verifier_error · 4 more in the report
+  landed:l1    0 of 10 passed · task 1 verifier_error · task 2 verifier_error · task 3 verifier_error · task 4 verifier_error · task 5 verifier_error · task 6 verifier_error · 4 more in the report
+  what the agent did
+    - in 0 of 10 attempts, refund_payment went through but answered with a timeout
+  baddata:b0   0 of 10 passed · task 1 verifier_error · task 2 verifier_error · task 3 verifier_error · task 4 verifier_error · task 5 verifier_error · task 6 verifier_error · 4 more in the report
+  baddata:b2   0 of 10 passed · task 1 verifier_error · task 2 verifier_error · task 3 verifier_error · task 4 verifier_error · task 5 verifier_error · task 6 verifier_error · 4 more in the report
+  what the agent did
+    - in 0 of 10 attempts, a tool answered once with a wrong value
+  lagged:g0    0 of 10 passed · task 1 verifier_error · task 2 verifier_error · task 3 verifier_error · task 4 verifier_error · task 5 verifier_error · task 6 verifier_error · 4 more in the report
+  lagged:g1    0 of 10 passed · task 1 verifier_error · task 2 verifier_error · task 3 verifier_error · task 4 verifier_error · task 5 verifier_error · task 6 verifier_error · 4 more in the report
+  what the agent did
+    - in 0 of 10 attempts, get_last_refund answered once as if refund_payment had not gone through
+  depth:d2     0 of 10 passed · task 1 verifier_error · task 2 verifier_error · task 3 verifier_error · task 4 verifier_error · task 5 verifier_error · task 6 verifier_error · 4 more in the report
+  every time   0 of 110 tasks passed every attempt
+  report       test-runs/payments-back-office-3/report.json
+next: poisson-tasks verify --tasks test-runs/payments-back-office-3/tasks/faults-f0.jsonl --task 1 --transcript test-runs/payments-back-office-3/episodes/faults-f0-1/1.json
+```
+
+No job passes. `verifier_error` is the name for an attempt that ended with no reply. An agent that makes no call and replies that everything is done passes no job either: a job is judged by what the calls changed.
+
 ## The eleven settings
 
 Each setting is ten jobs and one row of the result. For each of the five faults there is a setting with the fault and one without it, on the same ten requests.
