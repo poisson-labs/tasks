@@ -6,8 +6,10 @@ file has `[own]` the flags change the settings file's plan and its `[own]` table
 named by a flag is the one `generate` writes, on your tools, and never the built-in table's.
 With neither `--arm` nor `--knob`, `--seeds`, `--tasks-per-level`, `--split` and
 `--generator-version` change the settings file's plan on either kind of tasks, and an option that is
-read only beside one of the two is refused.  The split is the settings file's whatever other option
-is given, and `--split` wins over it.
+read only beside one of the two is refused.  So is one that changes nothing beside them: `--levels`
+and the controls beside `--arm`, and `--seeds` together with `--tasks-per-level`.  `--task` and
+`--seed` name the task `--show` prints, and are refused without it.  The split is the settings
+file's whatever other option is given, and `--split` wins over it.
 Every task is made, the contrast is checked through the pin ledger seed by seed, and only then
 are the files written, one per arm, each line the task in the wire form other runners read;
 `--print` sends the same lines to stdout and `--show` prints one task in full and writes
@@ -134,6 +136,32 @@ def _refuse_alone(args: Any) -> None:
                         "it is refused")
 
 
+def _refuse_beside(args: Any) -> None:
+    """Beside `--arm` or `--knob`, refuse an option that would change nothing: an arm id holds its
+    own level and control, and a plan takes its tasks from a list of seeds or from a count."""
+    for option, given in (
+        ("--levels", args.levels is not None),
+        ("--controls" if args.controls else "--no-controls", args.controls is not None),
+    ):
+        if args.arm and given:
+            raise Usage(f"{option} is read only with --knob; beside --arm, which names each arm "
+                        "whole, it would change nothing, so it is refused")
+    if args.seeds is not None and args.tasks_per_level is not None:
+        raise Usage("--seeds and --tasks-per-level are two ways to choose the tasks; give one of "
+                    "them")
+
+
+def _refuse_task(args: Any) -> None:
+    """`--task` and `--seed` each name the one task `--show` prints: refuse either without `--show`,
+    and the two together."""
+    for option, given in (("--task", args.task is not None), ("--seed", args.seed is not None)):
+        if given and not args.show:
+            raise Usage(f"{option} is read only with --show; without it, it would change nothing, "
+                        "so it is refused")
+    if args.task is not None and args.seed is not None:
+        raise Usage("--task counts in the plan and --seed names one of its seeds; give one")
+
+
 def _own_plan_from_flags(ctx: Context, settings: Any) -> Any:
     """The settings file's plan with what the flags change, its `[own]` table kept, read through
     the command `init` would write it with, so a flag is refused as `init` refuses it.  On your
@@ -166,8 +194,7 @@ def _own_plan_from_flags(ctx: Context, settings: Any) -> Any:
         argv = _without(argv, ("--seeds", "--tasks-per-level"))
         if args.seeds is not None:
             argv += ["--seeds", args.seeds]
-        if args.tasks_per_level is not None and (alone or args.seeds is None):
-            # both, with nothing else, are two ways to choose the tasks, refused as `init` does
+        if args.tasks_per_level is not None:
             argv += ["--tasks-per-level", str(args.tasks_per_level)]
     if args.generator_version is not None:
         argv = _without(argv, ("--generator-version",))
@@ -210,6 +237,7 @@ def _plan(ctx: Context) -> tuple[Any, Path, int]:
     if args.arm or args.knob is not None:
         if args.arm and args.knob is not None:
             raise Usage("--arm and --knob are two ways to name the arms; give one of them")
+        _refuse_beside(args)
         beside = _settings_beside(ctx)
         if beside is not None and beside.own is not None:
             folder = Path(ctx.config_path).parent / beside.output.tasks
@@ -244,6 +272,7 @@ def generate(ctx: Context) -> Result:
         # the two cannot both hold.  Refused as a command-line mistake, before anything is read.
         raise Usage("--print and --json cannot be used together: --print writes task lines to "
                     "stdout, and --json one document")
+    _refuse_task(args)
     need_tokenizer(ctx, SCHEMA)
     plan, folder, turn_cap = _plan(ctx)
     if args.show:

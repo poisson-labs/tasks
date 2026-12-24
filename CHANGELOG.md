@@ -31,6 +31,8 @@ The report of `poisson-tasks test` says in plain words what your agent did under
 
 - **A card's page names the split its tasks are from.** It said "seeds from the eval split" for a plan made in Python on the train split too.
 - **`generate` uses or refuses the options it dropped (#160).** With neither `--arm` nor `--knob` it took seven options without a word and made the settings file's plan. `--tasks-per-level`, `--seeds` and `--generator-version` now change that plan. `--levels`, `--controls`, `--no-controls` and `--strictness` are refused with exit 2, since they are read only beside `--knob` or `--arm`.
+- **`generate --arm` and `--knob` refuse the options they dropped (#167).** `--levels`, `--controls` and `--no-controls` beside `--arm`, and `--seeds` together with `--tasks-per-level` beside either, changed nothing and nothing said so. Each is now refused in one line with exit 2, and nothing is written.
+- **`generate` refuses `--task` and `--seed` without `--show` (#167).** They name the one task `--show` prints, and without it the files held the plan's tasks as if neither had been given. The two together are refused as `verify` refuses them, where `--task` was ignored.
 - **A settings file with a custom knob and no `levels` no longer takes a run of another knob for its own.** The guided session showed such a run as this plan's.
 
 ### What moves on a card on your own tools
