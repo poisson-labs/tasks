@@ -1,4 +1,4 @@
-"""The command's parser: nine verbs, help a stranger can act on, abbreviations refused.
+"""The command's parser: ten verbs, help a stranger can act on, abbreviations refused.
 
 Every verb's help gives a description, help on every argument and at least one example that starts
 with the prog (`docs/cli-look.md`, rule 2).  Building the parser imports no module that needs the
@@ -24,7 +24,8 @@ from poisson_tasks.cli._result import Usage
 _UI: list[Any] = []
 """The renderer `main` chose, read by `print_help`; empty before `main` runs."""
 
-VERBS = ("init", "generate", "run", "card", "verify", "serve", "test", "export", "doctor")
+VERBS = ("init", "generate", "run", "card", "verify", "serve", "test", "export", "holdout",
+         "doctor")
 
 
 def _port(text: str) -> int:
@@ -582,6 +583,37 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
                    help="where the configs go (default: export/ beside the settings file)")
     p.add_argument("--force", action="store_true",
                    help="write over files already there (default: refuse)")
+
+    p = verb(
+        "holdout", "write down which tasks are held out, or check that file or a training log",
+        "Writes one file that names every task you train on, validate on and test on, from the "
+        "settings files that make them, and prints its sha256. It refuses when two of the three "
+        "share a task. With --check it says whether a file is still the one with that hash, and "
+        "with --log whether every episode a training run logged as trained on is in the file's "
+        "train lists. It calls no model. Exit 0 when a check holds, 4 when it does not, 1 when "
+        "something cannot be read.",
+        ["holdout --train train.toml --validation validation.toml --test test.toml",
+         "holdout --check holdout.json --hash 3f0c…",
+         "holdout --check holdout.json --hash 3f0c… --log episodes.jsonl"],
+    )
+    for role, words in (("train", "the tasks you train on; their split must be train"),
+                        ("validation", "the tasks you pick a checkpoint on"),
+                        ("test", "the tasks you hold out; their split must be eval")):
+        p.add_argument(f"--{role}", metavar="[NAME=]FILE", action="append", default=None,
+                       help=f"a settings file: {words}; repeatable (default: none)")
+    p.add_argument("--out", metavar="FILE", default=None,
+                   help="where the file goes (default: holdout.json)")
+    p.add_argument("--force", action="store_true",
+                   help="write over a file already there (default: refuse)")
+    p.add_argument("--check", metavar="FILE", default=None,
+                   help="check this held-out file; with settings files, also that they still "
+                        "make it (default: write one)")
+    p.add_argument("--hash", metavar="HEX", default=None,
+                   help="with --check: the sha256 you wrote down (default: none; --check needs "
+                        "it)")
+    p.add_argument("--log", metavar="FILE", default=None,
+                   help="with --check: a training log, one JSON object a line with world, arm, "
+                        "split, seed and trained (default: none)")
 
     p = verb(
         "doctor", "say whether this environment is ready, and what to do if not",
