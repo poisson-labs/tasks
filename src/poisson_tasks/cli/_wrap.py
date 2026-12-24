@@ -19,8 +19,9 @@ import re
 from collections.abc import Sequence
 from pathlib import Path
 
-VERBS = frozenset({"init", "generate", "run", "card", "verify", "export", "doctor"})
-"""The words that may follow the prog in a command written inside a sentence."""
+VERBS = frozenset({"init", "generate", "run", "card", "verify", "serve", "test", "export",
+                   "holdout", "doctor"})
+"""The words that may follow the prog in a command written inside a sentence: every verb."""
 
 _QUOTES = {'"': '"', "'": "'", "`": "`"}
 
