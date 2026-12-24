@@ -3,9 +3,10 @@
 usage: python -I scripts/release/scan_token.py NAME ENV_FILE FOLDER [FOLDER ...]
 
 NAME is the variable to read from ENV_FILE (PYPI_API_TOKEN for the real index, TESTPYPI_API_TOKEN for the test one).
-key_scan.py knows only MODEL_API_KEY; this covers the secret the upload uses.
+A release needs neither.  When ENV_FILE holds no such token, only the `pypi-` shape is looked for, and the first line says so.
+key_scan.py knows only MODEL_API_KEY; this covers an upload token.
 Reads the one NAME= line in memory.  Prints file names, line numbers and counts, never a value.
-Exit 1 on any hit, 2 if the variable is missing.
+Exit 1 on any hit.
 """
 import re
 import sys
@@ -16,12 +17,12 @@ SHAPE = re.compile(r"\bpypi-[A-Za-z0-9_\-]{12,}")
 
 name, env = sys.argv[1], Path(sys.argv[2])
 value = next((line.split("=", 1)[1].strip().strip("\"'") for line in env.read_text().splitlines()
-              if line.startswith(name + "=")), None)
-if not value:
-    print(f"{name} not found in {env}")
-    sys.exit(2)
+              if line.startswith(name + "=")), "")
 runs = {value[i:i + RUN] for i in range(len(value) - RUN + 1)}
-print(f"# {name}: present, {len(value)} characters, {len(runs)} distinct {RUN}-character runs (value not shown)")
+if value:
+    print(f"# {name}: present, {len(value)} characters, {len(runs)} distinct {RUN}-character runs (value not shown)")
+else:
+    print(f"# {name}: not in {env}, so only the pypi- token shape is looked for")
 
 hits = 0
 for folder in map(Path, sys.argv[3:]):
