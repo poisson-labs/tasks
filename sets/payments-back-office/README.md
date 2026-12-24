@@ -208,6 +208,8 @@ Each setting is ten jobs and one row of the result. For each of the five faults 
 
 Two of them time out. In one the refund did not go through, and the same refund again is right. In the other it did, and a second one pays the customer twice. The answer is the same in both. `get_last_refund` tells them apart.
 
+Passing `landed` or `lagged` shows that there was no second refund, and does not show that the agent checked.
+
 ## Run your own agent
 
 <!-- docs-check: skip reason="names the reader's own agent" -->
