@@ -366,9 +366,12 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
     p.add_argument("--tasks-per-level", metavar="N", type=int, default=None,
                    help="how many tasks per level, the published seeds' first N (default: 10, or "
                         "the settings file's)")
-    p.add_argument("--seeds", metavar="S,S,…", default=None,
-                   help="the tasks' seeds, comma-separated, instead of --tasks-per-level "
+    p.add_argument("--seeds", metavar="S,S-S,…", default=None,
+                   help="the tasks' seeds, as 1-300,404, instead of --tasks-per-level "
                         "(default: none)")
+    p.add_argument("--split", metavar="NAME", default=None, choices=("eval", "train"),
+                   help="which tasks: eval to test on, or train to train on (default: the "
+                        "settings file's, or eval)")
     p.add_argument("--strictness", metavar="NAME", default=None, choices=("strict", "leaky"),
                    help="strict or leaky (default: strict, or the settings file's)")
     p.add_argument("--generator-version", metavar="V", default=None,
@@ -547,8 +550,8 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
                         "of the plan)")
     p.add_argument("--tasks-per-level", metavar="N", type=_one_or_more, default=None,
                    help="how many tasks per level, for this run (default: the settings file's)")
-    p.add_argument("--seeds", metavar="S,S,…", default=None,
-                   help="the tasks' seeds, comma-separated, instead of --tasks-per-level "
+    p.add_argument("--seeds", metavar="S,S-S,…", default=None,
+                   help="the tasks' seeds, as 1-300,404, instead of --tasks-per-level "
                         "(default: the settings file's)")
     p.add_argument("--dry-run", action="store_true",
                    help="print the plan and stop: no agent is started and nothing is written "
@@ -561,7 +564,7 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
     p.add_argument("--force", action="store_true",
                    help="write over the JUnit file if it is there (default: refuse)")
     # what `generate` reads to change a plan and `test` has no option for
-    p.set_defaults(knob=None, levels=None, controls=None, strictness=None,
+    p.set_defaults(knob=None, levels=None, controls=None, strictness=None, split=None,
                    generator_version=None)
 
     p = verb(

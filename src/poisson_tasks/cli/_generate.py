@@ -4,9 +4,10 @@ The tokenizer file is checked before anything that generates is imported.  The p
 settings file's, or the flags' (`--arm`, or `--knob` with `--levels`); in a folder whose settings
 file has `[own]` the flags change the settings file's plan and its `[own]` table is kept, so an arm
 named by a flag is the one `generate` writes, on your tools, and never the built-in table's.
-With neither `--arm` nor `--knob`, `--seeds`, `--tasks-per-level` and `--generator-version` change
-the settings file's plan on either kind of tasks, and an option that is read only beside one of
-the two is refused.
+With neither `--arm` nor `--knob`, `--seeds`, `--tasks-per-level`, `--split` and
+`--generator-version` change the settings file's plan on either kind of tasks, and an option that is
+read only beside one of the two is refused.  The split is the settings file's whatever other option
+is given, and `--split` wins over it.
 Every task is made, the contrast is checked through the pin ledger seed by seed, and only then
 are the files written, one per arm, each line the task in the wire form other runners read;
 `--print` sends the same lines to stdout and `--show` prints one task in full and writes
@@ -46,8 +47,8 @@ from poisson_tasks.cli._result import Part, Refusal, Result, Row, Usage
 SCHEMA = "poisson-tasks.generate/1"
 
 
-def _plan_from_flags(ctx: Context) -> tuple[Any, Path]:
-    """The flags' plan, and where its files go by default."""
+def _plan_from_flags(ctx: Context, split: str) -> tuple[Any, Path]:
+    """The flags' plan with its tasks on `split`, and where its files go by default."""
     args = ctx.args
     flags: list[str] = []
     if args.knob is not None:
@@ -64,11 +65,12 @@ def _plan_from_flags(ctx: Context) -> tuple[Any, Path]:
         flags += ["--tasks-per-level", str(args.tasks_per_level)]
     if args.generator_version is not None:
         flags += ["--generator-version", args.generator_version]
+    flags += ["--split", split]
     if args.arm:
         version = args.generator_version or arms.DEFAULT_GENERATOR_VERSION
         # A repeated `--arm` names one arm: it is taken once, in the place it was first given.
         specs = tuple(dict.fromkeys(
-            arm_from_typed(arm_id, strictness=args.strictness or "strict",
+            arm_from_typed(arm_id, strictness=args.strictness or "strict", split=split,
                            generator_version=version)
             for arm_id in args.arm
         ))
@@ -110,12 +112,11 @@ def _without(argv: list[str], names: tuple[str, ...]) -> list[str]:
     return out
 
 
-def _own_settings(ctx: Context) -> Any | None:
-    """The settings file's config when it puts the tasks on the user's own tools, else `None`."""
+def _settings_beside(ctx: Context) -> Any | None:
+    """The settings file's config, or `None` when there is no file and none was named."""
     if not settings_exist(ctx) and not ctx.config_given:
         return None
-    settings = load_settings(ctx)
-    return settings if settings.own is not None else None
+    return load_settings(ctx)
 
 
 def _refuse_alone(args: Any) -> None:
@@ -169,6 +170,9 @@ def _own_plan_from_flags(ctx: Context, settings: Any) -> Any:
     if args.generator_version is not None:
         argv = _without(argv, ("--generator-version",))
         argv += ["--generator-version", args.generator_version]
+    if args.split is not None:
+        argv = _without(argv, ("--split",))
+        argv += ["--split", args.split]
     try:
         made = config.config_from_init_args(argv)
     except config.ConfigError as refused:
@@ -189,7 +193,8 @@ def _own_plan_from_flags(ctx: Context, settings: Any) -> Any:
         # A repeated `--arm` names one arm: it is taken once, in the place it was first given.
         specs = tuple(dict.fromkeys(
             held[name] if args.strictness is None else arms.arm_from_id(
-                name, strictness=args.strictness, generator_version=held[name].generator_version)
+                name, strictness=args.strictness, split=held[name].split,
+                generator_version=held[name].generator_version)
             for name in args.arm
         ))
     except ValueError as refused:
@@ -203,12 +208,14 @@ def _plan(ctx: Context) -> tuple[Any, Path, int]:
     if args.arm or args.knob is not None:
         if args.arm and args.knob is not None:
             raise Usage("--arm and --knob are two ways to name the arms; give one of them")
-        own_settings = _own_settings(ctx)
-        if own_settings is not None:
-            folder = Path(ctx.config_path).parent / own_settings.output.tasks
-            return (_own_plan_from_flags(ctx, own_settings), folder,
-                    own_settings.limits.max_model_calls)
-        plan, folder = _plan_from_flags(ctx)
+        beside = _settings_beside(ctx)
+        if beside is not None and beside.own is not None:
+            folder = Path(ctx.config_path).parent / beside.output.tasks
+            return _own_plan_from_flags(ctx, beside), folder, beside.limits.max_model_calls
+        # Beside a built-in settings file the flags name the arms by themselves, and only the split
+        # is the file's: an arm of a training file is never made as a test task.
+        split = args.split or ("eval" if beside is None else beside.tasks.split)
+        plan, folder = _plan_from_flags(ctx, split)
         cap = config.INIT_FLAGS[[flag.flag for flag in config.INIT_FLAGS].index(
             "--max-model-calls")].default
         return plan, folder, int(cap)
@@ -220,7 +227,7 @@ def _plan(ctx: Context) -> tuple[Any, Path, int]:
             [ctx.command("init")],
         )
     settings = load_settings(ctx)
-    if (args.seeds, args.tasks_per_level, args.generator_version) == (None, None, None):
+    if (args.seeds, args.tasks_per_level, args.generator_version, args.split) == (None,) * 4:
         plan = resolve(settings, settings_root(ctx))
     else:
         plan = _own_plan_from_flags(ctx, settings)
