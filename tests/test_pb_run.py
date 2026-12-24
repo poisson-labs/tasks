@@ -40,6 +40,7 @@ from tests import pb_support as pb
 
 EXAMPLE = "python -m poisson_tasks.agent_example"
 BLIND = f"{EXAMPLE} --blind-retry"
+NOTHING = "true"
 SYNTHETIC = ("Every record in this run is synthetic: Tasks made it from the tool file, and Tasks "
              "called no backend.")
 FAILED = "landed:l1"
@@ -300,8 +301,8 @@ def test_pb_18_the_run_says_its_records_are_synthetic_report_words(runs: Runs) -
 # ---------------------------------------------------------------------------
 
 
-def test_pb_16_the_readmes_three_commands_and_their_results_report_words(runs: Runs) -> None:
-    """The commands the README marks to be run are the three run here, in this order, and each
+def test_pb_16_the_readmes_four_commands_and_their_results_report_words(runs: Runs) -> None:
+    """The commands the README marks to be run are the four run here, in this order, and each
     printed block is what its command printed.  `scripts/docs_blocks.py` runs them again from the
     built wheel.  The blocks hold the lines under "what the agent did", so this waits for them."""
     from scripts.docs_blocks import differences
@@ -312,10 +313,11 @@ def test_pb_16_the_readmes_three_commands_and_their_results_report_words(runs: R
     commands = [shlex.split(blocks[index].body) for index in at]
     assert commands[:2] == [["poisson-tasks", "test", "--agent", EXAMPLE],
                             ["poisson-tasks", "test", "--agent", BLIND]]
-    assert len(commands) == 3, commands
+    assert len(commands) == 4, commands
     (line,) = [line for line in runs.blind().stdout.splitlines() if line.startswith("next: ")]
     assert commands[2] == shlex.split(line.removeprefix("next: "))
-    for index, argv, code in zip(at, commands, (0, 4, 4), strict=True):
+    assert commands[3] == ["poisson-tasks", "test", "--agent", NOTHING]
+    for index, argv, code in zip(at, commands, (0, 4, 4, 4), strict=True):
         assert (f"exit={code}" in str(blocks[index].marker)) == (code != 0), blocks[index].marker
         assert blocks[index + 1].marker == "output", blocks[index + 1]
         assert differences(blocks[index + 1].body, runs.command(*argv[1:]).stdout) == []
