@@ -6,19 +6,19 @@ release and is followed as written; a step that changes is changed here first.
 Two people's work, kept apart. The **preparer** builds, checks and tags on their own machine; they
 push a branch for review, and never `main`, a tag or a file to PyPI. The **release owner** merges
 the branch and runs the four hand-off blocks: the tag push, which starts the TestPyPI rehearsal on
-GitHub, the upload, the GitHub release, and the site (its changelog entry, its copy of these docs
-and the tool page's version). Nothing is uploaded that the preparer has not
-checked, and the checks are read again after the upload.
+GitHub, the upload, which GitHub runs once they approve it, the GitHub release, and the site (its
+changelog entry, its copy of these docs and the tool page's version). Nothing is uploaded that the
+preparer has not checked, and the checks are read again after the upload.
 
 Below, `X.Y.Z` is the release, `P.Q.R` the release before it, `<checkout>` the repository's main
 checkout (the one that holds `.env`), and `<release worktree>` the fresh worktree of step 2. The
 check scripts are in `scripts/release/`; each step names the one it runs and says what it checks.
-They read three settings from the environment: `RELEASE_ENV_FILE` (the `.env` with the model key
-and the upload tokens, which they read for the scans and never print), `RELEASE_TOKENIZER` (the
-tokenizer file; by default the copy in the repository the script runs from, which in the release
-worktree is not there, so steps 5 and 11 name the main checkout's) and, for the installs,
-`RELEASE_PY311`, `RELEASE_PY312` and `RELEASE_PY313` (by default `python3.11` to `python3.13` on
-the PATH). Two more have defaults that rarely need changing: `RELEASE_PYTHON`, the Python 3.11
+They read three settings from the environment: `RELEASE_ENV_FILE` (the `.env` with the model key,
+which they read for the scans and never print; a release needs no upload token, and one that is in
+the file is scanned for too), `RELEASE_TOKENIZER` (the tokenizer file; by default the copy in the
+repository the script runs from, which in the release worktree is not there, so steps 5 and 11 name
+the main checkout's) and, for the installs, `RELEASE_PY311`, `RELEASE_PY312` and `RELEASE_PY313` (by
+default `python3.11` to `python3.13` on the PATH). Two more have defaults that rarely need changing: `RELEASE_PYTHON`, the Python 3.11
 that runs the checks of steps 5 and 6 (default `python3.11`), and `PYPI_MATRIX_DIR`, the folder
 under `<scratch>` the installs of step 11 write to (default `matrix`). Commands are for zsh, run from the release worktree.
 
@@ -57,9 +57,9 @@ gh run list --repo poisson-labs/tasks --workflow suite.yml --branch <release bra
 gh run watch <run id> --repo poisson-labs/tasks --exit-status
 ```
 
-- [ ] `release.yml`, started by hand on the same branch, uploads nothing: it builds the two files,
-  installs the wheel on Python 3.14 (it installs, and `run` refuses with the line that names an
-  environment on a supported Python), and installs the wheel on 3.11 and 3.13 in clean
+- [ ] `release.yml`, started by hand on the same branch with no version, uploads nothing: it builds
+  the two files, installs the wheel on Python 3.14 (it installs, and `run` refuses with the line
+  that names an environment on a supported Python), and installs the wheel on 3.11 and 3.13 in clean
   environments and runs the plain install's smoke there. Every job is green.
 
 <!-- docs-check: skip reason="starts the release workflow on GitHub" -->
@@ -134,8 +134,9 @@ RELEASE_ENV_FILE=<checkout>/.env RELEASE_TOKENIZER=<checkout>/src/poisson_tasks/
   3,613,922 bytes, none whose sha256 starts `446a9538`. It is fetched on first use, never shipped.
 - [ ] The key scan (`scripts/release/key_scan.py`) finds the same hits as `P.Q.R`'s, by file and kind, and no run
   of a model key; a hit whose line number moved is the same line text. The token scan
-  (`scripts/release/scan_token.py`, counts only, never a value) finds 0 of `PYPI_API_TOKEN` and of
-  `TESTPYPI_API_TOKEN` in both files.
+  (`scripts/release/scan_token.py`, counts only, never a value) finds nothing shaped like an upload
+  token in either file, and 0 of `PYPI_API_TOKEN` and of `TESTPYPI_API_TOKEN` where the `.env` holds
+  one.
 - [ ] Against `P.Q.R`'s files nothing is unexplained (`scripts/release/content_compare.py`,
   `scripts/release/explain_diff.py`):
   every member added or changed is a path of `git diff vP.Q.R <commit>`, each path is accounted
@@ -204,30 +205,41 @@ that stops says why in one line, so a refusal never reads as done.
 
 **Block one, the tag and the TestPyPI rehearsal.** It refuses when PyPI already answers for
 `X.Y.Z`, and otherwise pushes the signed tag. The tag starts `release.yml` on GitHub: it checks
-that GitHub verifies the tag's signature and that the tag, `pyproject.toml` and the changelog
-agree, builds the two files once from the tagged tree with the tools of step 3, checks the wheel on
-Python 3.14, uploads both files to TestPyPI, and on Python 3.11 and 3.13 installs the wheel from
-TestPyPI, with its dependencies from PyPI, in a clean environment, and runs the version command and
-the plain install's smoke (the checks of step 11). It has landed when that run is green and the
-two sha256 its summary lists are step 4's; block two checks the first and waits for both. If a job
-is red, or the hashes differ, stop: nothing has reached PyPI.
+that GitHub verifies the tag's signature, that the tag names the commit the run is on and that the
+tag, `pyproject.toml` and the changelog agree, builds the two files once from the tagged tree with
+the tools of step 3, checks the wheel on Python 3.14, uploads both files to TestPyPI, and on Python
+3.11 and 3.13 installs the wheel from TestPyPI, with its dependencies from PyPI, in a clean
+environment, and runs the version command and the plain install's smoke (the checks of step 11). It
+has landed when that run is green and the two sha256 its summary lists are step 4's; block two
+checks the first and waits for both. If a job is red, or the hashes differ, stop: nothing has
+reached PyPI, and this run sends nothing there.
 
 <!-- docs-check: skip reason="pushes the release tag" -->
 ```bash
 if [[ "$(curl -s -o /dev/null -w '%{http_code}' https://pypi.org/pypi/poisson-tasks/X.Y.Z/json)" == 200 ]]; then echo "stopped, nothing pushed: PyPI already holds X.Y.Z"; else cd <checkout> && git push origin refs/tags/vX.Y.Z && sleep 10 && gh run list --repo poisson-labs/tasks --workflow release.yml --branch vX.Y.Z --limit 1; fi
 ```
 
-**Block two, the upload.** It refuses unless the tag's `release.yml` run is green, saying so, on
-any UTC day but the changelog's, saying so, on any file whose hash is not the build's (`shasum`
-prints `FAILED`) and on any hash line that is not properly formatted, such as one of the wrong
-length (`--strict` makes `shasum` exit 1 on it; without it `shasum` warns, checks the other file
-and exits 0), and reads the token from `.env` without printing it. The files it uploads are the
-ones TestPyPI served: the rehearsal's hashes are the build's. It has landed when twine prints
-`View at:`; block three waits for that.
+**Block two, the upload.** It starts `release.yml` on the tag with the version typed, and prints the
+run. The run checks the tag again as block one's did, and then its job `pypi-ready` refuses:
 
-<!-- docs-check: skip reason="uploads the release to PyPI" -->
+- a version that is not the tag's, and a run that is not on a tag;
+- any UTC day but the changelog's;
+- a version PyPI already holds, or will not answer for;
+- a tag whose newest `release.yml` run, of those its push started, is not green: an older green run
+  does not stand in for it;
+- files that are not the build's, byte for byte, as TestPyPI serves them.
+
+A refusal is a red `pypi-ready` with one error line that says why; nothing has been uploaded and
+nobody is asked to approve. When it is green its summary lists the two files' sha256, which are step
+4's, and the job `publish` waits. The release owner opens the run's page on GitHub and approves it:
+**Review deployments**, the environment `pypi`, **Approve and deploy**. `publish` then reads the UTC
+day once more, so an approval that comes after midnight uploads nothing, and uploads the files the
+tag's run built, through PyPI's trusted publishing. It builds nothing and reads no token. The block
+has landed when the run is green; block three waits for that.
+
+<!-- docs-check: skip reason="starts the upload to PyPI" -->
 ```bash
-if [[ "$(gh run list --repo poisson-labs/tasks --workflow release.yml --branch vX.Y.Z --event push --limit 1 --json conclusion --jq '.[0].conclusion')" != success ]]; then echo "stopped, nothing uploaded: the release workflow's run on vX.Y.Z is not green; run block one, or wait for its run"; elif [[ "$(date -u +%F)" != YYYY-MM-DD ]]; then echo "stopped, nothing uploaded: the UTC date is $(date -u +%F) and this release uploads on YYYY-MM-DD"; else cd <release worktree>/dist && printf '%s  %s\n' <wheel sha256> poisson_tasks-X.Y.Z-py3-none-any.whl <sdist sha256> poisson_tasks-X.Y.Z.tar.gz | shasum -a 256 --strict -c - && TWINE_USERNAME=__token__ TWINE_PASSWORD="$(sed -n 's/^PYPI_API_TOKEN=//p' <checkout>/.env)" uvx twine@7.0.0 upload --non-interactive --repository-url https://upload.pypi.org/legacy/ poisson_tasks-X.Y.Z-py3-none-any.whl poisson_tasks-X.Y.Z.tar.gz; fi
+gh workflow run release.yml --repo poisson-labs/tasks --ref vX.Y.Z -f version=X.Y.Z && sleep 10 && gh run list --repo poisson-labs/tasks --workflow release.yml --branch vX.Y.Z --event workflow_dispatch --limit 1
 ```
 
 **Block three, the GitHub release.** It starts only when PyPI answers for `X.Y.Z`, so the release
