@@ -45,10 +45,10 @@ def _task_of(row: Any) -> Any:
 
 
 def _own_task(args: Any, plan: Any) -> tuple[Any, str]:
-    """The task `--arm` names on the user's own tools, at the plan's strictness and generator
-    version, and its name."""
+    """The task `--arm` names on the user's own tools, at the plan's strictness, split and
+    generator version, and its name."""
     held = plan.arms[0]
-    spec = arm_from_typed(args.arm, strictness=held.strictness,
+    spec = arm_from_typed(args.arm, strictness=held.strictness, split=held.split,
                           generator_version=held.generator_version)
     return pick_task(plan, spec, args.task, args.seed)
 
@@ -86,7 +86,7 @@ def _bundle(ctx: Context) -> tuple[Any, str]:
                       _complete(ctx))
     if args.task is not None and args.seed is not None:
         raise Usage("--task counts in the plan and --seed names one of its seeds; give one")
-    strictness = "strict"
+    strictness, split = "strict", "eval"
     version = arms.DEFAULT_GENERATOR_VERSION
     seeds: tuple[int, ...] | None = None
     if settings_exist(ctx) or ctx.config_given:
@@ -96,9 +96,11 @@ def _bundle(ctx: Context) -> tuple[Any, str]:
             return _own_task(args, plan)
         seeds = plan.seeds
         strictness = settings.measure.strictness or "strict"
+        split = settings.tasks.split
         if settings.tasks.generator_version is not None:
             version = settings.tasks.generator_version
-    spec = arm_from_typed(args.arm, strictness=strictness, generator_version=version)
+    spec = arm_from_typed(args.arm, strictness=strictness, split=split,
+                          generator_version=version)
     from poisson_tasks import knobs
 
     arm_id = knobs.arm_id(spec)

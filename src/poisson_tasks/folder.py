@@ -178,16 +178,16 @@ def _tools(settings: Any, root: Path) -> ToolsFacts | None:
 
 def _identity(settings: Any) -> dict[str, Any]:
     """What tells the settings file's plan from another's, read from the settings alone: the
-    preset, the model and its endpoint, the tasks and attempts, the levels of the custom knob
-    or of each dial, and on your own tools the tool file.  Resolving the plan would import the
-    module that loads the tokenizer, which this reader never does."""
+    preset, the model and its endpoint, the tasks, their split and the attempts, the levels of the
+    custom knob or of each dial, and on your own tools the tool file.  Resolving the plan would
+    import the module that loads the tokenizer, which this reader never does."""
     measure = settings.measure
     tasks = settings.tasks
     held: dict[str, Any] = {
         "preset": measure.preset, "name": settings.model.name,
         "base_url": settings.model.base_url, "attempts": int(tasks.attempts),
         "seeds": list(tasks.seeds) if tasks.seeds is not None else None,
-        "per_level": tasks.per_level,
+        "per_level": tasks.per_level, "split": tasks.split,
     }
     if measure.dials is not None:
         held["levels"] = {(dial, int(level)) for dial, levels in measure.dials for level in levels}
@@ -207,6 +207,8 @@ def _same_plan(wanted: dict[str, Any], plan: dict[str, Any]) -> bool:
     model = plan.get("model") or {}
     if (plan.get("preset"), model.get("name"), model.get("base_url"), int(plan["attempts"])) != (
             wanted["preset"], wanted["name"], wanted["base_url"], wanted["attempts"]):
+        return False
+    if any(arm.get("split", "eval") != wanted["split"] for arm in plan["arms"]):
         return False
     seeds = list(plan["seeds"])
     if wanted["seeds"] is not None:

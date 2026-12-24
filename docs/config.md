@@ -160,10 +160,11 @@ The table stands in place of `knob` and `levels`, and `[measure.dials]` beside e
 |---|---|---|
 | `per_level` | how many tasks at each level | 1 to 60. It takes the first `n` of the published cards' sixty seeds, so a first look runs the same tasks the cards measured |
 | `seeds` | the tasks' seeds | a list of whole numbers, instead of `per_level` |
+| `split` | which tasks: `eval` to test on, `train` to train on | `eval`, the default, or `train`. The key needs `version = 2`, and `init --split train` writes both. [training.md](training.md) says what the two are for |
 | `attempts` | how many attempts at each task | 1 or more; more than one shows pass@k. The published cards use 5 |
 | `generator_version` | the label that enters every task id | leave it unset; another version moves every task id, so the tasks are none a published card measured. It is `"4"` since 0.5.0 (`"own-4"` on your own tools). A file that still names a label the generator has left is refused in one line that names the release that changed the generator and the label now: `"1"`, `"2"` and `"3"` on the built-in tasks, and `own-1`, `own-2` and `own-3` on your own tools; `init` refuses such a label (exit 2), and `doctor` says a file that names one is not ready. On the built-in tasks a label the generator never had, such as `"0"` or a name of your own, is still taken |
 
-The `card` preset is the published cards' design, so it refuses a `per_level` or `attempts` that is not that design's (60 and 5), and refuses `seeds`.
+The `card` preset is the published cards' design, so it refuses a `per_level` or `attempts` that is not that design's (60 and 5), and refuses `seeds` and a `split` of `train`.
 
 ### `[decoding]`
 

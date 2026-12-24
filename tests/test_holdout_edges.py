@@ -1,0 +1,193 @@
+"""`poisson-tasks holdout` on files and logs nobody's trainer meant to write: values of the wrong
+kind, keys given twice, names that would break a line, and settings files that can no longer make
+their tasks.  Each ends in one line that says what is wrong, and never as an unexpected failure.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests import ts_support as ts
+from tests.fd5_support import Ran, World, strict_json, world
+
+__all__ = ["world"]
+
+LISTS = ["--train", "train.toml", "--validation", "val.toml", "--test", "test.toml"]
+
+
+@pytest.fixture
+def at(world: World, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A folder with a held-out file of three lists on payments, and their settings files."""
+    ts.settings(world.work, "train.toml", {"faults": (0,)}, seeds=(1, 2), split="train",
+                tools="payments")
+    ts.settings(world.work, "val.toml", {"faults": (0,)}, seeds=(8, 9), split="train",
+                tools="payments")
+    ts.settings(world.work, "test.toml", {"faults": (1,)}, seeds=(1, 2), tools="payments")
+    ran = ts.run(["holdout", *LISTS], monkeypatch)
+    assert ran.code == 0, ran
+    return world.work
+
+
+def check(monkeypatch: pytest.MonkeyPatch, path: Path, *argv: str) -> Ran:
+    return ts.run(["holdout", "--check", path.name, "--hash", ts.sha(path), *argv], monkeypatch)
+
+
+def edited(at: Path, edit: Callable[[dict[str, Any]], Any]) -> Path:
+    held = json.loads((at / "holdout.json").read_text(encoding="utf-8"))
+    edit(held)
+    (at / "edited.json").write_text(json.dumps(held), encoding="utf-8")
+    return at / "edited.json"
+
+
+def logged(at: Path, monkeypatch: pytest.MonkeyPatch, *lines: Mapping[str, Any] | str,
+           path: Path | None = None, more: tuple[str, ...] = ()) -> Ran:
+    text = [one if isinstance(one, str) else json.dumps(one) for one in lines]
+    (at / "log.jsonl").write_text("\n".join(text) + "\n", encoding="utf-8")
+    return check(monkeypatch, path or at / "holdout.json", "--log", "log.jsonl", *more)
+
+
+GOOD = {"world": "payments", "arm": "faults:f0", "split": "train", "seed": 1, "trained": True}
+NOT_ONE = "{} is not a held-out file this Poisson Tasks reads (poisson-tasks.holdout-file/1)"
+
+WRONG_KIND: dict[str, Callable[[dict[str, Any]], Any]] = {
+    "worlds is a list": lambda held: held.update(worlds=["payments"]),
+    "a world is text": lambda held: held["worlds"].update(payments="payments"),
+    "a world's tools is text": lambda held: held["worlds"]["payments"].update(tools="refund"),
+    "a role is an object": lambda held: held.update(train={}),
+    "a role is null": lambda held: held.update(validation=None),
+    "a list is text": lambda held: held.update(test=["test"]),
+    "a list's world is a list": lambda held: held["test"][0].update(world=["payments"]),
+    "arms is text": lambda held: held["train"][0].update(arms="faults:f0"),
+    "an arm is an object": lambda held: held["train"][0].update(arms=[{}]),
+    "seeds is a number": lambda held: held["train"][0].update(seeds=1),
+    "a seed is text": lambda held: held["train"][0].update(seeds=["1", "2"]),
+    "a seed is true": lambda held: held["train"][0].update(seeds=[True, 2]),
+    "a seed is 1.0": lambda held: held["train"][0].update(seeds=[1.0, 2]),
+}
+
+
+@pytest.mark.parametrize("case", list(WRONG_KIND))
+def test_a_file_whose_value_is_of_the_wrong_kind_is_not_a_held_out_file(
+    case: str, at: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = edited(at, WRONG_KIND[case])
+    ran = logged(at, monkeypatch, GOOD, path=path)
+    assert (ran.code, ran.out, ts.error_of(ran)) == (1, "", NOT_ONE.format("edited.json")), ran
+
+
+@pytest.mark.parametrize("old", ['"train": [', '"seeds": [1, 2]'], ids=["a role", "a list's seeds"])
+def test_a_file_that_gives_a_key_twice_is_not_a_held_out_file(
+    old: str, at: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A reader would see one of the two and the check would go by the other."""
+    text = (at / "holdout.json").read_text(encoding="utf-8")
+    twice = f'"seeds": [77], {old}' if "seeds" in old else f'"train": [], {old}'
+    (at / "twice.json").write_text(text.replace(old, twice, 1), encoding="utf-8")
+    ran = check(monkeypatch, at / "twice.json", *LISTS)
+    assert (ran.code, ts.error_of(ran)) == (1, NOT_ONE.format("twice.json")), ran
+
+
+def test_a_file_in_another_encoding_is_not_a_held_out_file(
+    at: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    text = (at / "holdout.json").read_text(encoding="utf-8")
+    (at / "wide.json").write_bytes(text.encode("utf-16"))
+    ran = check(monkeypatch, at / "wide.json")
+    assert (ran.code, ts.error_of(ran)) == (1, NOT_ONE.format("wide.json")), ran
+
+
+def test_a_folder_in_place_of_the_file_or_the_log_is_refused(
+    at: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (at / "folder").mkdir()
+    ran = ts.run(["holdout", "--check", "folder", "--hash", "0" * 64], monkeypatch)
+    assert (ran.code, ts.error_of(ran)) == (1, "folder cannot be read"), ran
+    ran = check(monkeypatch, at / "holdout.json", "--log", "folder")
+    assert (ran.code, ts.error_of(ran)) == (1, "folder cannot be read"), ran
+
+
+def test_a_key_given_twice_inside_a_value_the_check_ignores_is_ignored_with_it(
+    at: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    line = json.dumps(GOOD)[:-1] + ', "metrics": {"loss": 1, "loss": 2}}'
+    ran = logged(at, monkeypatch, line)
+    assert ran.code == 0, ran
+
+
+@pytest.mark.parametrize("name", ["pay\nments", "pay\u001b[31mments", "pay\ud800ments"],
+                         ids=["a line end", "a colour code", "half a pair"])
+def test_a_name_that_would_break_a_line_is_printed_as_json_writes_it(
+    name: str, at: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    words = f"line 1: world {json.dumps(name)} is not in the file"
+    ran = logged(at, monkeypatch, {**GOOD, "world": name})
+    assert ran.code == 4, ran
+    assert ts.rows_named(ran.out, "outside") == [words]
+    held = strict_json(logged(at, monkeypatch, {**GOOD, "world": name}, more=("--json",)).out)
+    assert f"line 1: {held['log']['reasons'][0]['reason']}" == words
+
+
+def test_a_world_of_the_file_that_no_list_names_is_said_so(
+    at: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = edited(at, lambda held: held["worlds"].update(spare=held["worlds"]["payments"]))
+    ran = logged(at, monkeypatch, {**GOOD, "world": "spare"}, path=path)
+    assert ran.code == 4, ran
+    assert ts.rows_named(ran.out, "outside") == ["line 1: world spare is in no list"]
+
+
+def test_validation_lists_of_one_name_on_two_worlds_are_two_kinds_of_reason(
+    at: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def second_world(held: dict[str, Any]) -> None:
+        held["worlds"]["spare"] = held["worlds"]["payments"]
+        for role in ("train", "validation"):
+            held[role].append({**held[role][0], "world": "spare"})
+
+    path = edited(at, second_world)
+    ran = logged(at, monkeypatch, {**GOOD, "seed": 8}, {**GOOD, "seed": 8, "world": "spare"},
+                 path=path)
+    assert ts.rows_named(ran.out, "outside") == [
+        f"line {number}: seed 8 is in the validation list val" for number in (1, 2)], ran
+
+
+def test_settings_files_that_can_no_longer_make_their_tasks_fail_the_check(
+    at: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Exit 4 and not 1: the check was made, and it does not hold."""
+    from poisson_tasks import runs
+
+    def refuses(*args: Any, **kwargs: Any) -> Any:
+        raise ValueError("no task can be made at faults:f0")
+
+    monkeypatch.setattr(runs, "own_bundles", refuses)
+    ran = check(monkeypatch, at / "holdout.json", *LISTS)
+    assert ran.code == 4, ran
+    assert ran.first == "failed  the settings files given no longer make it"
+    assert ts.rows_named(ran.out, "rebuilt") == [
+        "from 3 settings files: train.toml: no task can be made at faults:f0"]
+    held = strict_json(check(monkeypatch, at / "holdout.json", *LISTS, "--json").out)
+    assert (held["rebuilt"], held["notes"]) == (False, None)
+
+
+def test_the_refusal_on_the_docs_page_is_the_one_printed(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ts.settings(world.work, "train.toml", {"faults": (0, 1)}, seeds=range(1, 61), split="train",
+                tools="lights")
+    ts.settings(world.work, "test.toml", {"faults": (2,)}, seeds=range(1, 11), tools="lights")
+    ran = ts.run(["holdout", "--train", "train.toml", "--test", "test.toml"], monkeypatch)
+    assert ran.code == 1, ran
+    page = (ts.REPO / "docs" / "training.md").read_text(encoding="utf-8")
+    assert f"\nerror: {ts.error_of(ran)}\n" in page
+
+
+def test_every_command_keeps_its_name_whole_at_a_line_break() -> None:
+    from poisson_tasks.cli import _parser, _wrap
+
+    assert _wrap.VERBS == set(_parser.VERBS)

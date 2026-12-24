@@ -8,9 +8,10 @@ Markdown files, by default every page of the README, `docs/` and the READMEs of 
 `docs-check: run` block. Each page runs in a fresh folder with a fresh HOME, its blocks in file
 order, the markers read as CONTRIBUTING.md gives them. The README of a ready-made set
 (`sets/<name>/README.md`) runs in a copy of the set's folder, since its commands read the files
-beside it. A `run` block runs under bash (a `python` block under VENV's python) and must exit 0,
-or the `exit=N` its marker names; a `tty` block runs on a pseudo-terminal, typing the marker's
-answers; a `fixture` block runs against the repository's fixture model
+beside it. `docs/training.md` runs with the payments set's tool file in its folder, the file its
+first block downloads. A `run` block runs under bash (a `python` block under VENV's python) and
+must exit 0, or the `exit=N` its marker names; a `tty` block runs on a pseudo-terminal, typing the
+marker's answers; a `fixture` block runs against the repository's fixture model
 (`tests/fixtures/model_server.py`), with a made-up key. An `output` block is
 compared line by line with what the block before it printed to standard output, trailing spaces
 ignored and a `…` matching any run of characters. The blocks marked `skip` are listed, not run.
@@ -54,6 +55,8 @@ sys.path.insert(0, str(REPO))
 from tests.test_fd6_docs import RUN, Block, blocks_of  # noqa: E402
 
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07|\r")
+DOWNLOADED = {"docs/training.md": REPO / "sets" / "payments-back-office" / "tools.json"}
+"""A page's download, which the check does not make: this checkout's copy of the file."""
 TOKENIZER = REPO / "src" / "poisson_tasks" / "data" / "o200k_base.tiktoken"
 MADE_UP_KEY = "sk-fixture-made-up"
 RUN_TIMEOUT = 1800
@@ -177,6 +180,8 @@ def run_page(page: Path, venv: Path, report: list[str], install: str = "verifier
     work = Path(tempfile.mkdtemp(prefix="docs-blocks-"))
     if page.parent.parent.name == "sets":
         shutil.copytree(page.parent, work, dirs_exist_ok=True)
+    if page.is_relative_to(REPO) and (file := DOWNLOADED.get(page.relative_to(REPO).as_posix())):
+        shutil.copyfile(file, work / file.name)
     (work / ".home").mkdir()
     (work / ".tmp").mkdir()
     uv = shutil.which("uv")

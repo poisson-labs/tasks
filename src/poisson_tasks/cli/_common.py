@@ -201,11 +201,28 @@ def _dials_words(dials: Any) -> str:
     return _format.words([_knob_words(dial, sorted(levels), False) for dial, levels in dials])
 
 
+def split_of(plan: Any) -> str:
+    """The split a plan's tasks are from, which is one for all of its arms."""
+    return str(plan.arms[0].split) if plan.arms else "eval"
+
+
+def split_words(split: str) -> str:
+    """What a line says after a number of tasks to train on: nothing for tasks to test on, so no
+    mark means the eval split everywhere."""
+    return "" if split == "eval" else f" on the {split} split"
+
+
+def split_key(split: str) -> dict[str, Any]:
+    """What a `--json` document holds first of its own: `split` for tasks to train on, and nothing
+    for tasks to test on."""
+    return {} if split == "eval" else {"split": split}
+
+
 def plan_words(plan: Any) -> str:
-    """`depth at 1, 3 and 8, 10 tasks each` for a resolved plan, with the attempts when more
-    than one and the strictness when leaky."""
+    """`depth at 1, 3 and 8, 10 tasks each` for a resolved plan, with the split when it is not
+    eval, the attempts when more than one and the strictness when leaky."""
     text = _arms_words(plan.arms)
-    text += f", {_format.plural(len(plan.seeds), 'task')} each"
+    text += f", {_format.plural(len(plan.seeds), 'task')} each{split_words(split_of(plan))}"
     if plan.attempts != 1:
         text += f", {_format.plural(plan.attempts, 'attempt')} each"
     if any(spec.strictness == "leaky" for spec in plan.arms):
@@ -255,6 +272,7 @@ def config_words(settings: Any) -> str:
         text += f", {_format.plural(len(tasks.seeds), 'chosen task')} each"
     elif tasks.per_level is not None:
         text += f", {_format.plural(tasks.per_level, 'task')} each"
+    text += split_words(tasks.split)
     if tasks.attempts != 1:
         text += f", {_format.plural(tasks.attempts, 'attempt')} each"
     if measure.preset == "custom" and measure.strictness == "leaky":

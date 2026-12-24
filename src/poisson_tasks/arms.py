@@ -25,15 +25,16 @@ from collections.abc import Mapping as _Mapping
 from typing import Any as _Any
 
 from poisson_tasks import cards as _cards
+from poisson_tasks.knobs import _KNOBS, _parse_arm_id, _render_arm_id
 from poisson_tasks.knobs import ArmSpec as _ArmSpec
 from poisson_tasks.knobs import PinReport as _PinReport
-from poisson_tasks.knobs import _parse_arm_id, _render_arm_id
 from poisson_tasks.knobs import levels as _levels
 from poisson_tasks.knobs import pin_ledger as _pin_ledger
 
 __all__ = [
     "arm_from_id",
     "DEFAULT_GENERATOR_VERSION",
+    "DIAL_ORDER",
     "EXPERIMENTAL_KNOBS",
     "describe_pins",
     "knob_status",
@@ -46,6 +47,7 @@ __all__ = [
     "RECIPES",
     "SHIPPED_KNOBS",
     "recipe_table",
+    "split_prefix",
 ]
 
 # "1" from 0.1.0, when the seven knobs changed the generator and every task id moved; "2" from
@@ -53,6 +55,8 @@ __all__ = [
 # generator; "3" from 0.4.0, when the two stale-data knobs changed it a third time; "4" from
 # 0.5.0, when the fix to what a spread answer that holds no part says changed it a fourth.
 DEFAULT_GENERATOR_VERSION = "4"
+DIAL_ORDER: tuple[str, ...] = _KNOBS
+"""Every dial there is, in the one order a document lists them in."""
 # The labels before this one, each with the release whose generator change retired it.  A
 # settings file that names one is refused in one line that says what moved and what the label
 # is now (ruled 2026-11-18): the label would make tasks no release at that label ever made.
@@ -135,6 +139,12 @@ def arm_from_id(
 # `landed` and `lagged` are the other two and are offered on your own tools only.
 _BUILT_IN_KNOBS = ("depth", "distractor", "similarity", "faults", "history", "block", "arguments",
                    "shape", "spread", "timeouts", "ratelimits", "baddata")
+
+
+def split_prefix(split: str) -> str:
+    """What the name of a file or a folder of that split's tasks starts with: `train-` for tasks
+    to train on, and nothing for the tasks to test on, whose names have never said it."""
+    return "" if split == "eval" else f"{split}-"
 
 
 def _known_arm_ids() -> list[str]:

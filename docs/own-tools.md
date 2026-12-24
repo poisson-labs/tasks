@@ -435,6 +435,10 @@ Beside `[own]`:
 - `controls = true` is refused;
 - `[tasks] generator_version`, when set, must be `own-4`, the label of the generator that makes tasks on your tools. `own-1`, `own-2` and `own-3`, its labels before 0.3.0, before 0.4.0 and before 0.5.0, are each refused in one line that names the release and `own-4`.
 
+## Training on your tools
+
+A training task can repeat a test task when values are few; `poisson-tasks holdout` refuses it ([training.md](training.md)).
+
 ## The card on your tools
 
 ### Its first lines
@@ -472,7 +476,7 @@ The card's result names its run (the folder, the dollars spent, episodes kept of
 poisson-tasks card --compare published
 ```
 
-`poisson-tasks card --compare published` reads the card already written (no `--force` needed), prints that verdict in one line, `different  ...`, and writes `card/compare.md`: your card beside the published card of the same model when one measured it, each whole and pooling nothing. The command prints neither card, and `card` never suggests the comparison on your tools, since the verdict is already on the screen.
+`poisson-tasks card --compare published` reads the card already written (no `--force` needed), prints that verdict in one line, `different  ...`, and writes `card/compare.md`: your card beside the published card of the same model when one measured it, each whole and pooling nothing.
 
 ### The replies, in the guided session
 

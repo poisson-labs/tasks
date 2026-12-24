@@ -107,6 +107,7 @@ from pathlib import Path
 from typing import Any
 
 from poisson_tasks import calibration, cards
+from poisson_tasks.arms import split_prefix
 from poisson_tasks.config import Plan, PriceConfig, plan_hash
 from poisson_tasks.knobs import ArmSpec, arm_id
 from poisson_tasks.providers import _secret_part
@@ -409,7 +410,8 @@ def _safe(model: str) -> str:
 
 
 def _base_name(plan: Plan) -> str:
-    return f"{plan.preset}-{_safe(plan.model.name)}"
+    prefix = split_prefix(plan.arms[0].split) if plan.arms else ""
+    return f"{prefix}{plan.preset}-{_safe(plan.model.name)}"
 
 
 def _plan_document(plan: Plan) -> dict[str, Any]:

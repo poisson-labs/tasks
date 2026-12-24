@@ -49,6 +49,7 @@ __all__ = [
     "Compared",
     "check_resume",
     "compare",
+    "install_hashes",
     "made_with",
     "produced_by",
     "read_run",
@@ -225,6 +226,24 @@ def produced_by(plan: Any) -> dict[str, Any]:
         "preset": str(plan.preset),
         "seeds": seeds,
         "seed_list_hash": hashlib.sha256(json.dumps(seeds).encode("utf-8")).hexdigest(),
+    }
+
+
+def install_hashes() -> dict[str, Any]:
+    """What this install makes tasks with, whatever the plan: both generators, the engine, the
+    vocabulary and the tokenizer file.  No task is made."""
+    from poisson_tasks import calibration, tokenizer
+    from poisson_tasks.engine import EngineSpec, engine_hash
+    from poisson_tasks.own import generator as own_generator
+
+    path = tokenizer._ENCODING_PATH
+    return {
+        "builtin_generator_hash": calibration._package_generator_hash(),
+        "own_generator_hash": own_generator.generator_hash(),
+        "engine_hash": engine_hash(EngineSpec.load()),
+        "vocabulary_hash": calibration._vocabulary_hash(),
+        "tokenizer": {"encoding": path.stem,
+                      "sha256": hashlib.sha256(path.read_bytes()).hexdigest()},
     }
 
 
