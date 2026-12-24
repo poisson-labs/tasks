@@ -140,7 +140,8 @@ jobs:
       # the whole suite, and a change that moves one is red on its pull request:
       #   tests/test_cp_card_check_plain.py: `card --check` against a stored version 2 card;
       #   tests/test_bd_card_and_experimental.py: a stored 0.3 card's bytes and the experimental knobs;
-      #   tests/test_pi_prove_import.py: the Prove import, the `prove` extra, the wheel's metadata.
+      #   tests/test_pi_prove_import.py: the Prove import, the `prove` extra, the wheel's metadata;
+      #   tests/test_release_workflow.py: the jobs each release run starts, the checks before an upload.
       - &release-guards
         name: Card and packaging guards
         env:
@@ -148,6 +149,7 @@ jobs:
         run: >-
           python -m pytest -q -p no:cacheprovider --durations=0 --durations-min=1.0
           tests/test_cp_card_check_plain.py tests/test_bd_card_and_experimental.py tests/test_pi_prove_import.py
+          tests/test_release_workflow.py
       - &build-wheel
         name: Build the wheel
         run: |
