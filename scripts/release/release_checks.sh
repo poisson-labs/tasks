@@ -9,8 +9,8 @@
 #
 # WORKTREE holds dist/ (the build) and tests/; OLD_DIST the last release's two files; OLD_REV its
 # commit; SCRATCH a fresh folder for unpacked files and venvs; OUT where the evidence goes.
-# RELEASE_ENV_FILE is the .env that holds the model key and the upload tokens (read for the scans,
-# never printed); RELEASE_TOKENIZER is the tokenizer file (default: this checkout's
+# RELEASE_ENV_FILE is the .env that holds the model key, and an upload token if there is one (read
+# for the scans, never printed); RELEASE_TOKENIZER is the tokenizer file (default: this checkout's
 # src/poisson_tasks/data/o200k_base.tiktoken); RELEASE_PYTHON the Python 3.11 that runs the checks
 # (default: python3.11).  uv, uvx, git, unzip and tar are on the PATH.
 set -u
@@ -74,7 +74,8 @@ scan oldwheel oldsdist > $T/oldscan.txt 2>&1
 grep '^HIT' $T/oldscan.txt | sed -e 's/unpack-oldwheel/unpack-wheel/' -e 's/unpack-oldsdist/unpack-sdist/' -e "s/poisson_tasks-$OV/poisson_tasks-V/" > $T/old-hits.txt
 grep '^HIT' $OUT/key-scan/key-scan-runs.txt | sed -e "s/poisson_tasks-$V/poisson_tasks-V/" > $T/new-hits.txt
 diff $T/old-hits.txt $T/new-hits.txt > $OUT/key-scan/hits.diff; print "hits: $(wc -l < $T/new-hits.txt) here, $(wc -l < $T/old-hits.txt) in $OV; differing lines: $(grep -c '^[<>]' $OUT/key-scan/hits.diff)"
-grep -q 'run of the key' $OUT/key-scan/key-scan-runs.txt && { print "A RUN OF THE MODEL KEY"; failed=1 }
+grep -q 'characters of the key in a row' $OUT/key-scan/key-scan-runs.txt && { print "A RUN OF THE MODEL KEY"; failed=1 }
+grep -q 'no MODEL_API_KEY= line' $OUT/key-scan/key-scan-runs.txt && { print "NO MODEL KEY TO SCAN FOR"; failed=1 }
 { for n in PYPI_API_TOKEN TESTPYPI_API_TOKEN; do print "## $n"; (cd $T/u && $P -I "$S/scan_token.py" $n $ENV unpack-wheel unpack-sdist); print "exit code: $?"; done } > $OUT/key-scan/token-scan.txt 2>&1
 grep -E '^# [0-9]+ hits|exit code' $OUT/key-scan/token-scan.txt
 grep -q 'exit code: [12]' $OUT/key-scan/token-scan.txt && failed=1

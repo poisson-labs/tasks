@@ -1,11 +1,10 @@
-# The release rehearsal: a signed tag vX.Y.Z builds the sdist and the wheel once, uploads them to
-# TestPyPI, and installs the release from TestPyPI in clean environments. The upload to PyPI stays
-# a hand step (docs/releasing.md, block one) until PyPI's trusted publishing is set up for this
-# repository; it uploads the files this run built and TestPyPI served.
+# Release: a signed tag vX.Y.Z builds the sdist and the wheel once, uploads them to TestPyPI, and
+# installs the release from TestPyPI in clean environments. Starting this workflow by hand on that
+# tag, with the version typed, then publishes the same files to PyPI, after an approval.
 #
 # On the tag (push):
-# - check: the ref is a tag GitHub verified as signed; the tag, pyproject.toml's version and the
-#   CHANGELOG's first section agree.
+# - check: the ref is a tag GitHub verified as signed, and the signed tag names the commit this run
+#   is on and checked out; the tag, pyproject.toml's version and the CHANGELOG's first section agree.
 # - build: the sdist and the wheel from the tagged tree (`git archive`, never the checkout), with
 #   the build tools docs/releasing.md pins, without build isolation; twine's metadata check; the
 #   version in both files, and the tokenizer file in neither. Kept as the artifact `dist`, with
@@ -18,25 +17,43 @@
 #   verifiers extra, and runs the version command and the plain install's smoke: the install
 #   cell, the first screen and the smoke of docs/releasing.md step 11
 #   (scripts/release/matrix_cell.py, bare_first_screen.py and smoke_cell.py).
+# The run ends there: nothing a push starts, nor a rerun of any of its jobs, reaches PyPI.
 #
-# By hand (workflow_dispatch), on a branch or a tag: check (the signature and the tag's version
+# By hand on the tag, with its version typed (docs/releasing.md, block two):
+# - check, as above.
+# - pypi-ready: the version typed is the tag's; the UTC day is the CHANGELOG's for it; PyPI does
+#   not hold it yet; the newest run of this tag's push passed whole, and no older one stands in for
+#   it; and TestPyPI serves the files that run built, byte for byte. It keeps the files it checked
+#   as this run's `dist`.
+# - publish: waits for the approval the environment `pypi` asks for, reads the UTC day once more,
+#   and uploads those files to PyPI. It builds nothing.
+#
+# By hand with no version, on a branch or a tag: check (the signature and the tag's version
 # on a tag only; on a branch an undated section for a later version may come before the
 # version's own, as on main), build and python-3-14 as above, then dist-check, which runs
 # testpypi-check's installs and smoke from the built files instead of from TestPyPI. Nothing is
-# uploaded. This rehearses a release branch's head before its tag is pushed.
+# uploaded. This rehearses a release branch's head before its tag is pushed. With a version typed on
+# a branch, pypi-ready fails and nothing is uploaded.
 #
-# TestPyPI is reached by trusted publishing (an OIDC token, asked for only by the testpypi job,
-# only in the environment `testpypi`), or by an API token, when the environment holds the secret
-# TEST_PYPI_API_TOKEN. Third-party actions are pinned to a commit, with the release it is in
-# beside it, and every job runs on ubuntu-24.04 (tests/test_fx_runner_pinned.py). The steps the
-# install checks share are written once, in testpypi-check, and repeated in dist-check by YAML
-# alias (`*name`).
+# TestPyPI and PyPI are both reached by trusted publishing: an OIDC token, which only testpypi and
+# publish may ask for, each in an environment of its own that deploys only from tags `v*`. The
+# publisher on each index names this repository, this file's name and that environment. No job reads
+# a secret. Third-party actions are pinned to a commit, with the release it is in beside it, and
+# every job runs on ubuntu-24.04 (tests/test_fx_runner_pinned.py). The steps two jobs share are
+# written once, in testpypi-check, and repeated by YAML alias (`*name`). tests/test_release_workflow.py
+# holds which jobs each run starts, and runs the script of every check that stands before an upload.
 name: Release
 
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Publish to PyPI: the version, as its tag names it without the v (0.6.0), on that tag. Leave it empty to build and check, and upload nothing."
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -64,7 +81,7 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
         with:
           python-version: "3.11"
-      - name: The ref is a tag GitHub verified as signed
+      - name: The ref is a tag GitHub verified as signed, naming this run's commit
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -78,6 +95,17 @@ jobs:
           if [ "${verified%% *}" != true ]; then
             echo "::error::GitHub does not verify the signature on $GITHUB_REF_NAME ($verified)"; exit 1
           fi
+          # The signed tag names a commit, not another tag, and it is the one this run is on and
+          # checked out: a tag moved since the run started is refused.
+          names=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/${ref#* }" --jq '.object.type + " " + .object.sha')
+          if [ "$names" != "commit $GITHUB_SHA" ]; then
+            echo "::error::the signed tag $GITHUB_REF_NAME names $names, and this run is on commit $GITHUB_SHA"; exit 1
+          fi
+          head=$(git rev-parse HEAD)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::error::the checkout is at $head, and this run is on commit $GITHUB_SHA"; exit 1
+          fi
+          echo "tag $GITHUB_REF_NAME names commit $GITHUB_SHA, the one checked out"
       - name: The version, the CHANGELOG and the tag agree
         run: |
           version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
@@ -102,7 +130,10 @@ jobs:
             echo "::error::the tag is $GITHUB_REF_NAME and pyproject.toml says $version"; exit 1
           fi
 
+  # Not on a run with a version typed: that one publishes the files the tag's push built. The jobs
+  # that need this one are skipped with it.
   build:
+    if: github.event_name == 'push' || inputs.version == ''
     needs: check
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -307,12 +338,10 @@ jobs:
         with:
           name: dist
           path: dist/
-      # With no TEST_PYPI_API_TOKEN in the environment the action uses trusted publishing.
       - name: Upload to TestPyPI
         uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33  # v1.14.2
         with:
           repository-url: https://test.pypi.org/legacy/
-          password: ${{ secrets.TEST_PYPI_API_TOKEN }}
           # A rerun after a later job failed finds the files there; testpypi-check still holds
           # TestPyPI's files to these, byte for byte.
           skip-existing: true
@@ -348,13 +377,13 @@ jobs:
         with:
           name: dist
           path: dist/
-      # TestPyPI's JSON for the version lists both files with the build's sha256, and the wheel
-      # pip downloads from TestPyPI's index is the build's, byte for byte. Right after an upload
-      # the index can take a few minutes to list a new version, so this waits up to ten.
-      - name: TestPyPI serves the build's files
+      # TestPyPI's JSON for the version lists both files, and no other, with the build's sha256.
+      # Right after an upload it can take a few minutes to answer for a new version, so this waits
+      # up to ten.
+      - &testpypi-serves
+        name: TestPyPI serves the build's files
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          python - "$version" <<'EOF'
+          python - "${GITHUB_REF_NAME#v}" <<'EOF' | tee -a "$GITHUB_STEP_SUMMARY"
           import hashlib, json, pathlib, sys, time, urllib.error, urllib.request
 
           version = sys.argv[1]
@@ -367,12 +396,17 @@ jobs:
                   print(f"TestPyPI answers {error.code} for {version}; waiting", flush=True)
                   time.sleep(15)
           else:
-              sys.exit(f"TestPyPI does not serve {version}")
+              sys.exit(f"::error::TestPyPI does not serve {version}")
           built = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in pathlib.Path("dist").iterdir()}
           for name, digest in sorted(built.items()):
               print(f"{name}: built {digest}, TestPyPI {files.get(name)}")
-          sys.exit(0 if built == files else "TestPyPI's files are not the build's")
+          sys.exit(0 if built == files else "::error::TestPyPI's files are not the build's")
           EOF
+      # And the wheel pip downloads from TestPyPI's index, which can list a new version later than
+      # the JSON does, is the build's.
+      - name: pip gets the build's wheel from TestPyPI
+        run: |
+          version="${GITHUB_REF_NAME#v}"
           for attempt in $(seq 40); do
             if python -m pip download --quiet --no-deps --only-binary :all: --dest "$RUNNER_TEMP/wheelhouse" \
                  --index-url https://test.pypi.org/simple/ "poisson-tasks==$version"; then
@@ -433,3 +467,114 @@ jobs:
           cp dist/*.whl "$RUNNER_TEMP/wheelhouse/"
       - *install-clean
       - *plain-smoke
+
+  pypi-ready:
+    if: github.event_name == 'workflow_dispatch' && inputs.version != ''
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      day: ${{ steps.day.outputs.day }}
+    steps:
+      - name: The version typed is the tag's
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" != tag ] || [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "::error::this run is on the $GITHUB_REF_TYPE $GITHUB_REF_NAME; PyPI takes version $VERSION only from a run on the tag v$VERSION"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: "3.11"
+      - id: day
+        name: The UTC day is the changelog's
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          heading=$(grep -m1 '^## ' CHANGELOG.md)
+          today=$(date -u +%F)
+          if [ "$heading" != "## $VERSION ($today)" ]; then
+            echo "::error::the UTC date is $today, and the CHANGELOG's first section is \"$heading\": a release uploads on the day its section names"
+            exit 1
+          fi
+          echo "day=$today" >> "$GITHUB_OUTPUT"
+      - name: PyPI does not hold the version yet
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          answer=$(curl -s -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/poisson-tasks/$VERSION/json" || true)
+          case "$answer" in
+            404) echo "PyPI does not hold $VERSION" ;;
+            200) echo "::error::PyPI already holds $VERSION"; exit 1 ;;
+            *) echo "::error::PyPI answered $answer for $VERSION, which does not say whether it holds it; start this run again"; exit 1 ;;
+          esac
+      # The newest push run of this tag, whatever commit it was on: an older run that passed never
+      # stands in for a newer one that did not. A rerun keeps its run's number, and a run's
+      # conclusion is its newest attempt's.
+      - id: tag-run
+        name: The newest run of this tag's push passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          found=$(gh run list -R "$GITHUB_REPOSITORY" --workflow release.yml --event push \
+            --branch "$GITHUB_REF_NAME" --limit 100 --json databaseId,number,status,conclusion,headSha \
+            --jq 'sort_by(.number) | last | if . then "\(.databaseId) \(.headSha) \(.status) \(.conclusion)" else "" end')
+          if [ -z "$found" ]; then
+            echo "::error::no run of the push of $GITHUB_REF_NAME was found"; exit 1
+          fi
+          read -r id sha status conclusion <<< "$found"
+          if [ "$status $conclusion" != "completed success" ]; then
+            echo "::error::the newest run of the push of $GITHUB_REF_NAME, $id, has not passed: status $status, conclusion $conclusion"; exit 1
+          fi
+          if [ "$sha" != "$GITHUB_SHA" ]; then
+            echo "::error::the newest run of the push of $GITHUB_REF_NAME, $id, was on commit $sha, and this run is on $GITHUB_SHA"; exit 1
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "The tag's run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$id" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: dist
+          path: dist/
+          run-id: ${{ steps.tag-run.outputs.id }}
+          github-token: ${{ github.token }}
+      - *testpypi-serves
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          retention-days: 90
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'tag' && inputs.version != ''
+    needs: pypi-ready
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: pypi
+      url: https://pypi.org/project/poisson-tasks/
+    permissions:
+      id-token: write
+    steps:
+      # The approval can come hours after pypi-ready passed.
+      - name: The UTC day is still the changelog's
+        env:
+          DAY: ${{ needs.pypi-ready.outputs.day }}
+        run: |
+          today=$(date -u +%F)
+          if [ "$today" != "$DAY" ]; then
+            echo "::error::the UTC date is $today, and this release uploads on ${DAY:-a day pypi-ready did not give}: nothing was uploaded"; exit 1
+          fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - name: Upload to PyPI
+        uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33  # v1.14.2
