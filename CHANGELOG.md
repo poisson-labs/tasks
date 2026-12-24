@@ -4,7 +4,7 @@ All notable changes to Poisson Tasks.
 
 ## 0.6.0
 
-The report of `poisson-tasks test` says in plain words what your agent did under each fault, and a card on your own tools counts by the same rule. A ready-made set of 110 payments tasks runs with one command, and one settings file can hold several dials. No hashed file changed: every task id and all three generator hashes are 0.5.0's.
+The report of `poisson-tasks test` says in plain words what your agent did under each fault, and a card on your own tools counts by the same rule. A ready-made set of 110 payments tasks runs with one command, and one settings file can hold several dials. A settings file can make tasks to train on, and `poisson-tasks holdout` writes down which tasks are held out from training and checks a training log against it. No hashed file changed: every task id and all three generator hashes are 0.5.0's.
 
 ### What the agent did, in `test`'s report
 
@@ -21,8 +21,15 @@ The report of `poisson-tasks test` says in plain words what your agent did under
 - **A settings file from a newer Tasks says so first.** The version is read before any key, so such a file is refused as a newer one and not over a key this release does not know.
 - **`python -m poisson_tasks.agent_example --blind-retry` is an agent that takes a timeout for a failure.** It makes a call that timed out once more without checking, so on a `landed` task, where the first call went through, `test` shows the same change made twice.
 
+### Tasks to train on, and a file of what is held out
+
+- **`split = "train"` under `[tasks]` makes tasks to train on**, on the built-in tasks and on your own tools. `init --split train` writes it, and `generate --split` wins over the file. Every command then makes the task the file asks for, also where it takes an arm by name (`verify --arm`, `serve --arm`). Files and folders of training tasks start with `train-`, one line of each command says "on the train split", and `report.json`, `generate --json`, `test --json` and the JUnit file say `split`. A file with the key says `version = 2`; a file without it, and all that is made from it, is as it was.
+- **`poisson-tasks holdout` writes `holdout.json`**, which names every task you train on, validate on and test on, and prints its sha256. It refuses when a job is in two of the three, and says which seeds to use instead. `--check FILE --hash HEX` says whether the file, this install and the settings files are still what they were, and `--log` whether every episode your trainer logged as trained on is in a train list. [docs/training.md](docs/training.md) walks through it.
+- **`--seeds` takes ranges**, as `--seeds 1-300,404`, in `init`, `generate` and `test`: up to 1,000,000 seeds a list.
+
 ### Fixes
 
+- **A card's page names the split its tasks are from.** It said "seeds from the eval split" for a plan made in Python on the train split too.
 - **`generate` uses or refuses the options it dropped (#160).** With neither `--arm` nor `--knob` it took seven options without a word and made the settings file's plan. `--tasks-per-level`, `--seeds` and `--generator-version` now change that plan. `--levels`, `--controls`, `--no-controls` and `--strictness` are refused with exit 2, since they are read only beside `--knob` or `--arm`.
 - **A settings file with a custom knob and no `levels` no longer takes a run of another knob for its own.** The guided session showed such a run as this plan's.
 

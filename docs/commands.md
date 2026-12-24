@@ -1,6 +1,6 @@
 # The commands
 
-`poisson-tasks` is one command with nine verbs: `init`, `generate`, `run`, `card`, `verify`, `serve`, `test`, `export` and `doctor`. `python -m poisson_tasks` is the same command. This page gives each verb's help as it prints, and what the help does not say: what the verb writes, what it refuses, and how it ends.
+`poisson-tasks` is one command with ten verbs: `init`, `generate`, `run`, `card`, `verify`, `serve`, `test`, `export`, `holdout` and `doctor`. `python -m poisson_tasks` is the same command. This page gives each verb's help as it prints, and what the help does not say: what the verb writes, what it refuses, and how it ends.
 
 Every verb takes `--config PATH` (the settings file; `tasks.toml` in the current folder by default), `--json`, `--plain` and `--debug`. Options may come before or after the verb, and an abbreviated option is refused. The settings file is described in [config.md](config.md).
 
@@ -14,7 +14,7 @@ The first line a verb prints on standard output is a verdict line: a word, two s
 | 1 | Refused: nothing was spent. Nothing was written either, except in two cases: `card` on a run whose card the gates refuse writes the attempts' records, `card/episodes.jsonl`; and `init` keeps the tokenizer file it fetched and the `tools.mcp.json` that `--mcp-command` listed before it refused. |
 | 2 | The command line is wrong. |
 | 3 | Stopped or failed after work started; what was kept is printed. |
-| 4 | A check you asked for did not pass: `verify` did not give `passed`, `test`'s gate was not met, `doctor` found the environment not ready, `card --check` or `card --published` found a card that does not rebuild. |
+| 4 | A check you asked for did not pass: `verify` did not give `passed`, `test`'s gate was not met, `holdout --check` found a difference, `doctor` found the environment not ready, `card --check` or `card --published` found a card that does not rebuild. |
 | 130 | Interrupted with Ctrl-C. |
 
 `--json` prints the result as one JSON document on standard output (its first key, `schema`, names the document), with the same exit code. A refusal (exit 1) prints the command's document with the verdict `refused`, its `sentence` the `error:` line's and its `next` the `next:` lines; an unexpected failure (exit 3) prints the command's document with the verdict `stopped`, its `sentence` the `error:` line's, which names the log file; a wrong command line (exit 2) prints nothing on standard output. Errors stay on standard error, in text.
@@ -64,6 +64,8 @@ commands:
     serve        serve one task's simulated tools over MCP to your own agent
     test         run your own agent on every task and gate on how many pass
     export       write the configs another runner reads
+    holdout      write down which tasks are held out, or check that file or a
+                 training log
     doctor       say whether this environment is ready, and what to do if not
 
 examples:
@@ -87,7 +89,7 @@ exit codes:
 
 ## What needs the verifiers extra
 
-`pip install poisson-tasks` makes tasks, checks them and reads cards: `init`, `generate`, `verify`, `serve`, `test`, `card --published`, `card --check`, `card --page`, `doctor` and the guided session's own steps work on it. Running a model needs verifiers, which the `verifiers` extra installs (`pip install "poisson-tasks[verifiers]"`): `run`, `export --to verifiers`, a card made from a run's traces (`card RUN`, and `card --page RUN`), and `verify --transcript` on a row of a verifiers `traces.jsonl`. Without it each of these stops before a key is read, a folder is made or a model is called, and exits 1:
+`pip install poisson-tasks` makes tasks, checks them and reads cards: `init`, `generate`, `verify`, `serve`, `test`, `holdout`, `card --published`, `card --check`, `card --page`, `doctor` and the guided session's own steps work on it. Running a model needs verifiers, which the `verifiers` extra installs (`pip install "poisson-tasks[verifiers]"`): `run`, `export --to verifiers`, a card made from a run's traces (`card RUN`, and `card --page RUN`), and `verify --transcript` on a row of a verifiers `traces.jsonl`. Without it each of these stops before a key is read, a folder is made or a model is called, and exits 1:
 
 ```
 error: run needs verifiers, which this install does not have
@@ -165,7 +167,7 @@ usage: poisson-tasks init [-h] [--config PATH] [--json] [--plain] [--debug]
                           [--measure NAME] [--knob NAME] [--levels L,L,…]
                           [--dial DIAL=L,L] [--controls] [--no-controls]
                           [--strictness NAME] [--tasks-per-level N]
-                          [--seeds L,L,…] [--attempts N]
+                          [--seeds S,S-S,…] [--split NAME] [--attempts N]
                           [--generator-version TEXT] [--temperature X]
                           [--top-p X] [--reasoning-effort TEXT]
                           [--max-tokens N] [--spend-cap X] [--token-cap N]
@@ -241,8 +243,10 @@ options:
   --strictness NAME     with --recipe custom: strict or leaky (default:
                         strict)
   --tasks-per-level N   how many tasks per level (default: 10)
-  --seeds L,L,…         the tasks' seeds, comma-separated, instead of --tasks-
+  --seeds S,S-S,…       the tasks' seeds, as 1-300,404, instead of --tasks-
                         per-level (default: none)
+  --split NAME          which tasks: eval to test on, or train to train on
+                        (default: eval)
   --attempts N          how many attempts at each task (default: 1)
   --generator-version TEXT
                         the label that enters every task id (default: none)
@@ -334,10 +338,10 @@ poisson-tasks generate --help
 usage: poisson-tasks generate [-h] [--config PATH] [--json] [--plain]
                               [--debug] [--arm ID] [--knob NAME]
                               [--levels L,L,…] [--controls] [--no-controls]
-                              [--tasks-per-level N] [--seeds S,S,…]
-                              [--strictness NAME] [--generator-version V]
-                              [--out DIR] [--print] [--show] [--task N]
-                              [--seed S] [--force]
+                              [--tasks-per-level N] [--seeds S,S-S,…]
+                              [--split NAME] [--strictness NAME]
+                              [--generator-version V] [--out DIR] [--print]
+                              [--show] [--task N] [--seed S] [--force]
 
 Generates the plan's tasks with no model and no network, checks the contrast
 through the pin ledger, and writes them as files, one per level, in the form
@@ -367,8 +371,10 @@ options:
   --no-controls         with --knob: no control arms (default: no)
   --tasks-per-level N   how many tasks per level, the published seeds' first N
                         (default: 10, or the settings file's)
-  --seeds S,S,…         the tasks' seeds, comma-separated, instead of --tasks-
+  --seeds S,S-S,…       the tasks' seeds, as 1-300,404, instead of --tasks-
                         per-level (default: none)
+  --split NAME          which tasks: eval to test on, or train to train on
+                        (default: the settings file's, or eval)
   --strictness NAME     strict or leaky (default: strict, or the settings
                         file's)
   --generator-version V
@@ -859,7 +865,7 @@ poisson-tasks test --help
 usage: poisson-tasks test [-h] [--config PATH] [--json] [--plain] [--debug]
                           --agent CMD [--attempts K] [--require SHARE]
                           [--timeout SECONDS] [--jobs N] [--arm ID]
-                          [--tasks-per-level N] [--seeds S,S,…] [--dry-run]
+                          [--tasks-per-level N] [--seeds S,S-S,…] [--dry-run]
                           [--out DIR] [--junit FILE] [--force]
 
 Runs your own agent on every task made from your own tools. For each attempt
@@ -893,8 +899,8 @@ options:
                        (default: every arm of the plan)
   --tasks-per-level N  how many tasks per level, for this run (default: the
                        settings file's)
-  --seeds S,S,…        the tasks' seeds, comma-separated, instead of --tasks-
-                       per-level (default: the settings file's)
+  --seeds S,S-S,…      the tasks' seeds, as 1-300,404, instead of --tasks-per-
+                       level (default: the settings file's)
   --dry-run            print the plan and stop: no agent is started and
                        nothing is written (default: off)
   --out DIR            where the run folders go (default: test-runs beside the
@@ -912,7 +918,7 @@ examples:
 
 ## export
 
-Writes the plan's tasks as configs another runner reads, and needs the `verifiers` extra. There is one target now, `--to verifiers`: one eval config for every arm, `eval-<arm>.json`, holding the taskset, the arm, the seeds, the model, the endpoint, the name of the key's variable (never the key) and the decoding, with `push` off. It prints, for each file, the command that runs it, with verifiers' `eval` by its absolute path in this environment, so that the shell's own `eval` builtin cannot take its place ([verifiers-export.md](verifiers-export.md) says why that matters). Beside the configs it writes `produced_by.json`: what produces the plan's tasks (the package and verifiers versions, the generator's hash, on your own tools the own-tools generator's and your tool file's contract hash, the plan's hash and its seeds), with no time in it, so two exports of one plan write the same bytes; `--json` carries it as `produced_by`. The configs carry nothing of it: they are what `run` sends. `export` reads no key and opens no socket, and refuses to replace files that are already there unless you pass `--force`.
+Writes the plan's tasks as configs another runner reads, and needs the `verifiers` extra. There is one target now, `--to verifiers`: one eval config for every arm, `eval-<arm>.json` (`train-<arm>.json` for tasks to train on), holding the taskset, the arm, the seeds, the model, the endpoint, the name of the key's variable (never the key) and the decoding, with `push` off. It prints, for each file, the command that runs it, with verifiers' `eval` by its absolute path in this environment, so that the shell's own `eval` builtin cannot take its place ([verifiers-export.md](verifiers-export.md) says why that matters). Beside the configs it writes `produced_by.json` (`train-produced_by.json`): what produces the plan's tasks (the package and verifiers versions, the generator's hash, on your own tools the own-tools generator's and your tool file's contract hash, the plan's hash and its seeds), with no time in it, so two exports of one plan write the same bytes; `--json` carries it as `produced_by`. The configs carry nothing of it: they are what `run` sends. `export` reads no key and opens no socket, and refuses to replace files that are already there unless you pass `--force`.
 
 Run that way, `eval` runs what `run` runs for the arm, without what `run` adds: the plan, the spend cap, the tally of failures that are not the model's, the stop when the account is out of credit, the stop for a streak of failures, and the watchdog. It also exits 0 when every episode errored. So each printed command calls the model and spends money with no cap and no estimate, and `export` says so in the line above them. Its display is verifiers', and `export` says what it means in a second note: `[success ]` beside an episode means it ended without an error, whatever it scored, and the usage line counts each conversation once, so it shows less than the run spent ([verifiers-export.md](verifiers-export.md) says where the real figure is).
 
@@ -964,6 +970,88 @@ options:
 examples:
   poisson-tasks export --to verifiers
   poisson-tasks export --to verifiers --out configs/
+```
+
+## holdout
+
+Writes `holdout.json`, one file that names every task you train on, validate on and test on, from the settings files that make them, and prints its sha256. [training.md](training.md) walks through it: the three settings files, the refusals, the check and the log. It calls no model, reads no key and opens no socket.
+
+How it ends:
+
+- 0: the file is written, or the check holds.
+- 1: refused, and nothing is written. A job is in two of the three, a settings file is on the wrong split for its role, a file is already there, or something cannot be read.
+- 4: `--check` found a difference, in the hash, this install, the settings files or the log.
+
+With `--json`, a written file and every check print one shape, `null` where a key does not apply:
+
+| key | what it holds |
+|---|---|
+| `file`, `sha256` | the file, and its hash as it is now |
+| `expected` | the hash given with `--hash` |
+| `install_differs` | the hashes in the file that are not this install's; `[]` for none |
+| `rebuilt` | with the settings files: whether they still make the file |
+| `notes` | what a held-out list has in common with training that is no reason to refuse: `kind` (`request` or `change`), `list`, `role`, `world`, and `tasks` out of `of` |
+| `log` | with `--log`: `episodes`, `trained`, `outside`, `at_test_seeds_not_trained`, `not_trained_unknown`, and `reasons`, each with its first `line`, its `count` and its `reason` |
+
+**The file**, `poisson-tasks.holdout-file/1`. A reader leaves a key it does not know alone.
+
+| key | what it holds |
+|---|---|
+| `poisson_tasks_version` | the version that wrote it |
+| `builtin_generator_hash`, `own_generator_hash`, `engine_hash`, `vocabulary_hash`, `tokenizer` | what makes the tasks; another value makes other tasks |
+| `worlds` | each set of tools by name, `built-in` for the built-in tasks: its `tools` and `generator_version`, and on your own tools the file's format and two hashes and what `[own]` declares |
+| `train`, `validation`, `test` | the lists: `name`, `world`, `split`, `strictness`, `arms`, `seeds` and `seed_list_hash`. Every arm is held at every seed of its list |
+
+<!-- docs-check: run -->
+```bash
+poisson-tasks holdout --help
+```
+<!-- docs-check: output -->
+```
+usage: poisson-tasks holdout [-h] [--config PATH] [--json] [--plain] [--debug]
+                             [--train [NAME=]FILE] [--validation [NAME=]FILE]
+                             [--test [NAME=]FILE] [--out FILE] [--force]
+                             [--check FILE] [--hash HEX] [--log FILE]
+
+Writes one file that names every task you train on, validate on and test on,
+from the settings files that make them, and prints its sha256. It refuses when
+two of the three share a task. With --check it says whether a file is still
+the one with that hash, and with --log whether every episode a training run
+logged as trained on is in the file's train lists. It calls no model. Exit 0
+when a check holds, 4 when it does not, 1 when something cannot be read.
+
+options:
+  -h, --help            show this help message and exit
+  --config PATH         the settings file to read, or to write (default:
+                        ./tasks.toml)
+  --json                print the result as one JSON document on stdout
+                        (default: text)
+  --plain               the plain style, text only, even on a terminal
+                        (default: pretty on a terminal, plain in a pipe, under
+                        NO_COLOR or CI, or with --json)
+  --debug               on an unexpected failure, print the traceback as well
+                        as writing it to the log (default: the log only)
+  --train [NAME=]FILE   a settings file: the tasks you train on; their split
+                        must be train; repeatable (default: none)
+  --validation [NAME=]FILE
+                        a settings file: the tasks you pick a checkpoint on;
+                        repeatable (default: none)
+  --test [NAME=]FILE    a settings file: the tasks you hold out; their split
+                        must be eval; repeatable (default: none)
+  --out FILE            where the file goes (default: holdout.json)
+  --force               write over a file already there (default: refuse)
+  --check FILE          check this held-out file; with settings files, also
+                        that they still make it (default: write one)
+  --hash HEX            with --check: the sha256 you wrote down (default:
+                        none; --check needs it)
+  --log FILE            with --check: a training log, one JSON object a line
+                        with world, arm, split, seed and trained (default:
+                        none)
+
+examples:
+  poisson-tasks holdout --train train.toml --validation validation.toml --test test.toml
+  poisson-tasks holdout --check holdout.json --hash 3f0c…
+  poisson-tasks holdout --check holdout.json --hash 3f0c… --log episodes.jsonl
 ```
 
 ## doctor

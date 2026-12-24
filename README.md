@@ -72,7 +72,7 @@ poisson-tasks init --own-file <your file>
 For each level of each knob you ran, a card says what the level was worth to the model:
 
 - strict pass@1 with its 95% interval, leaky pass@1, how often the model carried the record past the goal, and an episode's cost;
-- the model, where it was served and what produced the run, so a change between two cards can be traced to a changed tool contract or generator;
+- the model, where it was served and what produced the run;
 - what it does not claim: one model's result on these tasks, ranking no models.
 
 It refuses to publish when more than 10% of the attempts at a level made no tool call, because that measures whether the model starts, not how hard the level is. [reading-a-card.md](https://github.com/poisson-labs/tasks/blob/main/docs/reading-a-card.md) explains every column and every line a card can carry.
@@ -137,13 +137,14 @@ Two cards ship inside the package, for `gpt-5-nano` and `Qwen3-8B`: depth and th
 
 ## The commands
 
-`poisson-tasks` is one command with nine verbs. `init`, `run` and `card` are the first run above; the others:
+`poisson-tasks` is one command with ten verbs. `init`, `run` and `card` are the first run above; the others:
 
 - `poisson-tasks generate`: make the plan's tasks, or show one task in full.
 - `poisson-tasks verify`: judge an answer with the task's own verifier, with no model.
 - `poisson-tasks serve`: serve one task made from your own tools over MCP to your own agent; `verify` judges the attempt.
 - `poisson-tasks test`: run your own agent on every such task, and gate on how many pass.
 - `poisson-tasks export`: write the configs another runner reads (verifiers).
+- `poisson-tasks holdout`: write down which tasks are held out from training ([training.md](https://github.com/poisson-labs/tasks/blob/main/docs/training.md)).
 - `poisson-tasks doctor`: say whether this environment is ready, and what to do if not.
 
 [commands.md](https://github.com/poisson-labs/tasks/blob/main/docs/commands.md) has each verb's help, what it writes and how it ends, and [config.md](https://github.com/poisson-labs/tasks/blob/main/docs/config.md) every setting of `tasks.toml`.

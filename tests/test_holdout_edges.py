@@ -175,6 +175,18 @@ def test_settings_files_that_can_no_longer_make_their_tasks_fail_the_check(
     assert (held["rebuilt"], held["notes"]) == (False, None)
 
 
+def test_the_refusal_on_the_docs_page_is_the_one_printed(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ts.settings(world.work, "train.toml", {"faults": (0, 1)}, seeds=range(1, 61), split="train",
+                tools="lights")
+    ts.settings(world.work, "test.toml", {"faults": (2,)}, seeds=range(1, 11), tools="lights")
+    ran = ts.run(["holdout", "--train", "train.toml", "--test", "test.toml"], monkeypatch)
+    assert ran.code == 1, ran
+    page = (ts.REPO / "docs" / "training.md").read_text(encoding="utf-8")
+    assert f"\nerror: {ts.error_of(ran)}\n" in page
+
+
 def test_every_command_keeps_its_name_whole_at_a_line_break() -> None:
     from poisson_tasks.cli import _parser, _wrap
 

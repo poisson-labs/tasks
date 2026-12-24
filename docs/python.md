@@ -41,7 +41,7 @@ passed
 |---|---|
 | `task_id` | a digest over everything below; two equal ids are the same task |
 | `arm_id` | which arm generated it, e.g. `depth:d3` |
-| `seed`, `split` | the draw. `eval` and `train` draw record ids from disjoint word lists, so no eval task can equal a train task |
+| `seed`, `split` | the draw. `eval` and `train` draw record ids from disjoint word lists, so on the built-in tasks no eval task can equal a train task. On your own tools one can, where the values are few; [`poisson-tasks holdout`](training.md) compares them |
 | `system_prompt`, `prompt` | what the model is shown. `prompt` is a string on a plain arm, and a message list on a control arm, which seeds history |
 | `tools` | the tool block, as JSON schemas, in the order the model sees them |
 | `goal` | `(class, record_id, stage)` -- what counts as done |
