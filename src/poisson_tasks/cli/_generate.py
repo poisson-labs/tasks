@@ -41,6 +41,7 @@ from poisson_tasks.cli._common import (
     settings_exist,
     settings_root,
     shown,
+    split_of,
 )
 from poisson_tasks.cli._result import Part, Refusal, Result, Row, Usage
 
@@ -303,7 +304,8 @@ def generate(ctx: Context) -> Result:
         sys.stdout.flush()
         return Result(schema=SCHEMA, verdict="ok", sentence="printed", silent=True)
 
-    paths = [folder / f"{arm_folder(spec)}.jsonl" for spec in plan.arms]
+    split = split_of(plan)
+    paths = [folder / f"{arms.split_prefix(split)}{arm_folder(spec)}.jsonl" for spec in plan.arms]
     refuse_overwrite(paths, args.force, ctx, "generate")
     folder.mkdir(parents=True, exist_ok=True)
     wrote = []
@@ -315,6 +317,10 @@ def generate(ctx: Context) -> Result:
     if plan.own is not None:
         rows.append(Row("your tools", own_plan_words(plan)))
     rows.append(Row("wrote", ", ".join(wrote)))
+    if split != "eval" and plan.own is not None:
+        # The built-in tasks' two splits share no record; your own tools' draw from one pool.
+        rows.append(Row("note", "on your own tools a train task can still repeat a test task; "
+                                f"{ctx.command('holdout', settings=False)} compares them"))
     return Result(
         schema=SCHEMA, verdict="ok",
         sentence=f"generated {_format.plural(total, 'task')}: {plan_words(plan)}, no model and "

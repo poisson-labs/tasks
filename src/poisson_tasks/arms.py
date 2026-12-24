@@ -46,6 +46,7 @@ __all__ = [
     "RECIPES",
     "SHIPPED_KNOBS",
     "recipe_table",
+    "split_prefix",
 ]
 
 # "1" from 0.1.0, when the seven knobs changed the generator and every task id moved; "2" from
@@ -135,6 +136,12 @@ def arm_from_id(
 # `landed` and `lagged` are the other two and are offered on your own tools only.
 _BUILT_IN_KNOBS = ("depth", "distractor", "similarity", "faults", "history", "block", "arguments",
                    "shape", "spread", "timeouts", "ratelimits", "baddata")
+
+
+def split_prefix(split: str) -> str:
+    """What the name of a file or a folder of that split's tasks starts with: `train-` for tasks
+    to train on, and nothing for the tasks to test on, whose names have never said it."""
+    return "" if split == "eval" else f"{split}-"
 
 
 def _known_arm_ids() -> list[str]:

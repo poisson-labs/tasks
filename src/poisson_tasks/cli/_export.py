@@ -17,6 +17,7 @@ import sysconfig
 from pathlib import Path
 
 from poisson_tasks import config, providers
+from poisson_tasks.arms import split_prefix
 from poisson_tasks.cli import _format
 from poisson_tasks.cli._common import (
     Context,
@@ -29,6 +30,7 @@ from poisson_tasks.cli._common import (
     resolve,
     settings_root,
     shown,
+    split_of,
 )
 from poisson_tasks.cli._result import Part, Refusal, Result, Row, Usage
 
@@ -84,8 +86,8 @@ def export(ctx: Context) -> Result:
     folder = Path(args.out) if args.out is not None else Path(ctx.config_path).parent / "export"
     from poisson_tasks import provenance, runs
 
-    paths = [folder / f"eval-{arm_folder(spec)}.json" for spec in plan.arms]
-    record_path = folder / "produced_by.json"
+    paths = [folder / f"{spec.split}-{arm_folder(spec)}.json" for spec in plan.arms]
+    record_path = folder / f"{split_prefix(split_of(plan))}produced_by.json"
     refuse_overwrite([*paths, record_path], args.force, ctx, "export", "--to", "verifiers")
     program = _eval_path()
     try:
