@@ -1956,7 +1956,7 @@ def render_document(
         f"Rendered from the calibration artifact for poisson-tasks {prov.package_version} "
         f"(domain `{prov.engine_hash}`, generator `{prov.generator_hash}`, vocabulary "
         f"`{prov.vocabulary_hash}`), run through the `{prov.harness_id}` harness at verifiers "
-        f"{prov.verifiers_version} over S = {prov.S} seeds from the {SPLIT} split "
+        f"{prov.verifiers_version} over S = {prov.S} seeds from the {prov.split or SPLIT} split "
         f"(seed list `{prov.seed_list_hash}`) at n = {prov.n} independent attempts per task.",
         "",
         "**This card is pinned to the generator hash above and is stale the moment "
