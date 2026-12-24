@@ -735,13 +735,14 @@ def plan_of(text: str) -> Any:
 
 
 def test_fd1_6_the_card_preset_is_the_published_design() -> None:
-    for text in (CARD, custom('preset = "card"', tasks="per_level = 60\nattempts = 5"),
-                 config().dump_config(config().config_from_init_args(["--measure", "card"]))):
+    written = config().dump_config(config().config_from_init_args(["--measure", "card"]))
+    for text in (CARD, custom('preset = "card"', tasks="per_level = 60\nattempts = 5"), written):
         plan = plan_of(text)
         assert tuple(plan.arms) == cal().arm_specs()
         assert tuple(plan.seeds) == cal().seed_list()
         assert plan.attempts == cal().N
-        assert dict(plan.decoding) == cal().DECODING
+        effort = {"reasoning_effort": "none"} if text is written else {}
+        assert dict(plan.decoding) == {**cal().DECODING, **effort}
 
 
 @pytest.mark.parametrize("tasks", [

@@ -229,9 +229,13 @@ def test_lr_4_every_other_preset_writes_1_and_low_and_no_decoding_row(
     assert ran.code == 0, ran
     decoding = written(world)["decoding"]
     assert (decoding["temperature"], decoding["top_p"], decoding["reasoning_effort"]) == (
-        1.0, 1.0, "low")
+        1.0, 1.0, "low" if flags else "none")
     assert NOT_SENT not in ran.out + ran.err
-    assert not [line for line in ran.out.splitlines() if line.strip().startswith("decoding")]
+    said = [line for line in ran.out.splitlines() if line.strip().startswith("decoding")]
+    assert [" ".join(line.split()) for line in said] == ([] if flags else [
+        'decoding the reasoning effort is "none", so gpt-6-luna runs with no reasoning: OpenAI '
+        "takes its tool calls on Chat Completions, the interface every run uses, at no other "
+        "effort"])
 
 
 # ---------------------------------------------------------------------------
