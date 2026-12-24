@@ -60,7 +60,7 @@ Python 3.11 to 3.13, on macOS or Linux. On Python 3.14 only the plain install wo
 
 **Agent teams.** Tasks built on your own tools. Bring an OpenAI tools file, an MCP tool list (or an MCP server, started with `--mcp-command`) or an OpenAPI document. Tasks simulates the responses from your schemas, never calls your backend, and the card shows where your setup breaks. Test your own agent on them: `poisson-tasks test --agent CMD` ([own-tools.md](https://github.com/poisson-labs/tasks/blob/main/docs/own-tools.md); how the responses are made and the contract hash are in [own-tools-reference.md](https://github.com/poisson-labs/tasks/blob/main/docs/own-tools-reference.md)). Or start with a [ready-made payments set](https://github.com/poisson-labs/tasks/tree/main/sets/payments-back-office).
 
-Both start the same way, above. For your own tools, one command sets up a folder, with the file beside `tasks.toml`:
+Both start as above. For your own tools, one command sets up a folder, with the file beside `tasks.toml`:
 
 <!-- docs-check: skip reason="needs your own tools file; docs/own-tools.md runs this step on a sample file" -->
 ```bash
@@ -105,7 +105,7 @@ There are fourteen dials. Each is labelled with what the evidence says, and no m
 
 | dial | varies | what the evidence says |
 |---|---|---|
-| `depth` | how many chained calls the goal is away | **Shown to make tasks harder** on gpt-5-nano, in strict pass@1, from 0.547 at d1 to 0.177 at d5. Not on Qwen3-8B, which goes past the goal at the low levels. Measured on the published cards. |
+| `depth` | how many chained calls the goal is away | **Shown to make tasks harder** on gpt-5-nano, in strict pass@1, from 0.547 at d1 to 0.177 at d5, and easiest at d8 (0.870). Not on Qwen3-8B, which goes past the goal at the low levels. Measured on the published cards. |
 | `faults` | how many calls on the way answer "unavailable" and must be made again | **Shown to make tasks harder** on Qwen3-8B · gpt-5-nano: does not bite; Qwen3-8B: bites |
 | `history` | how many tokens of earlier tool work the conversation holds | **Shown to make tasks harder** on both models · gpt-5-nano: bites; Qwen3-8B: bites |
 | `shape` | how many records four stage calls advance side by side | **Shown to make tasks harder** on Qwen3-8B (four wide the harder) · gpt-5-nano: does not bite; Qwen3-8B: bites |
