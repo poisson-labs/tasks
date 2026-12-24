@@ -58,7 +58,6 @@ and it triggers nothing.
 
 from __future__ import annotations
 
-import argparse as _argparse
 import json as _json
 import pathlib as _pathlib
 import sys as _sys
@@ -66,11 +65,19 @@ from collections.abc import Mapping as _Mapping
 from collections.abc import Sequence as _Sequence
 from typing import Any as _Any
 
-from poisson_tasks import calibration as _cal
-from poisson_tasks import card_models as _models
-from poisson_tasks import cards as _cards
-from poisson_tasks.arms import MEASURED_KNOBS as _MEASURED_KNOBS
-from poisson_tasks.arms import loses_experimental as _loses_experimental
+from poisson_tasks._driver_args import build_measurement_parser as build_parser
+from poisson_tasks._driver_args import early_measurement as _early
+
+if __name__ == "__main__":
+    # `--help` and a mistaken command line are answered here, before the calibration code below
+    # loads the tokenizer file (`_driver_args` says why).
+    _early()
+
+from poisson_tasks import calibration as _cal  # noqa: E402
+from poisson_tasks import card_models as _models  # noqa: E402
+from poisson_tasks import cards as _cards  # noqa: E402
+from poisson_tasks.arms import MEASURED_KNOBS as _MEASURED_KNOBS  # noqa: E402
+from poisson_tasks.arms import loses_experimental as _loses_experimental  # noqa: E402
 
 __all__ = [
     "RULE_VERSION",
@@ -831,25 +838,6 @@ def _texts(outcome: _Mapping[str, _Any]) -> dict[str, str]:
         "outcome.json": _json.dumps(outcome, indent=2, sort_keys=True) + "\n",
         "outcome.md": render_outcome(outcome),
     }
-
-
-def build_parser() -> _argparse.ArgumentParser:
-    parser = _argparse.ArgumentParser(
-        prog="python -m poisson_tasks.measurement",
-        description="The measurement of the experimental dials on the version 2 cards: read a "
-        "calibration folder and write the outcome, or check a filed outcome against the records.",
-    )
-    sub = parser.add_subparsers(dest="command", required=True)
-    p = sub.add_parser("analyze", help="read every card's records by the registered rule")
-    p.add_argument("root", type=_pathlib.Path,
-                   help="the calibration folder: the cards, bridge/ and generator-0/")
-    group = p.add_mutually_exclusive_group(required=True)
-    group.add_argument("--into", type=_pathlib.Path,
-                       help="the folder outcome.json and outcome.md are written into")
-    group.add_argument("--check", type=_pathlib.Path,
-                       help="a folder holding a filed outcome: write nothing, exit 0 when both "
-                            "files rebuild byte for byte and 4 when either differs")
-    return parser
 
 
 def main(argv: _Sequence[str] | None = None) -> int:
