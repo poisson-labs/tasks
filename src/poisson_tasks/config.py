@@ -125,9 +125,10 @@ _PRESETS = (*(name for name, recipe in RECIPES.items() if recipe.offered), "cust
 _OWN_PRESETS = (*RECIPES, "custom")
 # The knobs `[measure] preset = "custom"` offers on the built-in tasks, each with its control
 # pairs: the published cards' two, and since 0.3.0 the timeouts and ratelimits knobs, whose one
-# control pair is the knob's lowest and highest level (the faults design, Q5), and since 0.4.0
-# the baddata knob, which has no control arm (the stale-data spec, Q7 and Q11).  Not
-# `arms._CONTROL_PAIRS`, which says which arms the published cards measured.
+# control pair is the knob's lowest and highest level, since each failed call makes the episode
+# longer and the highest level adds the most, and since 0.4.0 the baddata knob, which has no
+# control arm (`_NO_CONTROL_ARM` below says why).  Not `arms._CONTROL_PAIRS`, which says which
+# arms the published cards measured.
 _CUSTOM_CONTROLS: dict[str, tuple[tuple[int, int], ...]] = {
     **_CONTROL_PAIRS,
     "timeouts": ((0, 4),),

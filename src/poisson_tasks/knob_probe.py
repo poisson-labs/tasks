@@ -72,7 +72,6 @@ recorded (`start_rerun`).
 
 from __future__ import annotations
 
-import argparse as _argparse
 import dataclasses as _dc
 import datetime as _datetime
 import hashlib as _hashlib
@@ -89,11 +88,18 @@ from collections.abc import Mapping as _Mapping
 from collections.abc import Sequence as _Sequence
 from typing import Any as _Any
 
+from poisson_tasks._driver_args import KNOB_PROBE_BASE_URL as _BASE_URL
+from poisson_tasks._driver_args import KNOB_PROBE_CONCURRENCY as _CONCURRENCY
+from poisson_tasks._driver_args import KNOB_PROBE_KEY_VAR as _KEY_VAR
+from poisson_tasks._driver_args import build_knob_probe_parser as build_parser
+from poisson_tasks._driver_args import early_knob_probe as _early
 from poisson_tasks._driver_args import refuse_without_verifiers as _refuse_without_verifiers
 
 if __name__ == "__main__":
+    # `--help` and a mistaken command line are answered here, before anything below is loaded.
     # Every model call of the probe goes through verifiers: without it, refuse before the key
     # file is read or a folder made.
+    _early()
     _refuse_without_verifiers("python -m poisson_tasks.knob_probe")
 
 from poisson_tasks import calibration as _cal  # noqa: E402
@@ -268,15 +274,15 @@ DESIGN = Design(arms=ARMS, phase1_seeds=PHASE1_SEEDS, probe_seeds=PROBE_SEEDS)
 
 MODEL = _cal.MODEL_A
 """gpt-5-nano at its dated snapshot, as its card was run."""
-BASE_URL = "https://api.openai.com/v1"
+BASE_URL = _BASE_URL
 DECODING: _Mapping[str, _Any] = _types.MappingProxyType(dict(_cal.DECODING))
 """Temperature 1.0, top_p 1.0, reasoning effort low, 2,048 completion tokens: the cards'."""
 QWEN = _run.QWEN3_8B.served_name
 EXPECTED_MODELS: tuple[str, ...] = (MODEL, QWEN)
 """The two models the outcome reads, in the order it prints them."""
-KEY_VAR = "MODEL_API_KEY"
+KEY_VAR = _KEY_VAR
 """The variable the key is read from in the `.env` file, as model A's card read it."""
-CONCURRENCY = 128
+CONCURRENCY = _CONCURRENCY
 """Episodes in flight at once: the calibration runner's own default, which both cards ran at."""
 ESTIMATE_DOLLARS = 1.67
 """The probe's planned estimate for 2,160 gpt-5-nano episodes, from the published per-call
@@ -1774,54 +1780,6 @@ def regate_phase1(folder: _pathlib.Path, reason: str, *, design: Design = DESIGN
 # ---------------------------------------------------------------------------
 # the command line (a module, not a command of the tool)
 # ---------------------------------------------------------------------------
-
-
-def build_parser() -> _argparse.ArgumentParser:
-    parser = _argparse.ArgumentParser(
-        prog="python -m poisson_tasks.knob_probe",
-        description="The knob probe: gpt-5-nano's run, a void arm's one re-run, a failed phase "
-        "1's one re-gate, and the outcome from both models' records (see the module docstring).",
-    )
-    sub = parser.add_subparsers(dest="command", required=True)
-    p = sub.add_parser("run", help="phase 1, the eighteen arms and the outcome; resumes")
-    p.add_argument(
-        "--folder",
-        type=_pathlib.Path,
-        required=True,
-        help="the run's folder: its record, both phases, the records and the outcome",
-    )
-    p.add_argument("--cap", type=float, required=True, help="the spend cap, in dollars")
-    p.add_argument("--concurrency", type=int, default=CONCURRENCY)
-    p.add_argument(
-        "--env-file",
-        type=_pathlib.Path,
-        default=_pathlib.Path(".env"),
-        help=f"the file the key is read from, as a {KEY_VAR}= line",
-    )
-    p.add_argument("--base-url", default=BASE_URL, help=_argparse.SUPPRESS)
-    p.add_argument("--model", default=MODEL, help=_argparse.SUPPRESS)
-    p = sub.add_parser("rerun-void", help="set a void arm aside for its one re-run")
-    p.add_argument("--folder", type=_pathlib.Path, required=True)
-    p.add_argument("--arm", required=True)
-    p.add_argument(
-        "--cause", required=True, help="what failed: the server, the key or the provider"
-    )
-    p.add_argument("--model", default=MODEL, help=_argparse.SUPPRESS)
-    p = sub.add_parser(
-        "regate", help="read a failed phase 1 again under the share rule, once; runs nothing"
-    )
-    p.add_argument("--folder", type=_pathlib.Path, required=True)
-    p.add_argument("--reason", required=True, help="why phase 1 is read again, recorded with it")
-    p = sub.add_parser("analyse", help="the outcome from one or both models' records")
-    p.add_argument(
-        "--records",
-        type=_pathlib.Path,
-        action="append",
-        required=True,
-        help="a folder of one model's records (episodes.jsonl, tallies.json, ...)",
-    )
-    p.add_argument("--out", type=_pathlib.Path, required=True)
-    return parser
 
 
 def main(argv: _Sequence[str] | None = None) -> int:

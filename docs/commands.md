@@ -302,11 +302,11 @@ examples:
 
 Makes the plan's tasks with no model and no network, checks the contrast through the pin ledger (the checks that two levels of a knob differ in that knob and in nothing else; see [knobs-and-arms.md](knobs-and-arms.md)), and writes them as files, one file per level, in the form `poisson_tasks.export` reads (JSON Lines, one task per line). Without a settings file it takes `--arm depth:d3` (repeatable), or `--knob` with `--levels`. In a folder set up for your own tools, `--knob` replaces every dial of the settings file for this one command. It refuses to replace files that are already there unless you pass `--force`.
 
-With neither `--arm` nor `--knob` it makes the settings file's plan. `--tasks-per-level`, `--seeds` and `--generator-version` then change that plan for this one command. `--levels`, `--controls` and `--no-controls` are read only with `--knob`, and `--strictness` only with `--knob` or `--arm`: given alone, each is refused with exit 2, since it would change nothing.
+With neither `--arm` nor `--knob` it makes the settings file's plan. `--tasks-per-level`, `--seeds` and `--generator-version` then change that plan for this one command. `--levels`, `--controls` and `--no-controls` are read only with `--knob`, and `--strictness` only with `--knob` or `--arm`: given alone, each is refused with exit 2, since it would change nothing. So are `--levels`, `--controls` and `--no-controls` beside `--arm`, which names each arm whole. `--seeds` and `--tasks-per-level` are two ways to choose the tasks, and the two together are refused.
 
 `--print` writes the task lines to standard output instead of files. It cannot be combined with `--json`, which promises one document there: the two together are a command-line mistake, exit 2, refused before anything is read or written.
 
-With `--show` it prints one task the way a model would see it: the system prompt and the request, the tools and which of them the task needs, the reference solution with what the domain returns for each call, and the verdict on every wrong answer the task ships with. `--task N` picks the task by its place in the plan, counting from 1; `--seed S` picks one by its seed, which must be one the plan holds: a seed outside the plan is refused in one line that names the plan's seeds, or how many it has when there are more than ten. With no `--arm` it shows the plan's first arm's first task and names the other arms in a row of its own.
+With `--show` it prints one task the way a model would see it: the system prompt and the request, the tools and which of them the task needs, the reference solution with what the domain returns for each call, and the verdict on every wrong answer the task ships with. `--task N` picks the task by its place in the plan, counting from 1; `--seed S` picks one by its seed, which must be one the plan holds: a seed outside the plan is refused in one line that names the plan's seeds, or how many it has when there are more than ten. Without `--show`, `--task` and `--seed` are each refused with exit 2, since they would change nothing, and so are the two together. With no `--arm` it shows the plan's first arm's first task and names the other arms in a row of its own.
 
 <!-- docs-check: run -->
 ```bash
@@ -763,6 +763,8 @@ Runs your own agent on every task made from your own tools, judges each attempt 
 
 The reply is what the command prints on standard output, read as UTF-8 with the space around it removed. Exit 0 with a reply that is not empty ends the attempt with a reply; anything else does not, and is judged `verifier_error` unless the call limit was hit. Standard error goes to a file in the run folder. An attempt may make the settings file's `[limits] max_model_calls` tool calls. It is judged as a run judges one, from the calls the server answered and the reply.
 
+Your command runs with your own rights, on your machine, and is not kept apart from anything on it, so a result is only as good as the agent is honest. An agent you do not trust belongs in an environment of its own.
+
 A `history` task above level 0 opens with earlier tool calls already made. They are in the messages file. An agent that reads only the request runs such a task as a plain one, so the plan and the report carry a note that says so.
 
 **Time, and a command that does not run.** The command runs in a process group of its own. Past `--timeout`, or on Ctrl-C, the whole group gets SIGTERM, and SIGKILL five seconds later if any of it is left. An attempt past its time is `wall_timeout`. If each of the first five attempts (or all of them, when there are fewer) exits non-zero having made no tool call, the command does not run as given, and `test` stops with exit 3. A command that cannot be started, such as a script with no `#!` line or one whose interpreter is not there, counts as a shell counts it: exit 127 when the program or its interpreter is not found, 126 when it cannot be run, with the reason in the attempt's standard error file. With `--jobs`, no later attempt starts until one of those has ended another way.
@@ -796,13 +798,13 @@ Progress goes to standard error, one line an attempt. An arm's row names up to s
 | 4 | `test`'s gate is not met |
 | 130 | Ctrl-C |
 
-A run that stops with 3 or 130 keeps the attempts that finished and writes the report for them, with the gate undecided.
+A run that stops with 3 or 130 keeps the attempts that finished and writes the tasks and the report for them, with the gate undecided.
 
 **What it writes.** A run folder, `<out>/<set>-<n>/`: `--out`, or `test-runs` beside the settings file; the set's name with every character but letters, digits, `.`, `_` and `-` made `-`; and `<n>` one more than the highest there. Each run is a new folder, and none is resumed.
 
 | file | what |
 |---|---|
-| `tasks/<arm>.jsonl` | the tasks, as `generate` writes them |
+| `tasks/<arm>.jsonl` | the tasks, as `generate` writes them, with their reference calls; written once the last attempt has ended |
 | `episodes/<arm>-<task>/messages.json` | the task's opening messages |
 | `episodes/<arm>-<task>/<attempt>.json` | the attempt's transcript, the object `verify --transcript` reads |
 | `episodes/<arm>-<task>/<attempt>.stderr` | what the command printed on standard error |

@@ -59,7 +59,7 @@ DIAL_ORDER: tuple[str, ...] = _KNOBS
 """Every dial there is, in the one order a document lists them in."""
 # The labels before this one, each with the release whose generator change retired it.  A
 # settings file that names one is refused in one line that says what moved and what the label
-# is now (ruled 2026-11-18): the label would make tasks no release at that label ever made.
+# is now: the label would make tasks no release at that label ever made.
 # "0" is not here: it is the published cards' generator, and a label of the user's own stays
 # allowed, each making tasks apart from every other.
 _GENERATOR_VERSIONS_BEFORE: _Mapping[str, str] = _types.MappingProxyType(

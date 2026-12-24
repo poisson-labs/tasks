@@ -8,6 +8,8 @@ imports the standard library only, and holds what those answers need: the parser
 offers, and the check of a bundle's path.  The refusal without verifiers takes the extra's install
 line from `poisson_tasks._extra_line`, which imports the standard library only too.  `card_run`,
 the hosted models' driver, is answered the same way: `build_card_run_parser`, `early_card_run`.
+So are the knob probe, `build_knob_probe_parser` and `early_knob_probe`, and the measurement of the
+version 2 cards, `build_measurement_parser` and `early_measurement`.
 
 **What each step reads.**  The notebook adds one set of options (`--local`, `--durable`,
 `--mirror-interval`, `--design`) to nearly every step, and its cells are frozen, so a step accepts
@@ -31,14 +33,22 @@ __all__ = [
     "CARD_V2",
     "DESIGNS",
     "KNOB_PROBE",
+    "KNOB_PROBE_BASE_URL",
+    "KNOB_PROBE_CONCURRENCY",
+    "KNOB_PROBE_KEY_VAR",
+    "KNOB_PROBE_MODEL",
     "MANIFEST",
     "PORT",
     "READS",
     "bundle_refusal",
     "build_card_run_parser",
+    "build_knob_probe_parser",
+    "build_measurement_parser",
     "build_parser",
     "early",
     "early_card_run",
+    "early_knob_probe",
+    "early_measurement",
     "refuse_without_verifiers",
 ]
 
@@ -54,6 +64,15 @@ CARD_MODELS: tuple[str, ...] = ("gpt-6-luna", "claude-haiku-5-5", "gpt-5-nano-20
 because that table's module loads the tokenizer file."""
 CARD_CONCURRENCY = 16
 """`card_run run`'s episodes in flight at once unless told otherwise."""
+KNOB_PROBE_MODEL = "gpt-5-nano-2025-08-07"
+"""The model `knob_probe run` measures unless told otherwise: `calibration.MODEL_A`, named here
+because that module loads the tokenizer file."""
+KNOB_PROBE_BASE_URL = "https://api.openai.com/v1"
+"""Where that model is served."""
+KNOB_PROBE_KEY_VAR = "MODEL_API_KEY"
+"""The variable whose line in the `.env` file holds the probe's key."""
+KNOB_PROBE_CONCURRENCY = 128
+"""The probe's episodes in flight at once unless told otherwise."""
 MANIFEST = "MANIFEST.sha256"
 """The file in a bundle that names every other file and its sha256."""
 
@@ -294,3 +313,69 @@ def early_card_run(argv: Sequence[str] | None = None) -> None:
     """Answer `card_run`'s `--help` and a mistaken command line as argparse does (exit 0 and exit
     2), with nothing heavy loaded; return when the command has to run."""
     build_card_run_parser().parse_args(list(sys.argv[1:] if argv is None else argv))
+
+
+def build_knob_probe_parser() -> argparse.ArgumentParser:
+    """`python -m poisson_tasks.knob_probe`'s command line."""
+    parser = argparse.ArgumentParser(
+        prog="python -m poisson_tasks.knob_probe",
+        description="The knob probe: gpt-5-nano's run, a void arm's one re-run, a failed phase "
+        "1's one re-gate, and the outcome from both models' records (see the module docstring).",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("run", help="phase 1, the eighteen arms and the outcome; resumes")
+    p.add_argument("--folder", type=pathlib.Path, required=True,
+                   help="the run's folder: its record, both phases, the records and the outcome")
+    p.add_argument("--cap", type=float, required=True, help="the spend cap, in dollars")
+    p.add_argument("--concurrency", type=int, default=KNOB_PROBE_CONCURRENCY)
+    p.add_argument("--env-file", type=pathlib.Path, default=pathlib.Path(".env"),
+                   help=f"the file the key is read from, as a {KNOB_PROBE_KEY_VAR}= line")
+    p.add_argument("--base-url", default=KNOB_PROBE_BASE_URL, help=argparse.SUPPRESS)
+    p.add_argument("--model", default=KNOB_PROBE_MODEL, help=argparse.SUPPRESS)
+    p = sub.add_parser("rerun-void", help="set a void arm aside for its one re-run")
+    p.add_argument("--folder", type=pathlib.Path, required=True)
+    p.add_argument("--arm", required=True)
+    p.add_argument("--cause", required=True,
+                   help="what failed: the server, the key or the provider")
+    p.add_argument("--model", default=KNOB_PROBE_MODEL, help=argparse.SUPPRESS)
+    p = sub.add_parser(
+        "regate", help="read a failed phase 1 again under the share rule, once; runs nothing")
+    p.add_argument("--folder", type=pathlib.Path, required=True)
+    p.add_argument("--reason", required=True, help="why phase 1 is read again, recorded with it")
+    p = sub.add_parser("analyse", help="the outcome from one or both models' records")
+    p.add_argument("--records", type=pathlib.Path, action="append", required=True,
+                   help="a folder of one model's records (episodes.jsonl, tallies.json, ...)")
+    p.add_argument("--out", type=pathlib.Path, required=True)
+    return parser
+
+
+def early_knob_probe(argv: Sequence[str] | None = None) -> None:
+    """Answer `knob_probe`'s `--help` and a mistaken command line as argparse does (exit 0 and
+    exit 2), with nothing heavy loaded; return when the command has to run."""
+    build_knob_probe_parser().parse_args(list(sys.argv[1:] if argv is None else argv))
+
+
+def build_measurement_parser() -> argparse.ArgumentParser:
+    """`python -m poisson_tasks.measurement`'s command line."""
+    parser = argparse.ArgumentParser(
+        prog="python -m poisson_tasks.measurement",
+        description="The measurement of the experimental dials on the version 2 cards: read a "
+        "calibration folder and write the outcome, or check a filed outcome against the records.",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("analyze", help="read every card's records by the registered rule")
+    p.add_argument("root", type=pathlib.Path,
+                   help="the calibration folder: the cards, bridge/ and generator-0/")
+    group = p.add_mutually_exclusive_group(required=True)
+    group.add_argument("--into", type=pathlib.Path,
+                       help="the folder outcome.json and outcome.md are written into")
+    group.add_argument("--check", type=pathlib.Path,
+                       help="a folder holding a filed outcome: write nothing, exit 0 when both "
+                            "files rebuild byte for byte and 4 when either differs")
+    return parser
+
+
+def early_measurement(argv: Sequence[str] | None = None) -> None:
+    """Answer `measurement`'s `--help` and a mistaken command line as argparse does (exit 0 and
+    exit 2), with nothing heavy loaded; return when the command has to run."""
+    build_measurement_parser().parse_args(list(sys.argv[1:] if argv is None else argv))
