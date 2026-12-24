@@ -15,6 +15,7 @@ poisson-tasks init --yes --no-check-key --provider openai --recipe first-look
 ok  wrote tasks.toml: depth at 1, 3 and 8, 10 tasks each, against gpt-6-luna
   tokenizer       …
   key             …
+  decoding        the reasoning effort is "none", so gpt-6-luna runs with no reasoning: OpenAI takes its tool calls on Chat Completions, the interface every run uses, at no other effort
   as one command  poisson-tasks doctor --show-command prints it
 next: poisson-tasks run
 ```
@@ -57,7 +58,7 @@ attempts = 1
 [decoding]                          # sent with every model call; "not sent" leaves a field out
 temperature = 1.0
 top_p = 1.0
-reasoning_effort = "low"
+reasoning_effort = "none"
 max_tokens = 2048
 
 [limits]
@@ -172,11 +173,13 @@ Sent with every model call. A value of `"not sent"` leaves a field out of every 
 
 On the `anthropic` provider `init` writes `top_p = "not sent"` and `reasoning_effort = "not sent"`, and says so when it writes the file. Current Claude models answer a request that carries both `temperature` and `top_p` with an error, and Anthropic's OpenAI-compatible endpoint ignores `reasoning_effort`, so the model runs at its own default for both. `--top-p` and `--reasoning-effort` still set either.
 
+For OpenAI's `gpt-6-luna`, `gpt-6-sol` and its GPT-5.4, 5.5 and 5.6 models `init` writes `reasoning_effort = "none"`, and says so: OpenAI takes their tool calls on Chat Completions, the interface every run uses, at no other effort. So the default run measures the model with no reasoning. `doctor` and `run` refuse a file that gives one of them another effort, before anything is sent, and print the command that writes the file again with `"none"`; a file from 0.5.0 says `"low"` and meets this. They also refuse the OpenAI models whose tool calls Chat Completions takes at no effort: `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.3-astra`, and the GPT-5.4 to 6.2 pro and cyber models. Only OpenAI's own address is checked, and `--reasoning-effort` still sets any value.
+
 | key | allowed | default |
 |---|---|---|
 | `temperature` | a number above 0; it is always sent, because repeated attempts at a task need a decoding that is not deterministic | `1.0` |
 | `top_p` | a number above 0 and at most 1, or `"not sent"` | `1.0`; `"not sent"` on `anthropic` |
-| `reasoning_effort` | text such as `"low"`, or `"not sent"` | `"low"`; `"not sent"` on `anthropic` |
+| `reasoning_effort` | text such as `"low"`, or `"not sent"` | `"low"`; `"none"` for the OpenAI models above; `"not sent"` on `anthropic` |
 | `max_tokens` | a whole number, 1 or more, or `"not sent"` | `2048` |
 
 ### `[limits]`

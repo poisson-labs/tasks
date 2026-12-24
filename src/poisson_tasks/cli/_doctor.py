@@ -33,6 +33,7 @@ from poisson_tasks.cli._common import (
     host_of,
     load_settings,
     own_summary,
+    refused_next,
     settings_exist,
     settings_root,
     shown,
@@ -104,6 +105,12 @@ def doctor(ctx: Context) -> Result:
 
     rows: list[Row] = []
     nexts: list[str] = []
+    settings_next: list[str] = []
+    refusal = config.tool_calls_refused(settings) if settings is not None else None
+    if refusal is not None:
+        # nothing is asked of the endpoint: a run of this file is refused before it starts
+        settings_next = refused_next(ctx, settings, refusal)
+        settings, settings_problem = None, str(refusal)
 
     rows.append(Row("python", f"{report.python} ({report.python_version})", "ok"))
     rows.append(Row("package", f"poisson-tasks {_version()} at {report.package}", "ok"))
@@ -158,6 +165,7 @@ def doctor(ctx: Context) -> Result:
                                   f"{settings.model.name}", "ok"))
     elif settings_problem is not None:
         rows.append(Row("config", settings_problem, "bad"))
+        nexts += settings_next
     else:
         rows.append(Row("config", f"no settings file at {ctx.config_path} yet; "
                                   f"{ctx.command('init', settings=False)} writes one", "ok"))

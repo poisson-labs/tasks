@@ -37,7 +37,7 @@ attempts = 1
 [decoding]                          # sent with every model call; "not sent" leaves a field out
 temperature = 1.0
 top_p = 1.0
-reasoning_effort = "low"
+reasoning_effort = "none"
 max_tokens = 2048
 
 [limits]
