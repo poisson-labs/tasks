@@ -745,6 +745,7 @@ tests/test_handson_fixes.py::test_a_no_call_refusal_names_the_replies_and_ends_w
 tests/test_handson_fixes.py::test_export_says_its_commands_spend_with_no_cap_right_above_them
 tests/test_hx_harness_cutoff.py
 tests/test_ja_reward.py
+tests/test_jd_traces.py
 tests/test_k0_card.py::test_k0_7_a_run_records_its_concurrency_in_the_provenance
 tests/test_k0_first_request_cached.py
 tests/test_k0_record.py
