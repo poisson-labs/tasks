@@ -16,7 +16,8 @@ whoever asks for them by name) pays for the import.
 
 ## Running it against a model
 
-One command. Set `MODEL`, `MODEL_BASE_URL` and `MODEL_API_KEY` for an OpenAI-compatible
+One command. It needs [uv](https://docs.astral.sh/uv/getting-started/installation/) on your
+`PATH`. Set `MODEL`, `MODEL_BASE_URL` and `MODEL_API_KEY` for an OpenAI-compatible
 endpoint serving a model that calls tools, then:
 
 <!-- docs-check: run fixture env="MODEL,MODEL_BASE_URL,MODEL_API_KEY" -->
