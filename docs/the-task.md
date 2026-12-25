@@ -95,6 +95,9 @@ assigned by whatever ran the episode, and never the model's fault:
 | `api_error` | the serving stack failed |
 | `wall_timeout` | the episode ran out of wall clock |
 
+An episode that ended with neither a final reply nor the turn budget spent is `verifier_error`.
+A last message that holds no text (`null`, empty, or only white space) is no reply.
+
 The other six are what the model did. An episode that ends with the ledger exactly at the
 goal, nothing else moved, and a final reply is `passed`, whatever happened on the way.
 Otherwise the first of these that matches is the label, so an episode that both made a

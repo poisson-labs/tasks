@@ -73,7 +73,7 @@ for spec in plan.arms:
         print(task.arm_id, task.split, task.seed, task.task_id[:12])
 ```
 
-[python.md](python.md#your-own-agent-on-your-own-tools) shows how to run an episode of such a task: the simulator answers each call, and the task's own code judges the end, which is your reward. Give the model each answer as the simulator gave it: under the verifiers export, the reward is 0 for an episode whose tool answers are not the ones its calls get ([the signals](verifiers-export.md#the-signals)). On the built-in tasks the call is `tasks.generate(spec, seed)`.
+[python.md](python.md#your-own-agent-on-your-own-tools) shows how to run an episode of such a task: the simulator answers each call, and the task's own code judges the end, which is your reward. Give the model each answer as the simulator gave it: under the verifiers export, the reward is 0 for an episode whose tool answers are not the ones its calls get ([the signals](verifiers-export.md#the-signals)). It is 0 too for an episode whose last message holds no text, such as one that reached its completion limit before it wrote a reply. On the built-in tasks the call is `tasks.generate(spec, seed)`.
 
 ## Write down what is held out
 

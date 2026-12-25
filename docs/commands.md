@@ -594,7 +594,7 @@ The verdict word is the outcome itself (`passed`, `overshoot`, `wrong_state`, ..
 
 It judges tasks made on your own tools as it judges the built-in ones, with the verdict a run gives: the attempt's calls are replayed through the simulator ([python.md](python.md#your-own-agent-on-your-own-tools) has a worked example). They come from a tasks file, or by `--arm` in a folder whose settings file has `[own]`: the plan's strictness and its seeds, with the tool file found beside the settings file.
 
-The attempt in this tool's own turns is a JSON list of turns, each with its `content`, its `calls` (a list of `[name, arguments]` pairs, `[]` for none) and its `finish_reason`; a last turn with no calls is the final reply, and a turn whose `calls` is anything but such a list is refused. The same turns in an object also say whether the attempt hit its turn limit, and may be none at all:
+The attempt in this tool's own turns is a JSON list of turns, each with its `content`, its `calls` (a list of `[name, arguments]` pairs, `[]` for none) and its `finish_reason`; a last turn with no calls is the final reply when its `content` holds text, and a turn whose `calls` is anything but such a list is refused. The same turns in an object also say whether the attempt hit its turn limit, and may be none at all:
 
 ```json
 {"schema": "poisson-tasks.transcript/1",
@@ -604,6 +604,8 @@ The attempt in this tool's own turns is a JSON list of turns, each with its `con
 ```
 
 `--hit-turn-limit` says the limit was hit for a form that cannot. `--reply TEXT` gives the agent's final reply for a transcript of any form that does not hold one. It needs `--transcript` and a text that is not blank (exit 2 otherwise), and a transcript that already ends with a reply is refused (exit 1). Without it, an object that holds no reply and did not hit the limit is judged as it stands, which is `verifier_error`, and a `note:` on standard error names the option.
+
+A last message that holds no text is no reply, in every form: `null`, empty, or only white space. `verify` judges such an attempt as one that ended without a reply, and the `note:` says so. In chat messages the text of a `content` given in parts counts, and so does a `refusal`. One rule holds everywhere an attempt is judged: `poisson-tasks test`, `ToolSession.finish`, the training reward and a card's records count a reply the same way.
 
 In OpenAI chat messages an assistant message's `tool_calls`, when it is there and not `null`, is a list of tool calls, each an object whose `function` object has a `name`; anything else is refused. They are read in the order of the number each built-in tool's answer opens with. On your own tools an answer may open with any number, so there the calls are read in the order they are written.
 

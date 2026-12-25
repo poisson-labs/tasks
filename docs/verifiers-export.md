@@ -192,7 +192,9 @@ stored trace can be rescored with no environment at all.
   pass rate, since it says something about the harness or the tool server and nothing about the
   model. One warning in the log names the task, the call and both answers, and
   `poisson-tasks verify --transcript` on the trace's row says the same. A trace that holds no
-  tool message is scored on its calls.
+  tool message is scored on its calls. An episode whose last message holds no text (`null`,
+  empty, or only white space) ended with no reply: the reward and `leaky_pass` are 0.0 whatever
+  its calls did, and a card records it as `verifier_error`.
 * **`leaky_pass`** (metric) -- the leaky predicate. It is descriptive and is deliberately
   not a reward: it must not be summed into `Trace.reward`.
 * **`mutation_count`**, **`sampled_calls`**, **`turns`** (metrics) -- diagnostics. Calls on
