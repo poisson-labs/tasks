@@ -32,11 +32,10 @@ of `test_mp10_4`).  `Run` keeps its six fields (`test_sf4`) and `to_episode` its
 *Escape hatch:* a seventh field on `Run` that marks a harness-refused call.  The tests here
 pin the label and would survive it.
 
-**2. The invariant is about `passed`, on traces the harness could have left.**  A genuine
-divergence -- a tool message whose bytes are not what the engine would have written -- is
-`replay_mismatch` for the adapter and invisible to the reward, which scores the calls; that is
-the one check the reward does not have, by construction, and `test_mp10_4` records it as a
-control rather than an agreement.
+**2. The invariant is about `passed`, on every trace.**  A genuine divergence -- a tool message
+whose bytes are not what the engine would have written -- is `replay_mismatch` for the adapter and
+earns no reward: both compare the tool messages with the answers the calls get, and `test_mp10_4`
+holds them to it.
 
 Open, and not settled here
 --------------------------
@@ -239,10 +238,9 @@ def test_mp10_3_the_controls_own_label_is_malformed_call_and_not_replay_mismatch
 
 
 @pytest.mark.parametrize("spec", (D_SPECS[2], R_SPECS[3]), ids=arm_id)
-def test_mp10_4_control_a_genuine_divergence_is_replay_mismatch_and_the_reward_cannot_see_it(spec):
-    """The one place the two differ by construction.  A live observation whose bytes are not
-    the engine's is an instrument failure the adapter labels and the reward, which scores the
-    calls, does not have a check for.  Both halves are pinned so the difference is declared."""
+def test_mp10_4_a_genuine_divergence_is_replay_mismatch_and_earns_no_reward(spec):
+    """A live observation whose bytes are not the engine's is an instrument failure: the adapter
+    labels it, and the reward is 0 though the calls alone would pass."""
     bundle = generate(spec, SEEDS[0])
     task = export().task_from_bundle(bundle)
     ref = list(bundle.reference_calls)
@@ -253,12 +251,14 @@ def test_mp10_4_control_a_genuine_divergence_is_replay_mismatch_and_the_reward_c
         trace = trace_of(task, bundle, ref, reply=True, observations=bad)
         reward, episode = both(spec, bundle, task, trace)
         assert episode.outcome == "replay_mismatch", index
-        assert reward == 1.0, index
+        assert reward == 0.0, index
+    assert both(spec, bundle, task, trace_of(task, bundle, ref, reply=True))[0] == 1.0
     # and a message the harness did not write but that carries no `seq` is a divergence too --
     # on the last message, where skipping it would leave every other message matching
     for index in (0, len(good) - 1):
         bad = list(good)
         bad[index] = "xx" + bad[index][2:]
         trace = trace_of(task, bundle, ref, reply=True, observations=bad)
-        assert episode_of(spec, bundle, trace).outcome == "replay_mismatch", index
+        reward, episode = both(spec, bundle, task, trace)
+        assert (reward, episode.outcome) == (0.0, "replay_mismatch"), index
 
