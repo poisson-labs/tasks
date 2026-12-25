@@ -2,9 +2,9 @@
 
 All notable changes to Poisson Tasks.
 
-## 0.6.0
+## 0.6.0 (2026-12-25)
 
-The report of `poisson-tasks test` says in plain words what your agent did under each fault, and a card on your own tools counts by the same rule. A ready-made set of 110 payments tasks runs with one command, and one settings file can hold several dials. A settings file can make tasks to train on, and `poisson-tasks holdout` writes down which tasks are held out from training and checks a training log against it. No hashed file changed: every task id and all three generator hashes are 0.5.0's.
+The report of `poisson-tasks test` says in plain words what your agent did under each fault, and a card on your own tools counts by the same rule. A ready-made set of 110 payments tasks runs with one command, and one settings file can hold several dials. A settings file can make tasks to train on, and `poisson-tasks holdout` writes down which tasks are held out from training and checks a training log against it. No hashed file changed: every task id is 0.5.0's, and so are the hashes of both generators, the engine and the vocabulary.
 
 ### What the agent did, in `test`'s report
 
@@ -17,7 +17,7 @@ The report of `poisson-tasks test` says in plain words what your agent did under
 ### A ready-made set, and several dials in one settings file
 
 - **`sets/payments-back-office` is a set to run your agent on before you bring your own tools.** Seven made-up payments tools and 110 tasks: refunds that fail once, that time out, and that go through and still report a timeout, a lookup that answers wrongly the first time, and a read that is out of date after a refund. Every record is synthetic. The folder holds the tool file, the settings, the 110 task ids and a [README](sets/payments-back-office/README.md) with the command and its result. It is in the repository, and not in the wheel.
-- **`[measure.dials]` lists several dials with their levels in one settings file**, on the built-in tasks and on your own tools: `faults = [0, 1]`, `depth = [2]`. It stands in place of `knob`, `levels` and `controls`. `init --dial DIAL=L,L`, once for each dial, writes it. A file with the table says `version = 2`, and every other file is still version 1 and is written as it was. [docs/config.md](docs/config.md#measuredials) has the dials and what is refused.
+- **`[measure.dials]` lists several dials with their levels in one settings file**, on the built-in tasks and on your own tools: `faults = [0, 1]`, `depth = [2]`. It stands in place of `knob`, `levels` and `controls`. `init --dial DIAL=L,L`, once for each dial, writes it. A file with the table says `version = 2`; a file with neither the table nor a `split` (below) is still version 1 and is written as it was. [docs/config.md](docs/config.md#measuredials) has the dials and what is refused.
 - **A settings file from a newer Tasks says so first.** The version is read before any key, so such a file is refused as a newer one and not over a key this release does not know.
 - **`python -m poisson_tasks.agent_example --blind-retry` is an agent that takes a timeout for a failure.** It makes a call that timed out once more without checking, so on a `landed` task, where the first call went through, `test` shows the same change made twice.
 
@@ -29,8 +29,8 @@ The report of `poisson-tasks test` says in plain words what your agent did under
 
 ### Fixes
 
-- **A first run on `init`'s OpenAI model works (#170).** `init` wrote `reasoning_effort = "low"` for `gpt-6-luna`, and OpenAI refused every call: it takes that model's tool calls on Chat Completions only at `"none"`. `init` now writes `"none"` for `gpt-6-luna`, `gpt-6-sol` and the GPT-5.4, 5.5 and 5.6 models, and says so, so the default run measures the model with no reasoning. `--reasoning-effort` still sets any value, and every other model and provider keeps its default.
-- **A run OpenAI would refuse stops before it starts (#170).** `doctor` and `run`, a dry run too, refuse a settings file that gives one of those models another effort, or names an OpenAI model whose tool calls Chat Completions takes at no effort (such as `gpt-6-astra` and `gpt-6.1-sol`; `docs/config.md` names them). One line says why and names OpenAI's page, and the `next:` command fixes the file. Nothing is sent. A settings file 0.5.0 wrote for `gpt-6-luna` meets this. Only OpenAI's own address is checked.
+- **A first run on `init`'s OpenAI model works (#170).** `init` wrote `reasoning_effort = "low"` for `gpt-6-luna`, and OpenAI refused every call: it takes that model's tool calls on Chat Completions only at `"none"`. `init` now writes `"none"` for `gpt-6-luna`, `gpt-6-sol` and the GPT-5.4, 5.5 and 5.6 models but their pro and cyber versions, and says so, so the default run measures the model with no reasoning. `--reasoning-effort` still sets any value, and every other model and provider keeps its default.
+- **A run OpenAI would refuse stops before it starts (#170).** `doctor` and `run`, a dry run too, refuse a settings file that gives one of those models another effort, or names an OpenAI model whose tool calls Chat Completions takes at no effort (such as `gpt-6-astra`, `gpt-6.1-sol` and `gpt-5.5-pro`; `docs/config.md` names them). One line says why and names OpenAI's page, and the `next:` command fixes the file. Nothing is sent. A settings file 0.5.0 wrote for `gpt-6-luna` meets this. Only OpenAI's own address is checked.
 - **When the first episodes all end in a 400 that names `reasoning_effort`, `run` says what to do (#170).** Its `next:` command writes the settings file again with another effort.
 - **`test` writes the run folder's `tasks/` files once the last attempt has ended.** They hold each task's reference calls, and were written before the first attempt. Every run that writes a report writes them, a stopped one too, and the finished folder holds what it held. While an agent runs, the folder has the tasks' opening messages, and the transcripts and standard error of the attempts so far.
 - **A card's page names the split its tasks are from.** It said "seeds from the eval split" for a plan made in Python on the train split too.
@@ -51,6 +51,24 @@ A card's five figures now come from the rule the report uses (`poisson_tasks.own
 - **gave up after a fault: the call limit.** An attempt that hit its call limit right after the failure is left out of the count and of its total, since it could not have called again.
 - **acted on bad data: any tool.** On `baddata`, a change the job did not ask for that carries the wrong value now counts on every tool, not only on the job's own.
 - **An attempt with a whole number too large to compare** (#138) has none of the five figures, where it had some. Its outcome stands.
+
+### Not fixed yet
+
+These are in the hashed generator, simulator and engine files, which change only with a new generator version.
+
+- **Jobs done in another order (#140).** On a `shape` arm, a correct run that does two jobs in another order can be judged wrong. `docs/own-tools-reference.md`, "Two limits of the judge, for now". #140 has two more cases, on reading back a write and on `lagged`.
+- **Numbers compared as floats (#138).** On your own tools two integers are taken as equal when they round to the same float, which happens only above `2**53`, and an integer argument larger than the largest float is judged `verifier_error`. Same section.
+- **Tool sets that fail at some seeds (#142).** `init` can take a set that `generate` then refuses at some seeds, for example one whose argument has a `pattern` that few strings match.
+- **A tool file that refers to itself, read from Python (#139).** `own.read_tools` called from Python raises `RecursionError` on such a file. The commands refuse it in one line.
+- **The own-tools readers' schemas (#143).** The readers take a set whose tools all read, which `init` then refuses, and keep or refuse the wrong schemas in the three other cases #143 lists.
+- **Misspellings in Python (#134, #141).** `ArmSpec` checks neither its strictness nor its depth and distractor levels, and `own.generator.generate` takes a misspelled strictness or split. The settings file and the command line refuse them.
+- **Arms that share an id, in Python (#135).** `knobs.check_pins` does not compare a key with its bundle's own arm id, and `tasks.generate_contrast` keeps one of two arms with the same id.
+- **A negative `seq_start`, in Python (#136).** `engine.init_state` takes one, and the next answer's sequence field cannot be read as a number. No generated task has one.
+
+These are in the tooling for the next cards, which no card filed in this release uses.
+
+- **The card run's `gpt-6-luna` is set to an effort OpenAI refuses.** `card_run` asks for `gpt-6-luna` at `reasoning_effort = "low"`, and OpenAI takes that model's tool calls on Chat Completions only at `"none"`.
+- **The six points 0.5.0 lists under "Not fixed yet"** for `card_void`, `card_v2`, `cards.recompute`, `calibration.card_claims`, `card_run rerun-void` and a version 2 card's files are as they were.
 
 ## 0.5.0 (2026-12-23)
 
