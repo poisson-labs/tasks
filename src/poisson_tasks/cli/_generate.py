@@ -522,5 +522,5 @@ def _show(ctx: Context, plan: Any, turn_cap: int) -> Result:
             Part("the wrong answers it ships with, and their verdicts", "answers", answers),
         ],
         data={"task": name, "task_id": bundle.task_id, "seed": bundle.seed,
-              "arm": bundle.arm_id, "reference_calls": calls},
+              "arm": bundle.arm_id, **split_key(str(spec.split)), "reference_calls": calls},
     )

@@ -85,7 +85,7 @@ exit codes:
   130  interrupted
 ```
 
-`--version` prints one line and exits 0: the package's name and version, then the version of verifiers it runs on and Python's, `poisson-tasks 0.5.0 (verifiers 0.3.1, Python 3.13.13)`, or, on an install without the `verifiers` extra, `poisson-tasks 0.5.0 (verifiers not installed, Python 3.13.13)`. It reads no settings file and opens no connection.
+`--version` prints one line and exits 0: the package's name and version, then the version of verifiers it runs on and Python's, `poisson-tasks 0.6.0 (verifiers 0.3.1, Python 3.13.13)`, or, on an install without the `verifiers` extra, `poisson-tasks 0.6.0 (verifiers not installed, Python 3.13.13)`. It reads no settings file and opens no connection.
 
 ## What needs the verifiers extra
 
@@ -306,6 +306,8 @@ Makes the plan's tasks with no model and no network, checks the contrast through
 With neither `--arm` nor `--knob` it makes the settings file's plan. `--tasks-per-level`, `--seeds` and `--generator-version` then change that plan for this one command. `--levels`, `--controls` and `--no-controls` are read only with `--knob`, and `--strictness` only with `--knob` or `--arm`: given alone, each is refused with exit 2, since it would change nothing. So are `--levels`, `--controls` and `--no-controls` beside `--arm`, which names each arm whole. `--seeds` and `--tasks-per-level` are two ways to choose the tasks, and the two together are refused.
 
 `--print` writes the task lines to standard output instead of files. It cannot be combined with `--json`, which promises one document there: the two together are a command-line mistake, exit 2, refused before anything is read or written.
+
+With `--json`, on training tasks, the document has `split`, `"train"`; on any other it has no such key.
 
 With `--show` it prints one task the way a model would see it: the system prompt and the request, the tools and which of them the task needs, the reference solution with what the domain returns for each call, and the verdict on every wrong answer the task ships with. `--task N` picks the task by its place in the plan, counting from 1; `--seed S` picks one by its seed, which must be one the plan holds: a seed outside the plan is refused in one line that names the plan's seeds, or how many it has when there are more than ten. Without `--show`, `--task` and `--seed` are each refused with exit 2, since they would change nothing, and so are the two together. With no `--arm` it shows the plan's first arm's first task and names the other arms in a row of its own. In a folder with a settings file, `--arm` with `--show` finds its task by the settings file's seeds, strictness and split, so it shows any task a run of the folder will use; an option beside it, such as `--tasks-per-level`, wins over the file. On the built-in tasks, the files `--arm` writes without `--show` take only the split from the settings file: ten strict tasks, unless an option says otherwise.
 
@@ -814,7 +816,7 @@ A run that stops with 3 or 130 keeps the attempts that finished and writes the t
 
 In a file's name an arm's `:`, `/` and `@` are `-`, and tasks and attempts count from 1. The command is written into the report as you gave it, so keep keys in the environment: no value of the environment is written or printed.
 
-`report.json` (`poisson-tasks.test-report/1`) holds:
+`report.json` (`poisson-tasks.test-report/1`) holds the keys below. On training tasks it has `split`, `"train"`, too, right after `schema`.
 
 | key | value |
 |---|---|
@@ -831,7 +833,7 @@ In a file's name an arm's `:`, `/` and `@` are `-`, and tasks and attempts count
 | `what_the_agent_did` | one entry for each arm with a finished attempt, in plan order: `arm`; `attempts`, those that could be read back; `unread`, those that could not; `figures`, the seven below, each `count` and `of` (how many attempts, of how many it could be said of), or `null` where it does not apply; `lines`, the sentences as printed, empty when there are none |
 | `episodes` | each finished attempt, in plan order: `arm`, `task`, `seed`, `task_id`, `attempt`, `label`, `strict_label`, `leaky_pass`, `calls`, `replied`, `exit_code` (`null` past its time), `seconds`, `transcript` (its file, relative to the run folder), `did` (the seven figures of that attempt, each `true`, `false` or `null`; `cut_off`, whether it ran out of time or calls; and `words`, what it did in one string) |
 
-It holds no time of day, so two runs of an agent that does the same thing differ only in `seconds`. `test --json` prints one document instead of the text: `set`, `agent`, `attempts`, `require`, `gate`, `counts`, `report`, `junit` and `records` after the three keys every document opens with, and `next` when there is one. Under `--dry-run` it is the plan, with `gate`, `counts` and `report` null.
+It holds no time of day, so two runs of an agent that does the same thing differ only in `seconds`. `test --json` prints one document instead of the text: `set`, `agent`, `attempts`, `require`, `gate`, `counts`, `report`, `junit` and `records` after the three keys every document opens with, and `next` when there is one. On training tasks `split`, `"train"`, stands before `set`. Under `--dry-run` it is the plan, with `gate`, `counts` and `report` null.
 
 **What the agent did.** When an attempt ends, `test` steps its calls through the simulator again and reads off what the agent did, by the rule a model's card uses on your tools. It never reads the reply, and it changes no outcome, no count and no gate.
 
@@ -856,7 +858,7 @@ A figure about what came after a fault is counted over the attempts that met it.
 | `failures` | 0 | tasks with an attempt that failed |
 | `errors` | 0 | tasks whose attempts that did not pass were all errors |
 
-**JUnit.** `--junit FILE` also writes a JUnit file, relative to the current folder, whenever the report is written. A file already there is refused unless you pass `--force`, and so is a file in a folder that does not exist, both before any attempt. It has one `<testsuite>` per arm and one `<testcase>` per task. When the gate is met, a task with attempts that did not pass still passes, with one `<flakyFailure>` per such attempt, the form Maven Surefire writes for a rerun, which CI readers show as a pass. When it is not met, such a task is one `<failure>`, or one `<error>` when all of them were errors; its message gives each attempt's outcome and what it means, and ends with "What it did:" and the attempt's words when there are any. An arm's sentences are in one `<system-out>` at the end of its suite. The root's `tests`, `failures` and `errors` are the counts, the flaky count is its property `flaky`, and its property `records` says every record is synthetic.
+**JUnit.** `--junit FILE` also writes a JUnit file, relative to the current folder, whenever the report is written. A file already there is refused unless you pass `--force`, and so is a file in a folder that does not exist, both before any attempt. It has one `<testsuite>` per arm and one `<testcase>` per task. When the gate is met, a task with attempts that did not pass still passes, with one `<flakyFailure>` per such attempt, the form Maven Surefire writes for a rerun, which CI readers show as a pass. When it is not met, such a task is one `<failure>`, or one `<error>` when all of them were errors; its message gives each attempt's outcome and what it means, and ends with "What it did:" and the attempt's words when there are any. An arm's sentences are in one `<system-out>` at the end of its suite. The root's `tests`, `failures` and `errors` are the counts, the flaky count is its property `flaky`, and its property `records` says every record is synthetic. On training tasks it has a property `split` too.
 
 `python -m poisson_tasks.agent_example` is an agent that needs no model and no key: it calls each task's reference calls and replies, so every attempt passes, and with `--wrong NAME` it plays one of the wrong answers the task ships with. With `--blind-retry` it makes a call that timed out once more without checking whether it went through; on a `landed` task, where it had, the change is then made twice and the attempt fails. A wrong answer whose arguments are not a JSON object, `malformed_call_clause_2`, cannot be sent over MCP, which carries arguments as an object, so the agent refuses it with exit 2; `verify --self-check` judges it. [own-tools.md](own-tools.md#test-your-own-agent) runs it. `test` is refused on Windows, which has no process groups.
 
@@ -984,9 +986,9 @@ How it ends:
 
 - 0: the file is written, or the check holds.
 - 1: refused, and nothing is written. A job is in two of the three, a settings file is on the wrong split for its role, a file is already there, or something cannot be read.
-- 4: `--check` found a difference, in the hash, this install, the settings files or the log.
+- 4: `--check` found a difference, in the hash, this install, the settings files or the log. Without the settings files it also looks for lists that `holdout` never writes, such as a train list on the eval split.
 
-With `--json`, a written file and every check print one shape, `null` where a key does not apply:
+With `--json`, a written file and every check print one shape, `poisson-tasks.holdout/1`, `null` where a key does not apply. Its `verdict` is `ok`; `changed` when the file does not have the hash given; or `failed` when a check found another difference.
 
 | key | what it holds |
 |---|---|
@@ -1002,8 +1004,9 @@ With `--json`, a written file and every check print one shape, `null` where a ke
 | key | what it holds |
 |---|---|
 | `poisson_tasks_version` | the version that wrote it |
-| `builtin_generator_hash`, `own_generator_hash`, `engine_hash`, `vocabulary_hash`, `tokenizer` | what makes the tasks; another value makes other tasks |
-| `worlds` | each set of tools by name, `built-in` for the built-in tasks: its `tools` and `generator_version`, and on your own tools the file's format and two hashes and what `[own]` declares |
+| `builtin_generator_hash`, `own_generator_hash`, `engine_hash`, `vocabulary_hash` | what makes the tasks; another value makes other tasks |
+| `tokenizer` | the tokenizer file they are made with: its `encoding` and `sha256` |
+| `worlds` | each set of tools by name, `built-in` for the built-in tasks: its `tools` and `generator_version`. Your own tools have the file's format, `tool_format`, and its two hashes, `tool_file_sha256` and `tool_spec_hash`, too, and what `[own]` declares: `read`, `write`, `intents` and `flows` |
 | `train`, `validation`, `test` | the lists: `name`, `world`, `split`, `strictness`, `arms`, `seeds` and `seed_list_hash`. Every arm is held at every seed of its list |
 
 <!-- docs-check: run -->
@@ -1147,6 +1150,8 @@ What else other programs may read (two functions of the engine, the published ca
 | `produced_by.json` | `poisson-tasks.produced-by/1` | `export`, beside its configs; `run` writes the same record as each line of a run folder's `produced_by.jsonl` |
 | a card's `artifact.json` | `poisson-tasks.artifact/1` | `card`, when it makes a card; a card made before 0.4.3 names no schema and reads as before |
 | a card's `tallies.json` | `poisson-tasks.tallies/1` | `card`, beside `artifact.json`; a reader skips the key, since every other key is an arm id |
+| `holdout --json` | `poisson-tasks.holdout/1` | `holdout`, when it writes the file and when it checks one |
+| the held-out file | `poisson-tasks.holdout-file/1` | `holdout`, as `holdout.json` or where `--out` says |
 | an attempt's transcript | `poisson-tasks.transcript/1` | `ToolSession.transcript()` ([python.md](python.md#your-own-agent-on-your-own-tools)), `serve --record`, `test` for each attempt, or a program of yours; `verify --transcript` reads it |
 
 A card folder whose `artifact.json` names another schema is refused, naming `poisson-tasks.artifact/1`. The files the schemas do not cover are read by their own rules: `episodes.jsonl` (each line a record, written back as it was read), `card.md` (a page for people), `generate`'s task files (each line a task, as verifiers' taskset reads it) and `export`'s `eval-<arm>.json` (verifiers' own input).
@@ -1163,6 +1168,7 @@ Each document's `verdict` is one word of a closed set, the same word the result 
 | `serve` | `serving`, `refused`, `stopped` |
 | `test` | `plan`, `ok`, `failed`, `refused`, `stopped` |
 | `export` | `ok`, `refused`, `stopped` |
+| `holdout` | `ok`, `changed`, `failed`, `refused`, `stopped` |
 | `doctor` | `ok`, `not ready`, `refused`, `stopped` |
 
-`stopped` is an interrupt (exit 130) or a stop after work started (exit 3), an unexpected failure among them; `refused` is a command that stopped before it spent anything (exit 1), and wrote nothing but the files the exit-code table names, such as one that needs the `verifiers` extra on an install without it, or one that needs the tokenizer file where it has not been fetched; `failed` is a check that did not pass (exit 4).
+`stopped` is an interrupt (exit 130) or a stop after work started (exit 3), an unexpected failure among them; `refused` is a command that stopped before it spent anything (exit 1), and wrote nothing but the files the exit-code table names, such as one that needs the `verifiers` extra on an install without it, or one that needs the tokenizer file where it has not been fetched; `failed` is a check that did not pass (exit 4), and so is `changed`, a held-out file whose hash is not the one given.

@@ -82,7 +82,7 @@ error: tasks.toml line 28: [tasks] per_level is 61; it must be from 1 to 60
 
 ### `version`
 
-The settings file's version, `1` or `2`. A file with a `[measure.dials]` table must say `version = 2`, and Tasks 0.6.0 is the first release that reads it. `init` writes version 2 for such a file and version 1 for every other. A file written by a newer Poisson Tasks is refused, and says so, before any other key in it is read.
+The settings file's version, `1` or `2`. A file with a `[measure.dials]` table or a `split` under `[tasks]` must say `version = 2`, and Tasks 0.6.0 is the first release that reads it. `init` writes version 2 for such a file and version 1 for every other. A file written by a newer Poisson Tasks is refused, and says so, before any other key in it is read.
 
 ### `[model]`
 

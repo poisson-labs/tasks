@@ -56,7 +56,7 @@ from tests.lr_support import (
     verifiers_installed,
 )
 
-VERBS = ("init", "generate", "run", "card", "verify", "serve", "test", "export", "doctor")
+VERBS = ("init", "generate", "run", "card", "verify", "serve", "test", "export", "holdout", "doctor")
 FIRST_LINE = ("Generates seeded tasks and simulated tools from your OpenAI tools file, MCP tool "
               "list or OpenAPI spec.")
 SCHEMA_NAME = re.compile(r"poisson-tasks\.[a-z][a-z-]*/\d+")
@@ -134,6 +134,10 @@ def code_schemas() -> set[str]:
     found.add(schema_constant(PACKAGE / "transcripts.py"))
     # Retrofitted for test --agent: the report it writes beside the run names its schema too.
     found.add(schema_constant(PACKAGE / "agent_report.py"))
+    # `holdout` prints one document and writes another, the held-out file.
+    from poisson_tasks.cli import _holdout
+
+    found.add(_holdout.FILE_SCHEMA)
     return found | {ARTIFACT_SCHEMA, TALLIES_SCHEMA}
 
 
@@ -188,12 +192,13 @@ def machine_outputs() -> str:
 
 def test_lr_19_the_code_reads_as_the_docs_table_expects() -> None:
     """The scan itself: what it finds in the code today, so a scan that finds nothing fails."""
-    assert len(code_schemas()) == 14, code_schemas()
+    assert len(code_schemas()) == 16, code_schemas()
     words = code_verdicts()
     assert words["doctor"] >= {"ok", "not ready"} and words["run"] >= {"plan", "done"}
     assert words["serve"] >= {"serving", "refused", "stopped"}
     assert words["test"] >= {"plan", "ok", "failed", "refused", "stopped"}
     assert words["card"] >= {"ok", "different", "refused"}
+    assert words["holdout"] >= {"ok", "changed", "failed", "refused", "stopped"}
     assert words["generate"] >= {"ok", "refused", "stopped"}
 
 
@@ -286,16 +291,17 @@ def changelog_section(version: str) -> str:
     return text[match.start(): end if end > 0 else len(text)]
 
 
-def test_lr_26_the_changelogs_0_5_0_section_is_first_and_above_0_4_8s() -> None:
+def test_lr_26_the_changelogs_0_6_0_section_is_first_and_above_0_5_0s() -> None:
     # Retrofitted for 0.4.4: the newest section is 0.4.4, with 0.4.3 and 0.4.2 below it.
     # Retrofitted for 0.4.5: the newest section is 0.4.5, with 0.4.4 and 0.4.3 below it.
     # Retrofitted for 0.4.6: the newest section is 0.4.6, with 0.4.5 and 0.4.4 below it.
     # Retrofitted for 0.4.7: the newest section is 0.4.7, with 0.4.6 and 0.4.5 below it.
     # Retrofitted for 0.4.8: the newest section is 0.4.8, with 0.4.7 and 0.4.6 below it.
     # Retrofitted for 0.5.0: the newest section is 0.5.0, with 0.4.8 and 0.4.7 below it.
+    # Retrofitted for 0.6.0: the newest section is 0.6.0, with 0.5.0 and 0.4.8 below it.
     text = read("CHANGELOG.md")
     headings = re.findall(r"^## (\d+\.\d+\.\d+) \(", text, re.MULTILINE)
-    assert headings[:3] == ["0.5.0", "0.4.8", "0.4.7"], headings[:4]
+    assert headings[:3] == ["0.6.0", "0.5.0", "0.4.8"], headings[:4]
 
 
 @pytest.mark.parametrize("fact", [
