@@ -1,0 +1,368 @@
+"""`verify --transcript` compares the tool answers an attempt holds with the ones its calls get.
+
+A verdict replays the attempt's calls, so it is the verdict on the answers the replay gives.  An
+attempt whose transcript holds other answers was made against other tools, and its calls say
+nothing about how the model does on this task.  Frozen as tests:
+
+- **JA1**: a transcript that holds the tools' own answers is judged as its calls are, on every knob
+  of the built-in tasks and of a user's own tools, strict and leaky, and says how many answers it
+  compared;
+- **JA2**: one answer changed by one character, wherever it is, is `replay_mismatch`, exit 4, and
+  the call, what the transcript holds and what the tool answers are said; so is an attempt whose
+  every answer is an error;
+- **JA3**: a transcript that holds no tool answer (this tool's own turns, chat messages without
+  their tool messages) is judged on its calls, and one line says the answers were not compared;
+- **JA4**: a call left without an answer where the attempt went on is a difference; calls left
+  without one at the attempt's end, cut off before the tool answered, are not;
+- **JA5**: a call that never reaches the tools (a name the task does not show, arguments that are
+  no object) is answered by the agent's own harness, in whatever words, and is not compared;
+- **JA6**: chat messages that open with the earlier calls a `history` task's prompt holds are
+  judged on the model's own calls;
+- **JA7**: an answer given as a list of one text part is its text, and one given as the object
+  `ToolSession.call` returns is that answer; the same text in other white space is not;
+- **JA8**: `ToolSession.finish` and `verify` on the session's own transcript agree, as they did.
+
+What each answer should be comes from the engine and the own simulator, not from the code that
+compares.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import pytest
+
+from tests.fd5_support import World, world
+from tests.helpers import live_observations
+from tests.ty_support import (
+    answers,
+    attempts,
+    chat,
+    document,
+    envelope,
+    generated,
+    judged,
+    call,
+    plain,
+    seed_list,
+    task,
+    turn_rows,
+)
+
+__all__ = ["world"]
+
+MISMATCH = "replay_mismatch"
+
+BUILT_IN_ARMS = ("depth:d1", "depth:d3", "depth:d2+h5", "distractor:r4@k16", "similarity:s2",
+                 "block:k20", "history:t300", "faults:f2", "timeouts:o2", "ratelimits:r2",
+                 "arguments:a2", "shape:w2", "spread:p2", "baddata:b1")
+OWN_ARMS = ("depth:d1", "depth:d2", "similarity:s2", "faults:f2", "timeouts:o1", "ratelimits:r1",
+            "arguments:a1", "shape:w2", "spread:p2", "landed:l1", "baddata:b1", "lagged:g1",
+            "history:t600")
+
+
+def write(value: Any) -> str:
+    with open("attempt.json", "w", encoding="utf-8") as out:
+        json.dump(value, out)
+    return "attempt.json"
+
+
+def built_in(arm: str, strictness: str = "strict") -> Any:
+    from poisson_tasks import arms, tasks
+
+    return tasks.generate(arms.arm_from_id(arm, strictness=strictness), seed_list()[0])
+
+
+def messages(calls: Any, said: Any, reply: str | None, before: Any = ()) -> list[dict[str, Any]]:
+    """Chat messages: `before`, then each call with its answer; an answer `None` is left out."""
+    rows = [dict(message) for message in before] or [{"role": "user", "content": "the request"}]
+    for index, ((name, arguments), text) in enumerate(zip(calls, said, strict=True)):
+        rows.append({"role": "assistant", "content": None, "tool_calls": [
+            {"id": f"made-{index}", "type": "function",
+             "function": {"name": name, "arguments": json.dumps(plain(arguments))}}]})
+        if text is not None:
+            rows.append({"role": "tool", "tool_call_id": f"made-{index}", "content": text})
+    return rows + ([{"role": "assistant", "content": reply}] if reply is not None else [])
+
+
+def changed(text: str) -> str:
+    return text[:-1] + ("0" if text[-1] != "0" else "1")
+
+
+def verified(argv: list[str], monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    code, found = document([*argv, "--transcript", "attempt.json"], monkeypatch)
+    assert code == (0 if found["verdict"] == "passed" else 4), found
+    assert found["verdict"] == found["label"], found
+    return found
+
+
+def named(kind: str, arm: str, world: World, monkeypatch: pytest.MonkeyPatch,
+          strictness: str = "strict") -> tuple[list[str], Any, list[tuple[str, Any]], list[str]]:
+    """The words that name the arm's first task, the task, its reference calls and their answers."""
+    if kind == "own":
+        bundle = task(arm, strictness)
+        path = generated(world, monkeypatch, arm.split(":")[0], strictness, per_arm=1)[arm]
+        calls = list(bundle.reference_calls)
+        return ["verify", "--tasks", path], bundle, calls, answers(bundle, calls)
+    bundle = built_in(arm, strictness)
+    return (["verify", "--arm", arm, "--task", "1"], bundle, list(bundle.reference_calls),
+            list(bundle.reference_observations))
+
+
+BOTH = [*(("built-in", arm) for arm in BUILT_IN_ARMS), *(("own", arm) for arm in OWN_ARMS)]
+
+
+# ---------------------------------------------------------------------------
+# JA1 and JA2
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("kind", "arm"), BOTH)
+def test_ja1_and_ja2_the_tools_own_answers_pass_and_one_changed_answer_does_not(
+    kind: str, arm: str, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    argv, bundle, calls, said = named(kind, arm, world, monkeypatch)
+    write(messages(calls, said, "Done."))
+    found = verified(argv, monkeypatch)
+    assert (found["label"], found["strict"], found["leaky"]) == ("passed", "passed", True)
+    assert found["answers"] == {"calls": len(calls), "compared": len(calls), "difference": None}
+    for index in range(len(calls)):
+        other = [changed(text) if n == index else text for n, text in enumerate(said)]
+        write(messages(calls, other, "Done."))
+        found = verified(argv, monkeypatch)
+        assert (found["label"], found["strict"], found["leaky"]) == (MISMATCH, MISMATCH, False)
+        assert found["task_id"] == bundle.task_id and found["tool_calls"] == len(calls)
+        assert found["answers"] == {"calls": len(calls), "compared": len(calls), "difference": {
+            "call": index + 1, "name": calls[index][0], "transcript": other[index],
+            "tool": said[index]}}, index
+
+
+@pytest.mark.parametrize("strictness", ["strict", "leaky"])
+@pytest.mark.parametrize("arm", ["depth:d2", "faults:f2", "lagged:g1"])
+def test_ja1_every_attempt_on_your_tools_is_judged_as_its_calls_are(
+    arm: str, strictness: str, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    argv, bundle, _calls, _said = named("own", arm, world, monkeypatch, strictness)
+    for name, (calls, reply, limit) in attempts(bundle).items():
+        want = judged(bundle, calls, reply=reply, limit=limit)
+        write(chat(bundle, calls, "Done." if reply else None))
+        found = verified([*argv, *(["--hit-turn-limit"] if limit else [])], monkeypatch)
+        assert (found["label"], found["strict"], found["leaky"]) == (
+            want.label, want.strict_label, want.leaky_pass), name
+
+
+@pytest.mark.parametrize("arm", ["depth:d3", "distractor:r4@k16"])
+def test_ja1_each_wrong_answer_of_a_built_in_task_keeps_its_outcome(
+    arm: str, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.ty_support import named_for
+
+    argv, bundle, _calls, _said = named("built-in", arm, world, monkeypatch)
+    for name, calls in bundle.negative_controls.items():
+        limit = name == "turn_limit"
+        write(messages(calls, live_observations(bundle, calls), None if limit else "Done."))
+        found = verified([*argv, *(["--hit-turn-limit"] if limit else [])], monkeypatch)
+        assert found["label"] == named_for(name), (name, found)
+        assert found["answers"]["difference"] is None, (name, found)
+
+
+@pytest.mark.parametrize("text", ["error: the service is down", "000001 unavailable", ""])
+@pytest.mark.parametrize(("kind", "arm"), [("built-in", "depth:d3"), ("built-in", "faults:f2"),
+                                           ("own", "depth:d2"), ("own", "faults:f2")])
+def test_ja2_an_attempt_whose_every_answer_was_an_error_does_not_pass(
+    kind: str, arm: str, text: str, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    argv, _bundle, calls, _said = named(kind, arm, world, monkeypatch)
+    write(messages(calls, [text] * len(calls), "Done."))
+    found = verified(argv, monkeypatch)
+    assert (found["label"], found["leaky"]) == (MISMATCH, False), found
+    assert found["answers"]["difference"]["call"] == 1, found
+
+
+@pytest.mark.parametrize(("kind", "arm"), [("built-in", "depth:d3"), ("own", "depth:d2")])
+def test_ja2_the_page_says_which_call_and_both_answers(
+    kind: str, arm: str, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from poisson_tasks import outcomes
+
+    argv, _bundle, calls, said = named(kind, arm, world, monkeypatch)
+    write(messages(calls, [said[0], "error: down", *said[2:]], "Done."))
+    ran = call([*argv, "--transcript", "attempt.json"], monkeypatch)
+    assert (ran.code, ran.word) == (4, MISMATCH), ran
+    assert outcomes.describe(MISMATCH) in " ".join(ran.first.split()), ran
+    (row,) = [line for line in ran.lines if line.split()[:1] == ["answers"]]
+    assert f"call 2, {calls[1][0]}" in row and "error: down" in row, row
+    assert said[1][:20] in row, row
+
+
+# ---------------------------------------------------------------------------
+# JA3: nothing to compare
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("form", ["turns", "object", "chat without tool messages"])
+@pytest.mark.parametrize(("kind", "arm"), [("built-in", "depth:d3"), ("own", "depth:d2")])
+def test_ja3_a_transcript_with_no_tool_answers_is_judged_on_its_calls_and_says_so(
+    kind: str, arm: str, form: str, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.ty_support import named_for
+
+    argv, bundle, _calls, _said = named(kind, arm, world, monkeypatch)
+    tried = {"passed": list(bundle.reference_calls), **{
+        name: list(calls) for name, calls in bundle.negative_controls.items()
+        if name != "turn_limit"}}
+    for name, calls in tried.items():
+        write(turn_rows(calls, "Done.") if form == "turns" else envelope(calls, "Done.")
+              if form == "object" else messages(calls, [None] * len(calls), "Done."))
+        found = verified(argv, monkeypatch)
+        assert found["label"] == ("passed" if name == "passed" else named_for(name)), name
+        assert found["answers"]["compared"] == 0, found
+        assert found["answers"]["difference"] is None, found
+    write(turn_rows(bundle.reference_calls, "Done.") if form == "turns"
+          else envelope(bundle.reference_calls, "Done.") if form == "object"
+          else messages(bundle.reference_calls, [None] * len(bundle.reference_calls), "Done."))
+    ran = call([*argv, "--transcript", "attempt.json"], monkeypatch)
+    assert (ran.code, ran.word, ran.err) == (0, "passed", ""), ran
+    assert ran.out.count("not compared") == 1, ran
+
+
+# ---------------------------------------------------------------------------
+# JA4 and JA5
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("kind", "arm"), [("built-in", "depth:d3"), ("own", "depth:d2")])
+def test_ja4_a_missing_answer_is_a_difference_unless_the_attempt_ended_there(
+    kind: str, arm: str, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    argv, _bundle, calls, said = named(kind, arm, world, monkeypatch)
+    # cut off before the last call was answered
+    write(messages(calls, [*said[:-1], None], None))
+    found = verified([*argv, "--hit-turn-limit"], monkeypatch)
+    assert found["label"] == "turn_limit", found
+    assert found["answers"] == {"calls": len(calls), "compared": len(calls) - 1,
+                                "difference": None}, found
+    # the model went on: with a reply, or with another call that was answered
+    write(messages(calls, [*said[:-1], None], "Done."))
+    found = verified(argv, monkeypatch)
+    assert found["label"] == MISMATCH, found
+    assert found["answers"]["difference"] == {
+        "call": len(calls), "name": calls[-1][0], "transcript": None, "tool": said[-1]}, found
+    write(messages(calls, [None, *said[1:]], None))
+    found = verified([*argv, "--hit-turn-limit"], monkeypatch)
+    assert found["label"] == MISMATCH, found
+    assert found["answers"]["difference"]["call"] == 1, found
+
+
+@pytest.mark.parametrize("words", ["error: unknown tool", "no such tool here", ""])
+@pytest.mark.parametrize(("kind", "arm"), [("built-in", "depth:d3"), ("built-in", "faults:f2"),
+                                           ("own", "depth:d2")])
+def test_ja5_a_call_that_never_reaches_the_tools_is_not_compared(
+    kind: str, arm: str, words: str, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    argv, _bundle, calls, said = named(kind, arm, world, monkeypatch)
+    for refused in (("no_such_tool", {"x": "1"}), (calls[0][0], [1, 2])):
+        made, seen = [calls[0], refused, *calls[1:]], [said[0], words, *said[1:]]
+        write(messages(made, seen, "Done."))
+        found = verified(argv, monkeypatch)
+        assert found["label"] != MISMATCH and found["answers"] == {
+            "calls": len(calls), "compared": len(calls), "difference": None}, found
+
+
+# ---------------------------------------------------------------------------
+# JA6: the earlier calls a prompt holds
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("kind", "arm"), [
+    ("built-in", "depth:d2+h5"), ("built-in", "history:t300"), ("built-in", "history:t600"),
+    ("own", "history:t600")])
+def test_ja6_a_whole_conversation_is_judged_on_the_models_own_calls(
+    kind: str, arm: str, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    argv, bundle, calls, said = named(kind, arm, world, monkeypatch)
+    assert not isinstance(bundle.prompt, str)
+    earlier = sum(len(message.get("tool_calls") or ()) for message in bundle.prompt)
+    assert earlier > 0
+    write(messages(calls, said, "Done.", before=bundle.prompt))
+    found = verified(argv, monkeypatch)
+    assert found["label"] == "passed", found
+    assert found["tool_calls"] == len(calls), found
+    assert found["answers"] == {"calls": len(calls), "compared": len(calls), "difference": None}
+    write(messages(calls, [changed(said[0]), *said[1:]], "Done.", before=bundle.prompt))
+    found = verified(argv, monkeypatch)
+    assert found["label"] == MISMATCH and found["answers"]["difference"]["call"] == 1, found
+
+
+# ---------------------------------------------------------------------------
+# JA7: the shapes an answer comes in
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("kind", "arm"), [("built-in", "depth:d3"), ("own", "depth:d2")])
+def test_ja7_one_text_part_is_its_text(
+    kind: str, arm: str, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    argv, _bundle, calls, said = named(kind, arm, world, monkeypatch)
+    parts = [[{"type": "text", "text": text}] for text in said]
+    write(messages(calls, parts, "Done."))
+    assert verified(argv, monkeypatch)["label"] == "passed"
+    write(messages(calls, [*parts[:-1], [{"type": "text", "text": changed(said[-1])}]], "Done."))
+    assert verified(argv, monkeypatch)["label"] == MISMATCH
+    write(messages(calls, [*parts[:-1], [*parts[-1], {"type": "text", "text": "more"}]], "Done."))
+    assert verified(argv, monkeypatch)["label"] == MISMATCH
+
+
+@pytest.mark.parametrize("arm", ["depth:d2", "faults:f2", "landed:l1"])
+def test_ja7_the_object_a_session_answers_with_is_that_answer(
+    arm: str, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from poisson_tasks.agent_session import ToolSession
+
+    argv, bundle, calls, _said = named("own", arm, world, monkeypatch)
+    session = ToolSession(bundle)
+    said = [session.call(name, arguments) for name, arguments in calls]
+    write(messages(calls, [json.dumps(answer) for answer in said], "Done."))
+    found = verified(argv, monkeypatch)
+    assert found["label"] == "passed" and found["answers"]["compared"] == len(calls), found
+    for other in ({**said[-1], "text": "error"}, {**said[-1], "is_error": True},
+                  {**said[-1], "note": "more"}):
+        write(messages(calls, [*(json.dumps(answer) for answer in said[:-1]), json.dumps(other)],
+                       "Done."))
+        assert verified(argv, monkeypatch)["label"] == MISMATCH, other
+
+
+@pytest.mark.parametrize("edit", [lambda text: text + " ", lambda text: text + "\n",
+                                  lambda text: text.replace(":", ": ", 1), str.upper])
+def test_ja7_the_same_answer_in_other_bytes_is_another_answer(
+    edit: Any, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    argv, _bundle, calls, said = named("own", "depth:d2", world, monkeypatch)
+    assert edit(said[0]) != said[0]
+    write(messages(calls, [edit(said[0]), *said[1:]], "Done."))
+    assert verified(argv, monkeypatch)["label"] == MISMATCH
+
+
+# ---------------------------------------------------------------------------
+# JA8: the session
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("arm", ["depth:d2", "faults:f2", "history:t600"])
+def test_ja8_a_session_and_its_transcript_get_one_verdict(
+    arm: str, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from poisson_tasks.agent_session import ToolSession
+
+    argv, bundle, _calls, _said = named("own", arm, world, monkeypatch)
+    for name, (calls, reply, _limit) in attempts(bundle).items():
+        session = ToolSession(bundle)
+        for tool, arguments in calls:
+            session.call(tool, arguments)
+        verdict = session.finish("Done." if reply else None)
+        write(session.transcript())
+        found = verified(argv, monkeypatch)
+        assert (found["label"], found["strict"], found["leaky"]) == (
+            verdict.label, verdict.strict_label, verdict.leaky_pass), name
+        assert found["answers"]["compared"] == 0, name
