@@ -59,7 +59,7 @@ ok  generated 1,200 tasks: faults at 0 and 1 and timeouts (experimental) at 0 an
 next: poisson-tasks run --config train.toml
 ```
 
-One JSON object a line, one line a task. Every file and folder of training tasks starts with `train-`, and one line of each command says "on the train split". A name or a line that says no split is about test tasks.
+One JSON object a line, one line a task. Every file and folder of training tasks starts with `train-`, and one line of `init`, `generate`, `run`, `card`, `test`, `export` and `doctor` says "on the train split". A file or a folder whose name says no split holds test tasks. `verify`, `serve` and `generate --show` name one task, make it on the settings file's split, and do not say which that is.
 
 A trainer in Python can make the same tasks itself:
 
@@ -113,7 +113,7 @@ error: nothing was written, because 1 file shares seeds or jobs with a list held
 
 - **Give that list to the `init` command that made the file**, with `--force`, and run `holdout` again.
 - **The `--seeds` left over lean away from the test's values**, since every seed that drew them is gone. Training then sees less of those values than chance would give it. When many seeds go, give the tools more values, or hold out a second tool file.
-- **Two roles on one split may not share a seed**, whatever their arms, because levels and dials at one seed can ask for the same job. The same number on the two splits is fine.
+- **Two roles on one split may not share a seed of one set of tools**, whatever their arms, because levels and dials at one seed can ask for the same job. Tools given two names count as two sets, and between those only the jobs are compared, so give one tool file one name. The same number on the two splits is fine.
 
 A `note` row counts what is alike without being the same job: test tasks that ask what a training task asks and have other right calls, and test tasks that make the same change in other words. It never refuses.
 
@@ -134,7 +134,7 @@ ok  holdout.json is the file with that hash
   compared  1,600 tasks on your own tools by request and right calls; no task is in two of train, validation and test
 ```
 
-Without the settings files it checks the hash and this install, and makes no task, so it does not see a tool file that changed. A check that does not hold exits 4 and says what differs:
+Without the settings files it checks the hash, this install and that the lists hold together, and makes no task, so it does not see a tool file that changed. A check that does not hold exits 4 and says what differs:
 
 | first line | what it means |
 |---|---|
@@ -142,6 +142,7 @@ Without the settings files it checks the hash and this install, and makes no tas
 | `failed  this install makes other tasks than the file names` | another version of Tasks, whose tasks differ; the `install` row names the hashes |
 | `failed  the settings files given no longer make it` | a settings file or the tool file changed; the `rebuilt` row names the first key that differs |
 | `failed  a task is in two of train, validation and test` | the file was written by hand, or by something other than this command |
+| `failed  its lists are not ones holdout writes` | the same, found without the settings files; the `lists` row says what is wrong with them |
 
 What cannot be read at all, such as a tool file that is no longer JSON, exits 1.
 

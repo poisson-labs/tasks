@@ -56,7 +56,7 @@ from tests.lr_support import (
     verifiers_installed,
 )
 
-VERBS = ("init", "generate", "run", "card", "verify", "serve", "test", "export", "doctor")
+VERBS = ("init", "generate", "run", "card", "verify", "serve", "test", "export", "holdout", "doctor")
 FIRST_LINE = ("Generates seeded tasks and simulated tools from your OpenAI tools file, MCP tool "
               "list or OpenAPI spec.")
 SCHEMA_NAME = re.compile(r"poisson-tasks\.[a-z][a-z-]*/\d+")
@@ -134,6 +134,10 @@ def code_schemas() -> set[str]:
     found.add(schema_constant(PACKAGE / "transcripts.py"))
     # Retrofitted for test --agent: the report it writes beside the run names its schema too.
     found.add(schema_constant(PACKAGE / "agent_report.py"))
+    # `holdout` prints one document and writes another, the held-out file.
+    from poisson_tasks.cli import _holdout
+
+    found.add(_holdout.FILE_SCHEMA)
     return found | {ARTIFACT_SCHEMA, TALLIES_SCHEMA}
 
 
@@ -188,12 +192,13 @@ def machine_outputs() -> str:
 
 def test_lr_19_the_code_reads_as_the_docs_table_expects() -> None:
     """The scan itself: what it finds in the code today, so a scan that finds nothing fails."""
-    assert len(code_schemas()) == 14, code_schemas()
+    assert len(code_schemas()) == 16, code_schemas()
     words = code_verdicts()
     assert words["doctor"] >= {"ok", "not ready"} and words["run"] >= {"plan", "done"}
     assert words["serve"] >= {"serving", "refused", "stopped"}
     assert words["test"] >= {"plan", "ok", "failed", "refused", "stopped"}
     assert words["card"] >= {"ok", "different", "refused"}
+    assert words["holdout"] >= {"ok", "changed", "failed", "refused", "stopped"}
     assert words["generate"] >= {"ok", "refused", "stopped"}
 
 
