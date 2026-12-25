@@ -199,6 +199,8 @@ ships: bites on gpt-5-nano; bites on Qwen3-8B
 
 A per-episode record (`calibration.EpisodeRecord`) carries two fields for the `baddata` and `lagged` dials, `acted_on_bad_data` and `read_again_after_bad`. Each is `True` or `False` on an arm of those dials above level 0, and `None` on every other arm and at level 0; a field that is `None` is left out of the record's written line, so the `episodes.jsonl` of an older card keeps its bytes. A cell that has them carries `acted_on_bad_data_count` and `acted_on_bad_data_share`, `read_again_after_bad_count` and `read_again_after_bad_share`, which are the card's two columns.
 
+A record's `ended_without_text` is `True` when the episode is `verifier_error` only because its last message held no text, and is left out of every other record's line. Such an episode is scored, as a failed attempt; every other `verifier_error` leaves the denominator.
+
 ## Your own tools
 
 `own.read_tools` reads an OpenAI tools file, an MCP tool list or an OpenAPI document (as bytes) into one form, refusing in one line each what it cannot use. [own-tools.md](own-tools.md) describes what to do with the result.
@@ -435,7 +437,7 @@ Each cell:
 | `S_observed` | how many tasks the cell holds |
 | `n_declared` | how many attempts at each task were declared |
 | `episodes_scored` | how many episodes were scored |
-| `instrument_count` | how many episodes failed for a reason that is not the model's |
+| `instrument_count` | how many episodes failed for a reason that is not the model's; one that ended with no reply is not among them |
 | `model_calls_median` | the median model calls per episode |
 | `tokens_median` | the median tokens per episode |
 | `episode_seconds_median` | the median seconds per episode, or null where it was not recorded |

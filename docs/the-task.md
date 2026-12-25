@@ -86,7 +86,8 @@ The verdict on an episode is reached from the task and the episode alone: no clo
 network, no model.
 
 The outcome vocabulary is closed. Four of the labels are conditions the instrument reports,
-assigned by whatever ran the episode, and never the model's fault:
+assigned by whatever ran the episode, and not the model's fault, but for the one case below the
+table:
 
 | outcome | what happened |
 |---|---|
@@ -96,7 +97,9 @@ assigned by whatever ran the episode, and never the model's fault:
 | `wall_timeout` | the episode ran out of wall clock |
 
 An episode that ended with neither a final reply nor the turn budget spent is `verifier_error`.
-A last message that holds no text (`null`, empty, or only white space) is no reply.
+A last message that holds no text (`null`, empty, or only white space) is no reply. That one is the
+model's: a card counts it as a failed attempt, and leaves every other `verifier_error` out of the
+pass rate.
 
 The other six are what the model did. An episode that ends with the ledger exactly at the
 goal, nothing else moved, and a final reply is `passed`, whatever happened on the way.
