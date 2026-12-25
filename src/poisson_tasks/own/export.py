@@ -55,7 +55,6 @@ from poisson_tasks.export import (
     _SPLITS,
     _STRICTNESSES,
     _from_wire_message,
-    _ordered_turns,
     _shown,
     _to_wire_message,
 )
@@ -70,6 +69,9 @@ from poisson_tasks.own.verdict import verify as _verify
 from poisson_tasks.tasks import FormatSpec as _FormatSpec
 from poisson_tasks.tasks import Turn as _Turn
 from poisson_tasks.tasks import Verdict as _Verdict
+from poisson_tasks.transcripts import from_trace as _from_trace
+from poisson_tasks.transcripts import reward_of as _reward_of
+from poisson_tasks.transcripts import verdict_of as _verdict_of
 
 __all__ = [
     "OWN_TASKSET_ID",
@@ -309,12 +311,11 @@ def bundle_from_data(data: _Any) -> _Any:
 
 
 def _verdict(data: OwnTaskData, trace: _Any) -> _Verdict:
-    """The own verdict on a trace: the sampled calls in the order the model made them.  An own
-    tool's answer carries no sequence number, so a number it opens with orders nothing."""
-    turns, ended_with_reply = _ordered_turns(trace, as_made=True)
-    verdict: _Verdict = _verify(bundle_from_data(data), turns, ended_with_reply,
-                                trace.stop_condition == "max_turns", _EXPORT_FORMAT)
-    return verdict
+    """The verdict on a trace, `transcripts.verdict_of`'s: the own verifier's on the sampled calls
+    in the order the model made them, or `replay_mismatch` when the trace holds other tool answers
+    than its calls get.  An own tool's answer carries no sequence number, so a number it opens
+    with orders nothing."""
+    return _verdict_of(bundle_from_data(data), _from_trace(trace, own=True))
 
 
 class OwnTask(_vf.Task[OwnTaskData, _vf.State, OwnTaskConfig]):
@@ -326,7 +327,7 @@ class OwnTask(_vf.Task[OwnTaskData, _vf.State, OwnTaskConfig]):
 
     @_vf.reward(weight=1.0)
     async def strict(self, task: OwnTaskData, trace: _vf.Trace) -> float:
-        return 1.0 if _verdict(task, trace).strict_label == "passed" else 0.0
+        return _reward_of(bundle_from_data(task), trace)
 
     @_vf.metric
     async def leaky_pass(self, task: OwnTaskData, trace: _vf.Trace) -> float:

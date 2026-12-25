@@ -54,11 +54,11 @@ passed
 `initial_state` and `expected_final_state` are the ledger before and after, as sorted
 `(class, record_id, stage, token)` rows.
 
-`verify(bundle, turns, ended_with_reply, turn_limit_hit, fmt)` returns a `Verdict`, and is a pure function of those five arguments: no clock, no network, no model. (A sixth, optional `spec`, names the mock domain's table; leave it out and the package's own is used.) Its `label` is one of ten: `passed` when the ledger ends exactly at the goal with nothing else moved and the episode ended with a reply, and otherwise the first of `malformed_call`, `turn_limit`, `overshoot`, `wrong_state` and `collateral_mutation` that matches. `verifier_error`, `replay_mismatch`, `api_error` and `wall_timeout` are assigned by whatever ran the episode, never by `verify`. Every episode is judged strict and leaky at once (`strict_label` and `leaky_pass`). [The task](the-task.md) describes the domain and the verdicts.
+`verify(bundle, turns, ended_with_reply, turn_limit_hit, fmt)` returns a `Verdict`, and is a pure function of those five arguments: no clock, no network, no model. (A sixth, optional `spec`, names the mock domain's table; leave it out and the package's own is used.) `ended_with_reply` is yours to say: give `False` for a last message with no text, which is no reply wherever Tasks judges an attempt itself. Its `label` is one of ten: `passed` when the ledger ends exactly at the goal with nothing else moved and the episode ended with a reply, and otherwise the first of `malformed_call`, `turn_limit`, `overshoot`, `wrong_state` and `collateral_mutation` that matches. `verifier_error`, `replay_mismatch`, `api_error` and `wall_timeout` are assigned by whatever ran the episode, never by `verify`. Every episode is judged strict and leaky at once (`strict_label` and `leaky_pass`). [The task](the-task.md) describes the domain and the verdicts.
 
 `poisson_tasks.outcomes.describe(label)` gives each label's plain sentence, the one `verify` and the cards print.
 
-`poisson-tasks verify` does the same from the command line, with a task's own answers or an attempt of yours ([commands.md](commands.md) has its refusals). It judges tasks made on your own tools too, by replaying the calls through the simulator.
+`poisson-tasks verify` does the same from the command line, with a task's own answers or an attempt of yours ([commands.md](commands.md) has its refusals). It judges tasks made on your own tools too, by replaying the calls through the simulator, and it compares the tool answers an attempt holds with the ones the replay gives.
 
 ## Arms by their id
 
@@ -199,6 +199,8 @@ ships: bites on gpt-5-nano; bites on Qwen3-8B
 
 A per-episode record (`calibration.EpisodeRecord`) carries two fields for the `baddata` and `lagged` dials, `acted_on_bad_data` and `read_again_after_bad`. Each is `True` or `False` on an arm of those dials above level 0, and `None` on every other arm and at level 0; a field that is `None` is left out of the record's written line, so the `episodes.jsonl` of an older card keeps its bytes. A cell that has them carries `acted_on_bad_data_count` and `acted_on_bad_data_share`, `read_again_after_bad_count` and `read_again_after_bad_share`, which are the card's two columns.
 
+A record's `ended_without_text` is `True` when the episode is `verifier_error` only because its last message held no text, and is left out of every other record's line. Such an episode is scored, as a failed attempt; every other `verifier_error` leaves the denominator.
+
 ## Your own tools
 
 `own.read_tools` reads an OpenAI tools file, an MCP tool list or an OpenAPI document (as bytes) into one form, refusing in one line each what it cannot use. [own-tools.md](own-tools.md) describes what to do with the result.
@@ -298,8 +300,11 @@ poisson-tasks verify --config orders.toml --arm depth:d2 --task 2 --transcript a
 ```
 passed  depth:d2 task 2 (seed 27616517): The model reached the goal exactly and stopped there.
   verdict     strict  passed · leaky  passed · tool calls 2 · records changed 1
+  answers     not compared: the transcript holds none, so the calls alone are judged
   transcript  attempt.json, read as this tool's own turns, in an object
 ```
+
+The session's own transcript holds the calls and the reply, and no tool answers, since the session gave them itself. You can also give `verify` your agent's chat messages. Then put each answer's `text`, or the whole object `call` returned as JSON, in its tool message as it is: `verify` compares them with the simulator's, and an answer that differs makes the verdict `replay_mismatch` ([commands.md](commands.md#verify)).
 
 A session holds:
 
@@ -432,7 +437,7 @@ Each cell:
 | `S_observed` | how many tasks the cell holds |
 | `n_declared` | how many attempts at each task were declared |
 | `episodes_scored` | how many episodes were scored |
-| `instrument_count` | how many episodes failed for a reason that is not the model's |
+| `instrument_count` | how many episodes failed for a reason that is not the model's; one that ended with no reply is not among them |
 | `model_calls_median` | the median model calls per episode |
 | `tokens_median` | the median tokens per episode |
 | `episode_seconds_median` | the median seconds per episode, or null where it was not recorded |

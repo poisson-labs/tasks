@@ -16,7 +16,8 @@ whoever asks for them by name) pays for the import.
 
 ## Running it against a model
 
-One command. Set `MODEL`, `MODEL_BASE_URL` and `MODEL_API_KEY` for an OpenAI-compatible
+One command. It needs [uv](https://docs.astral.sh/uv/getting-started/installation/) on your
+`PATH`. Set `MODEL`, `MODEL_BASE_URL` and `MODEL_API_KEY` for an OpenAI-compatible
 endpoint serving a model that calls tools, then:
 
 <!-- docs-check: run fixture env="MODEL,MODEL_BASE_URL,MODEL_API_KEY" -->
@@ -184,7 +185,16 @@ stored trace can be rescored with no environment at all.
 
 * **`strict`** (reward, weight 1.0) -- 1.0 exactly when the generator's own verifier gives
   strict `passed` on the episode. The sampled tool calls are ordered by the `seq` in the
-  tool message each one got back, not by the order they appear in.
+  tool message each one got back, not by the order they appear in. It is 0.0 when a tool
+  message in the trace is not the answer its call gets, byte for byte, and `leaky_pass` is 0.0
+  with it: the verifier replays the calls, so its verdict is about a model that read the
+  replay's answers. A card records such an episode as `replay_mismatch` and leaves it out of the
+  pass rate, since it says something about the harness or the tool server and nothing about the
+  model. One warning in the log names the task, the call and both answers, and
+  `poisson-tasks verify --transcript` on the trace's row says the same. A trace that holds no
+  tool message is scored on its calls. An episode whose last message holds no text (`null`,
+  empty, or only white space) ended with no reply: the reward and `leaky_pass` are 0.0 whatever
+  its calls did, and a card records it as `verifier_error` and counts it as a failed attempt.
 * **`leaky_pass`** (metric) -- the leaky predicate. It is descriptive and is deliberately
   not a reward: it must not be summed into `Trace.reward`.
 * **`mutation_count`**, **`sampled_calls`**, **`turns`** (metrics) -- diagnostics. Calls on
@@ -209,6 +219,10 @@ the bundle's. A harness that prepends its own system prompt or adds a shell tool
 changed the prompt the arms are supposed to share, so a difference measured across arms is
 no longer a difference in the knob. The numbers may still be interesting; they are not
 comparable with the pinned ones, and they are not what the ledger says.
+
+A harness that shortens, wraps or rewrites a tool's answer before the model reads it earns
+reward 0.0 on every episode where it did, with the warning above. Before training under another
+harness, run a few episodes and look for that warning.
 
 **`eval poisson-tasks` runs `null` with no flag.** At 0.3.1 a taskset's default harness is
 `bash` unless the taskset's own environment says otherwise, and this one's does: its

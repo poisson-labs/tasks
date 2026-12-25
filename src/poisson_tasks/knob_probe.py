@@ -383,7 +383,7 @@ def _plumbing(
     reasons: list[str] = []
     if len(rows) < planned:
         reasons.append(f"{len(rows)} of its {planned} episodes were recorded")
-    labelled = sum(1 for row in rows if row.label in _cal.INSTRUMENT_LABELS)
+    labelled = sum(1 for row in rows if _cal._run_failed(row))
     if labelled:
         reasons.append(f"{labelled} of its episodes carry an instrument label")
     if sum(tally.values()):
@@ -459,7 +459,7 @@ def notebook_verdict(
     )
     others = [arm for arm in records if arm not in BASES]
     labelled = sum(
-        1 for arm in others for row in records[arm] if row.label in _cal.INSTRUMENT_LABELS
+        1 for arm in others for row in records[arm] if _cal._run_failed(row)
     )
     tallied = sum(sum(tallies.get(arm, {}).values()) for arm in others)
     failures = max(labelled, tallied)

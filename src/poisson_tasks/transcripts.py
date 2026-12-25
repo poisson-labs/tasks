@@ -19,33 +19,54 @@ shape and refused when ambiguous:
   [...], "turn_limit_hit": false}`, which also says whether the turn limit was hit, and may hold no
   turn.  `as_document` writes it.
 
-`read_transcript` gives the turns and whether the attempt ended with a reply, and whether the
-turn limit was hit where the form can say.  `with_reply` adds the reply a transcript does not hold.
-`verdict_of` is the task's own verifier over them: `tasks.verify` with the direct parser's format,
-or `own.verdict.verify` with the own export's on a task on the user's own tools.
-`tests/test_fd5_verify.py` and `tests/test_ty_own_verify.py` say what each name does.
+`read_transcript` gives the turns and whether the attempt ended with a reply, whether the turn
+limit was hit where the form can say, and the tool answers the first two forms hold; `from_trace`
+gives the same of a verifiers trace.  A last message that holds no text is no reply
+(`replies.reply_of`), in every form.  `with_reply` adds the reply a transcript does not hold.
+
+`verdict_of` is the one judge: `verify --transcript`, the training reward, a card's records and
+`ToolSession.finish` all give its verdict.  It is the task's own verifier over the turns
+(`tasks.verify`, or `own.verdict.verify` on a task on the user's own tools), and `replay_mismatch`
+when the attempt holds tool answers that are not the ones its calls get (`compare_answers`): the
+verifier replays the calls, so its verdict is about the answers the replay gives and no others.
+`tests/test_fd5_verify.py`, `tests/test_ty_own_verify.py`, `tests/test_ja_answers.py` and
+`tests/test_jd_reply.py` say what each name does.
 """
 
 from __future__ import annotations
 
 import dataclasses
 import json
+import logging
+import os
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from poisson_tasks.tasks import FormatSpec, Turn, Verdict, verify
+from poisson_tasks import surface
+from poisson_tasks.engine import init_state
+from poisson_tasks.replies import reply_of
+from poisson_tasks.tasks import FormatSpec, Turn, Verdict, scenario_for, verify
 
 __all__ = [
+    "Compared",
+    "Difference",
     "OBJECT_FORM",
+    "REPLAY_MISMATCH",
     "SCHEMA",
     "Transcript",
     "as_document",
+    "compare_answers",
+    "from_trace",
     "is_own_task",
     "is_traces_row",
+    "models_part",
     "read_transcript",
+    "reward_of",
     "verdict_of",
     "with_reply",
 ]
+
+_logger = logging.getLogger(__name__)
 
 SCHEMA = "poisson-tasks.transcript/1"
 """The schema the object form names."""
@@ -54,6 +75,9 @@ OPENAI_FORM = "openai"
 TRACES_FORM = "traces"
 TURNS_FORM = "turns"
 OBJECT_FORM = "transcript"
+
+REPLAY_MISMATCH = "replay_mismatch"
+"""The outcome of an attempt that holds other tool answers than its calls get."""
 
 _ROLES = frozenset({"system", "user", "assistant", "tool", "developer"})
 _TURN_KEYS = frozenset({"content", "calls", "finish_reason"})
@@ -69,13 +93,52 @@ _EXPECTED = (
 
 @dataclasses.dataclass(frozen=True)
 class Transcript:
-    """One attempt: the form it was read from, its turns, whether it ended with a reply, and
-    whether the turn limit was hit (`None` when the form cannot say)."""
+    """One attempt: the form it was read from, its turns, whether it ended with a reply, whether
+    the turn limit was hit (`None` when the form cannot say), and the answer each call got, in the
+    order of the turns' calls (`None` for a call with no answer; `None` for all of them when the
+    form holds no answers)."""
 
     form: str
     turns: tuple[Turn, ...]
     ended_with_reply: bool
     turn_limit_hit: bool | None
+    answers: tuple[str | None, ...] | None = None
+
+    @property
+    def ended_without_text(self) -> bool:
+        """Whether the attempt ended on a message that calls no tool and holds no text."""
+        return bool(self.turns) and not self.turns[-1].calls and not self.ended_with_reply
+
+
+@dataclasses.dataclass(frozen=True)
+class Difference:
+    """The first call whose answer is not the one the tool gives: its place among the model's
+    calls, from 1, its name, the answer the attempt holds (`None` when it holds none) and the
+    tool's own."""
+
+    call: int
+    name: str
+    held: str | None
+    given: str
+
+    def said(self, where: str) -> str:
+        """The difference in one line, each answer cut short around the first character that
+        differs; `where` is what holds the first."""
+        same = 0 if self.held is None else len(os.path.commonprefix([self.held, self.given]))
+        held = "no answer" if self.held is None else _shown(self.held, same)
+        return (f"call {self.call}, {self.name}: {where} holds {held}, the tool answers "
+                f"{_shown(self.given, same)}")
+
+
+@dataclasses.dataclass(frozen=True)
+class Compared:
+    """What comparing an attempt's tool answers with the tools' own found: how many of the model's
+    calls reach the tools, how many of those had an answer to compare, and the first that
+    differs."""
+
+    calls: int
+    compared: int
+    difference: Difference | None
 
 
 def is_traces_row(document: Any) -> bool:
@@ -107,6 +170,20 @@ def with_reply(transcript: Transcript, reply: str) -> Transcript:
         raise ValueError("the transcript already ends with a reply")
     last = Turn(content=reply, calls=(), finish_reason="stop")
     return dataclasses.replace(transcript, turns=(*transcript.turns, last), ended_with_reply=True)
+
+
+def from_trace(trace: Any, *, own: bool) -> Transcript:
+    """The attempt a verifiers trace holds.  The calls are in the order the tool server numbered
+    them, or on a task on the user's own tools (`own`) in the order they were made."""
+    from poisson_tasks.task_lines import _ordered_exchanges, _ordered_turns
+
+    turns, ended = _ordered_turns(trace, as_made=own)
+    return Transcript(
+        form=TRACES_FORM, turns=turns, ended_with_reply=ended,
+        turn_limit_hit=trace.stop_condition == "max_turns",
+        answers=tuple(_answer_text(content) for content, _call
+                      in _ordered_exchanges(trace, as_made=own)),
+    )
 
 
 def read_transcript(text: str, *, as_written: bool = False) -> Transcript:
@@ -160,18 +237,161 @@ def read_transcript(text: str, *, as_written: bool = False) -> Transcript:
 def verdict_of(
     bundle: Any, transcript: Transcript, *, turn_limit_hit: bool | None = None
 ) -> Verdict:
-    """The task's own verdict on the attempt: `tasks.verify` over the transcript's turns, with
-    the direct parser's format, or on a task on the user's own tools `own.verdict.verify`, with
-    the format the own export scores a run with.  `turn_limit_hit` says what the form cannot;
-    given, it wins."""
+    """The task's own verdict on the attempt: `tasks.verify` over the turns the model made
+    (`models_part`), with the direct parser's format, or on a task on the user's own tools
+    `own.verdict.verify`, with the format the own export scores a run with; and `replay_mismatch`,
+    whatever that verdict is, when the attempt holds a tool answer its calls do not get.
+    `turn_limit_hit` says what the form cannot; given, it wins."""
     limit = turn_limit_hit if turn_limit_hit is not None else bool(transcript.turn_limit_hit)
+    attempt = models_part(bundle, transcript)
     if is_own_task(bundle):
         from poisson_tasks.own import verdict as own_verdict
 
         judged: Verdict = own_verdict.verify(
-            bundle, transcript.turns, transcript.ended_with_reply, limit, _OWN_FORMAT)
+            bundle, attempt.turns, attempt.ended_with_reply, limit, _OWN_FORMAT)
+    else:
+        judged = verify(bundle, attempt.turns, attempt.ended_with_reply, limit, _FORMAT)
+    if _compared(bundle, attempt).difference is None:
         return judged
-    return verify(bundle, transcript.turns, transcript.ended_with_reply, limit, _FORMAT)
+    return dataclasses.replace(judged, label=REPLAY_MISMATCH, strict_label=REPLAY_MISMATCH,
+                               leaky_pass=False)
+
+
+def reward_of(bundle: Any, trace: Any) -> float:
+    """The training reward of a verifiers trace: 1.0 exactly when its verdict is a strict
+    `passed`.  A trace that holds other tool answers than its calls get earns 0.0, as the record a
+    card keeps of it scores nothing, and one warning says which call differs: 0.0 for such a trace
+    is about the harness or the tool server and not about the model."""
+    transcript = from_trace(trace, own=is_own_task(bundle))
+    verdict = verdict_of(bundle, transcript)
+    if verdict.strict_label == REPLAY_MISMATCH:
+        difference = compare_answers(bundle, transcript).difference
+        assert difference is not None
+        _logger.warning("task %s: the reward is 0 because the trace's tool answers are not the "
+                        "ones its calls get; %s", bundle.task_id, difference.said("the trace"))
+    return 1.0 if verdict.strict_label == "passed" else 0.0
+
+
+# ---------------------------------------------------------------------------
+# the tool answers an attempt holds
+# ---------------------------------------------------------------------------
+
+
+def models_part(bundle: Any, transcript: Transcript) -> Transcript:
+    """The attempt without the earlier calls the task's own prompt holds (a `history` task's, and
+    a `depth` control's), when chat messages repeat them: they are not the model's."""
+    if transcript.form != OPENAI_FORM or isinstance(bundle.prompt, str):
+        return transcript
+    asked = _from_messages(bundle.prompt, True)
+    count = len(asked.answers or ())
+    held = [call for turn in transcript.turns for call in turn.calls][:count]
+    if (transcript.answers or ())[:count] != asked.answers or held != [
+            call for turn in asked.turns for call in turn.calls]:
+        return transcript
+    # chat messages are read as one turn per call
+    return dataclasses.replace(transcript, turns=transcript.turns[count:],
+                               answers=(transcript.answers or ())[count:])
+
+
+def compare_answers(bundle: Any, transcript: Transcript) -> Compared:
+    """The tool answers the attempt holds beside the ones the model's calls get, byte for byte.
+
+    A call that never reaches the tools (a name the task does not show, or arguments that are no
+    JSON object) is answered by the agent's own harness and is not compared.  A call with no
+    answer is a difference when the attempt went on after it, with a reply or with a call that
+    was answered; calls left without one at the end were cut off, and are not compared.  Nor is
+    an attempt that holds no answer at all."""
+    return _compared(bundle, models_part(bundle, transcript))
+
+
+def _compared(bundle: Any, attempt: Transcript) -> Compared:
+    calls = [call for turn in attempt.turns for call in turn.calls]
+    held = attempt.answers or (None,) * len(calls)
+    given = _answers_given(bundle, calls)
+    answered = [index for index, answer in enumerate(held) if answer is not None]
+    end = 0 if not answered else len(calls) if attempt.ended_with_reply else answered[-1] + 1
+    first = next((index for index in given if index < end
+                  and not _is_answer(held[index], given[index])), None)
+    return Compared(
+        calls=len(given), compared=sum(1 for index in given if held[index] is not None),
+        difference=None if first is None else Difference(
+            call=first + 1, name=calls[first][0], held=held[first], given=given[first]["text"]))
+
+
+def _answers_given(bundle: Any, calls: Sequence[tuple[str, Any]]) -> dict[int, dict[str, Any]]:
+    """What the tools answer to each call that reaches them, by the call's place: its `text`, and
+    on the user's own tools its `structured` and `is_error` too.  The calls are answered in their
+    order, as the tool server answered them, by the functions it and the verifier use."""
+    if is_own_task(bundle):
+        from poisson_tasks.own import simulator
+
+        block = {str(tool["name"]): tool for tool in bundle.tools}
+        reached = [(index, call) for index, call in enumerate(calls)
+                   if simulator.reaches_the_server(call[0], call[1], block)]
+        _state, answers = simulator.replay(bundle, [call for _index, call in reached])
+        return {index: {"text": answer.text, "structured": answer.structured,
+                        "is_error": answer.is_error}
+                for (index, _call), answer in zip(reached, answers, strict=True)}
+    names = tuple(str(tool["name"]) for tool in bundle.tools)
+    shown = surface.display_map(bundle.seed, bundle.split, bundle.arm_id, bundle.goal, names)
+    plan = surface.reference_plan(bundle.arm_id, shown, bundle.reference_calls)
+    kind = surface.fault_kind(bundle.arm_id) or "unavailable"
+    stated = surface.stated_values(bundle.arm_id, shown, bundle.reference_calls)
+    spread = surface.spread_answers(bundle.arm_id, shown, bundle.reference_calls,
+                                    bundle.reference_observations)
+    state = init_state(scenario_for(bundle.seed, bundle.split), bundle.seq_start)
+    counts: dict[str, int] = {}
+    given: dict[int, dict[str, Any]] = {}
+    for index, (name, arguments) in enumerate(calls):
+        if name not in names or not isinstance(arguments, dict):
+            continue
+        state, counts, observation = surface.apply_planned(
+            state, counts, (surface.engine_name(shown, name), arguments), plan, stated=stated,
+            spread=spread, kind=kind)
+        given[index] = {"text": observation}
+    return given
+
+
+def _is_answer(held: str | None, given: Mapping[str, Any]) -> bool:
+    """Whether the answer an attempt holds is the one the tool gives: its text, byte for byte, or
+    on the user's own tools the object `ToolSession.call` returns, as JSON."""
+    if held == given["text"]:
+        return True
+    if held is None or "is_error" not in given:
+        return False
+    try:
+        value = json.loads(held)
+    except (ValueError, RecursionError):
+        return False
+    return isinstance(value, dict) and _canonical(value) == _canonical(given)
+
+
+def _canonical(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, default=dict)
+
+
+def _answer_text(content: Any) -> str | None:
+    """A tool message's content as text: its string, or the text of its one text part.  Content
+    of any other shape is its JSON, which no tool answers."""
+    if content is None or isinstance(content, str):
+        return content
+    if isinstance(content, Sequence) and len(content) == 1:
+        (part,) = content
+        if not isinstance(part, Mapping) and hasattr(part, "model_dump"):
+            part = part.model_dump()
+        if isinstance(part, Mapping) and part.get("type") == "text" and isinstance(
+                part.get("text"), str):
+            return str(part["text"])
+    return json.dumps(content, default=str)
+
+
+def _shown(text: str, same: int) -> str:
+    """An answer on one line, in quotes: 60 characters of it, from just before `same`, the place
+    where it stops being like the other."""
+    start = same - 20 if same > 40 else 0
+    cut = text[start:start + 60]
+    line = "".join(char if char.isprintable() else json.dumps(char)[1:-1] for char in cut)
+    return f'"{"…" if start else ""}{line}{"…" if start + 60 < len(text) else ""}"'
 
 
 # ---------------------------------------------------------------------------
@@ -205,9 +425,10 @@ def _seq_of(content: Any) -> int | None:
 
 def _ordered(
     calls: Sequence[tuple[int | None, tuple[str, Any]]], reply: str | None
-) -> tuple[tuple[Turn, ...], bool]:
+) -> tuple[tuple[Turn, ...], bool, list[int]]:
     """One turn per sampled call, ordered by the answers' `seq` (a call with none keeps its
-    place), then the reply as a last turn when the attempt ended with one."""
+    place), then the last message as a turn when it calls no tool (`reply`, its text); whether
+    that text is a reply; and the place each ordered call was written at."""
     keys: list[float] = []
     last = -1.0
     for seq, _ in calls:
@@ -217,16 +438,28 @@ def _ordered(
     order = sorted(range(len(calls)), key=lambda index: (keys[index], index))
     turns = [Turn(content="", calls=(calls[index][1],), finish_reason="tool_calls")
              for index in order]
-    ended = reply is not None
-    if ended:
-        turns.append(Turn(content=reply or "", calls=(), finish_reason="stop"))
-    return tuple(turns), ended
+    if reply is not None:
+        turns.append(Turn(content=reply, calls=(), finish_reason="stop"))
+    return tuple(turns), reply_of(reply) is not None, order
+
+
+def _message_text(message: Mapping[str, Any]) -> str:
+    """The text an assistant's chat message shows: its content, or of a content given in parts
+    the text of each; and where that says nothing, its refusal."""
+    content = message.get("content")
+    if isinstance(content, list):
+        content = "".join(
+            str(part.get(part["type"]) or "") if isinstance(part, Mapping)
+            and part.get("type") in ("text", "refusal") else json.dumps(part, default=str)
+            for part in content)
+    text = str(content or "")
+    return text if reply_of(text) is not None else str(message.get("refusal") or "")
 
 
 def _from_messages(messages: Sequence[Mapping[str, Any]], as_written: bool) -> Transcript:
     open_ids: list[str] = []
     calls: list[tuple[str, Any]] = []
-    answered: dict[int, Any] = {}
+    answered: dict[int, str | None] = {}
     reply: str | None = None
     for message in messages:
         role = message.get("role")
@@ -253,17 +486,18 @@ def _from_messages(messages: Sequence[Mapping[str, Any]], as_written: bool) -> T
                 function = call["function"]
                 open_ids.append(str(call.get("id", "")))
                 calls.append((function["name"], _arguments(function.get("arguments"))))
-            reply = None if made else str(message.get("content") or "")
+            reply = None if made else _message_text(message)
         elif role == "tool":
             wanted = str(message.get("tool_call_id", ""))
             for index, call_id in enumerate(open_ids):
                 if call_id == wanted and index not in answered:
-                    answered[index] = message.get("content")
+                    answered[index] = _answer_text(message.get("content")) or ""
                     break
     rows = [(None if as_written else _seq_of(answered.get(index)), call)
             for index, call in enumerate(calls)]
-    turns, ended = _ordered(rows, reply)
-    return Transcript(form=OPENAI_FORM, turns=turns, ended_with_reply=ended, turn_limit_hit=None)
+    turns, ended, order = _ordered(rows, reply)
+    return Transcript(form=OPENAI_FORM, turns=turns, ended_with_reply=ended, turn_limit_hit=None,
+                      answers=tuple(answered.get(index) for index in order))
 
 
 def _from_turns(rows: Sequence[Mapping[str, Any]]) -> Transcript:
@@ -282,7 +516,7 @@ def _from_turns(rows: Sequence[Mapping[str, Any]]) -> Transcript:
             calls=tuple((str(name), _deep(arguments)) for name, arguments in calls),
             finish_reason=str(row.get("finish_reason") or ""),
         ))
-    ended = bool(turns) and not turns[-1].calls
+    ended = bool(turns) and not turns[-1].calls and reply_of(turns[-1].content) is not None
     return Transcript(form=TURNS_FORM, turns=tuple(turns), ended_with_reply=ended,
                       turn_limit_hit=None)
 
@@ -313,7 +547,6 @@ def _from_traces_row(row: Mapping[str, Any]) -> Transcript:
     from pydantic import TypeAdapter
 
     from poisson_tasks.calibration import _is_own_task
-    from poisson_tasks.export import _ordered_turns
 
     try:
         trace = TypeAdapter(vf.Trace).validate_python(traces[0])
@@ -322,9 +555,4 @@ def _from_traces_row(row: Mapping[str, Any]) -> Transcript:
         raise ValueError(f"the traces.jsonl row's first trace cannot be read ({first})") from None
     task = traces[0].get("task") if isinstance(traces[0], Mapping) else None
     data = task.get("data") if isinstance(task, Mapping) else None
-    own = isinstance(data, Mapping) and _is_own_task(data)
-    turns, ended = _ordered_turns(trace, as_made=own)
-    return Transcript(
-        form=TRACES_FORM, turns=turns, ended_with_reply=ended,
-        turn_limit_hit=trace.stop_condition == "max_turns",
-    )
+    return from_trace(trace, own=isinstance(data, Mapping) and _is_own_task(data))

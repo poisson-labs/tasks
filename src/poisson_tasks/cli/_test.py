@@ -401,6 +401,7 @@ class _Run:
         its standard error."""
         from poisson_tasks import agent_report, agent_server, own_figures
         from poisson_tasks.agent_session import ToolSession
+        from poisson_tasks.replies import reply_of
 
         folder = self.folder / "episodes" / task.folder
         session = ToolSession(task.bundle, max_calls=self.planned.max_calls, task_name=task.name)
@@ -445,13 +446,12 @@ class _Run:
             seconds = round(time.monotonic() - started, 3)
         if stopped:
             return None
-        reply = output.decode("utf-8", "replace").strip()
-        replied = exit_code == 0 and bool(reply)
+        reply = reply_of(output.decode("utf-8", "replace").strip()) if exit_code == 0 else None
         if exit_code is None:
             label = strict = "wall_timeout"
             leaky = False
         else:
-            verdict = session.finish(reply if replied else None)
+            verdict = session.finish(reply)
             label, strict, leaky = verdict.label, verdict.strict_label, bool(verdict.leaky_pass)
         document = session.transcript()
         calls = sum(len(turn["calls"]) for turn in document["turns"])
@@ -470,8 +470,8 @@ class _Run:
         episode = agent_report.Episode(
             arm=task.arm, task=task.place, seed=int(task.bundle.seed),
             task_id=str(task.bundle.task_id), attempt=number, label=label, strict_label=strict,
-            leaky_pass=leaky, calls=calls, replied=replied, exit_code=exit_code, seconds=seconds,
-            transcript=f"episodes/{task.folder}/{number}.json", did=did)
+            leaky_pass=leaky, calls=calls, replied=reply is not None, exit_code=exit_code,
+            seconds=seconds, transcript=f"episodes/{task.folder}/{number}.json", did=did)
         _say(f"  {task.name}, attempt {number} of {self.attempts}: {label}")
         return episode, exit_code not in (None, 0) and calls == 0
 

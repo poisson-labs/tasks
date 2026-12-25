@@ -107,6 +107,7 @@ from poisson_tasks.tasks import VerifierSpec as _VerifierSpec
 from poisson_tasks.tasks import generate as _generate
 from poisson_tasks.tasks import scenario_for as _scenario_for
 from poisson_tasks.tasks import verify as _verify
+from poisson_tasks.transcripts import reward_of as _reward_of
 
 __all__ = [
     "ExportTasksetConfig",
@@ -519,13 +520,14 @@ class ExportTask(_vf.Task[ExportTaskData, _vf.State, ExportTaskConfig]):
 
     @_vf.reward(weight=1.0)
     async def strict(self, task: ExportTaskData, trace: _vf.Trace) -> float:
-        """X4: 1.0 exactly when `tasks.verify` gives strict `passed`.
+        """X4: 1.0 exactly when `tasks.verify` gives strict `passed` and the trace's tool
+        answers are the ones its calls get.
 
         The one reward, weighing 1.0.  The leaky verdict is descriptive, not a second
         pass predicate, and must not reach `Trace.reward`, which is why `leaky_pass` below
         is a metric.
         """
-        return 1.0 if _verdict(task, trace).strict_label == "passed" else 0.0
+        return _reward_of(bundle_from_data(task), trace)
 
     @_vf.metric
     async def leaky_pass(self, task: ExportTaskData, trace: _vf.Trace) -> float:

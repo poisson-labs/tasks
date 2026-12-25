@@ -243,6 +243,7 @@ def test_pb_15_the_printed_next_command_opens_a_failed_job(runs: Runs) -> None:
         "changed something the task did not ask for.",
         "  verdict     strict  collateral_mutation · leaky  passed · tool calls 2 · records "
         "changed 2",
+        "  answers     not compared: the transcript holds none, so the calls alone are judged",
         f"  transcript  {run}/episodes/landed-l1-1/1.json, read as this tool's own turns, in an "
         "object"]
 

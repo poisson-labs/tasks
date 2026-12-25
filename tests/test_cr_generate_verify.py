@@ -51,6 +51,7 @@ from tests.fd5_support import (
     world,
     write_config,
 )
+from tests.ty_support import with_its_id
 
 __all__ = ["bare_package", "world"]
 
@@ -162,7 +163,8 @@ def test_a_wrong_answer_replaced_by_the_reference_still_fails_the_self_check(
     assert ran.code == 0, ran
     row = json.loads((world.work / "tasks" / "depth-d2.jsonl").read_text(encoding="utf-8"))
     row["negative_controls"]["wrong_state"] = row["reference_calls"]
-    (world.work / "changed.jsonl").write_text(json.dumps(row) + "\n", encoding="utf-8")
+    (world.work / "changed.jsonl").write_text(json.dumps(with_its_id(row)) + "\n",
+                                              encoding="utf-8")
     argv = ["verify", "--tasks", "changed.jsonl", "--self-check"]
     ran = call(argv, monkeypatch)
     assert (ran.code, ran.word) == (4, "failed"), ran
