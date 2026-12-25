@@ -96,6 +96,8 @@ __all__ = [
     "refuse_left_generator_version",
     "tool_calls_refused",
     "runs_with_no_reasoning",
+    "cache_writes_billed",
+    "own_tools_unmet",
     "plan_hash",
     "plan_toolset",
     "read_own_tools",
@@ -444,6 +446,14 @@ def published_price(provider: str, model: str) -> PriceConfig | None:
     if PUBLISHED_PRICE_PRESETS.get(model) != provider:
         return None
     return PUBLISHED_PRICES[model]
+
+
+_CACHE_WRITES_BILLED = frozenset({
+    "gpt-6-luna", "gpt-6-sol", "gpt-5.6", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna",
+})
+"""The OpenAI models that bill a cache write, at 1.25 times the uncached input rate, of those that
+take a run's tool calls: "GPT-5.6 and later" on developers.openai.com/api/docs/guides/prompt-caching
+and the "30m write" column of developers.openai.com/api/docs/pricing, read 2026-12-25."""
 
 
 def _at_openai(base_url: str) -> bool:
@@ -2462,6 +2472,31 @@ def runs_with_no_reasoning(config: ProjectConfig) -> bool:
     asked = config.model.provider == "openai" or _at_openai(config.model.base_url)
     return (asked and held is not None and held.at is not None
             and config.decoding.reasoning_effort == held.at)
+
+
+def cache_writes_billed(model: ModelConfig) -> bool:
+    """Whether the provider bills cache writes that a run's dollars leave out: a run prices input,
+    cached input and output, and its traces hold no count of cache writes.  Only for a model with a
+    price, at OpenAI's own address."""
+    return (model.price is not None and model.name in _CACHE_WRITES_BILLED
+            and _at_openai(model.base_url))
+
+
+def own_tools_unmet(
+    config: ProjectConfig, *, root: str | os.PathLike[str] | None = None
+) -> ConfigError | None:
+    """What `[own]` or `[measure]` asks of the tool file that it does not have, as the
+    `ConfigError` `resolve_plan` refuses the file with, or `None`: a dial or a level the set does
+    not reach, a recipe it is not offered, an intent for a tool it does not hold.  `root` is the
+    settings file's folder.  Needs the tokenizer file, as `resolve_plan` does."""
+    if config.own is None:
+        return None
+    try:
+        toolset, flows, _reading = _own_plan(config, root)
+        _own_arms(config, toolset, flows)
+    except ConfigError as refused:
+        return refused
+    return None
 
 
 def resolve_plan(config: ProjectConfig, *, root: str | os.PathLike[str] | None = None) -> Plan:
