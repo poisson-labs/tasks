@@ -96,6 +96,16 @@ def pytest_collection_modifyitems(config: Any, items: list[Any]) -> None:
             item.add_marker(skip)
 
 
+@pytest.fixture(scope="session", autouse=True)
+def nothing_left_running(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
+    """What the tests leave running in this run's temporary folder is stopped when the run ends,
+    also when it is killed (`tests/leftovers.py`)."""
+    from tests.leftovers import watching
+
+    with watching(tmp_path_factory.getbasetemp()):
+        yield
+
+
 # ---------------------------------------------------------------------------
 # fixtures more than one test file uses
 #
