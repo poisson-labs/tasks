@@ -191,3 +191,160 @@ def test_every_command_keeps_its_name_whole_at_a_line_break() -> None:
     from poisson_tasks.cli import _parser, _wrap
 
     assert _wrap.VERBS == set(_parser.VERBS)
+
+
+# ---------------------------------------------------------------------------
+# tools nobody said the effect of
+# ---------------------------------------------------------------------------
+
+
+def test_a_tool_whose_effect_is_not_known_counts_as_one_that_writes(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`init` says such a tool is "treated as write", and the note on the same change goes by it."""
+    said = []
+    for flags in (("--own-read", "get_light", "--own-write", "set_light", "--own-write",
+                   "set_heat"), ("--own-read", "get_light")):
+        flags = ("--own-file", "lights.json", "--own-name", "lights", *flags)
+        ts.settings(world.work, "train.toml", {"faults": (0,)}, seeds=range(1, 61), split="train",
+                    flags=flags, tools="lights")
+        ts.settings(world.work, "test.toml", {"lagged": (1,)}, seeds=range(1, 11), flags=flags,
+                    tools="lights")
+        ran = ts.run(["holdout", "--train", "train.toml", "--test", "test.toml", "--force"],
+                     monkeypatch)
+        assert ran.code == 0, ran
+        said.append(ts.rows_named(ran.out, "note"))
+    assert said[0] == said[1] and len(said[0]) == 1 and said[0][0].startswith("10 of 10 tasks"), said
+
+
+# ---------------------------------------------------------------------------
+# a file no `holdout` wrote, checked without its settings files
+# ---------------------------------------------------------------------------
+
+
+def seeds_too(entry: dict[str, Any], seeds: list[int]) -> None:
+    entry.update(seeds=seeds, seed_list_hash=ts.seed_list_hash(seeds))
+
+
+NOT_WRITTEN: dict[str, tuple[Callable[[dict[str, Any]], Any], str]] = {
+    "a train list on the eval split": (
+        lambda held: held["train"][0].update(split="eval"),
+        "the train list train on payments is on split eval"),
+    "a test list on the train split": (
+        lambda held: held["test"][0].update(split="train"),
+        "the test list test on payments is on split train"),
+    "a validation list on no split there is": (
+        lambda held: held["validation"][0].update(split="dev"),
+        "the validation list val on payments is on split dev"),
+    "seeds that are not the ones its hash is of": (
+        lambda held: held["train"][0]["seeds"].append(7),
+        "the train list train on payments has a seed_list_hash that is not its seeds'"),
+    "a seed twice": (
+        lambda held: seeds_too(held["test"][0], [1, 2, 2]),
+        "the test list test on payments has a seed twice"),
+    "a seed below 0": (
+        lambda held: seeds_too(held["test"][0], [-1, 2]),
+        "the test list test on payments has seed -1, which no task has"),
+    "a seed past the last": (
+        lambda held: seeds_too(held["test"][0], [2**32]),
+        "the test list test on payments has seed 4294967296, which no task has"),
+    "a seed in two roles on one split": (
+        lambda held: seeds_too(held["train"][0], [1, 9]),
+        "seed 9 is in the train list train and in the validation list val on payments, on the "
+        "same split"),
+}
+
+
+@pytest.mark.parametrize("log", [False, True], ids=["alone", "with a log"])
+@pytest.mark.parametrize("case", list(NOT_WRITTEN))
+def test_a_file_no_holdout_wrote_fails_the_check_without_its_settings_files(
+    case: str, log: bool, at: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    edit, words = NOT_WRITTEN[case]
+    path = edited(at, edit)
+    ran = logged(at, monkeypatch, GOOD, path=path) if log else check(monkeypatch, path)
+    assert ran.code == 4, ran
+    assert ran.first.startswith("failed  its lists are not ones holdout writes"), ran
+    assert ts.rows_named(ran.out, "lists") == [words], ran
+    held = strict_json(check(monkeypatch, path, "--json").out)
+    assert (held["schema"], held["verdict"]) == (ts.SCHEMA, "failed")
+
+
+def test_an_episode_trained_on_at_a_test_seed_does_not_pass_by_an_edited_train_list(
+    at: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = edited(at, lambda held: held["train"][0].update(split="eval"))
+    ran = logged(at, monkeypatch, {**GOOD, "split": "eval"}, path=path)
+    assert ran.code == 4, ran
+
+
+def test_lists_that_hold_together_have_no_row_of_their_own(
+    at: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for more in ((), tuple(LISTS)):
+        ran = check(monkeypatch, at / "holdout.json", *more)
+        assert ran.code == 0 and ts.rows_named(ran.out, "lists") == [], ran
+
+
+# ---------------------------------------------------------------------------
+# the same file laid out otherwise, or with a key a later version adds
+# ---------------------------------------------------------------------------
+
+
+def test_a_file_whose_keys_are_in_another_order_is_the_same_file(
+    at: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    held = json.loads((at / "holdout.json").read_text(encoding="utf-8"))
+    (at / "sorted.json").write_text(json.dumps(held, sort_keys=True, indent=4), encoding="utf-8")
+    ran = check(monkeypatch, at / "sorted.json", *LISTS)
+    assert ran.code == 0, ran
+    assert ts.rows_named(ran.out, "rebuilt") == [
+        "from 3 settings files, the same but for how it is laid out"]
+
+
+def test_lists_in_another_order_are_said_to_be(at: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    ts.settings(at, "also.toml", {"faults": (0,)}, seeds=(4, 5), split="train", tools="payments")
+    lists = [*LISTS, "--train", "also.toml"]
+    assert ts.run(["holdout", *lists, "--force"], monkeypatch).code == 0
+    ran = check(monkeypatch, edited(at, lambda held: held["train"].reverse()), *lists)
+    assert ran.code == 4, ran
+    assert ts.rows_named(ran.out, "rebuilt") == [
+        "from 4 settings files, not the same: the order of its lists differs"]
+
+
+@pytest.mark.parametrize("settings", [False, True], ids=["alone", "with the settings files"])
+def test_a_key_a_later_version_adds_to_the_tokenizer_is_read_past(
+    settings: bool, at: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = edited(at, lambda held: held["tokenizer"].update(size=1))
+    ran = check(monkeypatch, path, *(LISTS if settings else ()))
+    assert ran.code == 0, ran
+    assert ts.rows_named(ran.out, "install") == []
+    if settings:
+        assert ts.rows_named(ran.out, "rebuilt") == [
+            "from 3 settings files, the same but for what this version does not know "
+            "(tokenizer.size)"]
+
+
+def test_another_tokenizer_is_still_another_install(
+    at: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for value in ({"encoding": "o200k_base", "sha256": "0" * 64}, {"encoding": "o200k_base"}, "x"):
+        path = edited(at, lambda held, value=value: held.update(tokenizer=value))
+        ran = check(monkeypatch, path)
+        assert ran.code == 4, ran
+        assert ts.rows_named(ran.out, "install")[0].startswith("tokenizer differs"), ran
+
+
+def test_a_key_the_built_in_world_does_not_have_is_read_past(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name, seeds, split in (("train", (1, 2), "train"), ("test", (1, 2), None)):
+        ts.settings(world.work, f"{name}.toml", {"depth": (1,)}, seeds=seeds, split=split)
+    lists = ["--train", "train.toml", "--test", "test.toml"]
+    assert ts.run(["holdout", *lists], monkeypatch).code == 0
+    path = edited(world.work, lambda held: held["worlds"]["built-in"].update(read=["later"]))
+    ran = check(monkeypatch, path, *lists)
+    assert ran.code == 0, ran
+    assert ts.rows_named(ran.out, "rebuilt") == [
+        "from 2 settings files, the same but for what this version does not know (worlds.read)"]
