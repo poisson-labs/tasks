@@ -44,6 +44,7 @@ TOP_KEYS = ("schema", "poisson_tasks_version", *INSTALL_KEYS, "worlds", *ROLES)
 WORLD_KEYS = ("tools", "generator_version")
 OWN_WORLD_KEYS = (*WORLD_KEYS, "tool_format", "tool_file_sha256", "tool_spec_hash", "read", "write",
                   "intents", "flows")
+TOKENIZER_KEYS = ("encoding", "sha256")
 LIST_KEYS = ("name", "world", "split", "strictness", "arms", "seeds", "seed_list_hash")
 LOG_KEYS: Mapping[str, tuple[type, str]] = {
     "world": (str, "a name"), "arm": (str, "an arm id"), "split": (str, "eval or train"),
@@ -83,13 +84,14 @@ def _named(text: str) -> str:
 
 class _Task:
     """What is compared of one task on your own tools: its job, which is the request and the right
-    calls, and its change, which is the calls that write (`None` for a task that only reads)."""
+    calls, and its change, which is the calls that write (`None` for a task that only reads).  A
+    tool whose effect is not known counts as one that writes, as it does everywhere in Tasks."""
 
     __slots__ = ("arm", "change", "job", "request", "seed")
 
     def __init__(self, arm: str, seed: int, bundle: Any) -> None:
         calls = without_repeats(bundle.reference_calls)
-        writes = {tool for tool, effect in bundle.effects if effect == "write"}
+        writes = {tool for tool, effect in bundle.effects if effect != "read"}
         changes = sorted(call for call in calls if json.loads(call)[0] in writes)
         self.arm, self.seed, self.request = arm, seed, str(bundle.request)
         self.job = hashlib.sha256(json.dumps([self.request, calls]).encode("utf-8")).digest()
@@ -554,11 +556,37 @@ def _known(held: Mapping[str, Any]) -> tuple[dict[str, Any], list[str]]:
         return {key: item for key, item in there.items() if key in keys}
 
     out = keep(held, TOP_KEYS, "")
-    out["worlds"] = {name: keep(world, OWN_WORLD_KEYS, "worlds.")
-                     for name, world in held["worlds"].items()}
+    if isinstance(held["tokenizer"], dict):
+        out["tokenizer"] = keep(held["tokenizer"], TOKENIZER_KEYS, "tokenizer.")
+    out["worlds"] = {name: keep(world, WORLD_KEYS if name == BUILT_IN else OWN_WORLD_KEYS,
+                                "worlds.") for name, world in held["worlds"].items()}
     for role in ROLES:
         out[role] = [keep(each, LIST_KEYS, f"{role}.") for each in held[role]]
     return out, list(dict.fromkeys(extra))
+
+
+def _not_written(held: Mapping[str, Any]) -> str | None:
+    """What says that no `holdout` wrote these lists, or `None`.  It is asked when the settings
+    files are not given: with them the file is made again, and anything else in it is found."""
+    taken: dict[tuple[str, str, int], tuple[str, str]] = {}
+    for role in ROLES:
+        for each in held[role]:
+            split, seeds = each["split"], each["seeds"]
+            of_role = f"the {role} list {_named(each['name'])}"
+            it = f"{of_role} on {_named(each['world'])}"
+            if split not in {"train": ("train",), "test": ("eval",)}.get(role, SPLITS):
+                return f"{it} is on split {_named(split)}"
+            if seed_list_hash(seeds) != each["seed_list_hash"]:
+                return f"{it} has a seed_list_hash that is not its seeds'"
+            if len(set(seeds)) != len(seeds):
+                return f"{it} has a seed twice"
+            for seed in seeds:
+                if not 0 <= seed <= MOST_SEED:
+                    return f"{it} has seed {seed}, which no task has"
+                first = taken.setdefault((each["world"], split, seed), (role, of_role))
+                if first[0] != role:
+                    return f"seed {seed} is in {first[1]} and in {it}, on the same split"
+    return None
 
 
 def _first_difference(old: Mapping[str, Any], new: Mapping[str, Any]) -> str:
@@ -602,7 +630,7 @@ def _rebuild(lists: Sequence[_List], held: Mapping[str, Any], data: bytes) -> tu
         known["poisson_tasks_version"] = made["poisson_tasks_version"]
     if extra:
         but.append(f"what this version does not know ({_format.words(extra)})")
-    if dump(known) == dump(made):
+    if known == made:  # the order of an object's keys says nothing, and a list's order does
         return True, f", the same but for {_format.words(but or ['how it is laid out'])}"
     return False, f", not the same: {_first_difference(known, made)}"
 
@@ -825,7 +853,8 @@ def _check(ctx: Context, lists: Sequence[_List]) -> Result:
     rows: list[Any] = [Row("sha256", digest)]
     bad: list[str] = []
     now = provenance.install_hashes()
-    differs = [key for key in INSTALL_KEYS if held[key] != now[key]]
+    known, _ = _known(held)
+    differs = [key for key in INSTALL_KEYS if known[key] != now[key]]
     if differs:
         bad.append("this install makes other tasks than the file names")
         verb = "differs" if len(differs) == 1 else "differ"
@@ -839,6 +868,9 @@ def _check(ctx: Context, lists: Sequence[_List]) -> Result:
     else:
         rows.append(Row("tasks", "not compared again; give the settings files too, with --train, "
                                  "--validation and --test, to make them and compare"))
+        if (wrong := _not_written(held)) is not None:
+            bad.append("its lists are not ones holdout writes")
+            rows.append(Row("lists", wrong))
     counts = None
     good = f"{shown(path)} is the file with that hash"
     if log is not None:
