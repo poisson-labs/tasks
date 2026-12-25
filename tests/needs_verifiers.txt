@@ -1046,6 +1046,21 @@ tests/test_run_refusals.py
 tests/test_scripts_help_and_errors.py::test_a_bad_argument_gets_one_line_naming_it_and_no_traceback[bundle-not-a-zip]
 tests/test_scripts_help_and_errors.py::test_a_bad_argument_gets_one_line_naming_it_and_no_traceback[bundle-without-a-manifest]
 tests/test_scripts_help_and_errors.py::test_a_bad_argument_gets_one_line_naming_it_and_no_traceback[no-such-bundle]
+tests/test_sf_cache_writes.py::test_sw_1_the_plan_says_what_it_leaves_out[gpt-5.6-luna]
+tests/test_sf_cache_writes.py::test_sw_1_the_plan_says_what_it_leaves_out[gpt-5.6-sol]
+tests/test_sf_cache_writes.py::test_sw_1_the_plan_says_what_it_leaves_out[gpt-5.6-terra]
+tests/test_sf_cache_writes.py::test_sw_1_the_plan_says_what_it_leaves_out[gpt-5.6]
+tests/test_sf_cache_writes.py::test_sw_1_the_plan_says_what_it_leaves_out[gpt-6-luna]
+tests/test_sf_cache_writes.py::test_sw_1_the_plan_says_what_it_leaves_out[gpt-6-sol]
+tests/test_sf_cache_writes.py::test_sw_2_nothing_is_said_where_nothing_is_left_out[another address]
+tests/test_sf_cache_writes.py::test_sw_2_nothing_is_said_where_nothing_is_left_out[anthropic]
+tests/test_sf_cache_writes.py::test_sw_2_nothing_is_said_where_nothing_is_left_out[gpt-4.1]
+tests/test_sf_cache_writes.py::test_sw_2_nothing_is_said_where_nothing_is_left_out[gpt-5-nano]
+tests/test_sf_cache_writes.py::test_sw_2_nothing_is_said_where_nothing_is_left_out[gpt-5.4-mini]
+tests/test_sf_cache_writes.py::test_sw_2_nothing_is_said_where_nothing_is_left_out[gpt-5.5]
+tests/test_sf_cache_writes.py::test_sw_2_nothing_is_said_where_nothing_is_left_out[gpt-6-luna-next]
+tests/test_sf_cache_writes.py::test_sw_2_nothing_is_said_where_nothing_is_left_out[no price]
+tests/test_sf_cache_writes.py::test_sw_3_nothing_else_of_the_plan_moves
 tests/test_tg_m4_export.py
 tests/test_tg_m5_bridge.py
 tests/test_tg_m5_standalone.py
