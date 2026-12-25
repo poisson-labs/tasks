@@ -25,6 +25,7 @@ from pydantic import ConfigDict as _ConfigDict
 from pydantic import Field as _Field
 
 from poisson_tasks.knobs import PinRecord as _PinRecord
+from poisson_tasks.replies import reply_of as _reply_of
 from poisson_tasks.tasks import FormatSpec as _FormatSpec
 from poisson_tasks.tasks import TaskBundle as _TaskBundle
 from poisson_tasks.tasks import Turn as _Turn
@@ -595,19 +596,19 @@ def _ordered_exchanges(
 def _ordered_turns(
     trace: _Any, *, as_made: bool = False
 ) -> tuple[tuple[_Turn, ...], bool]:
-    """The sampled calls as `tasks.Turn`s, in the order of `_ordered_exchanges`, and whether the
-    episode ended with a reply."""
+    """The sampled calls as `tasks.Turn`s, in the order of `_ordered_exchanges`, then the last
+    message when it calls no tool, and whether the episode ended with a reply
+    (`replies.reply_of`)."""
     sampled = trace.assistant_messages
     turns = [
         _Turn(content="", calls=(call,), finish_reason="tool_calls")
         for _content, call in _ordered_exchanges(trace, as_made=as_made)
     ]
-    ended_with_reply = bool(sampled) and not sampled[-1].tool_calls
-    if ended_with_reply:
-        turns.append(
-            _Turn(content=sampled[-1].content or "", calls=(), finish_reason="stop")
-        )
-    return tuple(turns), ended_with_reply
+    if not sampled or sampled[-1].tool_calls:
+        return tuple(turns), False
+    last = sampled[-1].content or ""
+    turns.append(_Turn(content=last, calls=(), finish_reason="stop"))
+    return tuple(turns), _reply_of(last) is not None
 
 
 def _verdict(data: _Any, trace: _Any) -> _Verdict:

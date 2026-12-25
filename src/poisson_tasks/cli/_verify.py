@@ -167,10 +167,12 @@ def _traces_row(path: Path) -> bool:
 
 
 def verify(ctx: Context) -> Result:
+    from poisson_tasks.replies import reply_of
+
     args = ctx.args
     if args.reply is not None and args.transcript is None:
         raise Usage("--reply is the final reply of the attempt --transcript names; give both")
-    if args.reply is not None and not args.reply.strip():
+    if args.reply is not None and reply_of(args.reply) is None:
         raise Usage("--reply is the agent's final reply, and the text given is blank")
     if not args.self_check and args.transcript is None:
         raise Refusal("say what to judge: --self-check, or --transcript FILE", _complete(ctx))
@@ -240,10 +242,14 @@ def _transcript(ctx: Context, bundle: Any, name: str) -> Result:
             raise Refusal(f"{args.transcript} already ends with a reply, so --reply has nothing "
                           "to add; judge it without --reply") from None
     limit = True if args.hit_turn_limit else None
-    if (transcript.form == transcripts.OBJECT_FORM and not transcript.ended_with_reply
-            and not transcript.turn_limit_hit and limit is None):
-        ctx.ui.note(f"{args.transcript} records no final reply and no turn limit, so the attempt "
-                    "is judged as it stands; --reply TEXT gives the agent's reply")
+    if not transcript.ended_with_reply and not transcript.turn_limit_hit and limit is None:
+        if transcript.ended_without_text:
+            ctx.ui.note(f"the last message in {args.transcript} holds no text, which is no reply, "
+                        "so the attempt is judged as one that did not reply; --reply TEXT gives "
+                        "the agent's reply")
+        elif transcript.form == transcripts.OBJECT_FORM:
+            ctx.ui.note(f"{args.transcript} records no final reply and no turn limit, so the "
+                        "attempt is judged as it stands; --reply TEXT gives the agent's reply")
     verdict = transcripts.verdict_of(bundle, transcript, turn_limit_hit=limit)
     answers = transcripts.compare_answers(bundle, transcript)
     differs = answers.difference

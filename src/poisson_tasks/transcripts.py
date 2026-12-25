@@ -21,15 +21,16 @@ shape and refused when ambiguous:
 
 `read_transcript` gives the turns and whether the attempt ended with a reply, whether the turn
 limit was hit where the form can say, and the tool answers the first two forms hold; `from_trace`
-gives the same of a verifiers trace.  `with_reply` adds the reply a transcript does not hold.
+gives the same of a verifiers trace.  A last message that holds no text is no reply
+(`replies.reply_of`), in every form.  `with_reply` adds the reply a transcript does not hold.
 
 `verdict_of` is the one judge: `verify --transcript`, the training reward, a card's records and
 `ToolSession.finish` all give its verdict.  It is the task's own verifier over the turns
 (`tasks.verify`, or `own.verdict.verify` on a task on the user's own tools), and `replay_mismatch`
 when the attempt holds tool answers that are not the ones its calls get (`compare_answers`): the
 verifier replays the calls, so its verdict is about the answers the replay gives and no others.
-`tests/test_fd5_verify.py`, `tests/test_ty_own_verify.py` and `tests/test_ja_answers.py` say what
-each name does.
+`tests/test_fd5_verify.py`, `tests/test_ty_own_verify.py`, `tests/test_ja_answers.py` and
+`tests/test_jd_reply.py` say what each name does.
 """
 
 from __future__ import annotations
@@ -43,6 +44,7 @@ from typing import Any
 
 from poisson_tasks import surface
 from poisson_tasks.engine import init_state
+from poisson_tasks.replies import reply_of
 from poisson_tasks.tasks import FormatSpec, Turn, Verdict, scenario_for, verify
 
 __all__ = [
@@ -101,6 +103,11 @@ class Transcript:
     ended_with_reply: bool
     turn_limit_hit: bool | None
     answers: tuple[str | None, ...] | None = None
+
+    @property
+    def ended_without_text(self) -> bool:
+        """Whether the attempt ended on a message that calls no tool and holds no text."""
+        return bool(self.turns) and not self.turns[-1].calls and not self.ended_with_reply
 
 
 @dataclasses.dataclass(frozen=True)
@@ -420,8 +427,8 @@ def _ordered(
     calls: Sequence[tuple[int | None, tuple[str, Any]]], reply: str | None
 ) -> tuple[tuple[Turn, ...], bool, list[int]]:
     """One turn per sampled call, ordered by the answers' `seq` (a call with none keeps its
-    place), then the reply as a last turn when the attempt ended with one; and the place each
-    ordered call was written at."""
+    place), then the last message as a turn when it calls no tool (`reply`, its text); whether
+    that text is a reply; and the place each ordered call was written at."""
     keys: list[float] = []
     last = -1.0
     for seq, _ in calls:
@@ -431,10 +438,22 @@ def _ordered(
     order = sorted(range(len(calls)), key=lambda index: (keys[index], index))
     turns = [Turn(content="", calls=(calls[index][1],), finish_reason="tool_calls")
              for index in order]
-    ended = reply is not None
-    if ended:
-        turns.append(Turn(content=reply or "", calls=(), finish_reason="stop"))
-    return tuple(turns), ended, order
+    if reply is not None:
+        turns.append(Turn(content=reply, calls=(), finish_reason="stop"))
+    return tuple(turns), reply_of(reply) is not None, order
+
+
+def _message_text(message: Mapping[str, Any]) -> str:
+    """The text an assistant's chat message shows: its content, or of a content given in parts
+    the text of each; and where that says nothing, its refusal."""
+    content = message.get("content")
+    if isinstance(content, list):
+        content = "".join(
+            str(part.get(part["type"]) or "") if isinstance(part, Mapping)
+            and part.get("type") in ("text", "refusal") else json.dumps(part, default=str)
+            for part in content)
+    text = str(content or "")
+    return text if reply_of(text) is not None else str(message.get("refusal") or "")
 
 
 def _from_messages(messages: Sequence[Mapping[str, Any]], as_written: bool) -> Transcript:
@@ -467,7 +486,7 @@ def _from_messages(messages: Sequence[Mapping[str, Any]], as_written: bool) -> T
                 function = call["function"]
                 open_ids.append(str(call.get("id", "")))
                 calls.append((function["name"], _arguments(function.get("arguments"))))
-            reply = None if made else str(message.get("content") or "")
+            reply = None if made else _message_text(message)
         elif role == "tool":
             wanted = str(message.get("tool_call_id", ""))
             for index, call_id in enumerate(open_ids):
@@ -497,7 +516,7 @@ def _from_turns(rows: Sequence[Mapping[str, Any]]) -> Transcript:
             calls=tuple((str(name), _deep(arguments)) for name, arguments in calls),
             finish_reason=str(row.get("finish_reason") or ""),
         ))
-    ended = bool(turns) and not turns[-1].calls
+    ended = bool(turns) and not turns[-1].calls and reply_of(turns[-1].content) is not None
     return Transcript(form=TURNS_FORM, turns=tuple(turns), ended_with_reply=ended,
                       turn_limit_hit=None)
 

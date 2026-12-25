@@ -3239,6 +3239,14 @@ def _scored_out_of_order(data: _Any, trace: _Any, strict: bool, leaky: bool) -> 
     return (old.strict_label == _PASSED, old.leaky_pass) == (strict, leaky)
 
 
+def _ended_without_text(trace: _Any) -> bool:
+    """Whether the episode ended on a message that calls no tool and holds no text, which is no
+    reply."""
+    from poisson_tasks.transcripts import from_trace
+
+    return from_trace(trace, own=True).ended_without_text
+
+
 def _own_record(
     episode: _Any,
     dumped: _Mapping[str, _Any],
@@ -3275,10 +3283,10 @@ def _own_record(
             strict = float(reward.value) == 1.0
             leaky = float(leaky_metric) == 1.0
             label = verdict.strict_label
-            if label == _REPLAY_MISMATCH:
-                # whatever was recorded: a run scored before the reward compared the answers
-                # recorded the verdict on the calls alone
-                strict, leaky = False, False
+            if label == _REPLAY_MISMATCH or _ended_without_text(trace):
+                # whatever was recorded: a run scored before the reward compared the answers, or
+                # when it counted a last message with no text as a reply, recorded another verdict
+                strict, leaky = False, verdict.leaky_pass
             elif strict != (label == _PASSED) or leaky != verdict.leaky_pass:
                 if _scored_out_of_order(data, trace, strict, leaky):
                     raise ScoredOutOfOrder(SCORED_OUT_OF_ORDER)
@@ -3479,7 +3487,8 @@ def records_from_run(
     metric); the outcome label is the verdict on the trace, re-read through the export so that
     one ordering of the sampled calls exists; an instrument label from the episode's signals
     overrides it.  An episode whose tool messages are not the answers its calls get is
-    `replay_mismatch` and scores nothing, whatever the wheel scored.  Attempts
+    `replay_mismatch` and scores nothing, whatever the wheel scored, and one whose last message
+    holds no text ended with no reply, whatever the wheel scored.  Attempts
     are numbered by position in the file.  Each record's time and first request are its
     trace's (`_time_from_trace`); an episode with no trace recorded none.
 
@@ -3519,9 +3528,9 @@ def records_from_run(
                 strict = float(reward.value) == 1.0
                 leaky = float(leaky_metric) == 1.0
                 label = verdict.strict_label
-                if label == _REPLAY_MISMATCH:
+                if label == _REPLAY_MISMATCH or _ended_without_text(trace):
                     # as in `_own_record`: whatever the run recorded
-                    strict, leaky = False, False
+                    strict, leaky = False, verdict.leaky_pass
                 elif strict != (label == _PASSED) or leaky != verdict.leaky_pass:
                     raise ValueError(
                         f"episode {episode.id}: the recorded reward and the re-read verdict "
