@@ -284,6 +284,7 @@ SYSTEM_LABELS = frozenset(
 OUTCOME_LABELS = INSTRUMENT_LABELS | SYSTEM_LABELS
 _PASSED = "passed"
 _OVERSHOOT = "overshoot"
+_VERIFIER_ERROR = "verifier_error"
 
 # The wheel's four SamplingConfig fields.  Each defaults to `None` in the wheel and `wire_args`
 # drops it, so an unset field is absent from the request and the provider's default applies.
@@ -422,6 +423,11 @@ class EpisodeRecord:
     it decides nothing.  On a version 2 record `reasoning_tokens` is `None`, written `null`,
     when no answer of the episode reported a reasoning count: the count is not known, which is
     not zero.
+
+    `ended_without_text` is `True` on an episode that is `verifier_error` only because its last
+    message called no tool and held no text, which is no reply.  The model ran and did not finish,
+    so the episode is scored, as a failed attempt; every other `verifier_error` leaves the
+    denominator.  It is `None`, and left out of the written line, on every other record.
     """
 
     task_id: str
@@ -452,6 +458,7 @@ class EpisodeRecord:
     length_stops: int | None = None
     answer_models: tuple[str, ...] | None = None
     first_entry_code: str | None = None
+    ended_without_text: bool | None = None
 
     def __post_init__(self) -> None:
         if self.label not in OUTCOME_LABELS:
@@ -487,6 +494,13 @@ class EpisodeRecord:
                 f"{self.first_entry_code!r} is not a first entry code; they are "
                 + ", ".join(FIRST_ENTRY_CODES)
             )
+        if self.ended_without_text is not None and (
+            self.ended_without_text is not True or self.label != _VERIFIER_ERROR
+        ):
+            raise ValueError(
+                "ended_without_text is True on a `verifier_error` record or left out, not "
+                f"{self.ended_without_text!r} on a {self.label!r} one"
+            )
         for name in _OPTIONAL_FIELDS:
             value = getattr(self, name)
             if value is not None and value < 0:
@@ -520,9 +534,10 @@ _FIGURE_FIELDS = ("gave_up_after_fault", "retried_after_landed", "duplicate_writ
 where it does not apply."""
 _V2_FIELDS = ("length_stops", "answer_models", "first_entry_code")
 """The fields a version 2 card's records gained (0.5.0), `None` on every record before them."""
-_LEFT_OUT_WHEN_NONE = (*_OPTIONAL_FIELDS, *_FIGURE_FIELDS, *_V2_FIELDS)
+_LEFT_OUT_WHEN_NONE = (*_OPTIONAL_FIELDS, *_FIGURE_FIELDS, *_V2_FIELDS, "ended_without_text")
 """Every field a written line leaves out when it is `None`: the unmeasured ones, the five
-figures where they do not apply, and a version 2 card's three on a record made before them."""
+figures where they do not apply, a version 2 card's three on a record made before them, and
+`ended_without_text` on every episode but one that ended so."""
 
 Cell = _Sequence[EpisodeRecord]
 
@@ -547,9 +562,15 @@ def _blocks(cell: Cell) -> list[list[EpisodeRecord]]:
     return list(grouped.values())
 
 
+def _run_failed(row: EpisodeRecord) -> bool:
+    """Whether the run failed on this episode, and not the model: it carries an instrument label,
+    and is not one that ended with no reply (`EpisodeRecord.ended_without_text`)."""
+    return row.label in INSTRUMENT_LABELS and not row.ended_without_text
+
+
 def scored(cell: Cell) -> list[EpisodeRecord]:
-    """CAL16: an episode carrying an instrument label leaves the denominator."""
-    return [row for row in cell if row.label not in INSTRUMENT_LABELS]
+    """CAL16: an episode the run failed on (`_run_failed`) leaves the denominator."""
+    return [row for row in cell if not _run_failed(row)]
 
 
 def instrument_rate(cell: Cell, tally: _Mapping[str, int] | None = None) -> float:
@@ -559,7 +580,7 @@ def instrument_rate(cell: Cell, tally: _Mapping[str, int] | None = None) -> floa
     the records alone under-count.  The denominator is the scored records plus the failures,
     which is every attempt that ran.
     """
-    labelled = sum(1 for row in cell if row.label in INSTRUMENT_LABELS)
+    labelled = sum(1 for row in cell if _run_failed(row))
     failures = max(labelled, sum(tally.values())) if tally else labelled
     attempts = (len(cell) - labelled) + failures
     return failures / attempts if attempts else 0.0
@@ -2354,7 +2375,7 @@ def plumbing_gate(
         })
     if not records:
         reasons.append("no episode was recorded")
-    labelled = [row for row in records if row.label in INSTRUMENT_LABELS]
+    labelled = [row for row in records if _run_failed(row)]
     if labelled:
         reasons.append(f"{len(labelled)} of {len(records)} episodes carry an instrument label")
     if tally and sum(tally.values()):
@@ -3247,6 +3268,15 @@ def _ended_without_text(trace: _Any) -> bool:
     return from_trace(trace, own=True).ended_without_text
 
 
+def _only_a_reply_is_missing(bundle: _Any, trace: _Any) -> bool:
+    """Whether the verifier judges an episode that ended with no text once a reply follows its
+    calls.  A task it cannot judge is the run's failure, however the episode ended."""
+    from poisson_tasks.transcripts import from_trace, is_own_task, verdict_of, with_reply
+
+    answered = with_reply(from_trace(trace, own=is_own_task(bundle)), "-")
+    return verdict_of(bundle, answered).strict_label != _VERIFIER_ERROR
+
+
 def _own_record(
     episode: _Any,
     dumped: _Mapping[str, _Any],
@@ -3270,6 +3300,7 @@ def _own_record(
     trace = episode.traces[0] if episode.traces else None
     instrument = label_from_signals(_episode_signals(episode))
     usage = trace.usage if trace is not None else None
+    unanswered = False
     figures: dict[str, bool | None] = {}
     if instrument is not None or trace is None:
         strict, leaky, label = False, False, instrument or "api_error"
@@ -3277,13 +3308,16 @@ def _own_record(
         reward = trace.rewards.get("strict")
         leaky_metric = trace.metrics.get("leaky_pass")
         if reward is None or leaky_metric is None:
-            strict, leaky, label = False, False, "verifier_error"
+            strict, leaky, label = False, False, _VERIFIER_ERROR
         else:
             verdict = _verdict(data, trace)
             strict = float(reward.value) == 1.0
             leaky = float(leaky_metric) == 1.0
             label = verdict.strict_label
-            if label == _REPLAY_MISMATCH or _ended_without_text(trace):
+            no_text = _ended_without_text(trace)
+            unanswered = (no_text and label == _VERIFIER_ERROR
+                          and _only_a_reply_is_missing(bundle_from_data(data), trace))
+            if label == _REPLAY_MISMATCH or no_text:
                 # whatever was recorded: a run scored before the reward compared the answers, or
                 # when it counted a last message with no text as a reply, recorded another verdict
                 strict, leaky = False, verdict.leaky_pass
@@ -3317,6 +3351,7 @@ def _own_record(
         duplicate_write=figures.get("duplicate_write"),
         acted_on_bad_data=figures.get("acted_on_bad_data"),
         read_again_after_bad=figures.get("read_again_after_bad"),
+        ended_without_text=unanswered or None,
         **(_v1_fields(usage) if v2 is None else v2(episode, trace)),
     )
 
@@ -3488,7 +3523,8 @@ def records_from_run(
     one ordering of the sampled calls exists; an instrument label from the episode's signals
     overrides it.  An episode whose tool messages are not the answers its calls get is
     `replay_mismatch` and scores nothing, whatever the wheel scored, and one whose last message
-    holds no text ended with no reply, whatever the wheel scored.  Attempts
+    holds no text ended with no reply, whatever the wheel scored: where that makes it
+    `verifier_error` its record says so (`ended_without_text`) and is scored as failed.  Attempts
     are numbered by position in the file.  Each record's time and first request are its
     trace's (`_time_from_trace`); an episode with no trace recorded none.
 
@@ -3499,7 +3535,7 @@ def records_from_run(
     import verifiers.v1 as _vf
     from verifiers.v1.cli.output import read_episodes
 
-    from poisson_tasks.export import ExportTaskData, _verdict
+    from poisson_tasks.export import ExportTaskData, _verdict, bundle_from_data
 
     episodes = read_episodes(_pathlib.Path(run_dir), _vf.Trace)
     attempts: dict[str, int] = {}
@@ -3516,19 +3552,23 @@ def records_from_run(
         trace = episode.traces[0] if episode.traces else None
         instrument = label_from_signals(_episode_signals(episode))
         usage = trace.usage if trace is not None else None
+        unanswered = False
         if instrument is not None or trace is None:
             strict, leaky, label = False, False, instrument or "api_error"
         else:
             reward = trace.rewards.get("strict")
             leaky_metric = trace.metrics.get("leaky_pass")
             if reward is None or leaky_metric is None:
-                strict, leaky, label = False, False, "verifier_error"
+                strict, leaky, label = False, False, _VERIFIER_ERROR
             else:
                 verdict = _verdict(data, trace)
                 strict = float(reward.value) == 1.0
                 leaky = float(leaky_metric) == 1.0
                 label = verdict.strict_label
-                if label == _REPLAY_MISMATCH or _ended_without_text(trace):
+                no_text = _ended_without_text(trace)
+                unanswered = (no_text and label == _VERIFIER_ERROR
+                              and _only_a_reply_is_missing(bundle_from_data(data), trace))
+                if label == _REPLAY_MISMATCH or no_text:
                     # as in `_own_record`: whatever the run recorded
                     strict, leaky = False, verdict.leaky_pass
                 elif strict != (label == _PASSED) or leaky != verdict.leaky_pass:
@@ -3550,6 +3590,7 @@ def records_from_run(
             gave_up_after_fault=_gave_up_after_fault(data, trace) if trace is not None else None,
             acted_on_bad_data=acted,
             read_again_after_bad=read_again,
+            ended_without_text=unanswered or None,
             **(_v1_fields(usage) if v2 is None else {
                 **v2(episode, trace), "first_entry_code": _first_entry_code(data, trace)}),
         ))
