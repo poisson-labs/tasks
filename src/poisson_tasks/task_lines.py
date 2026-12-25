@@ -30,7 +30,9 @@ from poisson_tasks.tasks import TaskBundle as _TaskBundle
 from poisson_tasks.tasks import Turn as _Turn
 from poisson_tasks.tasks import Verdict as _Verdict
 from poisson_tasks.tasks import VerifierSpec as _VerifierSpec
-from poisson_tasks.tasks import verify as _verify
+from poisson_tasks.tasks import _task_id as _built_in_task_id
+from poisson_tasks.transcripts import from_trace as _from_trace
+from poisson_tasks.transcripts import verdict_of as _verdict_of
 
 __all__ = [
     "MAX_MODEL_CALLS",
@@ -39,6 +41,7 @@ __all__ = [
     "OwnTaskLine",
     "bundle_from_data",
     "own_bundle_from_data",
+    "task_id_of",
     # what `generate` writes a line from; named as the export's own forward direction
     "_data_from_bundle",
     "_own_data_from_bundle",
@@ -494,6 +497,16 @@ def own_bundle_from_data(data: _Any) -> _Any:
     )
 
 
+def task_id_of(bundle: _Any) -> str:
+    """The task id a bundle's other fields make, built-in or on your own tools.  A bundle read from
+    a line `generate` wrote carries this id; one that carries another was changed."""
+    if isinstance(bundle, _TaskBundle):
+        return _built_in_task_id(bundle)
+    from poisson_tasks.own.generator import _task_id as _own_task_id
+
+    return _own_task_id(bundle)
+
+
 # ---------------------------------------------------------------------------
 # the verdict: X4's ordering, then the task layer's own verifier
 # ---------------------------------------------------------------------------
@@ -553,11 +566,11 @@ def _sampled_calls(trace: _Any) -> list[tuple[int | None, tuple[str, _Any]]]:
     return [(_seq_of(content), call) for content, call in _sampled_exchanges(trace)]
 
 
-def _ordered_turns(
+def _ordered_exchanges(
     trace: _Any, *, as_made: bool = False
-) -> tuple[tuple[_Turn, ...], bool]:
-    """The sampled calls as `tasks.Turn`s, ordered by X4's key, and whether the episode
-    ended with a reply.
+) -> list[tuple[_Any, tuple[str, _Any]]]:
+    """Every sampled tool call with its tool message's content (`_sampled_exchanges`), ordered
+    by X4's key.
 
     X4 orders the calls "by the `seq` in the matching `Trace.tool_messages` content".  A
     call the harness refused has no such `seq`; it mutates nothing wherever it sorts, so
@@ -566,19 +579,28 @@ def _ordered_turns(
     `as_made` keeps every call in the order it was sampled: the order of a task on the user's
     own tools, whose answers carry no `seq`, so a number an answer opens with orders nothing.
     """
-    sampled = trace.assistant_messages
-    rows = _sampled_calls(trace)
+    rows = _sampled_exchanges(trace)
+    if as_made:
+        return rows
     keys: list[float] = []
     last = -1.0
-    for seq, _call in rows:
+    for content, _call in rows:
+        seq = _seq_of(content)
         key = float(seq) if seq is not None else last + 0.5
         last = max(last, key)
         keys.append(key)
-    order = (list(range(len(rows))) if as_made
-             else sorted(range(len(rows)), key=lambda index: (keys[index], index)))
+    return [rows[index] for index in sorted(range(len(rows)), key=lambda i: (keys[i], i))]
+
+
+def _ordered_turns(
+    trace: _Any, *, as_made: bool = False
+) -> tuple[tuple[_Turn, ...], bool]:
+    """The sampled calls as `tasks.Turn`s, in the order of `_ordered_exchanges`, and whether the
+    episode ended with a reply."""
+    sampled = trace.assistant_messages
     turns = [
-        _Turn(content="", calls=(rows[index][1],), finish_reason="tool_calls")
-        for index in order
+        _Turn(content="", calls=(call,), finish_reason="tool_calls")
+        for _content, call in _ordered_exchanges(trace, as_made=as_made)
     ]
     ended_with_reply = bool(sampled) and not sampled[-1].tool_calls
     if ended_with_reply:
@@ -589,18 +611,13 @@ def _ordered_turns(
 
 
 def _verdict(data: _Any, trace: _Any) -> _Verdict:
-    """`tasks.verify`'s verdict on the trace.  The reward is never its own expectation (X4).
+    """The verdict on the trace, `transcripts.verdict_of`'s: `tasks.verify`'s, or
+    `replay_mismatch` when the trace holds other tool answers than its calls get.  The reward is
+    never its own expectation (X4).
 
     `turn_limit_hit` is the stop reason and nothing wider: a trace the
     wheel stopped at `max_turns`.  `is_truncated` is also true for a token limit and for a
     length-finished reply, and neither is a turn limit -- an episode cut by one of those
     ended for a reason the verdict's five arguments cannot see, and is `verifier_error`.
     """
-    turns, ended_with_reply = _ordered_turns(trace)
-    return _verify(
-        bundle_from_data(data),
-        turns,
-        ended_with_reply,
-        trace.stop_condition == "max_turns",
-        _EXPORT_FORMAT,
-    )
+    return _verdict_of(bundle_from_data(data), _from_trace(trace, own=False))

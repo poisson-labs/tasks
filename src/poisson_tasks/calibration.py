@@ -337,18 +337,8 @@ _DEPTH = "depth"
 _DISTRACTOR = "distractor"
 _KNOBS = (_DEPTH, _DISTRACTOR)
 
-# The knobs whose records get the replay check (`_replay_agrees`): the ones whose tool
-# messages are not the engine's answers to the calls as made, because the tools are served
-# under names the engine does not know (similarity) or planned failures are answered in front
-# of it (faults), or whose answers are numbered from after earlier tool work the prompt holds
-# (history), or served under read copies' names the engine does not know (block), or refused
-# by the argument check in front of it (arguments), or answered with the parts of a split
-# entry code in front of it (spread), or with a named read's first answer and then its second
-# in front of it (baddata), so that the tool server and the verifier applying any of these
-# differently, or starting their numbers apart, is a failure the records would otherwise never
-# show.
-_REPLAY_CHECKED = ("similarity", "faults", "history", "block", "arguments", "shape", "spread",
-                   "timeouts", "ratelimits", "baddata")
+# The label of an episode whose tool messages are not the answers its calls get
+# (`transcripts.verdict_of`).
 _REPLAY_MISMATCH = "replay_mismatch"
 # The own-tools provenance kind, and the keys its block carries.
 _OWN_KIND = "own"
@@ -3111,57 +3101,6 @@ def _time_from_trace(trace: _Any) -> dict[str, _Any]:
     return {**seconds, "first_request_prompt_tokens": first}
 
 
-def _replay_agrees(data: _Any, trace: _Any) -> bool:
-    """Whether the observations the tool server sent are the ones the verdict replays.
-
-    Every sampled call whose tool message carries the engine's `seq` reached the server; a
-    call the harness refused is answered with the harness's own line, which carries no
-    number, and is not replayed.  The calls that reached it, in the order the server numbered
-    them and each under the engine name its shown name stands for, are replayed through the
-    engine with the arm's planned failures, its named reads' answers and its argument check
-    applied in front of it, by the one function the server and the verifier apply them with,
-    and every observation must equal its tool
-    message byte for byte: the adapter's own replay check, applied to a run's traces.
-    """
-    from poisson_tasks import surface as _surface
-    from poisson_tasks.engine import init_state as _init_state
-    from poisson_tasks.export import _sampled_exchanges, _seq_of, bundle_from_data
-    from poisson_tasks.tasks import scenario_for as _scenario_for
-
-    bundle = bundle_from_data(data)
-    reached = sorted(
-        (
-            (seq, content, call)
-            for content, call in _sampled_exchanges(trace)
-            if (seq := _seq_of(content)) is not None
-        ),
-        key=lambda row: row[0],
-    )
-    shown = _surface.display_map(
-        bundle.seed, bundle.split, bundle.arm_id, bundle.goal,
-        tuple(str(tool["name"]) for tool in bundle.tools),
-    )
-    calls = [
-        (_surface.engine_name(shown, name), arguments)
-        for _seq, _content, (name, arguments) in reached
-    ]
-    plan = _surface.reference_plan(bundle.arm_id, shown, bundle.reference_calls)
-    kind = _surface.fault_kind(bundle.arm_id) or _UNAVAILABLE
-    stated = _surface.stated_values(bundle.arm_id, shown, bundle.reference_calls)
-    spread = _surface.spread_answers(
-        bundle.arm_id, shown, bundle.reference_calls, bundle.reference_observations
-    )
-    state = _init_state(_scenario_for(bundle.seed, bundle.split), bundle.seq_start)
-    counts: dict[str, int] = {}
-    observations: list[str] = []
-    for call in calls:
-        state, counts, observation = _surface.apply_planned(
-            state, counts, call, plan, stated=stated, spread=spread, kind=kind
-        )
-        observations.append(observation)
-    return observations == [content for _seq, content, _call in reached]
-
-
 def _gave_up_after_fault(data: _Any, trace: _Any) -> bool | None:
     """Whether the episode received the arm's planned answer (`unavailable`, `timeout` or
     `rate_limited`, the word `surface.fault_kind` gives the arm) from a tool and never called
@@ -3307,15 +3246,14 @@ def _own_record(
     model: str,
     v2: _Callable[[_Any, _Any], dict[str, _Any]] | None = None,
 ) -> EpisodeRecord:
-    """One own-tools episode's record: the own verdict re-read through the own export, the
-    replay check on every arm (the simulator's answers to the calls that reached the server must
-    be the tool messages byte for byte), and the five figures of what the model did under the
+    """One own-tools episode's record: the verdict re-read through the own export, which is
+    `replay_mismatch` when the tool messages are not the simulator's answers byte for byte
+    (`transcripts.compare_answers`), and the five figures of what the model did under the
     arm's planned fault, by the rule the report of `poisson-tasks test` uses too
     (`own_figures.read`).  An episode with a number the rule cannot compare, too large for a
     float, keeps its verdict and is left out of the five."""
     from poisson_tasks import own_figures as _own_figures
     from poisson_tasks.export import _sampled_exchanges
-    from poisson_tasks.own import simulator as _own_sim
     from poisson_tasks.own.export import OwnTaskData, _verdict, bundle_from_data
 
     data = OwnTaskData.model_validate(dict(dumped))
@@ -3337,14 +3275,10 @@ def _own_record(
             strict = float(reward.value) == 1.0
             leaky = float(leaky_metric) == 1.0
             label = verdict.strict_label
-            bundle = bundle_from_data(data)
-            block = {str(tool["name"]): tool for tool in bundle.tools}
-            exchanges = _sampled_exchanges(trace)
-            reached = [(content, call) for content, call in exchanges
-                       if _own_sim.reaches_the_server(call[0], call[1], block)]
-            _state, answers = _own_sim.replay(bundle, [call for _c, call in reached])
-            if [answer.text for answer in answers] != [content for content, _c in reached]:
-                strict, leaky, label = False, False, _REPLAY_MISMATCH
+            if label == _REPLAY_MISMATCH:
+                # whatever was recorded: a run scored before the reward compared the answers
+                # recorded the verdict on the calls alone
+                strict, leaky = False, False
             elif strict != (label == _PASSED) or leaky != verdict.leaky_pass:
                 if _scored_out_of_order(data, trace, strict, leaky):
                     raise ScoredOutOfOrder(SCORED_OUT_OF_ORDER)
@@ -3353,7 +3287,8 @@ def _own_record(
                     f"disagree (strict={strict}, leaky={leaky}, label={label!r})"
                 )
             try:
-                read = _own_figures.read(bundle, [call for _content, call in exchanges],
+                read = _own_figures.read(bundle_from_data(data),
+                                         [call for _content, call in _sampled_exchanges(trace)],
                                          cut_off=trace.stop_condition == "max_turns")
             except OverflowError:
                 pass
@@ -3541,10 +3476,10 @@ def records_from_run(
     """The per-episode records of a finished run, from its `traces.jsonl`.
 
     `strict` and `leaky` are what the wheel scored (X4's reward and the `leaky_pass`
-    metric); the outcome label is `tasks.verify`'s own verdict on the trace, re-read through the
-    export so that one ordering of the sampled calls exists; an instrument label from the
-    episode's signals overrides it, and so does a replay that disagrees with the tool messages
-    on an arm the replay check covers (`_REPLAY_CHECKED`), which scores nothing.  Attempts
+    metric); the outcome label is the verdict on the trace, re-read through the export so that
+    one ordering of the sampled calls exists; an instrument label from the episode's signals
+    overrides it.  An episode whose tool messages are not the answers its calls get is
+    `replay_mismatch` and scores nothing, whatever the wheel scored.  Attempts
     are numbered by position in the file.  Each record's time and first request are its
     trace's (`_time_from_trace`); an episode with no trace recorded none.
 
@@ -3584,13 +3519,9 @@ def records_from_run(
                 strict = float(reward.value) == 1.0
                 leaky = float(leaky_metric) == 1.0
                 label = verdict.strict_label
-                spec = _spec_for(str(data.arm_id))
-                if (
-                    spec is not None
-                    and spec.knob in _REPLAY_CHECKED
-                    and not _replay_agrees(data, trace)
-                ):
-                    strict, leaky, label = False, False, _REPLAY_MISMATCH
+                if label == _REPLAY_MISMATCH:
+                    # as in `_own_record`: whatever the run recorded
+                    strict, leaky = False, False
                 elif strict != (label == _PASSED) or leaky != verdict.leaky_pass:
                     raise ValueError(
                         f"episode {episode.id}: the recorded reward and the re-read verdict "

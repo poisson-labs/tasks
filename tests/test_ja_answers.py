@@ -20,7 +20,9 @@ nothing about how the model does on this task.  Frozen as tests:
   judged on the model's own calls;
 - **JA7**: an answer given as a list of one text part is its text, and one given as the object
   `ToolSession.call` returns is that answer; the same text in other white space is not;
-- **JA8**: `ToolSession.finish` and `verify` on the session's own transcript agree, as they did.
+- **JA8**: `ToolSession.finish` and `verify` on the session's own transcript agree, as they did;
+- **JA9**: calls made at once on a built-in task are compared in the order the tools numbered their
+  answers, which is the order they are judged in, whatever order the message lists them in.
 
 What each answer should be comes from the engine and the own simulator, not from the code that
 compares.
@@ -58,7 +60,7 @@ BUILT_IN_ARMS = ("depth:d1", "depth:d3", "depth:d2+h5", "distractor:r4@k16", "si
                  "block:k20", "history:t300", "faults:f2", "timeouts:o2", "ratelimits:r2",
                  "arguments:a2", "shape:w2", "spread:p2", "baddata:b1")
 OWN_ARMS = ("depth:d1", "depth:d2", "similarity:s2", "faults:f2", "timeouts:o1", "ratelimits:r1",
-            "arguments:a1", "shape:w2", "spread:p2", "landed:l1", "baddata:b1", "lagged:g1",
+            "arguments:a2", "shape:w2", "spread:p2", "landed:l1", "baddata:b1", "lagged:g1",
             "history:t600")
 
 
@@ -194,6 +196,12 @@ def test_ja2_the_page_says_which_call_and_both_answers(
     (row,) = [line for line in ran.lines if line.split()[:1] == ["answers"]]
     assert f"call 2, {calls[1][0]}" in row and "error: down" in row, row
     assert said[1][:20] in row, row
+    # two long answers alike to the end are shown where they part
+    long = {"own": 'x' * 200, "built-in": "y" * 200}[kind]
+    from poisson_tasks.transcripts import Difference
+
+    line = Difference(3, "get_order", long + "one\n", long + "two").said("the transcript")
+    assert "one" in line and "two" in line and "\n" not in line and len(line) < 200, line
 
 
 # ---------------------------------------------------------------------------
@@ -366,3 +374,35 @@ def test_ja8_a_session_and_its_transcript_get_one_verdict(
         assert (found["label"], found["strict"], found["leaky"]) == (
             verdict.label, verdict.strict_label, verdict.leaky_pass), name
         assert found["answers"]["compared"] == 0, name
+
+
+# ---------------------------------------------------------------------------
+# JA9
+# ---------------------------------------------------------------------------
+
+
+def test_ja9_calls_made_at_once_are_compared_in_the_order_their_answers_were_numbered(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    argv, bundle, calls, _said = named("built-in", "depth:d3", world, monkeypatch)
+    served = live_observations(bundle, calls)
+    listed = [2, 0, 1]  # the message lists the third call first; the tools took them as numbered
+    at_once = {"role": "assistant", "content": None, "tool_calls": [
+        {"id": f"made-{n}", "type": "function", "function": {
+            "name": calls[n][0], "arguments": json.dumps(plain(calls[n][1]))}} for n in listed]}
+
+    def attempt(said: list[str]) -> list[dict[str, Any]]:
+        return [{"role": "user", "content": "the request"}, at_once,
+                *({"role": "tool", "tool_call_id": f"made-{n}", "content": said[n]}
+                  for n in listed), {"role": "assistant", "content": "Done."}]
+
+    assert len(calls) == 3
+    write(attempt(served))
+    found = verified(argv, monkeypatch)
+    assert found["label"] == "passed", found
+    assert found["answers"] == {"calls": 3, "compared": 3, "difference": None}, found
+    write(attempt([served[0], changed(served[1]), served[2]]))
+    found = verified(argv, monkeypatch)
+    assert found["label"] == MISMATCH, found
+    assert found["answers"]["difference"] == {
+        "call": 2, "name": calls[1][0], "transcript": changed(served[1]), "tool": served[1]}, found

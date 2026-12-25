@@ -14,7 +14,9 @@ calls get is no measurement of the model on this task.  Frozen as tests:
   its record is `replay_mismatch`, which scores nothing;
 - **JB5**: an attempt cut off at its turn limit, whose last call the tool never answered, is
   `turn_limit` for the reward, for `verify` and in its record, built-in and on your own tools;
-- **JB6**: a trace that holds no tool message is judged on its calls, as it was.
+- **JB6**: a trace that holds no tool message is judged on its calls, as it was;
+- **JB7**: calls made at once on a built-in task are compared in the order the tools numbered their
+  answers, as they are judged, whatever order the message lists them in.
 """
 
 from __future__ import annotations
@@ -189,3 +191,35 @@ def test_jb6_a_trace_with_no_tool_message_is_judged_on_its_calls(
         assert scored(task, trace) == (1.0, 1.0)
     assert not [r for r in caplog.records if r.name.startswith("poisson_tasks")]
     assert row_label(argv, trace, monkeypatch) == "passed"
+
+
+def test_jb7_calls_made_at_once_are_compared_in_the_order_their_answers_were_numbered(
+    world: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import verifiers.v1 as vf
+
+    argv, bundle, calls, _said = named("built-in", "depth:d3", world, monkeypatch)
+    served = said_by_the_server("built-in", bundle, calls)
+    listed = [2, 0, 1]  # the message lists the third call first; the server took them as numbered
+
+    def at_once(said: list[str]) -> tuple[Any, Any]:
+        task, trace = trace_of("built-in", bundle, (), (), reply=None)
+        for message, sampled in (
+                (vf.AssistantMessage(content=None, tool_calls=[
+                    vf.ToolCall(id=f"made-{n}", name=calls[n][0],
+                                arguments=json.dumps(calls[n][1])) for n in listed]), True),
+                *((vf.ToolMessage(tool_call_id=f"made-{n}", content=said[n], name=calls[n][0]),
+                   False) for n in listed),
+                (vf.AssistantMessage(content="Done."), True)):
+            trace.nodes.append(vf.MessageNode(parent=len(trace.nodes) - 1, message=message,
+                                              sampled=sampled))
+        return task, trace
+
+    task, trace = at_once(served)
+    assert scored(task, trace) == (1.0, 1.0)
+    assert row_label(argv, trace, monkeypatch) == "passed"
+    assert record_of(tmp_path, trace).label == "passed"
+    task, trace = at_once([served[0], changed(served[1]), served[2]])
+    assert scored(task, trace) == (0.0, 0.0)
+    assert row_label(argv, trace, monkeypatch) == MISMATCH
+    assert record_of(tmp_path, trace).label == MISMATCH

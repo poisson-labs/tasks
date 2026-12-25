@@ -5,7 +5,8 @@ its request, its tools, its goal, its reference solution and its wrong answers. 
 makes the id again.  Frozen as tests:
 
 - **JC1**: a file `generate` wrote is read, built-in and on your own tools, blank lines between
-  its lines included;
+  its lines included, and so is one whose tools' descriptions hold a line separator that JSON
+  leaves as it is (U+2028, U+0085): a line ends at a newline and nowhere else;
 - **JC2**: a line changed in any field of its task is refused by its number in the file, exit 1, in
   one line, whichever task of the file is asked for, by `verify` (with `--self-check` and with
   `--transcript`, plain and `--json`) and by `serve`;
@@ -80,6 +81,38 @@ def test_jc1_a_file_as_generate_wrote_it_is_read(
                 ["verify", "--tasks", "held.jsonl", "--task", str(place), "--self-check"],
                 monkeypatch)
             assert (code, found["task_id"]) == (0, rows[place - 1]["task_id"]), found
+
+
+def test_jc1_a_line_ends_at_a_newline_and_nowhere_else(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from poisson_tasks.arms import arm_from_id
+    from poisson_tasks.own import apply_effects, read_tools
+    from poisson_tasks.own.generator import GENERATOR_VERSION, generate
+    from poisson_tasks.task_lines import _own_data_from_bundle
+
+    takes = {"type": "object", "required": ["order_id"],
+             "properties": {"order_id": {"type": "string", "minLength": 6, "maxLength": 6}}}
+    tools = [{"type": "function", "function": {"name": name, "description": says,
+                                               "parameters": takes}}
+             for name, says in (("get_order", "Look up\u2028an order\x85 by id."),
+                                ("refund_order", "Refund an order."))]
+    orders = apply_effects(read_tools(json.dumps(tools).encode(), name="orders").toolset,
+                           read=["get_order"], write=["refund_order"])
+    arm = arm_from_id("faults:f0", generator_version=GENERATOR_VERSION)
+    lines = [_own_data_from_bundle(generate(orders, arm, seed)).model_dump_json()
+             for seed in (404, 405)]
+    assert all("\u2028" in line and "\x85" in line for line in lines)
+    Path("held.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    for place, line in enumerate(lines, start=1):
+        code, found = document(["verify", "--tasks", "held.jsonl", "--task", str(place),
+                                "--self-check"], monkeypatch)
+        assert (code, found["task_id"]) == (0, json.loads(line)["task_id"]), found
+    row = json.loads(lines[1])
+    row["request"] += "x"
+    Path("held.jsonl").write_text(lines[0] + "\n" + json.dumps(row, ensure_ascii=False) + "\n",
+                                  encoding="utf-8")
+    refused(call(["verify", "--tasks", "held.jsonl", "--self-check"], monkeypatch), "line 2")
 
 
 @pytest.mark.parametrize("kind", ["built-in", "own"])
