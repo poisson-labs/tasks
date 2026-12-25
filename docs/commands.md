@@ -307,7 +307,7 @@ With neither `--arm` nor `--knob` it makes the settings file's plan. `--tasks-pe
 
 `--print` writes the task lines to standard output instead of files. It cannot be combined with `--json`, which promises one document there: the two together are a command-line mistake, exit 2, refused before anything is read or written.
 
-With `--show` it prints one task the way a model would see it: the system prompt and the request, the tools and which of them the task needs, the reference solution with what the domain returns for each call, and the verdict on every wrong answer the task ships with. `--task N` picks the task by its place in the plan, counting from 1; `--seed S` picks one by its seed, which must be one the plan holds: a seed outside the plan is refused in one line that names the plan's seeds, or how many it has when there are more than ten. Without `--show`, `--task` and `--seed` are each refused with exit 2, since they would change nothing, and so are the two together. With no `--arm` it shows the plan's first arm's first task and names the other arms in a row of its own.
+With `--show` it prints one task the way a model would see it: the system prompt and the request, the tools and which of them the task needs, the reference solution with what the domain returns for each call, and the verdict on every wrong answer the task ships with. `--task N` picks the task by its place in the plan, counting from 1; `--seed S` picks one by its seed, which must be one the plan holds: a seed outside the plan is refused in one line that names the plan's seeds, or how many it has when there are more than ten. Without `--show`, `--task` and `--seed` are each refused with exit 2, since they would change nothing, and so are the two together. With no `--arm` it shows the plan's first arm's first task and names the other arms in a row of its own. In a folder with a settings file, `--arm` with `--show` finds its task by the settings file's seeds, strictness and split, so it shows any task a run of the folder will use; an option beside it, such as `--tasks-per-level`, wins over the file. On the built-in tasks, the files `--arm` writes without `--show` take only the split from the settings file: ten strict tasks, unless an option says otherwise.
 
 <!-- docs-check: run -->
 ```bash
@@ -433,6 +433,7 @@ plan  30 episodes against gpt-6-luna: about $0.03, and the run stops at $1.00
   model     gpt-6-luna at api.openai.com · key in OPENAI_API_KEY: not checked (--offline)
   calls     150 if every task is solved the shortest way · about 190 expected · at most 960 (32 per episode)
   cost      about $0.03 expected · the run stops at $1.00
+  cache     gpt-6-luna bills cache writes at 1.25 times the input price, which is not in this figure or the cap: they can add a quarter of the input cost at most
   estimate  from the published gpt-5-nano card; your model's usage will differ, and the cap is what holds
   harness   the first episode sets up uv with astral.sh's installer unless uv 0.6.10 or later is already on your PATH, and fetches four packages and their dependencies from PyPI
   folder    runs/first-look-gpt-6-luna (a new run)
@@ -514,7 +515,7 @@ The result's `made with` row, right after `run`, says what produced the run as t
 3. both recorded, one contract, but the file was reformatted (its bytes differ): `different`, since tasks are drawn from the file's bytes;
 4. no level is on both: `different`;
 5. a run recorded nothing (made before poisson-tasks 0.2.0) and the task ids differ on a level both hold: `different`, saying that whether its tools or generator changed is not known;
-6. the two were measured another way (the seeds, the attempts, the decoding, the strictness, the split): `different`, saying which;
+6. the two were measured another way (the seeds, the attempts, the decoding, the strictness, the split): `different`, saying which; for the decoding, each setting that differs, with both values ([config.md](config.md#decoding) says how to make the settings of two providers match);
 7. both recorded and the task ids still differ: `different`, since their `[own]` settings differ;
 8. otherwise `ok`: they measured the same tasks the same way, with one `note:` when only the package or verifiers version differs, or when a run recorded nothing but its task ids match.
 
@@ -1063,7 +1064,11 @@ Says whether this environment can run the settings file, line by line: Python, t
 
 `--fix` fetches the tokenizer file when it is missing, which is the only thing `doctor` ever changes; it asks first, and `--fix --yes` fetches without asking, which is the command every line that names a missing tokenizer file gives. `--offline` skips the key check, so that no socket is opened. `--show-command` prints the `init --yes` command that writes the settings file.
 
+The `config` line is `not ok` when the settings file asks for something your tool file does not reach: a dial, a level, a recipe, or an intent for a tool that is not in it. It is the line `generate` and `run` refuse the file with.
+
 On a tasks file made on your own tools, `doctor` reads the tool file again and reports its summary, each refusal, the file's digest, which knobs the set reaches with what the knob probe found on each, and the newest run on the same file ([own-tools.md](own-tools.md)).
+
+Here `OPENAI_API_KEY` is set in the shell. When it is not, the `key` line is `not ok`, and `doctor` says `not ready` and exits 4, with `--offline` too.
 
 <!-- docs-check: run fixture -->
 ```bash

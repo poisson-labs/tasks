@@ -4456,7 +4456,10 @@ def _differs(field: str, a: Provenance, b: Provenance) -> str:
     if field == "n":
         return f"the attempts differ: one card made {a.n} per task and the other {b.n}"
     if field == "decoding":
-        return "the decoding differs: the cards did not send the same sampling settings"
+        named = [f"{name} is {a.decoding[name]} on one card and {b.decoding[name]} on the other"
+                 for name in SAMPLING_FIELDS if a.decoding[name] != b.decoding[name]]
+        return "the decoding differs: " + (
+            ", and ".join(named) or "the cards did not record the same sampling settings")
     if field == "harness_id":
         return "the harnesses differ: the cards' episodes were run through different harnesses"
     if field == "strictness":

@@ -159,8 +159,18 @@ def doctor(ctx: Context) -> Result:
         if fix_problem is None:
             nexts.append(fix)
 
-    # the settings file
-    if settings is not None:
+    # the settings file, against your tool file when it names one: a tool file that cannot be used
+    # is said by its own lines, and what the settings ask of one that can is said here
+    own_rows: list[Row] = []
+    own_data: dict[str, Any] = {}
+    unmet: config.ConfigError | None = None
+    if settings is not None and settings.own is not None:
+        own_rows, own_data = _own_rows(ctx, settings)
+        if not any(row.status == "bad" for row in own_rows):
+            unmet = config.own_tools_unmet(settings, root=settings_root(ctx))
+    if unmet is not None:
+        rows.append(Row("config", str(unmet), "bad"))
+    elif settings is not None:
         rows.append(Row("config", f"{ctx.config_path}: {config_words(settings)}, against "
                                   f"{settings.model.name}", "ok"))
     elif settings_problem is not None:
@@ -199,10 +209,7 @@ def doctor(ctx: Context) -> Result:
         rows.append(Row("key", key_text, key_status))
 
     # your own tools: the file read again, its summary, the knobs, the last run's digest
-    own_data: dict[str, Any] = {}
-    if settings is not None and settings.own is not None:
-        own_rows, own_data = _own_rows(ctx, settings)
-        rows += own_rows
+    rows += own_rows
 
     # the harness and the platform.  Without verifiers a run cannot start, which is a failure
     # when there is a settings file for one and only a note when there is not.
