@@ -348,3 +348,65 @@ def test_a_key_the_built_in_world_does_not_have_is_read_past(
     assert ran.code == 0, ran
     assert ts.rows_named(ran.out, "rebuilt") == [
         "from 2 settings files, the same but for what this version does not know (worlds.read)"]
+
+
+# ---------------------------------------------------------------------------
+# one tool file under two names
+# ---------------------------------------------------------------------------
+
+
+def renamed(folder: Path, name: str, own_name: str) -> None:
+    text = (folder / name).read_text(encoding="utf-8")
+    assert text.count('name = "payments"') == 1
+    (folder / name).write_text(text.replace('name = "payments"', f'name = "{own_name}"'),
+                               encoding="utf-8")
+
+
+def test_two_names_for_one_tool_file_share_no_seed_on_one_split(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A task is drawn from the tool file, the split and the seed, and never from the name."""
+    ts.settings(world.work, "train.toml", {"faults": (1,)}, seeds=range(1, 11), split="train",
+                tools="payments")
+    ts.settings(world.work, "val.toml", {"lagged": (1,)}, seeds=range(9, 16), split="train",
+                tools="payments")
+    ts.settings(world.work, "test.toml", {"faults": (2,)}, seeds=range(1, 11), tools="payments")
+    renamed(world.work, "val.toml", "other")
+    ran = ts.run(["holdout", *LISTS], monkeypatch)
+    assert (ran.code, ran.out) == (1, ""), ran
+    said = ts.error_of(ran)
+    assert ("train.toml: 2 of its 10 seeds cannot be used, as seed 9 is also in val, on the same "
+            "split of the same tool file") in said, ran
+    assert "Use --seeds 1-8 for train.toml." in said, ran
+    ts.settings(world.work, "train.toml", {"faults": (1,)}, seeds=range(1, 9), split="train",
+                tools="payments")
+    ran = ts.run(["holdout", *LISTS], monkeypatch)
+    assert ran.code == 0, ran
+    path = edited(world.work, lambda held: seeds_too(held["train"][0], [1, 9]))
+    ran = check(monkeypatch, path)
+    assert ran.code == 4, ran
+    assert ts.rows_named(ran.out, "lists") == [
+        "seed 9 is in the train list train and in the validation list val on other, on the same "
+        "split"], ran
+
+
+def test_two_tool_files_may_share_seeds_on_one_split(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ts.settings(world.work, "train.toml", {"faults": (1,)}, seeds=range(1, 6), split="train",
+                tools="payments")
+    ts.settings(world.work, "val.toml", {"faults": (1,)}, seeds=range(1, 6), split="train",
+                tools="acme")
+    ts.settings(world.work, "test.toml", {"faults": (2,)}, seeds=range(1, 6), tools="payments")
+    ran = ts.run(["holdout", *LISTS], monkeypatch)
+    assert ran.code == 0, ran
+    ran = check(monkeypatch, world.work / "holdout.json")
+    assert ran.code == 0, ran
+
+
+def test_a_tool_file_hash_of_the_wrong_kind_is_no_unexpected_failure(
+    at: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = edited(at, lambda held: held["worlds"]["payments"].update(tool_file_sha256=["x"]))
+    assert check(monkeypatch, path).code in (0, 1, 4)
+    assert check(monkeypatch, path, *LISTS).code == 4

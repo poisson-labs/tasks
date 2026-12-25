@@ -129,6 +129,9 @@ class _List:
         self.seeds = [int(seed) for seed in self.plan.seeds]
         self.own = self.plan.own
         self.world = BUILT_IN if self.own is None else str(self.own["name"])
+        self.drawn_from = BUILT_IN if self.own is None else str(self.own["file_digest"])
+        """What a task is drawn from beside its split and its seed: the tool file, whatever name
+        the settings file gives its tools."""
         self.tasks: list[_Task] = []
 
     @property
@@ -303,9 +306,11 @@ def _clashes(lists: Sequence[_List]) -> Iterator[tuple[_List, dict[int, str]]]:
         for other in lists:
             if ROLES.index(other.role) <= ROLES.index(mine.role):
                 continue
-            if (mine.world, mine.split) == (other.world, other.split):
+            if (mine.drawn_from, mine.split) == (other.drawn_from, other.split):
+                file = "" if mine.world == other.world else " of the same tool file"
                 for seed in set(mine.seeds) & set(other.seeds):
-                    drop.setdefault(seed, f"seed {seed} is also in {other.name}, on the same split")
+                    drop.setdefault(seed, f"seed {seed} is also in {other.name}, on the same "
+                                          f"split{file}")
             theirs: dict[bytes, _Task] = {}
             for task in other.tasks:
                 theirs.setdefault(task.job, task)
@@ -574,6 +579,7 @@ def _not_written(held: Mapping[str, Any]) -> str | None:
             split, seeds = each["split"], each["seeds"]
             of_role = f"the {role} list {_named(each['name'])}"
             it = f"{of_role} on {_named(each['world'])}"
+            drawn_from = str(held["worlds"][each["world"]].get("tool_file_sha256", BUILT_IN))
             if split not in {"train": ("train",), "test": ("eval",)}.get(role, SPLITS):
                 return f"{it} is on split {_named(split)}"
             if seed_list_hash(seeds) != each["seed_list_hash"]:
@@ -583,7 +589,7 @@ def _not_written(held: Mapping[str, Any]) -> str | None:
             for seed in seeds:
                 if not 0 <= seed <= MOST_SEED:
                     return f"{it} has seed {seed}, which no task has"
-                first = taken.setdefault((each["world"], split, seed), (role, of_role))
+                first = taken.setdefault((drawn_from, split, seed), (role, of_role))
                 if first[0] != role:
                     return f"seed {seed} is in {first[1]} and in {it}, on the same split"
     return None

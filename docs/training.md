@@ -113,7 +113,7 @@ error: nothing was written, because 1 file shares seeds or jobs with a list held
 
 - **Give that list to the `init` command that made the file**, with `--force`, and run `holdout` again.
 - **The `--seeds` left over lean away from the test's values**, since every seed that drew them is gone. Training then sees less of those values than chance would give it. When many seeds go, give the tools more values, or hold out a second tool file.
-- **Two roles on one split may not share a seed of one set of tools**, whatever their arms, because levels and dials at one seed can ask for the same job. Tools given two names count as two sets, and between those only the jobs are compared, so give one tool file one name. The same number on the two splits is fine.
+- **Two roles on one split may not share a seed of one tool file**, whatever their arms and whatever name its tools have, because levels and dials at one seed can ask for the same job. The same number on the two splits is fine.
 
 A `note` row counts what is alike without being the same job: test tasks that ask what a training task asks and have other right calls, and test tasks that make the same change in other words. It never refuses.
 
