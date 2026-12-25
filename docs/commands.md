@@ -607,6 +607,34 @@ The attempt in this tool's own turns is a JSON list of turns, each with its `con
 
 In OpenAI chat messages an assistant message's `tool_calls`, when it is there and not `null`, is a list of tool calls, each an object whose `function` object has a `name`; anything else is refused. They are read in the order of the number each built-in tool's answer opens with. On your own tools an answer may open with any number, so there the calls are read in the order they are written.
 
+The tool answers an attempt holds are compared with the ones its calls get. The verifier replays the calls, so its verdict is about an agent that read the replay's answers. OpenAI chat messages and a `traces.jsonl` row hold the answers the agent read; when one is not the answer its call gets, the verdict is `replay_mismatch`, exit 4, and the `answers` row names the first such call and shows both:
+
+<!-- docs-check: run exit=4 -->
+```bash
+cat > attempt.json <<'EOF'
+[{"role": "assistant", "tool_calls": [{"id": "1", "type": "function", "function": {"name": "submit_review_purchase", "arguments": "{\"record_id\": \"able-sheet-shopping-question\", \"entry_code\": \"public\"}"}}]},
+ {"role": "tool", "tool_call_id": "1", "content": "error: the service is down"},
+ {"role": "assistant", "content": "Done."}]
+EOF
+poisson-tasks verify --arm depth:d1 --task 1 --transcript attempt.json
+```
+<!-- docs-check: output -->
+```
+replay_mismatch  depth:d1 task 1 (seed 13553586): The tool answers the model saw are not the answers its calls would have produced, so the attempt was not scored.
+  verdict     strict  replay_mismatch · leaky  not passed · tool calls 1 · records changed 3
+  answers     call 1, submit_review_purchase: the transcript holds "error: the service is down", the tool answers "000001 ok           484a96b1ac1cc22e078d9482a37e79b6"
+  transcript  attempt.json, read as OpenAI chat messages
+```
+
+- **An answer is compared as text, byte for byte.** A list of one text part is its text, and on your own tools the object `ToolSession.call` returns, as JSON, is that answer. An answer your agent shortened, wrapped or laid out again is another answer.
+- **A call with no answer** differs when the attempt went on after it. Calls left without one at the end were cut off, and are not compared. Nor is a call your agent's own harness answered, to a tool the task does not have or with arguments that are not a JSON object.
+- **A transcript that holds no tool answers**, as this tool's own turns never do, is judged on its calls alone, and the `answers` row says `not compared`.
+- **Chat messages that open with the earlier calls of the task's own prompt** (a `history` task's) are judged on the calls after them, which are the model's.
+
+With `--json`, `answers` holds the number of `calls` that reach the tools, how many were `compared`, and the `difference`: `null`, or the `call`'s place, its `name`, and its answer in the `transcript` and from the `tool`.
+
+With `--tasks`, every line of the file is checked first. A line's `task_id` is made from everything else the task is, and a line it does not fit is refused by its number, exit 1, whichever task you name. Files earlier releases wrote are read as they are.
+
 The self-check reads the strict outcome of each wrong answer, also on a leaky task, whose own verdict is `passed` for an attempt that reached the goal and changed something more. With nothing to judge, or no task named, `verify` refuses with `next: poisson-tasks verify --self-check --arm <the plan's first arm> --task 1`.
 
 <!-- docs-check: run -->
@@ -680,7 +708,7 @@ examples:
 
 ## serve
 
-Serves one task made from your own tools over MCP, so your own agent, with its own prompt, framework and retries, can attempt it. The task is named as `verify` names one: `--arm ID` with `--task N` or `--seed S`, or `--tasks FILE --task N`. A built-in task is refused. One session answers every call, so the task keeps one state across calls and connections, and `verify` judges the attempt afterwards with the verdict a run gives. `serve` calls no model and never your backend.
+Serves one task made from your own tools over MCP, so your own agent, with its own prompt, framework and retries, can attempt it. The task is named as `verify` names one: `--arm ID` with `--task N` or `--seed S`, or `--tasks FILE --task N`, whose lines are checked as `verify` checks them: a changed line is refused by its number, and nothing is served. A built-in task is refused. One session answers every call, so the task keeps one state across calls and connections, and `verify` judges the attempt afterwards with the verdict a run gives. `serve` calls no model and never your backend.
 
 By default it speaks MCP over standard input and output, the way an agent's MCP configuration starts a server: standard output carries MCP and nothing else, and every line `serve` prints goes to standard error. With `--http` it serves Streamable HTTP at `http://127.0.0.1:<port>/mcp`, on this machine only. There is no option to listen anywhere else, and a request whose `Host` header names another machine is refused, so a web page cannot reach it; an agent in a container needs the host's network to connect. `--port` takes the port, by default one the system picks; a port in use is refused, and so is one the system will not open, with its reason (on Linux a port below 1024 needs more rights than a user has). The one line on standard output is `serving  <url>`, printed once the port is open; with `--json` it is one `poisson-tasks.serve/1` document instead, with the `url`, the `task`, its `task_id`, `max_calls` and the `record`.
 

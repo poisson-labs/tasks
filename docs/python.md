@@ -58,7 +58,7 @@ passed
 
 `poisson_tasks.outcomes.describe(label)` gives each label's plain sentence, the one `verify` and the cards print.
 
-`poisson-tasks verify` does the same from the command line, with a task's own answers or an attempt of yours ([commands.md](commands.md) has its refusals). It judges tasks made on your own tools too, by replaying the calls through the simulator.
+`poisson-tasks verify` does the same from the command line, with a task's own answers or an attempt of yours ([commands.md](commands.md) has its refusals). It judges tasks made on your own tools too, by replaying the calls through the simulator, and it compares the tool answers an attempt holds with the ones the replay gives.
 
 ## Arms by their id
 
@@ -298,8 +298,11 @@ poisson-tasks verify --config orders.toml --arm depth:d2 --task 2 --transcript a
 ```
 passed  depth:d2 task 2 (seed 27616517): The model reached the goal exactly and stopped there.
   verdict     strict  passed · leaky  passed · tool calls 2 · records changed 1
+  answers     not compared: the transcript holds none, so the calls alone are judged
   transcript  attempt.json, read as this tool's own turns, in an object
 ```
+
+The session's own transcript holds the calls and the reply, and no tool answers, since the session gave them itself. You can also give `verify` your agent's chat messages. Then put each answer's `text`, or the whole object `call` returned as JSON, in its tool message as it is: `verify` compares them with the simulator's, and an answer that differs makes the verdict `replay_mismatch` ([commands.md](commands.md#verify)).
 
 A session holds:
 
