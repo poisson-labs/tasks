@@ -286,16 +286,17 @@ def changelog_section(version: str) -> str:
     return text[match.start(): end if end > 0 else len(text)]
 
 
-def test_lr_26_the_changelogs_0_5_0_section_is_first_and_above_0_4_8s() -> None:
+def test_lr_26_the_changelogs_0_6_0_section_is_first_and_above_0_5_0s() -> None:
     # Retrofitted for 0.4.4: the newest section is 0.4.4, with 0.4.3 and 0.4.2 below it.
     # Retrofitted for 0.4.5: the newest section is 0.4.5, with 0.4.4 and 0.4.3 below it.
     # Retrofitted for 0.4.6: the newest section is 0.4.6, with 0.4.5 and 0.4.4 below it.
     # Retrofitted for 0.4.7: the newest section is 0.4.7, with 0.4.6 and 0.4.5 below it.
     # Retrofitted for 0.4.8: the newest section is 0.4.8, with 0.4.7 and 0.4.6 below it.
     # Retrofitted for 0.5.0: the newest section is 0.5.0, with 0.4.8 and 0.4.7 below it.
+    # Retrofitted for 0.6.0: the newest section is 0.6.0, with 0.5.0 and 0.4.8 below it.
     text = read("CHANGELOG.md")
     headings = re.findall(r"^## (\d+\.\d+\.\d+) \(", text, re.MULTILINE)
-    assert headings[:3] == ["0.5.0", "0.4.8", "0.4.7"], headings[:4]
+    assert headings[:3] == ["0.6.0", "0.5.0", "0.4.8"], headings[:4]
 
 
 @pytest.mark.parametrize("fact", [
