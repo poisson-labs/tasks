@@ -363,7 +363,9 @@ def _masked(text: str, folder: Path) -> str:
         text = text.replace(spelling, "<folder>")
     for programs in (Path(sys.prefix) / "bin", Path(sys.executable).parent):
         text = text.replace(f"{programs}/", "<bin>/")
-    text = text.replace(metadata.version("poisson-tasks"), "<version>")
+    # The whole number only: 0.6.1 is also the start of 0.6.10, a version of uv the plan names.
+    version = re.escape(metadata.version("poisson-tasks"))
+    text = re.sub(rf"(?<![\d.]){version}(?!\.?\d)", "<version>", text)
     text = re.sub(r'(time=")[\d.]+(")', r"\1<seconds>\2", text)
     text = re.sub(r'("seconds": )[\d.]+', r"\1<seconds>", text)
     return re.sub(r"\b[\d.]+ seconds\b", "<seconds> seconds", text)
