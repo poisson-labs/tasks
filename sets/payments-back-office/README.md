@@ -1,6 +1,6 @@
 # Payments back office
 
-Seven payment tools and 110 jobs with known right answers, for an agent that refunds payments, records refunds in a ledger, matches ledger entries to bank lines and notifies customers. The tools fail in five planned ways while it works, and code checks every job. It needs Tasks 0.6.0 or later.
+Seven payment tools and 110 jobs with known right answers, for an agent that refunds payments, records refunds in a ledger, matches ledger entries to bank lines and notifies customers. The tools fail in five planned ways while it works, and code checks every job. It needs Tasks 0.6.1 or later.
 
 Every record here is synthetic. Tasks' simulator makes each answer from the tool schemas. No payment system is called and no real payment, customer or bank line appears.
 
@@ -10,7 +10,7 @@ You need Python 3.11 or later and git, on macOS or Linux. Install into a virtual
 
 <!-- docs-check: skip reason="installs from the network" -->
 ```bash
-pip install "poisson-tasks>=0.6.0"
+pip install "poisson-tasks>=0.6.1"
 python -m poisson_tasks.fetch_encoding
 git clone https://github.com/poisson-labs/tasks
 cd tasks/sets/payments-back-office

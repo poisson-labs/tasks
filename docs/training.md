@@ -5,7 +5,7 @@ For people who train a model on these tasks and then measure it on others. Two t
 - **`split = "train"`** in a settings file makes tasks to train on. Every other file makes tasks to test on.
 - **`poisson-tasks holdout`** writes one file that names every task you hold out, refuses when a held-out task is also a training task, and later checks your training log against it.
 
-Neither calls a model or needs a key. Tasks does not train anything: your trainer reads the tasks and writes the log. You need Tasks 0.6.0 or later (`pip install "poisson-tasks>=0.6.0"`), on Python 3.11 or later. The first `init` fetches the tokenizer file Tasks makes its tasks with.
+Neither calls a model or needs a key. Tasks does not train anything: your trainer reads the tasks and writes the log. You need Tasks 0.6.1 or later (`pip install "poisson-tasks>=0.6.1"`), on Python 3.11 or later. The first `init` fetches the tokenizer file Tasks makes its tasks with.
 
 ## Three settings files
 
