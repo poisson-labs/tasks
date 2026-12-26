@@ -2,7 +2,7 @@
 `generate`'s options; the check that runs the set's README; and the bytes of its files.
 
 - **The README** (`sets/payments-back-office/README.md`) says what the set is and that every record
-  is synthetic, needs 0.6.0, shows the passing run, the failing run and one failed job, tells the
+  is synthetic, needs 0.6.1, shows the passing run, the failing run and one failed job, tells the
   two timeouts apart, lists the eleven settings, says how to run an agent of one's own, and says
   what the result measures in the words of `docs/own-tools.md`.
 - **The docs check takes `sets/`.**  A set's README is held to the markers as every page is
@@ -79,7 +79,7 @@ WHICH_TIMEOUT = (
 def test_pb_18_the_readme_says_every_record_is_synthetic_and_the_version_it_needs() -> None:
     said = one_line(readme())
     assert SYNTHETIC in said
-    assert "It needs Tasks 0.6.0 or later." in said
+    assert "It needs Tasks 0.6.1 or later." in said
 
 
 def test_pb_36_the_readme_says_what_the_example_agent_shows_and_which_timeout_is_which() -> None:
@@ -118,8 +118,8 @@ def test_pb_36_the_readme_says_what_the_result_measures_in_the_docs_own_words() 
 
 def test_pb_36_the_readme_goes_from_what_it_is_to_what_it_measures_in_order() -> None:
     said = one_line(readme())
-    parts = ["It needs Tasks 0.6.0 or later.", "Every record here is synthetic.",
-             'pip install "poisson-tasks>=0.6.0"', "python -m poisson_tasks.fetch_encoding",
+    parts = ["It needs Tasks 0.6.1 or later.", "Every record here is synthetic.",
+             'pip install "poisson-tasks>=0.6.1"', "python -m poisson_tasks.fetch_encoding",
              "poisson-tasks test --agent 'python -m poisson_tasks.agent_example'", KNOWS,
              "poisson-tasks test --agent 'python -m poisson_tasks.agent_example --blind-retry'",
              "poisson-tasks verify --tasks", WHICH_TIMEOUT, "--attempts 3 --require 0.9",

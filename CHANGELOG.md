@@ -2,7 +2,9 @@
 
 All notable changes to Poisson Tasks.
 
-## 0.6.0 (2026-12-25)
+## 0.6.1 (2026-12-27)
+
+0.6.0 was never published on PyPI. This is the same code under a new version number, and the section lists everything that changed since 0.5.0.
 
 The report of `poisson-tasks test` says in plain words what your agent did under each fault, and a card on your own tools counts by the same rule. A ready-made set of 110 payments tasks runs with one command, and one settings file can hold several dials. A settings file can make tasks to train on, and `poisson-tasks holdout` writes down which tasks are held out from training and checks a training log against it. No hashed file changed: every task id is 0.5.0's, and so are the hashes of both generators, the engine and the vocabulary.
 

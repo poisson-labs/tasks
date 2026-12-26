@@ -649,6 +649,6 @@ def test_no_page_shows_the_effort_init_no_longer_writes() -> None:
 
 def test_the_changelog_says_it() -> None:
     text = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
-    entry = text[text.index("## 0.6.0"):text.index("## 0.5.0")]
+    entry = text[text.index("## 0.6.1"):text.index("## 0.5.0")]
     assert "reasoning_effort" in entry and "gpt-6-luna" in entry
     assert json.dumps("none") in entry
