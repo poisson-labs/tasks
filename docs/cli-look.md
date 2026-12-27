@@ -30,7 +30,7 @@ including any dated difference from this page, is in that tool's `docs/cli-look-
    - An error is `error: <what happened, in plain words>`, with optional
      `  next: <exact command>` lines indented two spaces.
    - A `next:` command is the tool's own, except where what is missing is an install: then it
-     is the install command. One that hands a result to another tool names that tool's command.
+     is the install command.
    - A warning is `note: <sentence>`.
    - Where there are valid alternatives, the line lists them.
    - An error never contains a traceback, raw library exception text, a Python value printed
