@@ -4,8 +4,9 @@ The tokenizer file is checked before anything that generates is imported.  The p
 settings file's, or the flags' (`--arm`, or `--knob` with `--levels`); in a folder whose settings
 file has `[own]` the flags change the settings file's plan and its `[own]` table is kept, so an arm
 named by a flag is the one `generate` writes, on your tools, and never the built-in table's.
-On the built-in tasks `--arm` with `--show` finds its task in the settings file's plan: the file's
-seeds, strictness and generator version.  The files `--arm` writes there take only its split.
+On the built-in tasks `--arm` and `--knob` take the settings file's seeds or count, strictness,
+split and generator version, and the files go in its tasks folder; an option wins over the file.
+With no settings file they are ten strict tasks an arm, in `./tasks`.
 With neither `--arm` nor `--knob`, `--seeds`, `--tasks-per-level`, `--split` and
 `--generator-version` change the settings file's plan on either kind of tasks, and an option that is
 read only beside one of the two is refused.  So is one that changes nothing beside them: `--levels`
@@ -202,8 +203,8 @@ def _own_plan_from_flags(ctx: Context, settings: Any) -> Any:
     """The settings file's plan with what the flags change, its `[own]` table kept, read through
     the command `init` would write it with, so a flag is refused as `init` refuses it.  On your
     own tools it is the plan of every flag, and `--arm` names arms of that plan: a name it does
-    not hold is refused with the names it holds.  On the built-in tasks it is the plan of the
-    flags given with neither `--arm` nor `--knob`."""
+    not hold is refused with the names it holds.  On the built-in tasks it is the plan of every
+    flag but `--arm`, whose names need not be the file's (`_plan_from_flags`)."""
     args = ctx.args
     if settings.model.price is not None and settings.limits.spend_usd is None:
         # No `init` command writes a price with no dollar cap, and `equivalent_init_command`
@@ -215,13 +216,14 @@ def _own_plan_from_flags(ctx: Context, settings: Any) -> Any:
     argv = command[command.index("init") + 1:]
     if args.knob is not None:
         argv = _without(argv, ("--recipe", "--knob", "--levels", "--dial", "--controls",
-                               "--no-controls", "--strictness"))
+                               "--no-controls"))
         argv += ["--recipe", "custom", "--knob", args.knob]
         if args.levels is not None:
             argv += ["--levels", args.levels]
         if args.controls is not None:
             argv.append("--controls" if args.controls else "--no-controls")
         if args.strictness is not None:
+            argv = _without(argv, ("--strictness",))
             argv += ["--strictness", args.strictness]
     if args.seeds is not None or args.tasks_per_level is not None:
         argv = _without(argv, ("--seeds", "--tasks-per-level"))
@@ -272,17 +274,14 @@ def _plan(ctx: Context) -> tuple[Any, Path, int]:
             raise Usage("--arm and --knob are two ways to name the arms; give one of them")
         _refuse_beside(args)
         beside = _settings_beside(ctx)
-        if beside is not None and beside.own is not None:
+        if beside is not None:
+            if beside.own is not None or args.knob is not None:
+                plan = _own_plan_from_flags(ctx, beside)
+            else:
+                plan, _ = _plan_from_flags(ctx, args.split or beside.tasks.split, beside)
             folder = Path(ctx.config_path).parent / beside.output.tasks
-            return _own_plan_from_flags(ctx, beside), folder, beside.limits.max_model_calls
-        # Beside a built-in settings file the flags name the arms by themselves, and only the split
-        # is the file's: an arm of a training file is never made as a test task.  `--arm --show`
-        # looks at one task of the folder, so it finds it among the file's own.
-        split = args.split or ("eval" if beside is None else beside.tasks.split)
-        if args.arm and args.show and beside is not None:
-            plan, folder = _plan_from_flags(ctx, split, beside)
             return plan, folder, beside.limits.max_model_calls
-        plan, folder = _plan_from_flags(ctx, split)
+        plan, folder = _plan_from_flags(ctx, args.split or "eval")
         cap = config.INIT_FLAGS[[flag.flag for flag in config.INIT_FLAGS].index(
             "--max-model-calls")].default
         return plan, folder, int(cap)

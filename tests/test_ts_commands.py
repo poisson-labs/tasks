@@ -20,6 +20,7 @@ What needs the `verifiers` extra, `run`, `export` and a finished run's card, is 
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import re
 from collections.abc import Mapping, Sequence
@@ -50,10 +51,12 @@ def ids_of(split: str, arm: str, seeds: Sequence[int] = SEEDS) -> list[str]:
     return [task.task_id for task in ts.tasks_of("payments", arm, split, tuple(seeds))]
 
 
-def built_in_ids(split: str, arm: str, seeds: Sequence[int]) -> list[str]:
+def built_in_ids(split: str, arm: str, seeds: Sequence[int],
+                 strictness: str = "strict") -> list[str]:
     from poisson_tasks import tasks
 
-    return [tasks.generate(ts.arm_of(arm, split, own=False), seed).task_id for seed in seeds]
+    spec = dataclasses.replace(ts.arm_of(arm, split, own=False), strictness=strictness)
+    return [tasks.generate(spec, seed).task_id for seed in seeds]
 
 
 def train_file(world: World, name: str = "tasks.toml", **options: Any) -> Path:
@@ -238,15 +241,15 @@ def test_ts_09_the_option_alone_with_no_settings_file_is_refused_as_generate_alo
 
 @pytest.mark.parametrize("arms", [["--arm", "depth:d1"], ["--knob", "depth", "--levels", "1"]],
                          ids=lambda one: one[0])
-def test_ts_09_an_arm_beside_a_built_in_train_file_is_on_its_split_and_not_its_strictness(
+def test_ts_09_an_arm_beside_a_built_in_train_file_is_on_its_split_and_its_strictness(
     arms: Sequence[str], world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Beside a built-in file the options name the arms by themselves; only the split comes from
-    the file."""
+    """Beside a built-in file the split comes from the file, and after 0.6.1 so does the
+    strictness; the seeds are the option's."""
     ts.settings(world.work, "tasks.toml", BUILT_IN, seeds=(5, 6), split="train",
                 strictness="leaky")
     made = generated(world, ["generate", *arms, "--seeds", "8,9"], monkeypatch, "jobs")
-    assert made == {"train-depth-d1": built_in_ids("train", "depth:d1", (8, 9))}
+    assert made == {"train-depth-d1": built_in_ids("train", "depth:d1", (8, 9), "leaky")}
 
 
 # ---------------------------------------------------------------------------

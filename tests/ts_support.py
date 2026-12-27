@@ -18,7 +18,9 @@ the held-out file's JSON.
 
 **Recorded before the change**, at commit bbbf321, from the package as 0.5.0 has it plus the
 report of what the agent did, by `python -m tests.ts_support record` from the repository's root with
-the `verifiers` extra; none is written again, and a difference is a change in what a user sees:
+the `verifiers` extra; none is written again, and a difference is a change in what a user sees.
+The one exception: `generate --arm` and `--knob` took the settings file's count on the built-in
+tasks after 0.6.1, so what those two commands print and write there was recorded again, alone.
 
 - `tests/fixtures/ts/kept.json`: for each file of `KEPT`, what every command that needs no extra
   printed, and the files it wrote (`transcript`);
