@@ -75,6 +75,17 @@ def _seconds(text: str) -> float:
     return value
 
 
+def _change(text: str) -> float:
+    """`export --accept`: a change above 0 and below 1."""
+    try:
+        value = float(text)
+    except ValueError:
+        value = 0.0
+    if not 0 < value < 1:
+        raise argparse.ArgumentTypeError(f"takes a change between 0 and 1, as 0.10, not {text}")
+    return value
+
+
 def set_ui(ui: Any) -> None:
     _UI[:] = [ui]
 
@@ -593,16 +604,38 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
                    generator_version=None)
 
     p = verb(
-        "export", "write the configs another runner reads",
+        "export", "write the configs another runner reads, or two finished runs to compare",
         "Writes the plan's tasks as configs another runner reads: with --to verifiers, one "
         "eval config per level, each the one run uses for that level, and prints the command "
         "that runs it. Run that way, eval leaves out what run adds: the plan, the spend cap, "
         "the instrument tally, the out-of-credit stop, the failure-streak stop and the "
-        "watchdog, and it exits 0 when every episode errored.",
-        ["export --to verifiers", "export --to verifiers --out configs/"],
+        "watchdog, and it exits 0 when every episode errored. With --to prove, it takes two "
+        "folders that test wrote instead, one for each version of your agent, puts both runs in "
+        "a Poisson Prove store and prints the command that compares them.",
+        ["export --to verifiers", "export --to verifiers --out configs/",
+         "export --to prove test-runs/tools-1 test-runs/tools-2"],
     )
+    p.add_argument("folders", metavar="BEFORE AFTER", nargs="*", default=[],
+                   help="with --to prove: two finished test folders, the earlier run first; no "
+                        "default")
     p.add_argument("--to", metavar="RUNNER", default="verifiers",
-                   help="the runner (default: verifiers, the one runner there is)")
+                   help="where the result goes: verifiers, the settings another runner reads, or "
+                        "prove, two finished runs to compare (default: verifiers)")
+    p.add_argument("--store", metavar="DIR", default=None,
+                   help="with --to prove: the Prove store to write to (default: prove-runs)")
+    p.add_argument("--arm", metavar="ID", action="append", default=[],
+                   help="with --to prove: compare only this setting, as landed:l1; repeat it for "
+                        "more (default: every setting)")
+    p.add_argument("--no-whole-set", action="store_true",
+                   help="with --to prove: leave out the row that compares the whole set (default: "
+                        "it is there when two or more settings are)")
+    p.add_argument("--shared-jobs", action="store_true",
+                   help="with --to prove: compare only the jobs both runs hold, when each does "
+                        "not hold them all; this can hide jobs a broken version never finished "
+                        "(default: refuse)")
+    p.add_argument("--accept", metavar="CHANGE", type=_change, default=None,
+                   help="with --to prove: the smallest change the comparison must be able to see, "
+                        "as 0.10 (default: Prove's own, 0.200)")
     p.add_argument("--out", metavar="DIR", default=None,
                    help="where the configs go (default: export/ beside the settings file)")
     p.add_argument("--force", action="store_true",

@@ -63,7 +63,8 @@ commands:
     verify       judge an answer with the task's own verifier, with no model
     serve        serve one task's simulated tools over MCP to your own agent
     test         run your own agent on every task and gate on how many pass
-    export       write the configs another runner reads
+    export       write the configs another runner reads, or two finished runs
+                 to compare
     holdout      write down which tasks are held out, or check that file or a
                  training log
     doctor       say whether this environment is ready, and what to do if not
@@ -978,34 +979,57 @@ poisson-tasks export --help
 <!-- docs-check: output -->
 ```
 usage: poisson-tasks export [-h] [--config PATH] [--json] [--plain] [--debug]
-                            [--to RUNNER] [--out DIR] [--force]
+                            [--to RUNNER] [--store DIR] [--arm ID]
+                            [--no-whole-set] [--shared-jobs] [--accept CHANGE]
+                            [--out DIR] [--force]
+                            [BEFORE AFTER ...]
 
 Writes the plan's tasks as configs another runner reads: with --to verifiers,
 one eval config per level, each the one run uses for that level, and prints
 the command that runs it. Run that way, eval leaves out what run adds: the
 plan, the spend cap, the instrument tally, the out-of-credit stop, the
 failure-streak stop and the watchdog, and it exits 0 when every episode
-errored.
+errored. With --to prove, it takes two folders that test wrote instead, one
+for each version of your agent, puts both runs in a Poisson Prove store and
+prints the command that compares them.
+
+positional arguments:
+  BEFORE AFTER     with --to prove: two finished test folders, the earlier run
+                   first; no default
 
 options:
-  -h, --help     show this help message and exit
-  --config PATH  the settings file to read, or to write (default:
-                 ./tasks.toml)
-  --json         print the result as one JSON document on stdout (default:
-                 text)
-  --plain        the plain style, text only, even on a terminal (default:
-                 pretty on a terminal, plain in a pipe, under NO_COLOR or CI,
-                 or with --json)
-  --debug        on an unexpected failure, print the traceback as well as
-                 writing it to the log (default: the log only)
-  --to RUNNER    the runner (default: verifiers, the one runner there is)
-  --out DIR      where the configs go (default: export/ beside the settings
-                 file)
-  --force        write over files already there (default: refuse)
+  -h, --help       show this help message and exit
+  --config PATH    the settings file to read, or to write (default:
+                   ./tasks.toml)
+  --json           print the result as one JSON document on stdout (default:
+                   text)
+  --plain          the plain style, text only, even on a terminal (default:
+                   pretty on a terminal, plain in a pipe, under NO_COLOR or
+                   CI, or with --json)
+  --debug          on an unexpected failure, print the traceback as well as
+                   writing it to the log (default: the log only)
+  --to RUNNER      where the result goes: verifiers, the settings another
+                   runner reads, or prove, two finished runs to compare
+                   (default: verifiers)
+  --store DIR      with --to prove: the Prove store to write to (default:
+                   prove-runs)
+  --arm ID         with --to prove: compare only this setting, as landed:l1;
+                   repeat it for more (default: every setting)
+  --no-whole-set   with --to prove: leave out the row that compares the whole
+                   set (default: it is there when two or more settings are)
+  --shared-jobs    with --to prove: compare only the jobs both runs hold, when
+                   each does not hold them all; this can hide jobs a broken
+                   version never finished (default: refuse)
+  --accept CHANGE  with --to prove: the smallest change the comparison must be
+                   able to see, as 0.10 (default: Prove's own, 0.200)
+  --out DIR        where the configs go (default: export/ beside the settings
+                   file)
+  --force          write over files already there (default: refuse)
 
 examples:
   poisson-tasks export --to verifiers
   poisson-tasks export --to verifiers --out configs/
+  poisson-tasks export --to prove test-runs/tools-1 test-runs/tools-2
 ```
 
 ## holdout

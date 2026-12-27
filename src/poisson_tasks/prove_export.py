@@ -40,6 +40,8 @@ import dataclasses
 import enum
 import functools
 import hashlib
+import importlib.metadata
+import importlib.util
 import json
 import os
 import re
@@ -49,8 +51,12 @@ from typing import Any, TypeVar
 
 from poisson_tasks.agent_report import SCHEMA
 
-__all__ = ["Comparison", "Pair", "Refused", "Run", "State", "compare", "read_pair", "states",
-           "write"]
+__all__ = ["Comparison", "Pair", "Refused", "Run", "State", "changed", "compare", "need_prove",
+           "read_pair", "states", "write"]
+
+FLOOR = "0.7.5"
+"""The first Prove that promises every name used here, and whose `check` passes two runs in which
+nothing failed: the `prove` extra's floor."""
 
 FEW_JOBS = 30
 """Below this many jobs in its smallest setting, an answer says how little a comparison of one
@@ -81,6 +87,27 @@ class Refused(ValueError):
         super().__init__(said)
         self.said = said
         self.next = list(following)
+
+
+def _numbers(version: str) -> tuple[int, ...]:
+    """The numbers a version starts with, so 0.7.10 comes after 0.7.5; a pre-release is read by its
+    numbers alone."""
+    found = re.match(r"\d+(?:\.\d+)*", version)
+    return tuple(map(int, found[0].split("."))) if found else ()
+
+
+def need_prove() -> None:
+    """`Refused` unless Prove is installed here, at `FLOOR` or later.  Looked up, not imported."""
+    try:
+        found = importlib.util.find_spec("poisson_prove") is not None
+        version = importlib.metadata.version("poisson-prove")
+    except (ImportError, ValueError):
+        found, version = False, ""
+    if not found:
+        raise Refused("export --to prove needs Poisson Prove", 'pip install "poisson-tasks[prove]"')
+    if _numbers(version) < _numbers(FLOOR):
+        raise Refused(f"export --to prove needs Poisson Prove {FLOOR} or later; this is {version}",
+                      'pip install --upgrade "poisson-tasks[prove]"')
 
 
 def _many(number: int, one: str) -> str:
@@ -618,6 +645,14 @@ def _state(store: str, run: Run) -> State:
     if rows == 0 and manifest.status != "complete":
         return State.OPEN
     raise half
+
+
+def changed(store: str, runs: Sequence[Run], before: Sequence[State]) -> bool:
+    """Whether any of `runs` is written further in `store` than it was at `before`."""
+    try:
+        return states(store, runs) != list(before)
+    except Refused:
+        return True
 
 
 def write(store: str, run: Run, state: State) -> None:
