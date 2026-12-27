@@ -56,6 +56,14 @@ VARIABLES = ("POISSON_TASKS_MCP_URL", "POISSON_TASKS_REQUEST", "POISSON_TASKS_SY
              "POISSON_TASKS_TASK", "POISSON_TASKS_MESSAGES")
 
 
+def entries(path: str) -> list[dict[str, Any]]:
+    """The log's entries so far.  Agents add to it while it is read, so what follows the last
+    line ending is a line still being written, and is passed over; a whole line that is not JSON
+    is an error."""
+    whole = Path(path).read_bytes().rpartition(b"\n")[0]
+    return [json.loads(line) for line in whole.split(b"\n") if line]
+
+
 def _log(path: str, entry: dict[str, Any]) -> None:
     line = (json.dumps(entry, ensure_ascii=False) + "\n").encode("utf-8")
     descriptor = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
@@ -145,10 +153,8 @@ def _child(log: str, ignores_term: bool) -> None:
 def _wait_for_child(log: str, parent: int) -> None:
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
-        for line in Path(log).read_text(encoding="utf-8").splitlines():
-            entry = json.loads(line)
-            if entry.get("parent") == parent:
-                return
+        if any(entry.get("parent") == parent for entry in entries(log)):
+            return
         time.sleep(0.05)
 
 
