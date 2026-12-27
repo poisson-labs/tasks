@@ -243,6 +243,7 @@ tests/test_cr_own_order.py::test_without_number_answers_a_runs_verdict_is_the_ve
 tests/test_cr_own_order.py::test_without_number_answers_a_whole_runs_records_pass
 tests/test_cr_own_order_resume.py
 tests/test_cr_run_card_note.py
+tests/test_cs_compare.py
 tests/test_d2_archive.py::test_a_filed_run_is_the_run_paths_artifact_and_rebuilds
 tests/test_d2_archive.py::test_a_moved_card_is_byte_for_byte_what_it_was_and_still_rebuilds[gpt-5-nano-2025-08-07]
 tests/test_d2_archive.py::test_a_moved_card_is_byte_for_byte_what_it_was_and_still_rebuilds[qwen3-8b-b968826d]
