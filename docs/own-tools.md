@@ -197,11 +197,11 @@ ok  20 of 20 attempts passed on acme; the gate needs every one
 
 For each attempt `test` serves the task's simulated tools over MCP on 127.0.0.1 and starts your command, with the server's address in `POISSON_TASKS_MCP_URL` and the request on standard input. What the command prints is its reply, which code judges. Exit 0 means the gate was met, 4 that it was not, and `--junit` writes a file for your CI ([commands.md](commands.md#test)).
 
-- **An agent that varies** will sometimes fail at the default, every attempt: `--attempts 3 --require 0.9` holds it to nine in ten.
+- **An agent that varies** will sometimes fail at the default: `--attempts 3 --require 0.9` holds it to nine in ten.
 - **Simulated tools** show how your agent chooses, fills in and recovers, not how your backend answers.
 - **Keys** stay in the environment, which is never written down; the report holds the command as given.
 - **An agent in a container** needs the host's network to reach 127.0.0.1.
-- **Two versions of your agent**: `poisson-tasks export --to prove` hands both runs to Poisson Prove, which says whether the new one is better, worse or too close to tell ([prove.md](prove.md)).
+- **Compare two versions** of your agent, in Prove: [prove.md](prove.md).
 - **Other routes**: `poisson-tasks serve` hands one task to any MCP client, and a `ToolSession` runs an attempt under pytest ([python.md](python.md#your-own-agent-on-your-own-tools)).
 
 ## What Tasks refuses
