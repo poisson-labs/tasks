@@ -18,7 +18,8 @@ Retrofitted for 0.6.0: `generate` refuses an option that is read only with `--kn
 is given alone, one more `raise Usage`, so 30 in place of 29.  Then `holdout` joined with six, so
 36: a list with no name or no file, no test list, and options that do not go together.  Then
 `generate` refuses what would change nothing beside `--arm` or `--knob`, two more, and `--task` or
-`--seed` with no `--show` or both at once, two more, so 40.
+`--seed` with no `--show` or both at once, two more, so 40.  Then it refuses `--show` with
+`--print`, and `--out` or `--force` beside either, two more, so 42.
 """
 
 from __future__ import annotations
@@ -103,6 +104,10 @@ CORPUS = [
     Case("_generate.py:_refuse_task#2",
          ("generate", "--arm", "depth:d1", "--show", "--task", "1", "--seed", "1"),
          "--task with --seed"),
+    Case("_generate.py:_refuse_two_looks#1",
+         ("generate", "--arm", "depth:d1", "--show", "--print"), "--show with --print"),
+    Case("_generate.py:_refuse_unwritten#1",
+         ("generate", "--arm", "depth:d1", "--show", "--force"), "--force with no file written"),
     Case("_generate.py:_plan#1", ("generate", "--arm", "depth:d1", "--knob", "depth"),
          "--arm and --knob together"),
     Case("_generate.py:generate#1", ("generate", "--print", "--arm", "depth:d1"),
@@ -165,7 +170,7 @@ def test_rf_i14_4_every_raise_usage_in_the_commands_has_a_case() -> None:
                    and ":" in case.site and not case.site.startswith("parser"))
     assert cased == scanned, {"no case": sorted(set(scanned) - set(cased)),
                               "no site": sorted(set(cased) - set(scanned))}
-    assert len([s for s in scanned if not s.startswith("_parser.py")]) == 40, scanned
+    assert len([s for s in scanned if not s.startswith("_parser.py")]) == 42, scanned
 
 
 RUN = [case for case in CORPUS if case.unreachable is None]

@@ -10,7 +10,9 @@ With neither `--arm` nor `--knob`, `--seeds`, `--tasks-per-level`, `--split` and
 `--generator-version` change the settings file's plan on either kind of tasks, and an option that is
 read only beside one of the two is refused.  So is one that changes nothing beside them: `--levels`
 and the controls beside `--arm`, and `--seeds` together with `--tasks-per-level`.  `--task` and
-`--seed` name the task `--show` prints, and are refused without it.  The split is the settings
+`--seed` name the task `--show` prints, and are refused without it.  `--show` and `--print` are
+two ways to look, so the two together are refused, and `--out` and `--force`, which are about the
+files written, are refused beside either.  The split is the settings
 file's whatever other option is given, and `--split` wins over it.
 Every task is made, the contrast is checked through the pin ledger seed by seed, and only then
 are the files written, one per arm, each line the task in the wire form other runners read;
@@ -180,6 +182,22 @@ def _refuse_task(args: Any) -> None:
         raise Usage("--task counts in the plan and --seed names one of its seeds; give one")
 
 
+def _refuse_two_looks(args: Any) -> None:
+    """`--show` prints one task and `--print` every task: refuse the two together."""
+    if args.show and args.print:
+        raise Usage("--show prints one task in full and --print every task as a line; give one of "
+                    "them")
+
+
+def _refuse_unwritten(args: Any) -> None:
+    """`--out` and `--force` are about the files written: refuse either beside `--show` or
+    `--print`, which write none."""
+    for option, given in (("--out", args.out is not None), ("--force", args.force)):
+        if given and (args.show or args.print):
+            raise Usage(f"{option} is read only when files are written; "
+                        f"{'--show' if args.show else '--print'} writes none, so it is refused")
+
+
 def _own_plan_from_flags(ctx: Context, settings: Any) -> Any:
     """The settings file's plan with what the flags change, its `[own]` table kept, read through
     the command `init` would write it with, so a flag is refused as `init` refuses it.  On your
@@ -286,11 +304,13 @@ def _plan(ctx: Context) -> tuple[Any, Path, int]:
 
 def generate(ctx: Context) -> Result:
     args = ctx.args
+    _refuse_two_looks(args)
     if args.print and ctx.json:
         # `--json` is one document on stdout and `--print` is one task line per task there, so
         # the two cannot both hold.  Refused as a command-line mistake, before anything is read.
         raise Usage("--print and --json cannot be used together: --print writes task lines to "
                     "stdout, and --json one document")
+    _refuse_unwritten(args)
     _refuse_task(args)
     need_tokenizer(ctx, SCHEMA)
     plan, folder, turn_cap = _plan(ctx)

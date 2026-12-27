@@ -121,6 +121,24 @@ def _listed(names: Sequence[str]) -> str:
     return ", ".join(names[:-1]) + " or " + names[-1]
 
 
+def _refuse_opposite(parser: Any, option: str, given: Sequence[str]) -> None:
+    """Refuse `--controls` beside `--no-controls`, whichever comes first: one of the two would be
+    ignored."""
+    pair = ("--controls", "--no-controls")
+    if option in pair and any(other in pair and other != option for other in given):
+        parser.error(f"{pair[0]} and {pair[1]} say opposite things; give one of them")
+
+
+class _Controls(argparse.Action):
+    """`generate`'s `--controls` and `--no-controls`: `True` and `False` under `controls`."""
+
+    def __call__(self, parser: Any, namespace: Any, values: Any, option_string: Any = None) -> None:
+        if namespace.controls is not None:
+            _refuse_opposite(parser, str(option_string),
+                             ["--controls" if namespace.controls else "--no-controls"])
+        namespace.controls = option_string == "--controls"
+
+
 class _Setting(argparse.Action):
     """One of init's settings flags, recorded in the order typed as `(flag, value)`."""
 
@@ -129,6 +147,7 @@ class _Setting(argparse.Action):
         if settings is None:
             settings = []
             namespace.settings = settings
+        _refuse_opposite(parser, str(option_string), [flag for flag, _ in settings])
         settings.append((option_string, None if self.nargs == 0 else values))
 
 
@@ -360,9 +379,9 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
                         "baddata; on your own tools, any knob the set reaches (default: none)")
     p.add_argument("--levels", metavar="L,L,…", default=None,
                    help="with --knob: the levels, comma-separated (default: every level)")
-    p.add_argument("--controls", dest="controls", action="store_true", default=None,
+    p.add_argument("--controls", dest="controls", action=_Controls, nargs=0, default=None,
                    help="with --knob: add the control arms (default: no)")
-    p.add_argument("--no-controls", dest="controls", action="store_false",
+    p.add_argument("--no-controls", dest="controls", action=_Controls, nargs=0, default=None,
                    help="with --knob: no control arms (default: no)")
     p.add_argument("--tasks-per-level", metavar="N", type=int, default=None,
                    help="how many tasks per level, the published seeds' first N (default: 10, or "
