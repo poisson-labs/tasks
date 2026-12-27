@@ -69,7 +69,7 @@ ok  both runs are in prove-runs: the same 110 jobs in each, 1 attempt at a job
 next: poisson-prove diff payments-back-office-1-… payments-back-office-2-…
 ```
 
-Run the `next:` line it prints. The answer is the first line, and the table lower down says where:
+Run the `next:` line it prints. The answer is the first line, and the table lower down says where. The lines between say how Prove worked it out, and you can skip them:
 
 ```text
 worse  failed: 0 safer, 2 worse (paired test on shared seeds)
@@ -82,6 +82,10 @@ setting whole set    failed  0.000   0.250  +0.250  worse      0.272  no room
 ```
 
 The table counts failures, so up is bad. In `landed:l1`, where a refund goes through but answers with a timeout, no job failed before and every job fails now. That is the bug.
+
+`diff` ends with a `next:` line of its own. It writes the comparison to a folder, as a page you can send to someone.
+
+Now compare the first version with itself: run it twice in another folder that holds the same two files, and follow the `next:` lines. Every job passes both times, and the answer is `too small to tell`. That is right: ten jobs in each setting are too few to say that nothing changed.
 
 ## What the words mean
 
@@ -159,7 +163,7 @@ Both versions must do the same jobs: the same tool file, the same settings file,
 
 ### When `whole set` is the only row marked
 
-`whole set` counts each request as if it stood alone. Requests made from the same seed can fail together, and then this row can say `worse` or `safer` when nothing changed. So look at the table that `poisson-prove diff` prints. If `whole set` is the only row marked `worse` or `safer`, do not act on it yet. Run both versions again on other seeds: `poisson-tasks test --seeds 11-20` where the first runs had seeds 1 to 10. Export those two folders and run `diff` on them. If `whole set` says the same word again, believe it. If it does not, treat the first one as nothing found.
+`whole set` counts each request as if it stood alone. Requests made from the same seed can fail together, and then this row can say `worse` or `safer` when nothing changed. So look at the table that `poisson-prove diff` prints. If `whole set` is the only row marked `worse` or `safer`, do not act on it yet. Run both versions again on other seeds: `poisson-tasks test --seeds 11-20` where the first runs had seeds 1 to 10. Any seeds the first runs did not use will do, and `test` prints the seed of each job as it runs. Export those two folders and run `diff` on them. If `whole set` says the same word again, believe it. If it does not, treat the first one as nothing found.
 
 `--no-whole-set` on the export leaves the row out.
 
