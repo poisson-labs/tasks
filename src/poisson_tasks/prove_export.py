@@ -51,8 +51,8 @@ from typing import Any, TypeVar
 
 from poisson_tasks.agent_report import SCHEMA
 
-__all__ = ["Comparison", "Pair", "Refused", "Run", "State", "changed", "compare", "need_prove",
-           "read_pair", "states", "write"]
+__all__ = ["Comparison", "Pair", "Refused", "Run", "State", "changed", "compare", "earlier_run",
+           "need_prove", "read_pair", "states", "write"]
 
 FLOOR = "0.7.5"
 """The first Prove that promises every name used here, and whose `check` passes two runs in which
@@ -441,6 +441,33 @@ def read_pair(before: str, after: str, *, settings: Sequence[str] = (), shared: 
                      "in one setting is seen only when it is very large, and not always then; more "
                      "jobs show smaller changes, more attempts do not")
     return dataclasses.replace(pair, notes=notes)
+
+
+def earlier_run(folder: Path) -> Path | None:
+    """The run beside `folder` to compare it with: of the folders `test` numbered before it, the
+    highest that ran to its end and that `read_pair` takes with no option.  `None` when there is
+    none, or when Prove is not here to compare them.
+
+    It is asked at the end of a run, and what lies beside the run must not cost it: a folder that
+    cannot be read, for whatever reason, is one that does not fit."""
+    numbered = re.compile(r"(.+)-(\d+)")
+    this = numbered.fullmatch(folder.name)
+    if this is None:
+        return None
+    try:
+        need_prove()
+        beside = [(int(found[2]), path) for path in folder.parent.iterdir()
+                  if (found := numbered.fullmatch(path.name)) and found[1] == this[1]
+                  and int(found[2]) < int(this[2])]
+    except (Refused, OSError):
+        return None
+    for _, path in sorted(beside, reverse=True):
+        try:
+            if read_pair(str(path), str(folder)).folders[0].stopped is None:
+                return path
+        except Exception:
+            continue
+    return None
 
 
 # ---------------------------------------------------------------------------

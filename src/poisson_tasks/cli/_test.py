@@ -42,6 +42,9 @@ sentences how many attempts met the arm's fault, what they did next, and which c
 that the job did not ask for; the report and the JUnit file hold the same sentences.  It moves no
 verdict, no count and no gate, and an attempt that cannot be read back is counted as such.
 
+**The run before.**  When Poisson Prove is installed and an earlier run beside this one holds the
+same jobs, the last `next:` line is the `export --to prove` that compares the two.
+
 `test` calls no model and no backend of yours, and it cannot see or cap what the agent spends,
 so it asks nothing before it starts: it prints its plan and goes.  Progress goes to standard
 error, one line an attempt.
@@ -608,7 +611,7 @@ class _Run:
         return report
 
     def result(self, finished: dict[int, Any], stopped: str | None) -> Result:
-        from poisson_tasks import agent_report
+        from poisson_tasks import agent_report, prove_export
 
         report = self.write_ending(finished, stopped)
         episodes = [finished[at] for at in sorted(finished)]
@@ -664,6 +667,11 @@ class _Run:
         sentence = (f"{gate['passed']} of {_format.plural(gate['total'], 'attempt')} passed on "
                     f"{self.planned.set['name']}{split_words(self.planned.split)}; the gate "
                     f"needs {needs}")
+        # also after a gate that was not met: a version that got worse is the one to compare
+        earlier = prove_export.earlier_run(self.folder)
+        if earlier is not None:
+            following.append(self.ctx.command("export", "--to", "prove", str(earlier),
+                                              str(self.folder), settings=False))
         if gate["met"]:
             return Result(schema=SCHEMA, verdict="ok", sentence=sentence, rows=rows, data=data,
                           next=following)
