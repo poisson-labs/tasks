@@ -95,7 +95,7 @@ def test_the_package_metadata_keeps_its_floors_and_two_pins_and_gains_no_ceiling
                 exact.append(canonicalize_name(requirement.name))
     assert ceilings == [], ceilings
     assert sorted(exact) == ["tiktoken", "verifiers"], exact
-    assert PROJECT["optional-dependencies"]["prove"] == ["poisson-prove>=0.1.0"]
+    assert PROJECT["optional-dependencies"]["prove"] == ["poisson-prove>=0.7.5"]
 
 
 def load(name: str) -> dict[str, Any]:
