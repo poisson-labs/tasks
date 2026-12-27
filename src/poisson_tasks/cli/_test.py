@@ -409,7 +409,7 @@ class _Run:
         request = str(task.bundle.request)
         output = b""
         exit_code: int | None = None
-        with agent_server.serving(session) as url, \
+        with agent_server.serving(session, stopping=lambda: self.stopping) as url, \
                 open(folder / f"{number}.stderr", "wb") as errors:
             handed = dict(zip(VARIABLES, (url, request, str(task.bundle.system_prompt), task.name,
                                           str((folder / "messages.json").resolve())),
