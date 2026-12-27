@@ -63,6 +63,12 @@ GRACE_SECONDS = 5
 START_SECONDS = 30
 """How long `serving` waits for its server to answer before it gives up."""
 
+PORT_SECONDS = 20.0
+"""How long `serving` asks for a port again when this machine has none free."""
+
+PORT_WAIT = 0.1
+"""How long it waits between two of those."""
+
 Finish = Callable[[str], int]
 _SIGNALS = (signal.SIGTERM, signal.SIGINT)
 
@@ -234,6 +240,20 @@ def bind(port: int) -> socket.socket:
     return sock
 
 
+def _free_port(stopping: Callable[[], bool]) -> socket.socket:
+    """`bind` on a port the system picks, tried again for `PORT_SECONDS` while it has none to give;
+    the last `OSError` when it never has, or once `stopping()` is true."""
+    until = time.monotonic() + PORT_SECONDS
+    while True:
+        try:
+            return bind(0)
+        except OSError as error:
+            if (error.errno not in (errno.EADDRNOTAVAIL, errno.EADDRINUSE)
+                    or time.monotonic() >= until or stopping()):
+                raise
+        time.sleep(PORT_WAIT)
+
+
 def port_in_use(error: OSError) -> bool:
     return error.errno == errno.EADDRINUSE
 
@@ -278,12 +298,14 @@ def _http_server(session: Any, sock: socket.socket, grace: int) -> Any:
 
 
 @contextlib.contextmanager
-def serving(session: Any, *, grace: int = 1) -> Iterator[str]:
+def serving(session: Any, *, grace: int = 1,
+            stopping: Callable[[], bool] = lambda: False) -> Iterator[str]:
     """Serve `session` over Streamable HTTP on a free port of 127.0.0.1 from a thread of its own
     for as long as the block runs; the value is the address an MCP client connects to.  No signal
     is taken here.  Leaving the block stops the server: a connection still open then has `grace`
-    seconds to close.  A `RuntimeError` when the server does not start."""
-    sock = bind(0)
+    seconds to close.  A machine with no free port is asked again for `PORT_SECONDS`, or until
+    `stopping()` is true.  A `RuntimeError` when the server does not start."""
+    sock = _free_port(stopping)
     try:
         server = _http_server(session, sock, grace)
         failed: list[BaseException] = []

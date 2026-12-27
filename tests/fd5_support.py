@@ -209,9 +209,9 @@ class World:
 
 
 @pytest.fixture
-def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
+def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
     """The test's own `HOME`, working folder and `TMPDIR`, colour off and a fixed width."""
-    cache = uv_cache()
+    cache, users = uv_cache(), Path.home()
     made = World(home=tmp_path / "home", work=tmp_path / "work", tmp=tmp_path / "tmp")
     for folder in (made.home, made.work, made.tmp):
         folder.mkdir()
@@ -228,7 +228,23 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
     if cache is not None and "UV_CACHE_DIR" not in os.environ:
         monkeypatch.setenv("UV_CACHE_DIR", cache)
-    return made
+    yield made
+    leave_no_harness(tmp_path, users)
+
+
+def leave_no_harness(folder: Path, home: Path) -> None:
+    """Move what verifiers keeps for the whole process out of `folder`, one test's own, to the
+    user's `home`.  It takes its cache folder from the home of the test that imports it first, and
+    remembers the harness programs it wrote there; once that test's folder is removed, no later
+    test in the process could start the harness."""
+    module = sys.modules.get("verifiers.v1.runtimes.subprocess")
+    if module is None or not Path(module.CACHE_DIR).is_relative_to(folder):
+        return
+    module.CACHE_DIR = home / ".cache" / "verifiers"
+    runtime = module.SubprocessRuntime
+    runtime.scripts_dir = str(module.CACHE_DIR / "runtimes" / "scripts")
+    runtime._interpreters.clear()
+    runtime._locks.clear()
 
 
 _UV_CACHE: list[str | None] = []

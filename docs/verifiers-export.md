@@ -41,8 +41,8 @@ The option's help names every knob with its levels, and says which are experimen
 why. Of the two added in 0.4.0, `baddata` and `lagged`, it says:
 
 ```text
-knob 'baddata' (levels 0, 1, 2, 3) sets how little a bad read gives away: the request names two reads in place of stating which record and how far, and above level 0 one of them answers ok and wrong the first time it is made and right from then on, at 1 for another record under another item's word, at 2 for another record with nothing to say so, at 3 a stage one short; level 0 is its own control, so it has no control arm; EXPERIMENTAL: no model has been measured on it yet.
-knob 'lagged' (levels 0, 1) sets whether the first read after a write still shows the record as it was, so a model that believes the read writes again; it is offered on your own tools only, since the built-in ledger has no read of a record; EXPERIMENTAL: no model has been measured on it yet.
+knob 'baddata' (levels 0, 1, 2, 3) sets how little a bad read gives away: the request names two reads in place of stating which record and how far, and above level 0 one of them answers ok and wrong the first time it is made and right from then on, at 1 for another record under another item's word, at 2 for another record with nothing to say so, at 3 a stage one short; level 0 is its own control, so it has no control arm; EXPERIMENTAL: it was measured once, unpublished, on a model since shut down.
+knob 'lagged' (levels 0, 1) sets whether the first read after a write still shows the record as it was, so a model that believes the read writes again; it is offered on your own tools only, since the built-in ledger has no read of a record; EXPERIMENTAL: it was measured once, unpublished, on a model since shut down.
 ```
 
 `--env.taskset.arm baddata:b2` runs like any other arm. This taskset refuses a `lagged` arm,

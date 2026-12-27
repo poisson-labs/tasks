@@ -282,6 +282,8 @@ def run_page(page: Path, venv: Path, report: list[str], install: str = "verifier
         if server is not None:
             server.terminate()
             server.wait()
+        if not failures and sys.exc_info()[0] is None:  # kept to look at when a block failed
+            shutil.rmtree(work, ignore_errors=True)
     report.append("")
     return failures
 

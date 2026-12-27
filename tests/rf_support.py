@@ -1003,9 +1003,6 @@ WALK: list[Row] = [
         "the run record refused: a tool file JSON cannot carry", prepare=_nan_tool_file,
         extra=True),
     # _generate.py
-    Row("_generate.py:_own_plan_from_flags#1", "generate", ("generate", "--arm", "faults:f1"),
-        "own tools, and no init command writes the file",
-        prepare=lambda rw: _price_no_dollar_cap(rw, own=True)),
     Row("_generate.py:_plan#1", "generate", ("generate",), "no settings file and no --arm"),
     Row("_generate.py:generate#1", "generate", ("generate",),
         "own tools, the tool file changed since the plan", prepare=lambda rw: own_file(rw),

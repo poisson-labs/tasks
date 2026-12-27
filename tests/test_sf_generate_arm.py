@@ -8,8 +8,8 @@ built-in tasks.
 - **SA.3** an option still wins over the file: `--tasks-per-level`, `--seeds`, `--strictness`.
 - **SA.4** the line above the task says how many model calls a run of the file allows.
 - **SA.5** a file whose generator version is no longer made is refused as `generate` alone refuses it.
-- **SA.6** nothing else changes: with no settings file, with `--knob`, and in the files `--arm`
-  writes, which take only the split from the file.
+- **SA.6** nothing else changes with no settings file.  Beside one, `--knob` and the files `--arm`
+  writes took only the split from the file; after 0.6.1 they are the file's own tasks too.
 - **SA.7** `docs/commands.md` says so.
 """
 
@@ -126,16 +126,20 @@ def test_sa_5_a_version_no_longer_made_is_refused_as_generate_alone_refuses_it(
     assert (armed.code, armed.out, error_lines(armed)) == (alone.code, "", error_lines(alone))
 
 
-def test_sa_6_no_settings_file_and_knob_are_as_they_were(
+def test_sa_6_no_settings_file_is_as_it_was_and_a_file_is_followed(
     world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     ten = list(calibration().seed_list()[:10])
     bare = run(["--arm", "depth:d8", "--print"], monkeypatch)
     assert [json.loads(line)["seed"] for line in bare.lines] == ten, bare
     knob = run(["--knob", "depth", "--levels", "8", "--print"], monkeypatch)
-    plan_of(FILES["leaky"], world)
-    assert run(["--knob", "depth", "--levels", "8", "--print"], monkeypatch).out == knob.out
-    assert run(["--arm", "depth:d8", "--print"], monkeypatch).out == bare.out
+    assert knob.out == bare.out
+    plan = plan_of(FILES["leaky"], world)
+    held = [wanted(plan, "depth:d8", seed) for seed in plan.seeds]
+    assert len(held) == 12
+    for named in (["--knob", "depth", "--levels", "8"], ["--arm", "depth:d8"]):
+        ran = run([*named, "--print"], monkeypatch)
+        assert [json.loads(line)["task_id"] for line in ran.lines] == held, ran
 
 
 def test_sa_7_the_page_says_what_arm_takes_from_the_file() -> None:

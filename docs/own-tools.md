@@ -124,7 +124,7 @@ param = "order_id"
 
 ### Check the set with `doctor`
 
-With `OPENAI_API_KEY` set, `doctor` reads the file again and reports the summary, each refusal and the dials your set reaches. It also prints a note per dial, left out here by `grep`: what the knob probe found for it on the built-in tasks, or that it is experimental, unmeasured on any model.
+With `OPENAI_API_KEY` set, `doctor` reads the file again and reports the summary, each refusal and the dials your set reaches. It also prints a note per dial, left out here by `grep`: what the knob probe found for it on the built-in tasks, or that it is experimental, and why.
 
 <!-- docs-check: run fixture -->
 ```bash
@@ -447,7 +447,7 @@ A training task can repeat a test task when values are few; `poisson-tasks holdo
 
 "Measured on your tools (acme, 5 tools from an OpenAI tools file), with responses simulated from your schemas. Your backend was never called."
 
-Then each dial's table against its first level, and beside it what the knob probe found for that dial on the built-in tasks, said plainly to be about those tasks on two models and not your tools. A dial no model has been measured on is marked experimental, with the reason.
+Then each dial's table against its first level, and beside it what the knob probe found for that dial on the built-in tasks, said plainly to be about those tasks on two models and not your tools. An experimental dial is marked so, with the reason.
 
 ### The columns only a card on your tools has
 

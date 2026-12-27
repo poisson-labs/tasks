@@ -106,7 +106,7 @@ Dollars per million tokens, from your provider's price page: `input`, `cached_in
 | `claude-haiku-5-5` | `anthropic` | 0.10 | 0.01 | 0.50 | 2026-11-15 |
 | `gpt-5-nano-2025-08-07` | `openai` | 0.05 | 0.005 | 0.40 | 2026-09-25 |
 
-`gpt-5-nano-2025-08-07` stays in the table until OpenAI retires the model on 2026-12-11. A model is filled in only on the provider that serves it, and no other model is filled in. Without a price a run is capped in tokens, not dollars, and its plan shows no dollar figure; `init` says so in a `price` line when you give it a model with no price.
+OpenAI shut `gpt-5-nano-2025-08-07` down on 2026-12-11; its row is the price it had. A model is filled in only on the provider that serves it, and no other model is filled in. Without a price a run is capped in tokens, not dollars, and its plan shows no dollar figure; `init` says so in a `price` line when you give it a model with no price.
 
 A run's dollars leave out one charge. OpenAI bills a cache write at 1.25 times the uncached input price on GPT-5.6 and later, `gpt-6-luna` among them ([its page](https://developers.openai.com/api/docs/guides/prompt-caching), read 2026-12-25), and a run's records hold no count of cache writes, so they are priced as plain input in the estimate, the spend and the cap. It adds at most a quarter of the cost of the uncached input, so OpenAI's bill is never more than 25% above the figure, or the cap, because of it. For a cap that covers it, set `input` to 1.25 times the page's price: the figure is then the most it can be. OpenAI's earlier models bill no cache writes.
 

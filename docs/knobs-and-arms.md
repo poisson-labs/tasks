@@ -23,7 +23,6 @@ next: poisson-tasks run
 
 Fourteen are named: the two the published cards measured, the seven newer knobs the knob
 probe measured, three transport faults added in 0.3.0 and two bad-data knobs added in 0.4.0.
-No model has been measured on those five yet.
 
 The generator makes tasks for twelve of the
 fourteen; `landed` and `lagged` are made on your own tools only, each for a reason given
@@ -32,7 +31,7 @@ below.
 ### The fourteen at a glance
 
 Each dial is labelled with what the evidence says, and no more; the five added in 0.3.0 and
-0.4.0 are experimental until a model has been measured on them.
+0.4.0 are experimental.
 
 "Bites" means a drop of at least 0.15 in strict pass@1 from the dial's lowest level to its
 highest, with a 95% interval that excludes zero (for faults, block and arguments, the control
@@ -49,11 +48,11 @@ arm's drop too).
 | `block` | how many tools are offered | 8, 16, 32, 64 | Available · retested in v2 · gpt-5-nano: does not bite; Qwen3-8B: does not bite |
 | `arguments` | how many values each call must carry, copied from the request | 2, 4, 6, 8 | Available · retested in v2 · gpt-5-nano: does not bite; Qwen3-8B: does not bite |
 | `spread` | how many tool answers the entry code is split across | 1, 2, 4 | Available · retested in v2 · gpt-5-nano: top easier; Qwen3-8B: cannot tell |
-| `timeouts` | how many calls on the way time out, nothing having landed, and must be made again | 0, 1, 2, 4 | **Experimental.** Not measured on any model yet; added in 0.3.0 |
-| `ratelimits` | how many calls on the way answer "rate limited" with a retry-after, and must be made again | 0, 1, 2, 4 | **Experimental.** Not measured on any model yet; added in 0.3.0 |
-| `landed` | whether the write goes through but answers a timeout, so a blind retry is a duplicate; on your own tools | 0, 1 | **Experimental.** Not measured on any model yet; added in 0.3.0 |
-| `baddata` | how little a read that answers "ok" and is wrong gives away; the same read made again is right | 0, 1, 2, 3 | **Experimental.** Not measured on any model yet; added in 0.4.0 |
-| `lagged` | whether the first read after a write still shows the record as it was, so believing it means writing twice; on your own tools | 0, 1 | **Experimental.** Not measured on any model yet; added in 0.4.0 |
+| `timeouts` | how many calls on the way time out, nothing having landed, and must be made again | 0, 1, 2, 4 | **Experimental.** Measured once, unpublished, on a model since shut down; added in 0.3.0 |
+| `ratelimits` | how many calls on the way answer "rate limited" with a retry-after, and must be made again | 0, 1, 2, 4 | **Experimental.** Measured once, unpublished, on a model since shut down; added in 0.3.0 |
+| `landed` | whether the write goes through but answers a timeout, so a blind retry is a duplicate; on your own tools | 0, 1 | **Experimental.** Measured once, unpublished, on a model since shut down; added in 0.3.0 |
+| `baddata` | how little a read that answers "ok" and is wrong gives away; the same read made again is right | 0, 1, 2, 3 | **Experimental.** Measured once, unpublished, on a model since shut down; added in 0.4.0 |
+| `lagged` | whether the first read after a write still shows the record as it was, so believing it means writing twice; on your own tools | 0, 1 | **Experimental.** Measured once, unpublished, on a model since shut down; added in 0.4.0 |
 
 "Available · retested in v2" labels the four dials the knob probe measured on both models and
 that did not ship, because none bit on either (the table's last column): they work, but are not

@@ -72,15 +72,16 @@ _GENERATOR_VERSIONS_BEFORE: _Mapping[str, str] = _types.MappingProxyType(
 # words, the settings file's comment, the export's arm help, the own-tools card's probe lines),
 # so the word never appears beside a knob without its reason.  It is computed from the status
 # file (`labels`): with no measurement in the file it is this table.  The distractor dial did not
-# make tasks harder on either calibrated model; the three knobs of 0.3.0 and the two of 0.4.0 had
-# not been measured on any model.
+# make tasks harder on either calibrated model; the three knobs of 0.3.0 and the two of 0.4.0 were
+# measured once, on a model since shut down, in a run that is not published.
+_MEASURED_ONCE = "it was measured once, unpublished, on a model since shut down"
 _EXPERIMENTAL_BEFORE: _Mapping[str, str] = _types.MappingProxyType({
     "distractor": "it did not make tasks harder for either calibrated model",
-    "timeouts": "no model has been measured on it yet",
-    "ratelimits": "no model has been measured on it yet",
-    "landed": "no model has been measured on it yet",
-    "baddata": "no model has been measured on it yet",
-    "lagged": "no model has been measured on it yet",
+    "timeouts": _MEASURED_ONCE,
+    "ratelimits": _MEASURED_ONCE,
+    "landed": _MEASURED_ONCE,
+    "baddata": _MEASURED_ONCE,
+    "lagged": _MEASURED_ONCE,
 })
 
 # The published cards' control arms, as (level, the level it stands in for): equal to
