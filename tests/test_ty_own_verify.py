@@ -26,7 +26,8 @@ gives: the attempt's calls replayed through the simulator (`own.verdict.verify`)
   wrong answer named for an outcome and a word more (`collateral_mutation_lookalike`,
   `wrong_state_trusted`);
 - **TY1.9**: chat messages are judged in the order they are written on an own-tools task, whatever
-  number a tool's answer starts with;
+  number a tool's answer starts with: on tools that answer with numbers, and where the answers are
+  made up and so differ from the tools', in the call the difference names;
 - **TY1.10**: the object form reads back, and an object with another `schema`, or whose `turns` are
   not turns, is refused in one line.
 
@@ -53,6 +54,7 @@ from tests.ty_support import (
     REPO,
     SCHEMA,
     STRICTNESSES,
+    answers,
     arms_of,
     arm_ids,
     attempts,
@@ -71,6 +73,7 @@ from tests.ty_support import (
     three,
     traces_row,
     turn_rows,
+    with_its_id,
 )
 
 __all__ = ["world"]
@@ -392,18 +395,22 @@ def a_task(kind: str, world: World, monkeypatch: pytest.MonkeyPatch) -> tuple[li
         arms.arm_from_id("depth:d3"), seed_list()[0])
 
 
-def built_in_chat(calls: Any, reply: str | None) -> list[dict[str, Any]]:
+def in_chat(bundle: Any, calls: Any, reply: str | None) -> list[dict[str, Any]]:
+    """The attempt in chat messages, each call with the answer the task's tools give it."""
+    from tests.helpers import live_observations
+
+    said = answers(bundle, calls) if hasattr(bundle, "set_name") else live_observations(bundle, calls)
     rows: list[dict[str, Any]] = [{"role": "user", "content": "the request"}]
-    for index, (name, arguments) in enumerate(calls):
+    for index, ((name, arguments), text) in enumerate(zip(calls, said, strict=True)):
         rows += [{"role": "assistant", "content": None, "tool_calls": [
                     {"id": f"made-{index}", "type": "function",
                      "function": {"name": name, "arguments": json.dumps(plain(arguments))}}]},
-                 {"role": "tool", "tool_call_id": f"made-{index}", "content": f"{index + 1} ok"}]
+                 {"role": "tool", "tool_call_id": f"made-{index}", "content": text}]
     return rows + ([{"role": "assistant", "content": reply}] if reply is not None else [])
 
 
-def in_form(form: str, calls: Any, reply: str | None, limit: bool = False) -> Any:
-    return (built_in_chat(calls, reply) if form == "chat" else turn_rows(calls, reply)
+def in_form(form: str, bundle: Any, calls: Any, reply: str | None, limit: bool = False) -> Any:
+    return (in_chat(bundle, calls, reply) if form == "chat" else turn_rows(calls, reply)
             if form == "turns" else envelope(calls, reply, limit))
 
 
@@ -414,13 +421,13 @@ def test_ty1_7_reply_ends_a_transcript_that_holds_no_reply(
 ) -> None:
     named, bundle = a_task(kind, world, monkeypatch)
     at = ["verify", *named, "--transcript", "attempt.json"]
-    write("attempt.json", in_form(form, bundle.reference_calls, None))
+    write("attempt.json", in_form(form, bundle, bundle.reference_calls, None))
     without = call(at, monkeypatch)
     assert (without.code, without.word) == (4, "verifier_error"), without
     ran = call([*at, "--reply", "Done."], monkeypatch)
     assert (ran.code, ran.word) == (0, "passed"), ran
     assert "note:" not in ran.err, ran
-    write("attempt.json", in_form(form, bundle.negative_controls["wrong_state"], None))
+    write("attempt.json", in_form(form, bundle, bundle.negative_controls["wrong_state"], None))
     ran = call([*at, "--reply", "Done."], monkeypatch)
     assert (ran.code, ran.word) == (4, "wrong_state"), ran
 
@@ -431,7 +438,7 @@ def test_ty1_7_reply_on_a_transcript_that_ends_with_one_is_refused(
     kind: str, form: str, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     named, bundle = a_task(kind, world, monkeypatch)
-    write("attempt.json", in_form(form, bundle.reference_calls, "Done."))
+    write("attempt.json", in_form(form, bundle, bundle.reference_calls, "Done."))
     refused(call(["verify", *named, "--transcript", "attempt.json", "--reply", "Done."],
                  monkeypatch), "attempt.json", "reply")
 
@@ -441,7 +448,7 @@ def test_ty1_7_reply_without_a_transcript_or_with_blank_text_is_a_wrong_command_
     kind: str, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     named, bundle = a_task(kind, world, monkeypatch)
-    write("attempt.json", in_form("object", bundle.reference_calls, None))
+    write("attempt.json", in_form("object", bundle, bundle.reference_calls, None))
     wrong = [["--reply", "Done."], ["--self-check", "--reply", "Done."],
              *(["--transcript", "attempt.json", "--reply", blank] for blank in ("", "  ", "\n\t"))]
     for words in wrong:
@@ -536,7 +543,7 @@ def test_ty1_8_a_self_check_that_does_not_hold_still_fails_on_your_tools(
     path = generated(world, monkeypatch, per_arm=1)["depth:d2"]
     row = json.loads(Path(path).read_text(encoding="utf-8"))
     row["negative_controls"]["wrong_state"] = row["reference_calls"]
-    write("changed.jsonl", json.dumps(row) + "\n")
+    write("changed.jsonl", json.dumps(with_its_id(row)) + "\n")
     code, found = document(["verify", "--tasks", "changed.jsonl", "--self-check"], monkeypatch)
     assert code == 4 and found["verdict"] == "failed" and found["holds"] is False, found
     assert "wrong_state was judged passed" in found["sentence"], found
@@ -556,12 +563,39 @@ def test_ty1_9_answers_that_are_numbers_do_not_reorder_the_calls(
     calls = list(bundle.reference_calls)
     assert len(calls) == 2 and judged(bundle, calls[::-1]).label != "passed"  # the order matters
     at = ["verify", "--tasks", path, "--transcript", "attempt.json"]
-    write("attempt.json", chat(bundle, calls, "Done.", said=said))
-    ran = call(at, monkeypatch)
-    assert (ran.code, ran.word) == (0, "passed"), ran
-    write("attempt.json", chat(bundle, calls[::-1], "Done.", said=said))
-    ran = call(at, monkeypatch)
-    assert (ran.code, ran.word) == (4, judged(bundle, calls[::-1]).label), ran
+    for made in (calls, calls[::-1]):
+        write("attempt.json", chat(bundle, made, "Done.", said=said))
+        code, found = document(at, monkeypatch)
+        assert (code, found["label"]) == (4, "replay_mismatch"), found
+        assert found["answers"]["difference"] == {
+            "call": 1, "name": made[0][0], "transcript": said[0],
+            "tool": answers(bundle, made)[0]}, found
+
+
+@pytest.mark.parametrize("arm", ["shape:1", "shape:2", "shape:4"])
+def test_ty1_9_on_tools_that_answer_with_numbers_the_calls_are_judged_as_written(
+    arm: str, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from poisson_tasks.task_lines import _own_data_from_bundle
+    from tests.test_cr_own_order import bundles
+
+    at = ["verify", "--tasks", "numbers.jsonl", "--transcript", "attempt.json"]
+    falling = 0
+    for name, bundle in bundles(True):
+        calls = list(bundle.reference_calls)
+        if name != arm or len(calls) < 2:
+            continue
+        write("numbers.jsonl", _own_data_from_bundle(bundle).model_dump_json() + "\n")
+        for made in (calls, calls[::-1]):
+            said = answers(bundle, made)
+            numbers = [int(text) for text in said if text.isdigit()]
+            falling += numbers != sorted(numbers)
+            want = judged(bundle, made)
+            write("attempt.json", chat(bundle, made, "Done."))
+            code, found = document(at, monkeypatch)
+            assert (code, found["label"]) == (0 if want.label == "passed" else 4, want.label), found
+            assert found["answers"]["difference"] is None, found
+    assert falling, "no attempt whose answers' numbers fall, so nothing could be put out of order"
 
 
 # ---------------------------------------------------------------------------

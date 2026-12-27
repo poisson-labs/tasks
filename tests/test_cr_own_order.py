@@ -272,16 +272,16 @@ def test_calls_made_in_one_message_are_judged_in_the_order_the_message_lists_the
 def test_a_call_the_harness_refused_keeps_its_place(monkeypatch: pytest.MonkeyPatch) -> None:
     """The calls the run's verdict is handed are the calls in the order made, a call to a tool
     the block does not show among them where it was made, on every arm and at each place."""
-    from poisson_tasks.own import export
+    from poisson_tasks.own import verdict
 
     handed: list[list[Call]] = []
-    real = export._verify  # type: ignore[attr-defined]
+    real = verdict.verify
 
     def keep(bundle: Any, turns: Any, *args: Any) -> Any:
         handed.append([call for turn in turns for call in turn.calls])
         return real(bundle, turns, *args)
 
-    monkeypatch.setattr(export, "_verify", keep)
+    monkeypatch.setattr(verdict, "verify", keep)
     wrong = []
     for arm, bundle in bundles(True):
         if bundle.seed not in SEEDS[:2]:

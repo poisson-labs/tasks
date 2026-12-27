@@ -3,12 +3,14 @@
 `--self-check` checks the task's own answers: the reference solution passes under both
 strictnesses and each wrong answer the task ships with earns the outcome it is named for.
 `--transcript FILE` judges an agent's attempt, in one of four forms, and `--reply TEXT` gives the
-final reply of one that holds none.  A task is named by its arm and its place in the plan (the
-settings file's seeds, or the published sixty), or by a seed of that plan, or counted in a file
-`generate` wrote.  The verdict word is the outcome label, its sentence the library's; exit 0 when
-the verdict is `passed`, 4 otherwise.  A task on the user's own tools, from a tasks file or by
-`--arm` in a folder whose settings file has `[own]`, is judged as a run judges it: the calls are
-replayed through the simulator (`own.verdict.verify`).
+final reply of one that holds none.  The tool answers an attempt holds are compared with the ones
+its calls get, and one that differs makes it `replay_mismatch` (`transcripts.compare_answers`).  A
+task is named by its arm and its place in the plan (the settings file's seeds, or the published
+sixty), or by a seed of that plan, or counted in a file `generate` wrote, whose every line must
+still be the task its id names.  The verdict word is the outcome label, its sentence the
+library's; exit 0 when the verdict is `passed`, 4 otherwise.  A task on the user's own tools, from
+a tasks file or by `--arm` in a folder whose settings file has `[own]`, is judged as a run judges
+it: the calls are replayed through the simulator (`own.verdict.verify`).
 """
 
 from __future__ import annotations
@@ -44,6 +46,24 @@ def _task_of(row: Any) -> Any:
     return task_lines.bundle_from_data(task_lines.TaskLine.model_validate(row))
 
 
+def _tasks_in(text: str) -> list[Any]:
+    """The tasks a tasks file holds, one a line.  A line whose task id is not the one the rest of
+    the line makes is refused by its number.  Every release from 0.1.0 made its ids alike."""
+    from poisson_tasks import task_lines
+
+    bundles = []
+    # a line ends at a newline only: JSON leaves the other separators in a description as they are
+    for number, line in enumerate(text.split("\n"), start=1):
+        if not line.strip():
+            continue
+        bundle = _task_of(json.loads(line))
+        if task_lines.task_id_of(bundle) != bundle.task_id:
+            raise ValueError(f"line {number} does not fit its own task_id: the line was changed, "
+                             "or a later poisson-tasks wrote it")
+        bundles.append(bundle)
+    return bundles
+
+
 def _own_task(args: Any, plan: Any) -> tuple[Any, str]:
     """The task `--arm` names on the user's own tools, at the plan's strictness, split and
     generator version, and its name."""
@@ -67,9 +87,7 @@ def _bundle(ctx: Context) -> tuple[Any, str]:
             raise Refusal(f"there is no file at {args.tasks}")
         try:
             # a file that is not UTF-8 is not one generate wrote either
-            rows = [line for line in path.read_text(encoding="utf-8").splitlines()
-                    if line.strip()]
-            bundles = [_task_of(json.loads(row)) for row in rows]
+            bundles = _tasks_in(path.read_text(encoding="utf-8"))
         except ValueError as refused:
             first = str(refused).splitlines()[0]
             raise Refusal(f"{args.tasks} is not a file generate wrote ({first})") from None
@@ -149,10 +167,12 @@ def _traces_row(path: Path) -> bool:
 
 
 def verify(ctx: Context) -> Result:
+    from poisson_tasks.replies import reply_of
+
     args = ctx.args
     if args.reply is not None and args.transcript is None:
         raise Usage("--reply is the final reply of the attempt --transcript names; give both")
-    if args.reply is not None and not args.reply.strip():
+    if args.reply is not None and reply_of(args.reply) is None:
         raise Usage("--reply is the agent's final reply, and the text given is blank")
     if not args.self_check and args.transcript is None:
         raise Refusal("say what to judge: --self-check, or --transcript FILE", _complete(ctx))
@@ -222,12 +242,18 @@ def _transcript(ctx: Context, bundle: Any, name: str) -> Result:
             raise Refusal(f"{args.transcript} already ends with a reply, so --reply has nothing "
                           "to add; judge it without --reply") from None
     limit = True if args.hit_turn_limit else None
-    if (transcript.form == transcripts.OBJECT_FORM and not transcript.ended_with_reply
-            and not transcript.turn_limit_hit and limit is None):
-        ctx.ui.note(f"{args.transcript} records no final reply and no turn limit, so the attempt "
-                    "is judged as it stands; --reply TEXT gives the agent's reply")
+    if not transcript.ended_with_reply and not transcript.turn_limit_hit and limit is None:
+        if transcript.ended_without_text:
+            ctx.ui.note(f"the last message in {args.transcript} holds no text, which is no reply, "
+                        "so the attempt is judged as one that did not reply; --reply TEXT gives "
+                        "the agent's reply")
+        elif transcript.form == transcripts.OBJECT_FORM:
+            ctx.ui.note(f"{args.transcript} records no final reply and no turn limit, so the "
+                        "attempt is judged as it stands; --reply TEXT gives the agent's reply")
     verdict = transcripts.verdict_of(bundle, transcript, turn_limit_hit=limit)
-    calls = sum(len(turn.calls) for turn in transcript.turns)
+    answers = transcripts.compare_answers(bundle, transcript)
+    differs = answers.difference
+    calls = sum(len(turn.calls) for turn in transcripts.models_part(bundle, transcript).turns)
     detail = (f"strict  {verdict.strict_label} · leaky  "
               f"{'passed' if verdict.leaky_pass else 'not passed'} · tool calls {calls} · "
               f"records changed {len(verdict.mutations)}")
@@ -235,14 +261,32 @@ def _transcript(ctx: Context, bundle: Any, name: str) -> Result:
     return Result(
         schema=SCHEMA, verdict=verdict.label, tone="good" if passed else "warn",
         sentence=f"{name}: {outcomes.describe(verdict)}",
-        rows=[Row("verdict", detail), Row("transcript", f"{args.transcript}, read as "
-                                                        f"{_form_words(transcript.form)}")],
+        rows=[Row("verdict", detail), Row("answers", _answers_words(answers)),
+              Row("transcript", f"{args.transcript}, read as {_form_words(transcript.form)}")],
         exit=0 if passed else 4,
         data={"task": name, "task_id": bundle.task_id, "label": verdict.label,
               "strict": verdict.strict_label, "leaky": verdict.leaky_pass,
               "tool_calls": calls, "records_changed": len(verdict.mutations),
-              "form": transcript.form},
+              "form": transcript.form,
+              "answers": {"calls": answers.calls, "compared": answers.compared,
+                          "difference": None if differs is None else {
+                              "call": differs.call, "name": differs.name,
+                              "transcript": differs.held, "tool": differs.given}}},
     )
+
+
+def _answers_words(answers: Any) -> str:
+    """What comparing the transcript's tool answers with the tools' own found, in one line."""
+    if answers.difference is not None:
+        return str(answers.difference.said("the transcript"))
+    if not answers.calls:
+        return "none to compare: no call reached the tools"
+    if not answers.compared:
+        return "not compared: the transcript holds none, so the calls alone are judged"
+    if answers.compared < answers.calls:
+        return (f"{answers.compared} of {answers.calls} compared, each the one the tool gives; "
+                "the attempt ended before the rest")
+    return f"{answers.compared} compared, each the one the tool gives"
 
 
 def _form_words(form: str) -> str:

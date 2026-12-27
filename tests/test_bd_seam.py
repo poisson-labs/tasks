@@ -6,7 +6,7 @@ The invariant (the 0.4.0 stale-data spec, BD.6).  The server, `verify` and the r
 replacement that ignores the sequence makes all three answer as if nothing were bad.  A live episode
 through the `null` harness at `baddata:b2` (trust, read again, a page off, a harness-refused call)
 replays to the server's observations byte for byte; a planted change to any sent message is
-`replay_mismatch`; `baddata` is in `_REPLAY_CHECKED`.
+`replay_mismatch`, in a live episode and in one built here.
 
 Faults' own seam tests are the pattern: `tests/test_f2_counting_and_seam.py`, `tests/test_k3_live.py`.
 
@@ -115,8 +115,19 @@ def test_a_replacement_that_ignores_the_sequence_makes_all_three_answer_as_if_no
     assert (real_record.label, real_record.strict) == ("replay_mismatch", False)
 
 
-def test_baddata_is_in_the_knobs_the_replay_check_covers() -> None:
-    assert "baddata" in cal._REPLAY_CHECKED
+def test_a_baddata_record_is_compared_with_the_answers_its_calls_get(tmp_path: Path) -> None:
+    """Each tool message changed by one character is `replay_mismatch`, on every level."""
+    for level in (0, 1, 2, 3):
+        bundle = baddata(level, SEED)
+        calls = list(bundle.reference_calls)
+        sent = answers(bundle, calls)
+        (record,) = records_of(tmp_path, trace_of(bundle, calls, sent))
+        assert (record.label, record.strict) == ("passed", True), level
+        for index, text in enumerate(sent):
+            other = [*sent[:index], text[:-1] + ("0" if text[-1] != "0" else "1"),
+                     *sent[index + 1:]]
+            (record,) = records_of(tmp_path, trace_of(bundle, calls, other))
+            assert (record.label, record.strict) == ("replay_mismatch", False), (level, index)
 
 
 @needs_uv

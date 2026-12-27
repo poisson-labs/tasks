@@ -284,6 +284,7 @@ SYSTEM_LABELS = frozenset(
 OUTCOME_LABELS = INSTRUMENT_LABELS | SYSTEM_LABELS
 _PASSED = "passed"
 _OVERSHOOT = "overshoot"
+_VERIFIER_ERROR = "verifier_error"
 
 # The wheel's four SamplingConfig fields.  Each defaults to `None` in the wheel and `wire_args`
 # drops it, so an unset field is absent from the request and the provider's default applies.
@@ -337,18 +338,8 @@ _DEPTH = "depth"
 _DISTRACTOR = "distractor"
 _KNOBS = (_DEPTH, _DISTRACTOR)
 
-# The knobs whose records get the replay check (`_replay_agrees`): the ones whose tool
-# messages are not the engine's answers to the calls as made, because the tools are served
-# under names the engine does not know (similarity) or planned failures are answered in front
-# of it (faults), or whose answers are numbered from after earlier tool work the prompt holds
-# (history), or served under read copies' names the engine does not know (block), or refused
-# by the argument check in front of it (arguments), or answered with the parts of a split
-# entry code in front of it (spread), or with a named read's first answer and then its second
-# in front of it (baddata), so that the tool server and the verifier applying any of these
-# differently, or starting their numbers apart, is a failure the records would otherwise never
-# show.
-_REPLAY_CHECKED = ("similarity", "faults", "history", "block", "arguments", "shape", "spread",
-                   "timeouts", "ratelimits", "baddata")
+# The label of an episode whose tool messages are not the answers its calls get
+# (`transcripts.verdict_of`).
 _REPLAY_MISMATCH = "replay_mismatch"
 # The own-tools provenance kind, and the keys its block carries.
 _OWN_KIND = "own"
@@ -432,6 +423,11 @@ class EpisodeRecord:
     it decides nothing.  On a version 2 record `reasoning_tokens` is `None`, written `null`,
     when no answer of the episode reported a reasoning count: the count is not known, which is
     not zero.
+
+    `ended_without_text` is `True` on an episode that is `verifier_error` only because its last
+    message called no tool and held no text, which is no reply.  The model ran and did not finish,
+    so the episode is scored, as a failed attempt; every other `verifier_error` leaves the
+    denominator.  It is `None`, and left out of the written line, on every other record.
     """
 
     task_id: str
@@ -462,6 +458,7 @@ class EpisodeRecord:
     length_stops: int | None = None
     answer_models: tuple[str, ...] | None = None
     first_entry_code: str | None = None
+    ended_without_text: bool | None = None
 
     def __post_init__(self) -> None:
         if self.label not in OUTCOME_LABELS:
@@ -497,6 +494,13 @@ class EpisodeRecord:
                 f"{self.first_entry_code!r} is not a first entry code; they are "
                 + ", ".join(FIRST_ENTRY_CODES)
             )
+        if self.ended_without_text is not None and (
+            self.ended_without_text is not True or self.label != _VERIFIER_ERROR
+        ):
+            raise ValueError(
+                "ended_without_text is True on a `verifier_error` record or left out, not "
+                f"{self.ended_without_text!r} on a {self.label!r} one"
+            )
         for name in _OPTIONAL_FIELDS:
             value = getattr(self, name)
             if value is not None and value < 0:
@@ -530,9 +534,10 @@ _FIGURE_FIELDS = ("gave_up_after_fault", "retried_after_landed", "duplicate_writ
 where it does not apply."""
 _V2_FIELDS = ("length_stops", "answer_models", "first_entry_code")
 """The fields a version 2 card's records gained (0.5.0), `None` on every record before them."""
-_LEFT_OUT_WHEN_NONE = (*_OPTIONAL_FIELDS, *_FIGURE_FIELDS, *_V2_FIELDS)
+_LEFT_OUT_WHEN_NONE = (*_OPTIONAL_FIELDS, *_FIGURE_FIELDS, *_V2_FIELDS, "ended_without_text")
 """Every field a written line leaves out when it is `None`: the unmeasured ones, the five
-figures where they do not apply, and a version 2 card's three on a record made before them."""
+figures where they do not apply, a version 2 card's three on a record made before them, and
+`ended_without_text` on every episode but one that ended so."""
 
 Cell = _Sequence[EpisodeRecord]
 
@@ -557,9 +562,15 @@ def _blocks(cell: Cell) -> list[list[EpisodeRecord]]:
     return list(grouped.values())
 
 
+def _run_failed(row: EpisodeRecord) -> bool:
+    """Whether the run failed on this episode, and not the model: it carries an instrument label,
+    and is not one that ended with no reply (`EpisodeRecord.ended_without_text`)."""
+    return row.label in INSTRUMENT_LABELS and not row.ended_without_text
+
+
 def scored(cell: Cell) -> list[EpisodeRecord]:
-    """CAL16: an episode carrying an instrument label leaves the denominator."""
-    return [row for row in cell if row.label not in INSTRUMENT_LABELS]
+    """CAL16: an episode the run failed on (`_run_failed`) leaves the denominator."""
+    return [row for row in cell if not _run_failed(row)]
 
 
 def instrument_rate(cell: Cell, tally: _Mapping[str, int] | None = None) -> float:
@@ -569,7 +580,7 @@ def instrument_rate(cell: Cell, tally: _Mapping[str, int] | None = None) -> floa
     the records alone under-count.  The denominator is the scored records plus the failures,
     which is every attempt that ran.
     """
-    labelled = sum(1 for row in cell if row.label in INSTRUMENT_LABELS)
+    labelled = sum(1 for row in cell if _run_failed(row))
     failures = max(labelled, sum(tally.values())) if tally else labelled
     attempts = (len(cell) - labelled) + failures
     return failures / attempts if attempts else 0.0
@@ -2364,7 +2375,7 @@ def plumbing_gate(
         })
     if not records:
         reasons.append("no episode was recorded")
-    labelled = [row for row in records if row.label in INSTRUMENT_LABELS]
+    labelled = [row for row in records if _run_failed(row)]
     if labelled:
         reasons.append(f"{len(labelled)} of {len(records)} episodes carry an instrument label")
     if tally and sum(tally.values()):
@@ -3111,57 +3122,6 @@ def _time_from_trace(trace: _Any) -> dict[str, _Any]:
     return {**seconds, "first_request_prompt_tokens": first}
 
 
-def _replay_agrees(data: _Any, trace: _Any) -> bool:
-    """Whether the observations the tool server sent are the ones the verdict replays.
-
-    Every sampled call whose tool message carries the engine's `seq` reached the server; a
-    call the harness refused is answered with the harness's own line, which carries no
-    number, and is not replayed.  The calls that reached it, in the order the server numbered
-    them and each under the engine name its shown name stands for, are replayed through the
-    engine with the arm's planned failures, its named reads' answers and its argument check
-    applied in front of it, by the one function the server and the verifier apply them with,
-    and every observation must equal its tool
-    message byte for byte: the adapter's own replay check, applied to a run's traces.
-    """
-    from poisson_tasks import surface as _surface
-    from poisson_tasks.engine import init_state as _init_state
-    from poisson_tasks.export import _sampled_exchanges, _seq_of, bundle_from_data
-    from poisson_tasks.tasks import scenario_for as _scenario_for
-
-    bundle = bundle_from_data(data)
-    reached = sorted(
-        (
-            (seq, content, call)
-            for content, call in _sampled_exchanges(trace)
-            if (seq := _seq_of(content)) is not None
-        ),
-        key=lambda row: row[0],
-    )
-    shown = _surface.display_map(
-        bundle.seed, bundle.split, bundle.arm_id, bundle.goal,
-        tuple(str(tool["name"]) for tool in bundle.tools),
-    )
-    calls = [
-        (_surface.engine_name(shown, name), arguments)
-        for _seq, _content, (name, arguments) in reached
-    ]
-    plan = _surface.reference_plan(bundle.arm_id, shown, bundle.reference_calls)
-    kind = _surface.fault_kind(bundle.arm_id) or _UNAVAILABLE
-    stated = _surface.stated_values(bundle.arm_id, shown, bundle.reference_calls)
-    spread = _surface.spread_answers(
-        bundle.arm_id, shown, bundle.reference_calls, bundle.reference_observations
-    )
-    state = _init_state(_scenario_for(bundle.seed, bundle.split), bundle.seq_start)
-    counts: dict[str, int] = {}
-    observations: list[str] = []
-    for call in calls:
-        state, counts, observation = _surface.apply_planned(
-            state, counts, call, plan, stated=stated, spread=spread, kind=kind
-        )
-        observations.append(observation)
-    return observations == [content for _seq, content, _call in reached]
-
-
 def _gave_up_after_fault(data: _Any, trace: _Any) -> bool | None:
     """Whether the episode received the arm's planned answer (`unavailable`, `timeout` or
     `rate_limited`, the word `surface.fault_kind` gives the arm) from a tool and never called
@@ -3300,6 +3260,23 @@ def _scored_out_of_order(data: _Any, trace: _Any, strict: bool, leaky: bool) -> 
     return (old.strict_label == _PASSED, old.leaky_pass) == (strict, leaky)
 
 
+def _ended_without_text(trace: _Any) -> bool:
+    """Whether the episode ended on a message that calls no tool and holds no text, which is no
+    reply."""
+    from poisson_tasks.transcripts import from_trace
+
+    return from_trace(trace, own=True).ended_without_text
+
+
+def _only_a_reply_is_missing(bundle: _Any, trace: _Any) -> bool:
+    """Whether the verifier judges an episode that ended with no text once a reply follows its
+    calls.  A task it cannot judge is the run's failure, however the episode ended."""
+    from poisson_tasks.transcripts import from_trace, is_own_task, verdict_of, with_reply
+
+    answered = with_reply(from_trace(trace, own=is_own_task(bundle)), "-")
+    return verdict_of(bundle, answered).strict_label != _VERIFIER_ERROR
+
+
 def _own_record(
     episode: _Any,
     dumped: _Mapping[str, _Any],
@@ -3307,15 +3284,14 @@ def _own_record(
     model: str,
     v2: _Callable[[_Any, _Any], dict[str, _Any]] | None = None,
 ) -> EpisodeRecord:
-    """One own-tools episode's record: the own verdict re-read through the own export, the
-    replay check on every arm (the simulator's answers to the calls that reached the server must
-    be the tool messages byte for byte), and the five figures of what the model did under the
+    """One own-tools episode's record: the verdict re-read through the own export, which is
+    `replay_mismatch` when the tool messages are not the simulator's answers byte for byte
+    (`transcripts.compare_answers`), and the five figures of what the model did under the
     arm's planned fault, by the rule the report of `poisson-tasks test` uses too
     (`own_figures.read`).  An episode with a number the rule cannot compare, too large for a
     float, keeps its verdict and is left out of the five."""
     from poisson_tasks import own_figures as _own_figures
     from poisson_tasks.export import _sampled_exchanges
-    from poisson_tasks.own import simulator as _own_sim
     from poisson_tasks.own.export import OwnTaskData, _verdict, bundle_from_data
 
     data = OwnTaskData.model_validate(dict(dumped))
@@ -3324,6 +3300,7 @@ def _own_record(
     trace = episode.traces[0] if episode.traces else None
     instrument = label_from_signals(_episode_signals(episode))
     usage = trace.usage if trace is not None else None
+    unanswered = False
     figures: dict[str, bool | None] = {}
     if instrument is not None or trace is None:
         strict, leaky, label = False, False, instrument or "api_error"
@@ -3331,20 +3308,19 @@ def _own_record(
         reward = trace.rewards.get("strict")
         leaky_metric = trace.metrics.get("leaky_pass")
         if reward is None or leaky_metric is None:
-            strict, leaky, label = False, False, "verifier_error"
+            strict, leaky, label = False, False, _VERIFIER_ERROR
         else:
             verdict = _verdict(data, trace)
             strict = float(reward.value) == 1.0
             leaky = float(leaky_metric) == 1.0
             label = verdict.strict_label
-            bundle = bundle_from_data(data)
-            block = {str(tool["name"]): tool for tool in bundle.tools}
-            exchanges = _sampled_exchanges(trace)
-            reached = [(content, call) for content, call in exchanges
-                       if _own_sim.reaches_the_server(call[0], call[1], block)]
-            _state, answers = _own_sim.replay(bundle, [call for _c, call in reached])
-            if [answer.text for answer in answers] != [content for content, _c in reached]:
-                strict, leaky, label = False, False, _REPLAY_MISMATCH
+            no_text = _ended_without_text(trace)
+            unanswered = (no_text and label == _VERIFIER_ERROR
+                          and _only_a_reply_is_missing(bundle_from_data(data), trace))
+            if label == _REPLAY_MISMATCH or no_text:
+                # whatever was recorded: a run scored before the reward compared the answers, or
+                # when it counted a last message with no text as a reply, recorded another verdict
+                strict, leaky = False, verdict.leaky_pass
             elif strict != (label == _PASSED) or leaky != verdict.leaky_pass:
                 if _scored_out_of_order(data, trace, strict, leaky):
                     raise ScoredOutOfOrder(SCORED_OUT_OF_ORDER)
@@ -3353,7 +3329,8 @@ def _own_record(
                     f"disagree (strict={strict}, leaky={leaky}, label={label!r})"
                 )
             try:
-                read = _own_figures.read(bundle, [call for _content, call in exchanges],
+                read = _own_figures.read(bundle_from_data(data),
+                                         [call for _content, call in _sampled_exchanges(trace)],
                                          cut_off=trace.stop_condition == "max_turns")
             except OverflowError:
                 pass
@@ -3374,6 +3351,7 @@ def _own_record(
         duplicate_write=figures.get("duplicate_write"),
         acted_on_bad_data=figures.get("acted_on_bad_data"),
         read_again_after_bad=figures.get("read_again_after_bad"),
+        ended_without_text=unanswered or None,
         **(_v1_fields(usage) if v2 is None else v2(episode, trace)),
     )
 
@@ -3541,10 +3519,12 @@ def records_from_run(
     """The per-episode records of a finished run, from its `traces.jsonl`.
 
     `strict` and `leaky` are what the wheel scored (X4's reward and the `leaky_pass`
-    metric); the outcome label is `tasks.verify`'s own verdict on the trace, re-read through the
-    export so that one ordering of the sampled calls exists; an instrument label from the
-    episode's signals overrides it, and so does a replay that disagrees with the tool messages
-    on an arm the replay check covers (`_REPLAY_CHECKED`), which scores nothing.  Attempts
+    metric); the outcome label is the verdict on the trace, re-read through the export so that
+    one ordering of the sampled calls exists; an instrument label from the episode's signals
+    overrides it.  An episode whose tool messages are not the answers its calls get is
+    `replay_mismatch` and scores nothing, whatever the wheel scored, and one whose last message
+    holds no text ended with no reply, whatever the wheel scored: where that makes it
+    `verifier_error` its record says so (`ended_without_text`) and is scored as failed.  Attempts
     are numbered by position in the file.  Each record's time and first request are its
     trace's (`_time_from_trace`); an episode with no trace recorded none.
 
@@ -3555,7 +3535,7 @@ def records_from_run(
     import verifiers.v1 as _vf
     from verifiers.v1.cli.output import read_episodes
 
-    from poisson_tasks.export import ExportTaskData, _verdict
+    from poisson_tasks.export import ExportTaskData, _verdict, bundle_from_data
 
     episodes = read_episodes(_pathlib.Path(run_dir), _vf.Trace)
     attempts: dict[str, int] = {}
@@ -3572,25 +3552,25 @@ def records_from_run(
         trace = episode.traces[0] if episode.traces else None
         instrument = label_from_signals(_episode_signals(episode))
         usage = trace.usage if trace is not None else None
+        unanswered = False
         if instrument is not None or trace is None:
             strict, leaky, label = False, False, instrument or "api_error"
         else:
             reward = trace.rewards.get("strict")
             leaky_metric = trace.metrics.get("leaky_pass")
             if reward is None or leaky_metric is None:
-                strict, leaky, label = False, False, "verifier_error"
+                strict, leaky, label = False, False, _VERIFIER_ERROR
             else:
                 verdict = _verdict(data, trace)
                 strict = float(reward.value) == 1.0
                 leaky = float(leaky_metric) == 1.0
                 label = verdict.strict_label
-                spec = _spec_for(str(data.arm_id))
-                if (
-                    spec is not None
-                    and spec.knob in _REPLAY_CHECKED
-                    and not _replay_agrees(data, trace)
-                ):
-                    strict, leaky, label = False, False, _REPLAY_MISMATCH
+                no_text = _ended_without_text(trace)
+                unanswered = (no_text and label == _VERIFIER_ERROR
+                              and _only_a_reply_is_missing(bundle_from_data(data), trace))
+                if label == _REPLAY_MISMATCH or no_text:
+                    # as in `_own_record`: whatever the run recorded
+                    strict, leaky = False, verdict.leaky_pass
                 elif strict != (label == _PASSED) or leaky != verdict.leaky_pass:
                     raise ValueError(
                         f"episode {episode.id}: the recorded reward and the re-read verdict "
@@ -3610,6 +3590,7 @@ def records_from_run(
             gave_up_after_fault=_gave_up_after_fault(data, trace) if trace is not None else None,
             acted_on_bad_data=acted,
             read_again_after_bad=read_again,
+            ended_without_text=unanswered or None,
             **(_v1_fields(usage) if v2 is None else {
                 **v2(episode, trace), "first_entry_code": _first_entry_code(data, trace)}),
         ))

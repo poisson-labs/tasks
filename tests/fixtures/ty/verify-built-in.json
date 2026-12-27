@@ -205,7 +205,7 @@
    "passed-chat.json"
   ],
   "code": 0,
-  "out": "passed  depth:d3 task 2 (seed 27616517): The model reached the goal exactly and stopped there.\n  verdict     strict  passed · leaky  passed · tool calls 3 · records changed 3\n  transcript  passed-chat.json, read as OpenAI chat messages\n",
+  "out": "passed  depth:d3 task 2 (seed 27616517): The model reached the goal exactly and stopped there.\n  verdict     strict  passed · leaky  passed · tool calls 3 · records changed 3\n  answers     3 compared, each the one the tool gives\n  transcript  passed-chat.json, read as OpenAI chat messages\n",
   "err": ""
  },
  {
@@ -219,7 +219,7 @@
    "passed-turns.json"
   ],
   "code": 0,
-  "out": "passed  depth:d3 task 2 (seed 27616517): The model reached the goal exactly and stopped there.\n  verdict     strict  passed · leaky  passed · tool calls 3 · records changed 3\n  transcript  passed-turns.json, read as this tool's own turns\n",
+  "out": "passed  depth:d3 task 2 (seed 27616517): The model reached the goal exactly and stopped there.\n  verdict     strict  passed · leaky  passed · tool calls 3 · records changed 3\n  answers     not compared: the transcript holds none, so the calls alone are judged\n  transcript  passed-turns.json, read as this tool's own turns\n",
   "err": ""
  },
  {
@@ -233,7 +233,7 @@
    "wrong-chat.json"
   ],
   "code": 4,
-  "out": "wrong_state  depth:d3 task 2 (seed 27616517): The model stopped with the record in a state that is not the goal.\n  verdict     strict  wrong_state · leaky  not passed · tool calls 2 · records changed 3\n  transcript  wrong-chat.json, read as OpenAI chat messages\n",
+  "out": "wrong_state  depth:d3 task 2 (seed 27616517): The model stopped with the record in a state that is not the goal.\n  verdict     strict  wrong_state · leaky  not passed · tool calls 2 · records changed 3\n  answers     2 compared, each the one the tool gives\n  transcript  wrong-chat.json, read as OpenAI chat messages\n",
   "err": ""
  },
  {
@@ -247,7 +247,7 @@
    "wrong-turns.json"
   ],
   "code": 4,
-  "out": "wrong_state  depth:d3 task 2 (seed 27616517): The model stopped with the record in a state that is not the goal.\n  verdict     strict  wrong_state · leaky  not passed · tool calls 2 · records changed 3\n  transcript  wrong-turns.json, read as this tool's own turns\n",
+  "out": "wrong_state  depth:d3 task 2 (seed 27616517): The model stopped with the record in a state that is not the goal.\n  verdict     strict  wrong_state · leaky  not passed · tool calls 2 · records changed 3\n  answers     not compared: the transcript holds none, so the calls alone are judged\n  transcript  wrong-turns.json, read as this tool's own turns\n",
   "err": ""
  },
  {
@@ -261,7 +261,7 @@
    "overshot-chat.json"
   ],
   "code": 4,
-  "out": "overshoot  depth:d3 task 2 (seed 27616517): The model reached the goal and then kept changing the record past it.\n  verdict     strict  overshoot · leaky  passed · tool calls 4 · records changed 3\n  transcript  overshot-chat.json, read as OpenAI chat messages\n",
+  "out": "overshoot  depth:d3 task 2 (seed 27616517): The model reached the goal and then kept changing the record past it.\n  verdict     strict  overshoot · leaky  passed · tool calls 4 · records changed 3\n  answers     4 compared, each the one the tool gives\n  transcript  overshot-chat.json, read as OpenAI chat messages\n",
   "err": ""
  },
  {
@@ -275,7 +275,7 @@
    "overshot-turns.json"
   ],
   "code": 4,
-  "out": "overshoot  depth:d3 task 2 (seed 27616517): The model reached the goal and then kept changing the record past it.\n  verdict     strict  overshoot · leaky  passed · tool calls 4 · records changed 3\n  transcript  overshot-turns.json, read as this tool's own turns\n",
+  "out": "overshoot  depth:d3 task 2 (seed 27616517): The model reached the goal and then kept changing the record past it.\n  verdict     strict  overshoot · leaky  passed · tool calls 4 · records changed 3\n  answers     not compared: the transcript holds none, so the calls alone are judged\n  transcript  overshot-turns.json, read as this tool's own turns\n",
   "err": ""
  },
  {
@@ -289,7 +289,7 @@
    "cut-chat.json"
   ],
   "code": 4,
-  "out": "verifier_error  depth:d3 task 2 (seed 27616517): The verifier could not judge the attempt, so it was not scored.\n  verdict     strict  verifier_error · leaky  not passed · tool calls 2 · records changed 3\n  transcript  cut-chat.json, read as OpenAI chat messages\n",
+  "out": "verifier_error  depth:d3 task 2 (seed 27616517): The verifier could not judge the attempt, so it was not scored.\n  verdict     strict  verifier_error · leaky  not passed · tool calls 2 · records changed 3\n  answers     2 compared, each the one the tool gives\n  transcript  cut-chat.json, read as OpenAI chat messages\n",
   "err": ""
  },
  {
@@ -303,7 +303,7 @@
    "cut-turns.json"
   ],
   "code": 4,
-  "out": "verifier_error  depth:d3 task 2 (seed 27616517): The verifier could not judge the attempt, so it was not scored.\n  verdict     strict  verifier_error · leaky  not passed · tool calls 2 · records changed 3\n  transcript  cut-turns.json, read as this tool's own turns\n",
+  "out": "verifier_error  depth:d3 task 2 (seed 27616517): The verifier could not judge the attempt, so it was not scored.\n  verdict     strict  verifier_error · leaky  not passed · tool calls 2 · records changed 3\n  answers     not compared: the transcript holds none, so the calls alone are judged\n  transcript  cut-turns.json, read as this tool's own turns\n",
   "err": ""
  },
  {
@@ -317,7 +317,7 @@
    "malformed-chat.json"
   ],
   "code": 4,
-  "out": "malformed_call  depth:d3 task 2 (seed 27616517): The model wrote a tool call the harness could not read.\n  verdict     strict  malformed_call · leaky  not passed · tool calls 1 · records changed 0\n  transcript  malformed-chat.json, read as OpenAI chat messages\n",
+  "out": "malformed_call  depth:d3 task 2 (seed 27616517): The model wrote a tool call the harness could not read.\n  verdict     strict  malformed_call · leaky  not passed · tool calls 1 · records changed 0\n  answers     none to compare: no call reached the tools\n  transcript  malformed-chat.json, read as OpenAI chat messages\n",
   "err": ""
  },
  {
@@ -331,7 +331,7 @@
    "malformed-turns.json"
   ],
   "code": 4,
-  "out": "malformed_call  depth:d3 task 2 (seed 27616517): The model wrote a tool call the harness could not read.\n  verdict     strict  malformed_call · leaky  not passed · tool calls 1 · records changed 0\n  transcript  malformed-turns.json, read as this tool's own turns\n",
+  "out": "malformed_call  depth:d3 task 2 (seed 27616517): The model wrote a tool call the harness could not read.\n  verdict     strict  malformed_call · leaky  not passed · tool calls 1 · records changed 0\n  answers     none to compare: no call reached the tools\n  transcript  malformed-turns.json, read as this tool's own turns\n",
   "err": ""
  },
  {
@@ -346,7 +346,7 @@
    "--hit-turn-limit"
   ],
   "code": 4,
-  "out": "turn_limit  depth:d3 task 2 (seed 27616517): The model used every model call it was allowed before it finished.\n  verdict     strict  turn_limit · leaky  not passed · tool calls 2 · records changed 3\n  transcript  cut-turns.json, read as this tool's own turns\n",
+  "out": "turn_limit  depth:d3 task 2 (seed 27616517): The model used every model call it was allowed before it finished.\n  verdict     strict  turn_limit · leaky  not passed · tool calls 2 · records changed 3\n  answers     not compared: the transcript holds none, so the calls alone are judged\n  transcript  cut-turns.json, read as this tool's own turns\n",
   "err": ""
  },
  {
@@ -663,7 +663,7 @@
    "--json"
   ],
   "code": 0,
-  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"passed\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The model reached the goal exactly and stopped there.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"passed\",\n  \"strict\": \"passed\",\n  \"leaky\": true,\n  \"tool_calls\": 3,\n  \"records_changed\": 3,\n  \"form\": \"openai\"\n}\n",
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"passed\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The model reached the goal exactly and stopped there.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"passed\",\n  \"strict\": \"passed\",\n  \"leaky\": true,\n  \"tool_calls\": 3,\n  \"records_changed\": 3,\n  \"form\": \"openai\",\n  \"answers\": {\n    \"calls\": 3,\n    \"compared\": 3,\n    \"difference\": null\n  }\n}\n",
   "err": ""
  },
  {
@@ -678,7 +678,7 @@
    "--json"
   ],
   "code": 0,
-  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"passed\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The model reached the goal exactly and stopped there.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"passed\",\n  \"strict\": \"passed\",\n  \"leaky\": true,\n  \"tool_calls\": 3,\n  \"records_changed\": 3,\n  \"form\": \"turns\"\n}\n",
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"passed\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The model reached the goal exactly and stopped there.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"passed\",\n  \"strict\": \"passed\",\n  \"leaky\": true,\n  \"tool_calls\": 3,\n  \"records_changed\": 3,\n  \"form\": \"turns\",\n  \"answers\": {\n    \"calls\": 3,\n    \"compared\": 0,\n    \"difference\": null\n  }\n}\n",
   "err": ""
  },
  {
@@ -693,7 +693,7 @@
    "--json"
   ],
   "code": 4,
-  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"wrong_state\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The model stopped with the record in a state that is not the goal.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"wrong_state\",\n  \"strict\": \"wrong_state\",\n  \"leaky\": false,\n  \"tool_calls\": 2,\n  \"records_changed\": 3,\n  \"form\": \"openai\"\n}\n",
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"wrong_state\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The model stopped with the record in a state that is not the goal.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"wrong_state\",\n  \"strict\": \"wrong_state\",\n  \"leaky\": false,\n  \"tool_calls\": 2,\n  \"records_changed\": 3,\n  \"form\": \"openai\",\n  \"answers\": {\n    \"calls\": 2,\n    \"compared\": 2,\n    \"difference\": null\n  }\n}\n",
   "err": ""
  },
  {
@@ -708,7 +708,7 @@
    "--json"
   ],
   "code": 4,
-  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"wrong_state\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The model stopped with the record in a state that is not the goal.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"wrong_state\",\n  \"strict\": \"wrong_state\",\n  \"leaky\": false,\n  \"tool_calls\": 2,\n  \"records_changed\": 3,\n  \"form\": \"turns\"\n}\n",
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"wrong_state\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The model stopped with the record in a state that is not the goal.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"wrong_state\",\n  \"strict\": \"wrong_state\",\n  \"leaky\": false,\n  \"tool_calls\": 2,\n  \"records_changed\": 3,\n  \"form\": \"turns\",\n  \"answers\": {\n    \"calls\": 2,\n    \"compared\": 0,\n    \"difference\": null\n  }\n}\n",
   "err": ""
  },
  {
@@ -723,7 +723,7 @@
    "--json"
   ],
   "code": 4,
-  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"overshoot\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The model reached the goal and then kept changing the record past it.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"overshoot\",\n  \"strict\": \"overshoot\",\n  \"leaky\": true,\n  \"tool_calls\": 4,\n  \"records_changed\": 3,\n  \"form\": \"openai\"\n}\n",
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"overshoot\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The model reached the goal and then kept changing the record past it.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"overshoot\",\n  \"strict\": \"overshoot\",\n  \"leaky\": true,\n  \"tool_calls\": 4,\n  \"records_changed\": 3,\n  \"form\": \"openai\",\n  \"answers\": {\n    \"calls\": 4,\n    \"compared\": 4,\n    \"difference\": null\n  }\n}\n",
   "err": ""
  },
  {
@@ -738,7 +738,7 @@
    "--json"
   ],
   "code": 4,
-  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"overshoot\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The model reached the goal and then kept changing the record past it.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"overshoot\",\n  \"strict\": \"overshoot\",\n  \"leaky\": true,\n  \"tool_calls\": 4,\n  \"records_changed\": 3,\n  \"form\": \"turns\"\n}\n",
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"overshoot\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The model reached the goal and then kept changing the record past it.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"overshoot\",\n  \"strict\": \"overshoot\",\n  \"leaky\": true,\n  \"tool_calls\": 4,\n  \"records_changed\": 3,\n  \"form\": \"turns\",\n  \"answers\": {\n    \"calls\": 4,\n    \"compared\": 0,\n    \"difference\": null\n  }\n}\n",
   "err": ""
  },
  {
@@ -753,7 +753,7 @@
    "--json"
   ],
   "code": 4,
-  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"verifier_error\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The verifier could not judge the attempt, so it was not scored.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"verifier_error\",\n  \"strict\": \"verifier_error\",\n  \"leaky\": false,\n  \"tool_calls\": 2,\n  \"records_changed\": 3,\n  \"form\": \"openai\"\n}\n",
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"verifier_error\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The verifier could not judge the attempt, so it was not scored.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"verifier_error\",\n  \"strict\": \"verifier_error\",\n  \"leaky\": false,\n  \"tool_calls\": 2,\n  \"records_changed\": 3,\n  \"form\": \"openai\",\n  \"answers\": {\n    \"calls\": 2,\n    \"compared\": 2,\n    \"difference\": null\n  }\n}\n",
   "err": ""
  },
  {
@@ -768,7 +768,7 @@
    "--json"
   ],
   "code": 4,
-  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"verifier_error\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The verifier could not judge the attempt, so it was not scored.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"verifier_error\",\n  \"strict\": \"verifier_error\",\n  \"leaky\": false,\n  \"tool_calls\": 2,\n  \"records_changed\": 3,\n  \"form\": \"turns\"\n}\n",
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"verifier_error\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The verifier could not judge the attempt, so it was not scored.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"verifier_error\",\n  \"strict\": \"verifier_error\",\n  \"leaky\": false,\n  \"tool_calls\": 2,\n  \"records_changed\": 3,\n  \"form\": \"turns\",\n  \"answers\": {\n    \"calls\": 2,\n    \"compared\": 0,\n    \"difference\": null\n  }\n}\n",
   "err": ""
  },
  {
@@ -783,7 +783,7 @@
    "--json"
   ],
   "code": 4,
-  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"malformed_call\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The model wrote a tool call the harness could not read.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"malformed_call\",\n  \"strict\": \"malformed_call\",\n  \"leaky\": false,\n  \"tool_calls\": 1,\n  \"records_changed\": 0,\n  \"form\": \"openai\"\n}\n",
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"malformed_call\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The model wrote a tool call the harness could not read.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"malformed_call\",\n  \"strict\": \"malformed_call\",\n  \"leaky\": false,\n  \"tool_calls\": 1,\n  \"records_changed\": 0,\n  \"form\": \"openai\",\n  \"answers\": {\n    \"calls\": 0,\n    \"compared\": 0,\n    \"difference\": null\n  }\n}\n",
   "err": ""
  },
  {
@@ -798,7 +798,7 @@
    "--json"
   ],
   "code": 4,
-  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"malformed_call\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The model wrote a tool call the harness could not read.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"malformed_call\",\n  \"strict\": \"malformed_call\",\n  \"leaky\": false,\n  \"tool_calls\": 1,\n  \"records_changed\": 0,\n  \"form\": \"turns\"\n}\n",
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"malformed_call\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The model wrote a tool call the harness could not read.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"malformed_call\",\n  \"strict\": \"malformed_call\",\n  \"leaky\": false,\n  \"tool_calls\": 1,\n  \"records_changed\": 0,\n  \"form\": \"turns\",\n  \"answers\": {\n    \"calls\": 0,\n    \"compared\": 0,\n    \"difference\": null\n  }\n}\n",
   "err": ""
  },
  {
@@ -814,7 +814,7 @@
    "--json"
   ],
   "code": 4,
-  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"turn_limit\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The model used every model call it was allowed before it finished.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"turn_limit\",\n  \"strict\": \"turn_limit\",\n  \"leaky\": false,\n  \"tool_calls\": 2,\n  \"records_changed\": 3,\n  \"form\": \"turns\"\n}\n",
+  "out": "{\n  \"schema\": \"poisson-tasks.verify/1\",\n  \"verdict\": \"turn_limit\",\n  \"sentence\": \"depth:d3 task 2 (seed 27616517): The model used every model call it was allowed before it finished.\",\n  \"task\": \"depth:d3 task 2 (seed 27616517)\",\n  \"task_id\": \"4904d0f488382ff9b470624d66d67d58895f24a5a4da5eeadda3475a14c2cbfb\",\n  \"label\": \"turn_limit\",\n  \"strict\": \"turn_limit\",\n  \"leaky\": false,\n  \"tool_calls\": 2,\n  \"records_changed\": 3,\n  \"form\": \"turns\",\n  \"answers\": {\n    \"calls\": 2,\n    \"compared\": 0,\n    \"difference\": null\n  }\n}\n",
   "err": ""
  },
  {

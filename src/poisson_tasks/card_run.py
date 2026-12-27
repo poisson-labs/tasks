@@ -409,15 +409,15 @@ def phase1_gate(
 ) -> dict[str, _Any]:
     """Phase 1's verdict on its recorded episodes, as `phase1.json` holds it.
 
-    It stops the run on any of four things, named in `stops` in this order: an episode with an
-    instrument label, or an instrument tally that is not empty (`instrument`); more than
+    It stops the run on any of four things, named in `stops` in this order: an episode the run
+    failed on, or an instrument tally that is not empty (`instrument`); more than
     `PHASE1_LENGTH_STOPS` of all its model calls ended at the completion limit
     (`length_stops`); more than `PHASE1_NO_CALL` of the scored episodes of the base arms, the
     built-in dials' first levels, made no tool call (`no_call`); and an answer whose `model` is
     neither the id asked for nor one of `aliases` (`answer_model`).  A top arm that never calls a
     tool is the dial's effect and stops nothing."""
     rows = [row for arm in design.arms for row in records.get(arm, ())]
-    labelled = sum(1 for row in rows if row.label in _cal.INSTRUMENT_LABELS)
+    labelled = sum(1 for row in rows if _cal._run_failed(row))
     tallied = sum(sum(tallies.get(arm, {}).values()) for arm in design.arms)
     failures = max(labelled, tallied)
     length_share = _length_stop_share(rows)
@@ -1349,7 +1349,7 @@ def run_card(
     )
     artifact = write_artifact(folder)
     failed = sum(
-        1 for rows in records.values() for row in rows if row.label in _cal.INSTRUMENT_LABELS
+        1 for rows in records.values() for row in rows if _cal._run_failed(row)
     )
     if failed:
         _say(

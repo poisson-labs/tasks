@@ -144,19 +144,20 @@ class ToolSession:
 
     def finish(self, reply: str | None) -> Verdict:
         """End the attempt with the agent's final reply and judge it.  `None` or blank text is no
-        reply.  A session finishes once: a second `finish` is a `RuntimeError`."""
+        reply (`replies.reply_of`).  A session finishes once: a second `finish` is a
+        `RuntimeError`."""
         from poisson_tasks import transcripts
+        from poisson_tasks.replies import reply_of
 
         with self._lock:
             self._refuse_when_finished()
-            replied = reply is not None and bool(reply.strip())
-            if replied:
-                self._turns.append(self._turn(content=str(reply), calls=(),
-                                              finish_reason="stop"))
+            said = reply_of(reply)
+            if said is not None:
+                self._turns.append(self._turn(content=said, calls=(), finish_reason="stop"))
             self._finished = True
             return transcripts.verdict_of(self._task, transcripts.Transcript(
-                form=transcripts.OBJECT_FORM, turns=tuple(self._turns), ended_with_reply=replied,
-                turn_limit_hit=self._limit_hit))
+                form=transcripts.OBJECT_FORM, turns=tuple(self._turns),
+                ended_with_reply=said is not None, turn_limit_hit=self._limit_hit))
 
     def transcript(self) -> dict[str, Any]:
         """The attempt so far, as the object `poisson-tasks verify --transcript` reads; after

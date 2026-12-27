@@ -17,8 +17,11 @@ reaches 39 arms over twelve knobs (`arm_ids`); no test lists them by hand.
 - `tests/fixtures/ty/verify-built-in.json`: the exit code, stdout and stderr of each command in
   `BUILT_IN`, run in a folder holding `built_in_files()`.
 
-Both were written at commit 2635eb1 by `python -m tests.ty_support` from the repository's root, and
-are not written again: a difference is a change in what a user sees.
+Both were written at commit 2635eb1 by `python -m tests.ty_support` from the repository's root.  The
+second was written again when `verify` began to compare a transcript's tool answers: the attempts in
+chat messages hold the engine's own answers since, and each command that judges a transcript prints
+an `answers` row, or holds an `answers` key.  Neither is written again for another reason: a
+difference is a change in what a user sees.
 """
 
 from __future__ import annotations
@@ -231,6 +234,20 @@ def chat(bundle: Any, calls: Calls, reply: str | None,
     return rows
 
 
+def with_its_id(row: dict[str, Any]) -> dict[str, Any]:
+    """A changed line of a tasks file with the task id its other fields make, as `generate` would
+    have written it."""
+    from poisson_tasks import task_lines, tasks
+
+    if "set_name" not in row:
+        bundle: Any = task_lines.bundle_from_data(task_lines.TaskLine.model_validate(row))
+        return {**row, "task_id": tasks._task_id(bundle)}
+    from poisson_tasks.own.generator import _task_id
+
+    bundle = task_lines.own_bundle_from_data(task_lines.OwnTaskLine.model_validate(row))
+    return {**row, "task_id": _task_id(bundle)}
+
+
 def traces_row(bundle: Any, calls: Calls, reply: str | None, *, limit: bool = False) -> str:
     """The attempt as one row of a verifiers `traces.jsonl`, through the wheel's own types."""
     import verifiers.v1 as vf
@@ -367,6 +384,7 @@ among them: that refusal lists the forms `verify` reads."""
 def built_in_files() -> dict[str, str]:
     """The files `BUILT_IN` reads, by name: a tasks file, and attempts in the two list forms."""
     from poisson_tasks import arms, task_lines, tasks
+    from tests.helpers import live_observations
 
     spec = arms.arm_from_id("depth:d3")
     bundles = [tasks.generate(spec, seed) for seed in seed_list()[:2]]
@@ -381,12 +399,12 @@ def built_in_files() -> dict[str, str]:
             ("malformed", list(controls["malformed_call_clause_3"]), "Done.")):
         files[f"{name}-turns.json"] = json.dumps(turn_rows(calls, reply))
         rows: list[dict[str, Any]] = [{"role": "user", "content": "the request"}]
-        for index, (tool, arguments) in enumerate(calls):
+        for index, ((tool, arguments), text) in enumerate(
+                zip(calls, live_observations(bundle, calls), strict=True)):
             rows.append({"role": "assistant", "content": None, "tool_calls": [
                 {"id": f"made-{index}", "type": "function",
                  "function": {"name": tool, "arguments": json.dumps(arguments)}}]})
-            rows.append({"role": "tool", "tool_call_id": f"made-{index}",
-                         "content": f"{index + 1} ok"})
+            rows.append({"role": "tool", "tool_call_id": f"made-{index}", "content": text})
         if reply is not None:
             rows.append({"role": "assistant", "content": reply})
         files[f"{name}-chat.json"] = json.dumps(rows)
