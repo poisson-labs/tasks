@@ -338,7 +338,9 @@ def test_cs_8_on_your_own_tools(
                 said("a-openai", "b-claude", TWO, "the sampling settings", TWO_MODELS),
                 "a-openai", "b-claude", TWO, ["decoding"])
 
-    other = with_plan(own_run.folder, world.tmp / "ids" / "b-claude", decoding=UNSENT)
+    held = json.loads((own_run.folder / "plan.json").read_text(encoding="utf-8"))["plan"]["own"]
+    other = with_plan(own_run.folder, world.tmp / "ids" / "b-claude", decoding=UNSENT,
+                      own={**held, "name": "acme-other"})
     with_other_task_ids(other)
     assert refused(compare(a, other, monkeypatch)) == (
         "a-openai and b-claude did not measure the same tasks: their [own] settings differ")
