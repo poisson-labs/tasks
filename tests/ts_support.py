@@ -56,6 +56,9 @@ LIGHTS = FIXTURES / "lights.json"
 LIGHTS_SHA256 = "e7088bef09ee635608d58d0228c7cf96dbc4989b8a011d74d9b3254b94ab5f41"
 ACME = Path(__file__).with_name("fixtures") / "o1" / "acme-mcp-tools-list.json"
 
+RUN_TMP = tempfile.gettempdir()
+"""The run's temporary folder, read here because a test under way moves `TMPDIR` to its own."""
+
 PROG = pb.PROG
 ON_TRAIN = " on the train split"
 """What a plan's words gain on the train split."""
@@ -176,8 +179,10 @@ def arm_of(name: str, split: str, *, own: bool) -> Any:
 
 @functools.cache
 def _own_plan(tools: str) -> tuple[Any, Any]:
-    """A plan on `tools` to make tasks with: any arm and seed can be asked of it."""
-    held = tempfile.TemporaryDirectory()
+    """A plan on `tools` to make tasks with: any arm and seed can be asked of it.  It is kept for
+    the whole run and its tool file is read again each time, so the folder is made in the run's
+    temporary folder and not in that of the first test to ask; it is removed when the run ends."""
+    held = tempfile.TemporaryDirectory(dir=RUN_TMP)
     path = settings(Path(held.name), "any.toml", {"faults": (0,)}, seeds=(1,), tools=tools)
     text = path.read_text(encoding="utf-8")
     path.write_text(text.replace("version = 2\n", "version = 1\n"), encoding="utf-8")
