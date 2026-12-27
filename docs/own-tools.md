@@ -201,6 +201,7 @@ For each attempt `test` serves the task's simulated tools over MCP on 127.0.0.1 
 - **Simulated tools** show how your agent chooses, fills in and recovers, not how your backend answers.
 - **Keys** stay in the environment, which is never written down; the report holds the command as given.
 - **An agent in a container** needs the host's network to reach 127.0.0.1.
+- **Two versions of your agent**: `poisson-tasks export --to prove` hands both runs to Poisson Prove, which says whether the new one is better, worse or too close to tell ([prove.md](prove.md)).
 - **Other routes**: `poisson-tasks serve` hands one task to any MCP client, and a `ToolSession` runs an attempt under pytest ([python.md](python.md#your-own-agent-on-your-own-tools)).
 
 ## What Tasks refuses

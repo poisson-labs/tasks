@@ -225,7 +225,7 @@ jobs:
       - *checkout
       - *setup-python
       - *setup-uv
-      # Prove from PyPI, through the extra: the newest poisson-prove the extra allows (>=0.1.0).
+      # Prove from PyPI, through the extra: the newest poisson-prove the extra allows (>=0.7.5).
       - &install-with-prove
         name: Install
         run: |
