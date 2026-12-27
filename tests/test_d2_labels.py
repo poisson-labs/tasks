@@ -4,13 +4,14 @@ Spec sections 3.8 and 5.5, rulings 18 and 19:
 
 * `arms.EXPERIMENTAL_KNOBS`, `arms.SHIPPED_KNOBS`, `init`'s menus and the recipes are computed
   from the status table (`arms.labels(status)`, and the module's constants from
-  `labels(knob_status())`).  With today's file they are 0.4.2's, exactly.
+  `labels(knob_status())`).  With today's file they are 0.4.2's, exactly, but for the reason of the
+  five dials measured once since, in a run that is not published (after 0.6.1).
 * **A dial loses "experimental"** when, in the table's `measured_0_5_0` block, it moves on at
   least one of the three current models and is easier at its top on none.  It then joins
   `SHIPPED_KNOBS`, `init`'s menu leads with it, and its recipe is offered (similarity and block:
   `tool-choice`; spread and arguments: `reading-and-filling`).
 * **Otherwise it stays experimental**, its reason in words now what was measured on each model;
-  "no model has been measured on it yet" leaves every label it was on.
+  the reason a dial has with no measurement leaves every label it was on.
 * **faults, history and shape keep "shipped"** whatever the block says (ruling 19); the
   distractor dial, not on version 2, keeps its label and reason (ruling 10).
 * **The gpt-5-nano bridge counts toward nothing.**  **Nothing is removed**: a dial that moves on
@@ -52,11 +53,11 @@ from tests.d2_support import (
 
 EXPERIMENTAL_AT_0_4_2 = {
     "distractor": "it did not make tasks harder for either calibrated model",
-    "timeouts": "no model has been measured on it yet",
-    "ratelimits": "no model has been measured on it yet",
-    "landed": "no model has been measured on it yet",
-    "baddata": "no model has been measured on it yet",
-    "lagged": "no model has been measured on it yet",
+    "timeouts": "it was measured once, unpublished, on a model since shut down",
+    "ratelimits": "it was measured once, unpublished, on a model since shut down",
+    "landed": "it was measured once, unpublished, on a model since shut down",
+    "baddata": "it was measured once, unpublished, on a model since shut down",
+    "lagged": "it was measured once, unpublished, on a model since shut down",
 }
 SHIPPED_AT_0_4_2 = ("faults", "history", "shape")
 OFFERED_AT_0_4_2 = ["first-look", "error-recovery", "long-sessions", "planning", "profile", "card"]
@@ -66,14 +67,16 @@ KNOB_MENU_AT_0_4_2 = (
     ("distractor", "distractor (experimental): how many of the sixteen tools are irrelevant",
      "it did not make tasks harder for either calibrated model"),
     ("timeouts", "timeouts (experimental): how many calls on the way time out, nothing landing, "
-     "and must be made again", "no model has been measured on it yet"),
+     "and must be made again", "it was measured once, unpublished, on a model since shut down"),
     ("ratelimits", "ratelimits (experimental): how many calls on the way are rate limited, with "
-     "a retry-after, and must be made again", "no model has been measured on it yet"),
+     "a retry-after, and must be made again",
+     "it was measured once, unpublished, on a model since shut down"),
     ("baddata", "baddata (experimental): how little a read that says ok and is wrong gives away, "
-     "the same read made again being right", "no model has been measured on it yet"),
+     "the same read made again being right",
+     "it was measured once, unpublished, on a model since shut down"),
 )
-"""0.4.2's values, typed here from its source."""
-UNMEASURED = "no model has been measured on it yet"
+"""0.4.2's values, typed here from its source, with the later reason of the five measured once."""
+UNMEASURED = "it was measured once, unpublished, on a model since shut down"
 STILL = {model: DOES_NOT_MOVE for model in CURRENT}
 
 
@@ -167,7 +170,7 @@ def test_an_experimental_dial_that_moves_loses_the_word(dial: str) -> None:
 
 @pytest.mark.parametrize("dial", ["timeouts", "ratelimits", "landed", "baddata", "lagged"])
 def test_a_dial_that_stays_experimental_says_what_was_measured_on_each_model(dial: str) -> None:
-    """Bugs caught: "no model has been measured on it yet" left on a dial that has been; a model
+    """Bugs caught: the reason of a dial not measured left on one that has been; a model
     left out of the reason; a "does not move" said without its interval or the 0.15 bound
     (D2.9); the reason a "cannot tell" carries left out."""
     table = measured_status({dial: {LUNA: DOES_NOT_MOVE, HAIKU: TOP_EASIER,

@@ -114,11 +114,11 @@ There are fourteen dials. Each is labelled with what the evidence says, and no m
 | `block` | how many tools are offered | Available · retested in v2 · gpt-5-nano: does not bite; Qwen3-8B: does not bite |
 | `arguments` | how many values each call must carry, copied from the request | Available · retested in v2 · gpt-5-nano: does not bite; Qwen3-8B: does not bite |
 | `spread` | how many tool answers the entry code is split across | Available · retested in v2 · gpt-5-nano: top easier; Qwen3-8B: cannot tell |
-| `timeouts` | how many calls on the way time out, nothing having landed, and must be made again | **Experimental.** Not measured on any model yet; added in 0.3.0 |
-| `ratelimits` | how many calls on the way answer "rate limited" with a retry-after, and must be made again | **Experimental.** Not measured on any model yet; added in 0.3.0 |
-| `landed` | whether the write goes through but answers a timeout, so a blind retry is a duplicate; on your own tools | **Experimental.** Not measured on any model yet; added in 0.3.0 |
-| `baddata` | how little a read that answers "ok" and is wrong gives away; the same read made again is right | **Experimental.** Not measured on any model yet; added in 0.4.0 |
-| `lagged` | whether the first read after a write still shows the record as it was, so believing it means writing twice; on your own tools | **Experimental.** Not measured on any model yet; added in 0.4.0 |
+| `timeouts` | how many calls on the way time out, nothing having landed, and must be made again | **Experimental.** Measured once, unpublished, on a model since shut down; added in 0.3.0 |
+| `ratelimits` | how many calls on the way answer "rate limited" with a retry-after, and must be made again | **Experimental.** Measured once, unpublished, on a model since shut down; added in 0.3.0 |
+| `landed` | whether the write goes through but answers a timeout, so a blind retry is a duplicate; on your own tools | **Experimental.** Measured once, unpublished, on a model since shut down; added in 0.3.0 |
+| `baddata` | how little a read that answers "ok" and is wrong gives away; the same read made again is right | **Experimental.** Measured once, unpublished, on a model since shut down; added in 0.4.0 |
+| `lagged` | whether the first read after a write still shows the record as it was, so believing it means writing twice; on your own tools | **Experimental.** Measured once, unpublished, on a model since shut down; added in 0.4.0 |
 
 "Bites" means a drop of at least 0.15 in strict pass@1 from the dial's lowest level to its highest, with a 95% interval that excludes zero. Every dial has tasks, and `--arm` reaches all fourteen:
 
@@ -127,13 +127,13 @@ There are fourteen dials. Each is labelled with what the evidence says, and no m
 poisson-tasks generate --arm block:k32 --show
 ```
 
-[knobs-and-arms.md](https://github.com/poisson-labs/tasks/blob/main/docs/knobs-and-arms.md) has each dial's levels and full evidence, which recipes reach which dial, what a dial needs on your own tools, and the probe's table with three things about how it ran.
+[knobs-and-arms.md](https://github.com/poisson-labs/tasks/blob/main/docs/knobs-and-arms.md) has each dial's levels and full evidence, which recipes reach which dial, what a dial needs on your own tools, and the probe's table.
 
 ## The published cards
 
 Two cards ship inside the package, for `gpt-5-nano` and `Qwen3-8B`: depth and the decoy-tools dial at every level, with their control arms, at 60 tasks per level and 5 attempts each, 4,200 episodes a card.
 
-**Both were measured on an earlier build of the generator**, so in this release `card --published` reads each *not current*, and a card from your own run is not set beside them (`card --compare published` says so in one line). [published-cards.md](https://github.com/poisson-labs/tasks/blob/main/docs/published-cards.md) says what they show and where the two models agree, and [calibration.md](https://github.com/poisson-labs/tasks/blob/main/docs/calibration.md) holds both in full.
+**Both were measured on an earlier build of the generator**, so `card --published` reads each *not current*, and a card from your own run is not set beside them (`card --compare published` says so). [published-cards.md](https://github.com/poisson-labs/tasks/blob/main/docs/published-cards.md) says what they show and where they agree, and [calibration.md](https://github.com/poisson-labs/tasks/blob/main/docs/calibration.md) holds both in full.
 
 ## The commands
 

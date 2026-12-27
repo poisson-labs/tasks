@@ -10,7 +10,9 @@ the counts, each refusal, the file's digest, and one line per knob the set reach
 ones first, with the knob probe's status on each model, or, for a knob
 that is experimental, the reason `arms.EXPERIMENTAL_KNOBS` gives; one line says why landed is not
 offered on a set with a write to target and no read that can check it; when the newest run of the
-same tool file carries another digest, one line says so, naming both.
+same tool file carries another digest, one line says so, naming both.  The lines about the knobs
+load the task generator, which needs the tokenizer file: without it they are left out, and one line
+says that they come once it is there.
 """
 
 from __future__ import annotations
@@ -43,6 +45,9 @@ from poisson_tasks.cli._result import Command, Refusal, Result, Row
 SCHEMA = "poisson-tasks.doctor/1"
 DIGEST_SHOWN = 12
 """How many characters of a digest a line shows."""
+KNOBS_LATER = ("not looked at yet: which knobs this set reaches, and whether the settings ask for "
+               "one it does not, come once the tokenizer file is there")
+"""The knobs line on your own tools when there is no tokenizer file to load the generator with."""
 
 
 def _version() -> str:
@@ -165,8 +170,9 @@ def doctor(ctx: Context) -> Result:
     own_data: dict[str, Any] = {}
     unmet: config.ConfigError | None = None
     if settings is not None and settings.own is not None:
-        own_rows, own_data = _own_rows(ctx, settings)
-        if not any(row.status == "bad" for row in own_rows):
+        has_tokenizer = tokenizer == "present"
+        own_rows, own_data = _own_rows(ctx, settings, has_tokenizer=has_tokenizer)
+        if has_tokenizer and not any(row.status == "bad" for row in own_rows):
             unmet = config.own_tools_unmet(settings, root=settings_root(ctx))
     if unmet is not None:
         rows.append(Row("config", str(unmet), "bad"))
@@ -254,14 +260,13 @@ def doctor(ctx: Context) -> Result:
 # ---------------------------------------------------------------------------
 
 
-def _own_rows(ctx: Context, settings: Any) -> tuple[list[Row], dict[str, Any]]:
+def _own_rows(ctx: Context, settings: Any, *,
+              has_tokenizer: bool) -> tuple[list[Row], dict[str, Any]]:
     """The lines for a settings file with `[own]`: the tool file read again and its summary
     (the counts, each refusal, the digest), the knobs offered on this set with the probe's status
-    on each model, and the last run's digest when it differs."""
+    on each model, and the last run's digest when it differs.  Without the tokenizer file, one
+    line stands for those about the knobs."""
     from poisson_tasks import own
-    from poisson_tasks.own import card as own_card
-    from poisson_tasks.own import recipes as own_recipes
-    from poisson_tasks.own.generator import LANDED_NEEDS_A_CHECK_READ, Flow
 
     rows: list[Row] = []
     path = config.own_file_path(settings.own, settings_root(ctx))
@@ -289,13 +294,45 @@ def _own_rows(ctx: Context, settings: Any) -> tuple[list[Row], dict[str, Any]]:
     for line in reading.refused:
         rows.append(Row("refused", line.line, "refused"))
     rows.append(Row("file", f"{summary[len(reading.refused) + 1]}", "ok"))
+    held: dict[str, Any] = {"file": path, "readable": True, "digest": toolset.file_digest}
+    if has_tokenizer:
+        knob_rows, knob_data, refused_flow = _knob_rows(settings, toolset)
+        rows += knob_rows
+        held.update(knob_data)
+        if refused_flow:
+            return rows, held
+    else:
+        rows.append(Row("knobs", KNOBS_LATER, "note"))
+    last = _last_run(settings_root(ctx) / settings.output.runs, path, name)
+    if last is not None:
+        folder, digest = last
+        if digest != toolset.file_digest:
+            rows.append(Row("run", f"{shown(folder)} ran on another version of this tool "
+                                        f"file (sha256 {digest[:DIGEST_SHOWN]} then, "
+                                        f"{toolset.file_digest[:DIGEST_SHOWN]} now): its tasks "
+                                        "changed, so the next run starts a new folder", "ok"))
+            held["last_run"] = {"folder": str(folder), "digest": digest, "changed": True}
+        else:
+            rows.append(Row("run", f"{shown(folder)}, the newest run on this tool file", "ok"))
+            held["last_run"] = {"folder": str(folder), "digest": digest, "changed": False}
+    return rows, held
+
+
+def _knob_rows(settings: Any, toolset: Any) -> tuple[list[Row], dict[str, Any], bool]:
+    """The lines about the knobs this set reaches, what `--json` holds of them, and whether a flow
+    of the settings file was refused, which is then the only line.  Loads the task generator, so
+    it needs the tokenizer file."""
+    from poisson_tasks.own import card as own_card
+    from poisson_tasks.own import recipes as own_recipes
+    from poisson_tasks.own.generator import LANDED_NEEDS_A_CHECK_READ, Flow
+
+    rows: list[Row] = []
     flows = tuple(Flow(*flow) for flow in settings.own.flows)
     try:
         offered = own_recipes.offered_knobs(toolset, flows=flows)
         shipped = own_recipes.shipped_knobs(toolset, flows=flows)
     except ValueError as refused:
-        rows.append(Row("knobs", f"a flow is refused: {refused}", "bad"))
-        return rows, {"file": path, "readable": True, "digest": toolset.file_digest}
+        return [Row("knobs", f"a flow is refused: {refused}", "bad")], {}, True
     ordered = [*shipped, *(knob for knob in offered if knob not in shipped)]
     statuses = own_card.probe_statuses(ordered)
     if ordered:
@@ -330,22 +367,8 @@ def _own_rows(ctx: Context, settings: Any) -> tuple[list[Row], dict[str, Any]]:
 
         rows.append(Row("flows", f"none declared, so depth and shape are unavailable: "
                                  f"{UNAVAILABLE_WITHOUT_FLOWS}", "note"))
-    held: dict[str, Any] = {"file": path, "readable": True, "digest": toolset.file_digest,
-                            "knobs": list(ordered), "statuses": statuses,
-                            "experimental": experimental}
-    last = _last_run(settings_root(ctx) / settings.output.runs, path, name)
-    if last is not None:
-        folder, digest = last
-        if digest != toolset.file_digest:
-            rows.append(Row("run", f"{shown(folder)} ran on another version of this tool "
-                                        f"file (sha256 {digest[:DIGEST_SHOWN]} then, "
-                                        f"{toolset.file_digest[:DIGEST_SHOWN]} now): its tasks "
-                                        "changed, so the next run starts a new folder", "ok"))
-            held["last_run"] = {"folder": str(folder), "digest": digest, "changed": True}
-        else:
-            rows.append(Row("run", f"{shown(folder)}, the newest run on this tool file", "ok"))
-            held["last_run"] = {"folder": str(folder), "digest": digest, "changed": False}
-    return rows, held
+    data = {"knobs": list(ordered), "statuses": statuses, "experimental": experimental}
+    return rows, data, False
 
 
 def _last_run(runs_dir: Path, path: str, name: str) -> tuple[Path, str] | None:

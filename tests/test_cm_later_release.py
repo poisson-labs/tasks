@@ -15,8 +15,9 @@ printed sentences are main's, word for word.
 - I6.4: the published cards rebuild to their bytes (`tests/test_cm_frozen.py`, G2.3);
 - I6.5: the two dial tables, in `README.md` and `docs/knobs-and-arms.md`, are 0.4.4's row for
   row (`tests/fixtures/cm/dial-tables.json`, read at v0.4.4): the four dials the probe measured
-  keep their figures and their label "Available · retested in v2", and the five never measured
-  keep "Not measured on any model yet".
+  keep their figures and their label "Available · retested in v2".  The five it did not measure
+  said "Not measured on any model yet" there; after 0.6.1 they say "Measured once, unpublished,
+  on a model since shut down", in the fixture too.
 """
 
 from __future__ import annotations
@@ -104,5 +105,5 @@ def test_cm_i6_5_the_dial_table_is_the_released_one_row_for_row(page: str) -> No
     moved = [(old, new) for old, new in zip(released, now, strict=True) if old != new]
     assert moved == [], moved
     labels = [row for row in released if "Available · retested in v2" in row]
-    unmeasured = [row for row in released if "Not measured on any model yet" in row]
+    unmeasured = [row for row in released if "Measured once, unpublished, on a model since shut down" in row]
     assert len(labels) == 4 and len(unmeasured) == 5, (len(labels), len(unmeasured))

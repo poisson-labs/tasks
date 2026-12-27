@@ -46,6 +46,7 @@ from typing import Any
 
 import pytest
 
+from tests import ty_test_agent
 from tests.fd5_support import World, base_env, strict_json
 from tests.ty_support import PER_ARM, SET_NAME, own_folder
 
@@ -221,10 +222,7 @@ class Script:
         shutil.rmtree(self.home / "n", ignore_errors=True)
 
     def entries(self) -> list[dict[str, Any]]:
-        if not self.log.exists():
-            return []
-        return [json.loads(line) for line in self.log.read_text(encoding="utf-8").splitlines()
-                if line]
+        return ty_test_agent.entries(str(self.log)) if self.log.exists() else []
 
     def starts(self) -> list[dict[str, Any]]:
         return [entry for entry in self.entries() if entry.get("event") == "start"]

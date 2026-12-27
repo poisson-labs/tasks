@@ -565,8 +565,8 @@
     "{",
     "  \"schema\": \"poisson-tasks.generate/1\",",
     "  \"verdict\": \"ok\",",
-    "  \"sentence\": \"generated 10 tasks: depth at 2, 10 tasks each, leaky, no model and no network\",",
-    "  \"tasks\": 10,",
+    "  \"sentence\": \"generated 5 tasks: depth at 2, 5 tasks each, leaky, no model and no network\",",
+    "  \"tasks\": 5,",
     "  \"files\": [",
     "    \"leaky/depth-d2.jsonl\"",
     "  ],",
@@ -583,9 +583,9 @@
   "generate --knob depth --levels 2 --out knob": {
    "code": 0,
    "out": [
-    "ok  generated 10 tasks: depth at 2, 10 tasks each, no model and no network",
+    "ok  generated 5 tasks: depth at 2, 5 tasks each, no model and no network",
     "  pin ledger  one arm, depth:d2: there is no contrast to check",
-    "  wrote       knob/depth-d2.jsonl (10 tasks)",
+    "  wrote       knob/depth-d2.jsonl (5 tasks)",
     "next: poisson-tasks run"
    ],
    "err": []
@@ -739,8 +739,8 @@
   },
   "config row": "config ok tasks.toml: depth at 1 and 2, 5 chosen tasks each, against gpt-6-luna",
   "files": {
-   "knob/depth-d2.jsonl": "sha256 defc545945f18013400d8b0ca8427d7bfce530dcd1228b52e80414ec832130cf",
-   "leaky/depth-d2.jsonl": "sha256 494bc0dbdc2a4b099a4d5891ddce4d0743e83c4b4b9cf7b205a6a8960ff5f618",
+   "knob/depth-d2.jsonl": "sha256 11ec01d9b17f983bdb40c2eac46e9de0e738ae5beaee8cd1a333c92bfc9e1d28",
+   "leaky/depth-d2.jsonl": "sha256 e8290883f57168bed71e5fe2d2294d6153945a1165a933aac456ec964997e9f5",
    "one/depth-d2.jsonl": "sha256 af1d5abdafcaaf8e9881d1a07bfe6deb3e4b7c5f0b444420be8ae29102c4da69",
    "tasks/depth-d1.jsonl": "sha256 33686531b9b6f78903f9592dcef371b8ed4a499730da9feba8105505d3fa359b",
    "tasks/depth-d2.jsonl": "sha256 11ec01d9b17f983bdb40c2eac46e9de0e738ae5beaee8cd1a333c92bfc9e1d28",

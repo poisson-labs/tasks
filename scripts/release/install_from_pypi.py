@@ -97,6 +97,7 @@ def one(tag: str) -> dict[str, object]:
             log.write(f"# pipx environment PIPX_BACKEND_SOURCE: {env_out.stdout.strip() or env_out.stderr.strip()}\n")
             tool = "pipx " + subprocess.run([*pipx, "--version"], capture_output=True, text=True).stdout.strip()
             if (home / "venvs" / "poisson-tasks").exists():
+                venv.parent.mkdir(exist_ok=True)   # the pip and uv installs make it by themselves
                 venv.symlink_to(home / "venvs" / "poisson-tasks")
             freeze = ["uv", "pip", "freeze", "--python", str(home / "venvs/poisson-tasks/bin/python")]   # a pipx environment holds no pip
         made = Path(freeze[freeze.index("--python") + 1] if "--python" in freeze else freeze[0])

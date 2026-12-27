@@ -58,7 +58,7 @@ Neither `baddata` nor `lagged` adds a verdict: what catches a model that trusts 
 
 ### Experimental dials
 
-Six dials are experimental, for one of two reasons, and a card that includes one says so with the reason, in one line each under what it does not claim. The distractor knob (`distractor`, the decoy-tools dial) does not make tasks harder on either published model (below), so it is **not a difficulty setting** for current models, and the export's help for the arm option says so; its levels stay available. The `timeouts`, `ratelimits` and `landed` dials, added in 0.3.0, and the `baddata` and `lagged` dials, added in 0.4.0, have not been measured on any model yet. The same word with the same reason is in `doctor`'s rows on your own tools, in `init`'s choices, and as `experimental` in `card --json` and `doctor --json`.
+Six dials are experimental, for one of two reasons, and a card that includes one says so with the reason, in one line each under what it does not claim. The distractor knob (`distractor`, the decoy-tools dial) does not make tasks harder on either published model (below), so it is **not a difficulty setting** for current models, and the export's help for the arm option says so; its levels stay available. The `timeouts`, `ratelimits` and `landed` dials, added in 0.3.0, and the `baddata` and `lagged` dials, added in 0.4.0, were measured once, on a model since shut down, and the result is not published. The same word with the same reason is in `doctor`'s rows on your own tools, in `init`'s choices, and as `experimental` in `card --json` and `doctor --json`.
 
 ### The other tables
 
@@ -110,7 +110,7 @@ A card from a run ends with two short pieces of text. The first says what the ca
 - No published card covers this plan: none holds any of its levels, so nothing here can be read beside a published figure. *(a plan that holds no level a published card holds)*
 - Its model was served by its user: how it was served is not pinned beyond what the server reported, so a later run of the same weights served differently is not the same measurement. *(a model on Ollama, vLLM or another endpoint you serve)*
 - The distractor knob is experimental: it did not make tasks harder for either calibrated model. *(a card that holds the decoy-tools dial)*
-- The timeouts knob is experimental: no model has been measured on it yet. *(a card that holds the timeouts dial; the ratelimits, landed, baddata and lagged dials each have the same line)*
+- The timeouts knob is experimental: it was measured once, unpublished, on a model since shut down. *(a card that holds the timeouts dial; the ratelimits, landed, baddata and lagged dials each have the same line)*
 - It is pinned to the generator it was made with, which is not the one this install has, so it is stale. *(a card from another build of the generator: the one its run recorded, when it recorded one)*
 - Some of its attempts were made by a later run of its folder: a resumed attempt is a fresh attempt, not a copy of the one it replaces. *(a run that was interrupted and resumed)*
 

@@ -39,7 +39,7 @@ def test_the_readme_dial_table_names_the_three_and_counts_fourteen() -> None:
     for knob in NEW:
         rows = [line for line in text.splitlines() if line.startswith(f"| `{knob}` |")]
         assert len(rows) == 1, knob
-        assert "**Experimental.** Not measured on any model yet" in rows[0], rows[0]
+        assert "**Experimental.** Measured once, unpublished, on a model since shut down" in rows[0], rows[0]
         assert ("on your own tools" in rows[0]) is (knob == "landed"), rows[0]
     assert "There are fourteen dials." in text and "`--arm` reaches all fourteen" in text
     assert "nine dials" not in text and "all nine" not in text

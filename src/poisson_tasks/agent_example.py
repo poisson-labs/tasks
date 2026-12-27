@@ -23,23 +23,29 @@ tool has then run twice.  It goes by the answer alone, so it works on any tool f
 
 The MCP client below is the standard library's `urllib` and `json`: Streamable HTTP is one POST
 for each message, answered as JSON or as one server-sent event.  It connects to 127.0.0.1 only,
-and through no proxy.  Without the two variables it exits 2 with one line.
+and through no proxy.  Each message has a connection of its own.  One that cannot be opened is
+tried again for `CONNECT_SECONDS`, since a machine that is short of ports for a moment refuses
+every new one; nothing has been sent by then.  A message that may have reached the server is never
+sent again, because a call made twice is another answer.  Without the two variables it exits 2
+with one line.
 """
 
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-__all__ = ["main"]
+__all__ = ["main", "unreached"]
 
 PROTOCOL = "2025-06-18"
 """The MCP protocol version this client asks for."""
@@ -53,6 +59,11 @@ TIMED_OUT = " timed out; whether it went through is not known"
 MOST_CALLS = 10_000
 """Where `--wrong turn_limit` gives up, should no limit ever answer."""
 TIMEOUT_SECONDS = 60
+CONNECT_SECONDS = 20.0
+"""How long a connection that cannot be opened is tried for."""
+CONNECT_WAIT = 0.1
+"""The seconds between two tries."""
+UNREACHED = "could not be reached or understood"
 
 
 class _Stop(Exception):
@@ -64,6 +75,48 @@ class _Stop(Exception):
         self.code = code
 
 
+class _Connection(http.client.HTTPConnection):
+    """A connection that is tried again for a while when it cannot be opened.  `connect` runs before
+    the first byte of a message is sent, so no try sends anything twice; what goes wrong later is
+    raised and never tried again.  The socket alone is dropped between two tries: `close` would
+    forget the message that is waiting."""
+
+    def connect(self) -> None:
+        until = time.monotonic() + CONNECT_SECONDS
+        while True:
+            try:
+                super().connect()
+                return
+            except OSError:
+                if self.sock is not None:
+                    self.sock.close()
+                    self.sock = None
+                if time.monotonic() >= until:
+                    raise
+                time.sleep(CONNECT_WAIT)
+
+
+class _Opening(urllib.request.HTTPHandler):
+    def http_open(self, request: urllib.request.Request) -> http.client.HTTPResponse:
+        return self.do_open(_Connection, request)
+
+
+def _reason(failed: Exception) -> str:
+    """The kind of error and what it says of itself, on one line."""
+    said = " ".join(str(failed.reason if isinstance(failed, urllib.error.URLError)
+                        else failed).split())
+    kind = type(failed).__name__
+    return f"{kind}: {said}" if said else kind
+
+
+def unreached(printed: str, url: str) -> str | None:
+    """Why this agent ended without its server at `url`, from what it `printed` on standard error;
+    `None` when that does not end in the line it prints then."""
+    line = printed.rstrip("\n").rpartition("\n")[2]
+    start = f"error: the MCP server at {url} {UNREACHED} ("
+    return line[len(start):-1] if line.startswith(start) and line.endswith(")") else None
+
+
 class _Client:
     """An MCP client over Streamable HTTP, enough to call a tool."""
 
@@ -72,7 +125,7 @@ class _Client:
         self.session: str | None = None
         self.sent = 0
         # no proxy, whatever the environment names: the server is on this machine
-        self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _Opening)
 
     def _post(self, message: dict[str, Any]) -> dict[str, Any] | None:
         """Send one JSON-RPC message; the answer to it, or `None` for a notification."""
@@ -223,9 +276,8 @@ def _play(args: argparse.Namespace) -> int:
                 if client.call(tool, json.loads(json.dumps(arguments))).startswith(LIMIT_REACHED):
                     break
             return 0
-    except (urllib.error.URLError, OSError, ValueError) as failed:
-        raise _Stop(f"error: the MCP server at {url} could not be reached or understood "
-                    f"({type(failed).__name__})", 1) from None
+    except (OSError, http.client.HTTPException, ValueError) as failed:
+        raise _Stop(f"error: the MCP server at {url} {UNREACHED} ({_reason(failed)})", 1) from None
     sys.stdout.write("Done.\n")
     return 0
 

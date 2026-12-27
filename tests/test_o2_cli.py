@@ -45,7 +45,7 @@ import json
 import os
 import sys
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -54,6 +54,7 @@ import pytest
 from poisson_tasks import arms as arms_module
 from poisson_tasks import own
 from tests.fd2_fakes import network_guard
+from tests.fd5_support import leave_no_harness, uv_cache
 from tests.o1_support import fixture
 from tests.o2_support import config, recipes, runs
 
@@ -105,9 +106,11 @@ class NoStdin(io.TextIOBase):
 
 
 @pytest.fixture
-def work(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def work(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     """A world of the test's own, as the command's tests have it: home, working folder and temporary
-    folder; colour off;  no provider or key variable."""
+    folder; colour off;  no provider or key variable.  uv's cache stays the user's: verifiers
+    remembers, for the whole process, the Python uv prepared there for the harness."""
+    cache, users = uv_cache(), Path.home()
     for name in ("home", "work", "tmp"):
         (tmp_path / name).mkdir()
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
@@ -121,7 +124,10 @@ def work(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("NO_COLOR", "1")
     monkeypatch.setenv("TERM", "dumb")
     monkeypatch.setenv("COLUMNS", "100")
-    return tmp_path / "work"
+    if cache is not None and "UV_CACHE_DIR" not in os.environ:
+        monkeypatch.setenv("UV_CACHE_DIR", cache)
+    yield tmp_path / "work"
+    leave_no_harness(tmp_path, users)
 
 
 def invoke(argv: Sequence[str], monkeypatch: pytest.MonkeyPatch, stdin: Any = None) -> Ran:
