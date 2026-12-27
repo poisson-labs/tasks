@@ -187,16 +187,13 @@ def _own_plan_from_flags(ctx: Context, settings: Any) -> Any:
     not hold is refused with the names it holds.  On the built-in tasks it is the plan of the
     flags given with neither `--arm` nor `--knob`."""
     args = ctx.args
-    alone = not args.arm and args.knob is None
-    if alone and settings.model.price is not None and settings.limits.spend_usd is None:
-        # No `init` command writes a price with no dollar cap.  The cap shapes no task, so one is
-        # filled in, and a count or a list of seeds is not refused over it.
+    if settings.model.price is not None and settings.limits.spend_usd is None:
+        # No `init` command writes a price with no dollar cap, and `equivalent_init_command`
+        # refuses nothing else.  The cap shapes no task and is not in the plan, so one is filled
+        # in, and no option is refused over it.
         settings = dataclasses.replace(settings, limits=dataclasses.replace(
             settings.limits, spend_usd=config.default_spend_cap(None)))
-    try:
-        command = config.equivalent_init_command(settings, prog="poisson-tasks")
-    except config.ConfigError as refused:
-        raise Refusal(str(refused)) from None
+    command = config.equivalent_init_command(settings, prog="poisson-tasks")
     argv = command[command.index("init") + 1:]
     if args.knob is not None:
         argv = _without(argv, ("--recipe", "--knob", "--levels", "--dial", "--controls",
