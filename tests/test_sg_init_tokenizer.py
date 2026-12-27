@@ -19,6 +19,7 @@ import pytest
 
 from tests import pb_support as pb
 from tests.fd5_support import (
+    INTERRUPT,
     Answers,
     World,
     bare_package,
@@ -87,7 +88,7 @@ def test_sg_4_the_guided_setup_says_so_once_your_own_tools_are_chosen(
     held = dataclasses.replace(providers.environment_report(), tokenizer="missing")
     patch_everywhere(monkeypatch, "poisson_tasks.providers", "environment_report", lambda: held)
     before = tree(world.work)
-    answers = Answers(["n", "2"])  # do not fetch it; your own tools
+    answers = Answers(["n", "2", INTERRUPT])  # do not fetch it; your own tools
     # not held to the shared look: no terminal echoes Enter here, so `error:` follows the question
     ran = invoke(["init"], prog=pb.PROG, monkeypatch=monkeypatch, stdin=answers, check=False)
     assert ran.code == 1 and ran.err.count("error: the tokenizer file is not in ") == 1, ran

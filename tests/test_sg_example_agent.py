@@ -20,6 +20,7 @@ import http.client
 import json
 import socket
 import threading
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -100,7 +101,9 @@ def test_sg_7_one_that_never_opens_ends_with_the_reason(
 ) -> None:
     with agent_server.serving(session) as url:
         refusing = Refusing(monkeypatch, float("inf"))
+        began = time.monotonic()
         assert play(world.work, url, monkeypatch) == 1
+        assert 0.5 <= time.monotonic() - began < 20
     assert refusing.failed > 5
     said = capsys.readouterr().err
     assert said == SAID.format(url, f"URLError: {FULL}")
