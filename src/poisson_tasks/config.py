@@ -196,7 +196,7 @@ _CARD_DECODING: dict[str, Any] = {
     "max_tokens": 2048,
 }
 # The `openai` preset's default model since 0.4.3: the replacement OpenAI names for
-# gpt-5-nano-2025-08-07, which it retires on 2026-12-11.
+# gpt-5-nano-2025-08-07, which it shut down on 2026-12-11.
 _PUBLISHED_MODEL = "gpt-6-luna"
 # The decoding fields `init` leaves unsent on a preset, unless a flag sets them.  Current Claude
 # models answer a request that carries both `temperature` and `top_p` with a 400, and
@@ -427,9 +427,9 @@ PUBLISHED_PRICES: Mapping[str, PriceConfig] = types.MappingProxyType(
     }
 )
 """The price table: each published model that is paid for in dollars, at the rates its provider's
-page gave on the date beside them, in dollars per million tokens.  gpt-5-nano-2025-08-07 stays
-in it until OpenAI retires the model on 2026-12-11.  The open model has no row: it is paid for
-in compute, and the presets that serve it ask for no price."""
+page gave on the date beside them, in dollars per million tokens.  OpenAI shut
+gpt-5-nano-2025-08-07 down on 2026-12-11; its row is the price it had.  The open model has no
+row: it is paid for in compute, and the presets that serve it ask for no price."""
 PUBLISHED_PRICE_PRESETS: Mapping[str, str] = types.MappingProxyType(
     {
         "gpt-6-luna": "openai",
