@@ -3813,12 +3813,15 @@ class RunCard:
 class Comparison:
     """Whether two cards can be read side by side.  `field` is the first thing they were
     measured differently by, or `None`; `reason` says it in words; `same_model` says whether
-    both measured one model; `shared_arms` are the arms both cards hold a cell of."""
+    both measured one model; `shared_arms` are the arms both cards hold a cell of.  `settings` is
+    what `comparable` was asked to name and not refuse: each setting that differs, as its name in
+    the settings file and the two cards' values."""
 
     field: str | None
     reason: str | None
     same_model: bool
     shared_arms: tuple[str, ...]
+    settings: tuple[tuple[str, str, str], ...] = ()
 
 
 # ---- a run folder, read without the run engine --------------------------------------------
@@ -4456,11 +4459,33 @@ def _differs(field: str, a: Provenance, b: Provenance) -> str:
     return f"the rule for calling a difference differs: {_RULE_FIELDS.get(field, field)}"
 
 
-def comparable(a: Artifact, b: Artifact) -> Comparison:
+def _settings_that_differ(a: Provenance, b: Provenance) -> tuple[tuple[str, str, str], ...]:
+    """The sampling settings two blocks differ in, each with both values, and the cap on model
+    calls after them when it differs too.  Empty when the sampling settings are the same, and
+    when they differ in one that has no name here, since it could not be said."""
+    names = [name for name in (*a.decoding, *b.decoding)
+             if name not in a.decoding or name not in b.decoding
+             or a.decoding[name] != b.decoding[name]]
+    if not names or not set(names) <= set(SAMPLING_FIELDS):
+        return ()
+    found = [(name, str(a.decoding[name]), str(b.decoding[name]))
+             for name in SAMPLING_FIELDS if name in names]
+    if a.max_model_calls != b.max_model_calls:
+        found.append(("max_model_calls", str(a.max_model_calls), str(b.max_model_calls)))
+    return tuple(found)
+
+
+def comparable(a: Artifact, b: Artifact, *, name_settings: bool = False) -> Comparison:
     """Whether `a` and `b` were measured the same way, and what they share: the first field of
     `_COMPARABLE` they differ in, said in words, or none; whether both measured one model
-    (matched without a revision); and the arms both hold a cell of, in `a`'s order."""
+    (matched without a revision); and the arms both hold a cell of, in `a`'s order.
+
+    With `name_settings`, for two runs, sampling settings that differ are listed in `settings`
+    and are not that field: the first of the others is, so nothing else is hidden by them."""
     differ = _differing(a.provenance, b.provenance)
+    settings = _settings_that_differ(a.provenance, b.provenance) if name_settings else ()
+    if settings:
+        differ = [name for name in differ if name not in _NAMED]
     field = differ[0] if differ else None
     a_models = {_bare(str(cell["model"])) for cell in a.cells}
     b_models = {_bare(str(cell["model"])) for cell in b.cells}
@@ -4470,6 +4495,7 @@ def comparable(a: Artifact, b: Artifact) -> Comparison:
         reason=None if field is None else _differs(field, a.provenance, b.provenance),
         same_model=a_models == b_models,
         shared_arms=tuple(str(cell["arm_id"]) for cell in a.cells if cell["arm_id"] in b_arms),
+        settings=settings,
     )
 
 
@@ -4604,8 +4630,9 @@ def render_side_by_side(
     is pooled.  Refused in one line naming the two labels when `comparable` names a field for
     any pair, or when a pair shares no level, since nothing can be read side by side there.
 
-    `differences` is for a card set beside the published cards: each line says one way the
-    cards were measured differently that is named and not refused (a decoding, a call cap).
+    `differences` is for a card set beside the published cards, and for two runs whose sampling
+    settings differ: each line says one way the cards were measured differently that is named and
+    not refused (a decoding, a call cap).
     They are printed before anything is set side by side, a decoding that differs then refuses
     no pair, and a pair needs a shared level only with the first card, the one being read."""
     labels = list(cards)
@@ -4627,10 +4654,11 @@ def render_side_by_side(
                     f"{first} and {second} cannot be read side by side: no level is on both")
     prov = cards[labels[0]].provenance
     decoding = "the same decoding" if not named else "what differs named below"
+    cards_are = "cards measured the same way" if not named else "cards of the same tasks"
     lines: list[str] = [
         "# Cards side by side",
         "",
-        f"{len(labels)} cards measured the same way: generator `{prov.generator_hash}`, the same "
+        f"{len(labels)} {cards_are}: generator `{prov.generator_hash}`, the same "
         f"{prov.S} tasks per level from the {prov.split or SPLIT} split (seed list "
         f"`{prov.seed_list_hash}`), {prov.n} attempts per task, {decoding}, and a "
         "difference called only when its paired 95% interval excludes zero and it is at least "

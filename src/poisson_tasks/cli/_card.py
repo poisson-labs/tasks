@@ -10,11 +10,12 @@ their model, the current cards first and then the archive, the cards measured on
 `--compare published` puts a run's card beside the current ones on the levels they share, with
 a decoding or a call cap that differs named first, or says in one line why it cannot be (the
 generators differ, the seed lists differ).  `--compare OTHER_RUN` puts it beside another run's
-card when the two measured the same tasks the same way, and otherwise says which of what
-produced them changed, setting no figure beside another.  `--page` writes the one page for every
-published card.  A card on the user's own tools (its provenance carries the own-tools kind) is
-put beside the published card of the same model through `own.card.beside_published`, the two
-documents whole under the line that says the tasks differ, and nothing is pooled.
+card when the two measured the same tasks, naming first the sampling settings they differ in, and
+otherwise says which of what produced them changed, setting no figure beside another.  `--page`
+writes the one page for every published card.  A card on the user's own tools (its provenance
+carries the own-tools kind) is put beside the published card of the same model through
+`own.card.beside_published`, the two documents whole under the line that says the tasks differ,
+and nothing is pooled.
 """
 
 from __future__ import annotations
@@ -400,8 +401,9 @@ def _compare(ctx: Context, folder: Path, made: Any) -> Result:
 def _compare_runs(ctx: Context, folder: Path, made: Any, other: Path) -> Result:
     """`--compare OTHER_RUN`: two runs read on what produced them (`provenance.compare`), one
     verdict line, and this run's `compare.md`: for `ok` the record of each beside the other and
-    the two cards side by side; for `different` the line, the record of each and both cards'
-    documents whole, nothing pooled.  Nothing of the other run's is written."""
+    the two cards side by side, under the line when their settings differ; for `different` the
+    line, the record of each and both cards' documents whole, nothing pooled.  Nothing of the
+    other run's is written."""
     from poisson_tasks import calibration, provenance
 
     try:
@@ -419,18 +421,21 @@ def _compare_runs(ctx: Context, folder: Path, made: Any, other: Path) -> Result:
     for ids, card in zip(task_ids, (made, theirs), strict=True):
         for row in card.records:
             ids.setdefault(str(row.arm_id), set()).add(str(row.task_id))
-    comparison = calibration.comparable(mine, yours)
+    comparison = calibration.comparable(mine, yours, name_settings=True)
     reason = comparison.reason
     if comparison.field == "tools" and mine.provenance.tools is not None and (
             yours.provenance.tools is not None):
         # Two cards on your own tools: their [own] settings are read through the task ids.
         reason = None
     answer = provenance.compare(names, records, task_ids, shared_arms=comparison.shared_arms,
-                                reason=reason)
+                                reason=reason, settings=comparison.settings,
+                                same_model=comparison.same_model)
     table = "\n".join(provenance.table(names, records, answer.changed))
     if answer.verdict == "ok":
         body = table + "\n\n" + calibration.render_side_by_side(
-            {names[0]: mine, names[1]: yours})
+            {names[0]: mine, names[1]: yours}, differences=answer.settings)
+        if answer.settings:
+            body = answer.sentence + "\n\n" + body
     else:
         body = "\n".join([answer.sentence, "", table, "", f"## {names[0]}", "",
                           str(made.document), f"## {names[1]}", "", str(theirs.document)])
@@ -450,6 +455,7 @@ def _compare_runs(ctx: Context, folder: Path, made: Any, other: Path) -> Result:
         schema=SCHEMA, verdict=answer.verdict, tone="good" if answer.verdict == "ok" else "neutral",
         sentence=answer.sentence, rows=rows,
         data={"note": answer.note, "changed": list(answer.changed),
+              "differences": list(answer.differences),
               "a": {"folder": str(folder), "produced_by": records[0]},
               "b": {"folder": str(other), "produced_by": records[1]},
               "wrote": [str(target)]},
