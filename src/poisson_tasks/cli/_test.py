@@ -303,6 +303,7 @@ class _Run:
         self.lock = threading.Lock()
         self.running: dict[int, subprocess.Popen[bytes]] = {}
         self.reads: dict[int, Any] = {}  # what each attempt did (`own_figures`), by its place
+        self.unreached: dict[int, str] = {}  # why the example agent lost its server, by its place
         self.stopping = False
 
     # -- the plan --------------------------------------------------------------------------
@@ -446,6 +447,8 @@ class _Run:
             seconds = round(time.monotonic() - started, 3)
         if stopped:
             return None
+        if exit_code:
+            self.read_unreached(at, folder / f"{number}.stderr", url)
         reply = reply_of(output.decode("utf-8", "replace").strip()) if exit_code == 0 else None
         if exit_code is None:
             label = strict = "wall_timeout"
@@ -474,6 +477,27 @@ class _Run:
             seconds=seconds, transcript=f"episodes/{task.folder}/{number}.json", did=did)
         _say(f"  {task.name}, attempt {number} of {self.attempts}: {label}")
         return episode, exit_code not in (None, 0) and calls == 0
+
+    def read_unreached(self, at: int, errors: Path, url: str) -> None:
+        """Keep why the attempt ended, when it is the example agent's and says that it could not
+        reach the server at `url`, which is this process's own."""
+        from poisson_tasks import agent_example
+
+        with contextlib.suppress(OSError):
+            why = agent_example.unreached(errors.read_text(encoding="utf-8", errors="replace"), url)
+            if why is not None:
+                self.unreached[at] = why
+
+    def unreached_note(self, finished: dict[int, Any]) -> list[str]:
+        """The sentence on the attempts that ended so, with the reason most of them gave."""
+        why = [reason for at, reason in self.unreached.items() if at in finished]
+        if not why:
+            return []
+        reason = max(why, key=why.count)
+        more = "" if why.count(reason) == len(why) else f" in {why.count(reason)} of them"
+        return [f"{len(why)} of {_format.plural(len(finished), 'attempt')} ended because the "
+                f"example agent could not reach its server on this machine ({reason}{more}), so "
+                "they say nothing of the tasks"]
 
     def stop_agents(self) -> None:
         """No attempt starts from here on, and every agent running is ended with its group."""
@@ -570,7 +594,8 @@ class _Run:
             package_version=importlib.metadata.version("poisson-tasks"), set_=self.planned.set,
             generator_hashes={"own_tools": generator.generator_hash(), "built_in": built_in},
             agent=self.agent, attempts=self.attempts, timeout_seconds=self.timeout,
-            require=self.require, stopped=stopped, notes=self.notes,
+            require=self.require, stopped=stopped,
+            notes=[*self.notes, *self.unreached_note(finished)],
             what=[own_figures.entry(arm, by_arm[arm]) for arm in self.planned.arms
                   if arm in by_arm],
             episodes=[finished[at] for at in sorted(finished)], split=self.planned.split)
@@ -607,6 +632,7 @@ class _Run:
                     if all(episode.label == "passed" for episode in found))
         rows.append(Row("every time", f"{every} of {_format.plural(len(by_task), 'task')} passed "
                                       "every attempt"))
+        rows += [Row("note", note) for note in self.unreached_note(finished)]
         rows.append(Row("report", shown(self.folder / "report.json")))
         if self.junit is not None:
             rows.append(Row("junit", str(self.ctx.args.junit)))
