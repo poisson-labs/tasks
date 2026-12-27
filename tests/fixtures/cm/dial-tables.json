@@ -11,11 +11,11 @@
   "| `block` | how many tools are offered | Available · retested in v2 · gpt-5-nano: does not bite; Qwen3-8B: does not bite |",
   "| `arguments` | how many values each call must carry, copied from the request | Available · retested in v2 · gpt-5-nano: does not bite; Qwen3-8B: does not bite |",
   "| `spread` | how many tool answers the entry code is split across | Available · retested in v2 · gpt-5-nano: top easier; Qwen3-8B: cannot tell |",
-  "| `timeouts` | how many calls on the way time out, nothing having landed, and must be made again | **Experimental.** Not measured on any model yet; added in 0.3.0 |",
-  "| `ratelimits` | how many calls on the way answer \"rate limited\" with a retry-after, and must be made again | **Experimental.** Not measured on any model yet; added in 0.3.0 |",
-  "| `landed` | whether the write goes through but answers a timeout, so a blind retry is a duplicate; on your own tools | **Experimental.** Not measured on any model yet; added in 0.3.0 |",
-  "| `baddata` | how little a read that answers \"ok\" and is wrong gives away; the same read made again is right | **Experimental.** Not measured on any model yet; added in 0.4.0 |",
-  "| `lagged` | whether the first read after a write still shows the record as it was, so believing it means writing twice; on your own tools | **Experimental.** Not measured on any model yet; added in 0.4.0 |"
+  "| `timeouts` | how many calls on the way time out, nothing having landed, and must be made again | **Experimental.** Measured once, unpublished, on a model since shut down; added in 0.3.0 |",
+  "| `ratelimits` | how many calls on the way answer \"rate limited\" with a retry-after, and must be made again | **Experimental.** Measured once, unpublished, on a model since shut down; added in 0.3.0 |",
+  "| `landed` | whether the write goes through but answers a timeout, so a blind retry is a duplicate; on your own tools | **Experimental.** Measured once, unpublished, on a model since shut down; added in 0.3.0 |",
+  "| `baddata` | how little a read that answers \"ok\" and is wrong gives away; the same read made again is right | **Experimental.** Measured once, unpublished, on a model since shut down; added in 0.4.0 |",
+  "| `lagged` | whether the first read after a write still shows the record as it was, so believing it means writing twice; on your own tools | **Experimental.** Measured once, unpublished, on a model since shut down; added in 0.4.0 |"
  ],
  "docs/knobs-and-arms.md": [
   "| dial | varies | levels | what the evidence says |",
@@ -29,10 +29,10 @@
   "| `block` | how many tools are offered | 8, 16, 32, 64 | Available · retested in v2 · gpt-5-nano: does not bite; Qwen3-8B: does not bite |",
   "| `arguments` | how many values each call must carry, copied from the request | 2, 4, 6, 8 | Available · retested in v2 · gpt-5-nano: does not bite; Qwen3-8B: does not bite |",
   "| `spread` | how many tool answers the entry code is split across | 1, 2, 4 | Available · retested in v2 · gpt-5-nano: top easier; Qwen3-8B: cannot tell |",
-  "| `timeouts` | how many calls on the way time out, nothing having landed, and must be made again | 0, 1, 2, 4 | **Experimental.** Not measured on any model yet; added in 0.3.0 |",
-  "| `ratelimits` | how many calls on the way answer \"rate limited\" with a retry-after, and must be made again | 0, 1, 2, 4 | **Experimental.** Not measured on any model yet; added in 0.3.0 |",
-  "| `landed` | whether the write goes through but answers a timeout, so a blind retry is a duplicate; on your own tools | 0, 1 | **Experimental.** Not measured on any model yet; added in 0.3.0 |",
-  "| `baddata` | how little a read that answers \"ok\" and is wrong gives away; the same read made again is right | 0, 1, 2, 3 | **Experimental.** Not measured on any model yet; added in 0.4.0 |",
-  "| `lagged` | whether the first read after a write still shows the record as it was, so believing it means writing twice; on your own tools | 0, 1 | **Experimental.** Not measured on any model yet; added in 0.4.0 |"
+  "| `timeouts` | how many calls on the way time out, nothing having landed, and must be made again | 0, 1, 2, 4 | **Experimental.** Measured once, unpublished, on a model since shut down; added in 0.3.0 |",
+  "| `ratelimits` | how many calls on the way answer \"rate limited\" with a retry-after, and must be made again | 0, 1, 2, 4 | **Experimental.** Measured once, unpublished, on a model since shut down; added in 0.3.0 |",
+  "| `landed` | whether the write goes through but answers a timeout, so a blind retry is a duplicate; on your own tools | 0, 1 | **Experimental.** Measured once, unpublished, on a model since shut down; added in 0.3.0 |",
+  "| `baddata` | how little a read that answers \"ok\" and is wrong gives away; the same read made again is right | 0, 1, 2, 3 | **Experimental.** Measured once, unpublished, on a model since shut down; added in 0.4.0 |",
+  "| `lagged` | whether the first read after a write still shows the record as it was, so believing it means writing twice; on your own tools | 0, 1 | **Experimental.** Measured once, unpublished, on a model since shut down; added in 0.4.0 |"
  ]
 }

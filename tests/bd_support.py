@@ -92,10 +92,11 @@ NEEDS = {
 # its reason is what was measured, and a knob shown to move is no longer in the mapping.  So a
 # test reads a knob's reason from the mapping (`reason`), and holds that the knob is labeled
 # experimental with that reason while it is in the mapping and is not labeled so once it is not
-# (`labeled`, `said_of`).  `NOT_MEASURED` and `EXPERIMENTAL_REASONS` are 0.4.2's words; the
+# (`labeled`, `said_of`).  `EXPERIMENTAL_REASONS` are 0.4.2's words, but that `NOT_MEASURED` says,
+# after 0.6.1, that the five were measured once, in a run that is not published; the
 # mapping is held to them while the status file holds no measurement (`reasons_hold`), and
 # `tests/test_d2_labels.py` pins them for the file as the probe left it.
-NOT_MEASURED = "no model has been measured on it yet"
+NOT_MEASURED = "it was measured once, unpublished, on a model since shut down"
 DID_NOT_BITE = "it did not make tasks harder for either calibrated model"
 EXPERIMENTAL_REASONS = {
     "distractor": DID_NOT_BITE,
