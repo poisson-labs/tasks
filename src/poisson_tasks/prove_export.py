@@ -19,6 +19,16 @@ attempts that every job they share has in both.
 with an error or without a reply, failed.  A job with an attempt nobody judged is compared in
 neither run, whatever its other attempts did.
 
+**What is stored** (`compare`): one row a job in the condition `{"setting": <setting>}`, and, with
+two settings or more, one row a request in the condition `{"setting": "whole set"}`, which passes
+when every job asking for it passed.  Both runs carry one salt made of the jobs they share, and a
+row's index is the same in both, so Prove pairs them.  A run's name ends in the first characters
+of its `identity`, a sha256 of everything that is stored: the same export again is the same run,
+and any other export is a run of its own.
+
+**The store** (`states`, `write`).  Both runs are looked at before either is written.  A run that is
+there whole is left alone, and one whose writing was cut off is finished.
+
 The folders are only read.  Prove is imported inside the functions that write, so importing this
 module needs no Prove.
 """
@@ -27,6 +37,8 @@ from __future__ import annotations
 
 import collections
 import dataclasses
+import enum
+import functools
 import hashlib
 import json
 import os
@@ -37,7 +49,8 @@ from typing import Any, TypeVar
 
 from poisson_tasks.agent_report import SCHEMA
 
-__all__ = ["Pair", "Refused", "read_pair"]
+__all__ = ["Comparison", "Pair", "Refused", "Run", "State", "compare", "read_pair", "states",
+           "write"]
 
 FEW_JOBS = 30
 """Below this many jobs in its smallest setting, an answer says how little a comparison of one
@@ -50,6 +63,12 @@ STOPPED = {"interrupted": "interrupted",
            "broken_agent": "the agent's command did not run as given",
            "failure": "an unexpected failure"}
 """Why a run stopped early, by the report's `stopped`, in words."""
+
+WHOLE_SET = "whole set"
+"""The condition of the rows that count requests, beside the settings."""
+NOT_JUDGED = "an attempt at this job could not be judged"
+NONE_JUDGED = "no job that asks for this could be judged"
+"""Why a job's row, and a request's, has no outcome."""
 
 _T = TypeVar("_T")
 
@@ -395,3 +414,243 @@ def read_pair(before: str, after: str, *, settings: Sequence[str] = (), shared: 
                      "in one setting is seen only when it is very large, and not always then; more "
                      "jobs show smaller changes, more attempts do not")
     return dataclasses.replace(pair, notes=notes)
+
+
+# ---------------------------------------------------------------------------
+# the two runs
+# ---------------------------------------------------------------------------
+
+
+@dataclasses.dataclass(frozen=True)
+class Row:
+    """One stored row.  The identity is made of these fields under these names."""
+
+    setting: str
+    seed: int
+    replicate_index: int
+    outcome: str | None
+    error: str | None
+    wall_time: float
+    meta: Mapping[str, Any]
+
+
+@dataclasses.dataclass(frozen=True)
+class Run:
+    """One of the two runs, as it is stored."""
+
+    folder: str
+    target: str
+    salt: str
+    environment: Mapping[str, Any]
+    produced_by: Mapping[str, Any]
+    rows: Sequence[Row]
+
+    @functools.cached_property
+    def identity(self) -> str:
+        """The sha256 of one JSON document of everything that is stored: its keys sorted, no space
+        after a comma or a colon, and no character escaped that JSON does not ask for."""
+        document = {"form": 1, "target": self.target, "run_salt": self.salt,
+                    "environment": self.environment, "produced_by": self.produced_by,
+                    "rows": [vars(row) for row in self.rows]}
+        return _sha256(json.dumps(document, sort_keys=True, separators=(",", ":"),
+                                  ensure_ascii=False, allow_nan=False).encode("utf-8"))
+
+    @property
+    def id(self) -> str:
+        """The folder's name in characters any file system takes, and the start of the identity."""
+        name = re.sub(r"[^A-Za-z0-9._-]+", "-", self.folder).strip("-.")
+        return f"{name or 'run'}-{self.identity[:6]}"
+
+
+@dataclasses.dataclass(frozen=True)
+class Comparison:
+    """A pair and the two runs it is stored as.  `requests` is how many different things the jobs
+    compared ask for, and `None` when no row counts them."""
+
+    pair: Pair
+    runs: tuple[Run, Run]
+    requests: int | None
+
+    def figures(self, side: int) -> dict[str, int]:
+        """What is counted of one of the two runs: the jobs that `passed` and the attempts that
+        `ran_out_of_time` or `ended_without_reply`, of the jobs compared, and the jobs this run
+        lost because an attempt `could_not_be_judged`."""
+        pair = self.pair
+        used = [pair.used(side, task_id) for task_id in pair.compared]
+        return {"passed": sum(_outcome(attempts) == "passed" for attempts in used),
+                "ran_out_of_time": sum(at.late for attempts in used for at in attempts),
+                "ended_without_reply": sum(at.silent for attempts in used for at in attempts),
+                "could_not_be_judged": sum(lost[side] for lost in pair.lost.values())}
+
+
+def _outcome(attempts: Sequence[Attempt]) -> str | None:
+    """A job's outcome over the attempts used."""
+    outcomes = {attempt.outcome for attempt in attempts}
+    return None if None in outcomes else "failed" if "failed" in outcomes else "passed"
+
+
+def _job_notes(task_id: str, attempts: Sequence[Attempt]) -> dict[str, Any]:
+    """What a job's row says beside its outcome.  `calls` and `transcript` are of the first attempt
+    that failed, or of the first when none did.  A figure of what the agent did is the number of
+    attempts it was true for, and is not there when it applies to none of them."""
+    shown = next((at for at in attempts if at.outcome == "failed"), attempts[0])
+    notes: dict[str, Any] = {
+        "task_id": task_id, "labels": [at.label for at in attempts], "attempts": len(attempts),
+        "attempts_passed": sum(at.outcome == "passed" for at in attempts),
+        "calls": shown.calls, "transcript": shown.transcript}
+    for figure in FIGURES:
+        known = [bool(at.did[figure]) for at in attempts if at.did.get(figure) is not None]
+        if known:
+            notes[figure] = sum(known)
+    return notes
+
+
+def _job_rows(pair: Pair, side: int) -> list[Row]:
+    """One row a job, by setting and then seed.  A job this run lost has no outcome and says why;
+    one only the other run lost keeps its own, and Prove leaves the two rows out together."""
+    rows = []
+    for task_id in pair.jobs:
+        job, attempts = pair.folders[side].jobs[task_id], pair.used(side, task_id)
+        outcome = _outcome(attempts)
+        rows.append(Row(
+            setting=job.setting, seed=job.seed, replicate_index=job.seed, outcome=outcome,
+            error=NOT_JUDGED if outcome is None else None,
+            wall_time=round(float(sum(at.seconds for at in attempts)), 3),
+            meta=_job_notes(task_id, attempts)))
+    return sorted(rows, key=lambda row: (row.setting, row.seed))
+
+
+def _asked_for(pair: Pair, side: int, jobs: Iterable[str]) -> dict[tuple[int, str], list[str]]:
+    """`jobs` by what they ask for: a seed and a request's text, the seed in order as a number."""
+    found: dict[tuple[int, str], list[str]] = {}
+    for task_id in jobs:
+        key = (pair.folders[side].jobs[task_id].seed, pair.tasks[side].requests[task_id])
+        found.setdefault(key, []).append(task_id)
+    return dict(sorted(found.items()))
+
+
+def _request_rows(pair: Pair, side: int) -> list[Row]:
+    """One row a request, made of the jobs asking for it that are left to compare.  When none is
+    left, the run that lost one has no outcome and the other keeps its own, as a job's row does."""
+    rows = []
+    for place, ((seed, _), jobs) in enumerate(_asked_for(pair, side, pair.jobs).items()):
+        left = [task_id for task_id in jobs if task_id not in pair.lost]
+        lost_here = any(pair.lost[task_id][side] for task_id in jobs if task_id in pair.lost)
+        counted = left or ([] if lost_here else jobs)
+        outcomes = {_outcome(pair.used(side, task_id)) for task_id in counted}
+        rows.append(Row(
+            setting=WHOLE_SET, seed=seed, replicate_index=place,
+            outcome="failed" if "failed" in outcomes else "passed" if outcomes else None,
+            error=None if outcomes else NONE_JUDGED, wall_time=0.0,
+            meta={"jobs": len(jobs), "jobs_left_out": len(jobs) - len(left),
+                  "settings": sorted(map(pair.setting, jobs))}))
+    return rows
+
+
+def compare(pair: Pair, *, whole_set: bool = True, accept: float | None = None) -> Comparison:
+    """The two runs to store for `pair`.  The rows that count requests are there with `whole_set`
+    and two settings or more left to compare: with one they would repeat its rows.  `accept` is the
+    smallest change the comparison must be able to see, where Prove's own is not wanted."""
+    whole_set = whole_set and len(pair.sizes) > 1
+    salt = _sha256("\n".join(pair.jobs).encode("utf-8"))[:32]
+
+    def run(side: int) -> Run:
+        folder = pair.folders[side]
+        environment: dict[str, Any] = {
+            "agent": folder.agent, "seconds_allowed": folder.seconds,
+            "attempts_used": pair.attempts, "settings": list(pair.sizes),
+            "whole_set": whole_set, "shared_jobs_only": pair.shared_only}
+        if accept is not None:
+            environment["max_mde_accepted"] = accept
+        made_from = {
+            "folder": folder.name, "version": folder.version, "hashes": dict(folder.hashes),
+            "files": {"report.json": folder.digest, **pair.tasks[side].files}}
+        return Run(
+            folder=folder.name, target=folder.set_name, salt=salt, environment=environment,
+            produced_by={"tool": "poisson-tasks", "form": "runs-in-prove/1", "from": [made_from]},
+            rows=_job_rows(pair, side) + (_request_rows(pair, side) if whole_set else []))
+
+    return Comparison(pair=pair, runs=(run(0), run(1)),
+                      requests=len(_asked_for(pair, 0, pair.compared)) if whole_set else None)
+
+
+# ---------------------------------------------------------------------------
+# the store
+# ---------------------------------------------------------------------------
+
+
+class State(enum.Enum):
+    """How far a run is written.  Prove writes a run's rows as one batch or not at all."""
+
+    ABSENT = "not there"
+    OPEN = "there, with no row"
+    FILLED = "there with every row, and not marked complete"
+    WHOLE = "complete"
+
+
+def states(store: str, runs: Sequence[Run]) -> list[State]:
+    """How far each of `runs` is written in `store`; `Refused` when anything there is in the way of
+    one of them.  Nothing is written, and a store that is not there is not made."""
+    if os.path.exists(store) and not os.path.isdir(store):
+        raise Refused(f"{store} is a file; give --store a folder")
+    return [_state(store, run) for run in runs]
+
+
+def _state(store: str, run: Run) -> State:
+    from poisson_prove.store import Store, StoreError
+
+    place = os.path.join(store, run.id)
+    if not os.path.lexists(place):
+        return State.ABSENT
+    held = Store(store)
+    half = Refused(f"{place} is not a whole run; delete it, or give --store another folder")
+    try:
+        manifest = held.manifest(run.id)
+        export = manifest.environment.get("export")
+        rows = held.count(run.id)
+    except (StoreError, ValueError, KeyError, TypeError, AttributeError, OSError):
+        raise half from None
+    if export != run.identity:
+        raise Refused(f"{store} already holds another run named {run.id}; give --store another "
+                      "folder")
+    if rows == len(run.rows):
+        return State.WHOLE if manifest.status == "complete" else State.FILLED
+    if rows == 0 and manifest.status != "complete":
+        return State.OPEN
+    raise half
+
+
+def write(store: str, run: Run, state: State) -> None:
+    """Write `run` to `store` from `state` on, as `states` gave it."""
+    from poisson_prove import Episode
+    from poisson_prove.store import EpisodeRecord, RunManifest, Store
+    from poisson_prove.trace import Declaration
+
+    if state is State.WHOLE:
+        return
+    held = Store(store)
+    if state is State.ABSENT:
+        # A backend that starts with `import:` would pair with nothing.  `passed` is declared as
+        # neither a failure nor a success, so each row is tested once.
+        held.create_run(
+            RunManifest(
+                run_id=run.id, name=run.id, target_id=run.target, t_unit="jobs", run_salt=run.salt,
+                axis_types={"setting": "categorical"}, backend="poisson-tasks",
+                environment={**run.environment, "export": run.identity},
+                declared=Declaration(outcomes=("failed", "passed"), failures=("failed",))),
+            produced_by=run.produced_by)
+    if state is not State.FILLED:
+        records = []
+        for row in run.rows:
+            of: dict[str, Any] = {
+                "run_id": run.id, "config": {"setting": row.setting}, "seed": row.seed,
+                "replicate_index": row.replicate_index, "wall_time": row.wall_time}
+            if row.outcome is None:
+                records.append(EpisodeRecord.errored(error=str(row.error), meta=row.meta, **of))
+            else:
+                # Every row takes one job, whatever its calls: Prove cuts both runs at the shorter
+                # horizon, so a horizon of calls would leave nothing to compare.
+                records.append(EpisodeRecord.from_episode(
+                    Episode(outcome=row.outcome, t=1.0, horizon=1.0, meta=row.meta), **of))
+        held.append(run.id, records)
+    held.mark_complete(run.id)
