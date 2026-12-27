@@ -991,6 +991,8 @@ WALK: list[Row] = [
         "--fix without --yes off a terminal, the tokenizer file not there", fresh=True,
         fresh_job=_bare),
     # _export.py
+    Row("_export.py:_to_prove#1", "export", ("export", "--to", "prove", "before", "after"),
+        "no such folder; without Poisson Prove, or with an older one, that it is needed"),
     Row("_export.py:_eval_path#1", "export", ("export", "--to", "verifiers"),
         "verifiers' eval is not beside this Python", prepare=lambda rw: plan_file(rw),
         patch=no_scripts, extra=True),

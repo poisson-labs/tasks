@@ -18,7 +18,8 @@ Retrofitted for 0.6.0: `generate` refuses an option that is read only with `--kn
 is given alone, one more `raise Usage`, so 30 in place of 29.  Then `holdout` joined with six, so
 36: a list with no name or no file, no test list, and options that do not go together.  Then
 `generate` refuses what would change nothing beside `--arm` or `--knob`, two more, and `--task` or
-`--seed` with no `--show` or both at once, two more, so 40.
+`--seed` with no `--show` or both at once, two more, so 40.  Then `export` writes for Poisson Prove
+too, and refuses in one place an option that is for the other runner, so 41.
 """
 
 from __future__ import annotations
@@ -75,7 +76,10 @@ CORPUS = [
     Case("_common.py:arm_from_typed#1", ("generate", "--arm", "dpeth:d1"), "not an arm id"),
     Case("_common.py:arm_from_typed#2", ("generate", "--arm", "depth:d99"),
          "deeper than the generator goes"),
-    Case("_export.py:export#1", ("export", "--to", "prove"), "a runner export does not write for"),
+    Case("_export.py:_refuse_options#1", ("export", "--to", "prove"),
+         "two finished runs to compare, and none given"),
+    Case("_export.py:export#1", ("export", "--to", "elsewhere"),
+         "a runner export does not write for"),
     Case("_generate.py:_plan_from_flags#1",
          ("generate", "--arm", "depth:d1", "--tasks-per-level", "0"), "no tasks, with --arm"),
     Case("_generate.py:_plan_from_flags#2", ("generate", "--knob", "depth", "--levels", "99"),
@@ -165,7 +169,7 @@ def test_rf_i14_4_every_raise_usage_in_the_commands_has_a_case() -> None:
                    and ":" in case.site and not case.site.startswith("parser"))
     assert cased == scanned, {"no case": sorted(set(scanned) - set(cased)),
                               "no site": sorted(set(cased) - set(scanned))}
-    assert len([s for s in scanned if not s.startswith("_parser.py")]) == 40, scanned
+    assert len([s for s in scanned if not s.startswith("_parser.py")]) == 41, scanned
 
 
 RUN = [case for case in CORPUS if case.unreachable is None]
