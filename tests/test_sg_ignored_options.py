@@ -7,6 +7,8 @@ Each command line here ended with exit 0 and said nothing of the option it ignor
   which write none, each is refused.
 - **SG.6** `--controls` and `--no-controls` together are refused, in either order, by `generate` and
   by `init`; the first of the two was ignored.  One of them given twice is one of them.
+- **SG.6** so are `init`'s `--fetch` with `--no-fetch` and `--check-key` with `--no-check-key`: a
+  key was checked over the network after `--no-check-key`.
 - Each refusal is one `error:` line, exit 2, with nothing on stdout and nothing written, with no
   settings file, beside a built-in one and beside one for your own tools.
 - **SG.6** the control: each option by itself does what it did.
@@ -30,7 +32,7 @@ __all__ = ["world"]
 
 BOTH_PRINT = ("--show prints one task in full and --print every task as a line; give one of them")
 NO_FILES = "{} is read only when files are written; {} writes none, so it is refused"
-OPPOSITE = "--controls and --no-controls say opposite things; give one of them"
+OPPOSITE = "{} and {} say opposite things; give one of them"
 IGNORED: list[tuple[list[str], str]] = [
     (["--show", "--print"], BOTH_PRINT),
     (["--print", "--show"], BOTH_PRINT),
@@ -74,8 +76,24 @@ def test_sg_6_the_two_control_options_together_are_refused(
     argv: list[str], at: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     for pair in itertools.permutations(("--controls", "--no-controls")):
-        refused([*argv, *pair], OPPOSITE, at, monkeypatch)
-        refused([*argv, pair[0], *pair], OPPOSITE, at, monkeypatch)
+        line = OPPOSITE.format("--controls", "--no-controls")
+        refused([*argv, *pair], line, at, monkeypatch)
+        refused([*argv, pair[0], *pair], line, at, monkeypatch)
+
+
+@pytest.mark.parametrize("pair", [("--fetch", "--no-fetch"), ("--check-key", "--no-check-key")],
+                         ids=lambda pair: pair[0])
+def test_sg_6_inits_other_two_pairs_are_refused_too(
+    pair: tuple[str, str], at: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    line = OPPOSITE.format(*pair)
+    for first, second in (pair, pair[::-1]):
+        refused(["init", "--yes", first, second], line, at, monkeypatch)
+        refused(["init", "--yes", first, "--force", first, second], line, at, monkeypatch)
+        refused(["init", first, second], line, at, monkeypatch)
+    ran = invoke(["init", "--yes", "--no-fetch", "--no-fetch", "--no-check-key", "--no-check-key"],
+                 prog=pb.PROG, monkeypatch=monkeypatch)
+    assert ran.code == 0 and (at / "tasks.toml").is_file(), ran
 
 
 def test_sg_6_each_by_itself_does_what_it_did(at: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -116,4 +134,7 @@ def test_sg_6_commands_md_says_what_is_refused() -> None:
                   ("`--out`", "`--force`", "refused"),
                   ("`--controls`", "`--no-controls`", "together", "refused")):
         assert any(all(word in sentence for word in words) for sentence in sentences), words
+    setup = " ".join(page[page.index("\n## init\n"):page.index("\n## generate\n")].split())
+    assert ("`--fetch` with `--no-fetch`, and `--check-key` with `--no-check-key`, say opposite "
+            "things: each pair is refused with exit 2.") in setup
     assert OWN in SIDES

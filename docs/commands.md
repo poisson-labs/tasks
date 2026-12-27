@@ -135,7 +135,7 @@ Asks what to test (a model on the built-in tasks, or on your own tools), which m
 
 The providers are `openai`, `anthropic` (through its OpenAI-compatible endpoint), `ollama`, `vllm` and `openai-compatible` (any endpoint that speaks the OpenAI chat API). Measuring tasks on your own tools, an OpenAI tools file, an MCP tool list or an OpenAPI document, is the first question's second answer, after which `init` asks for the file before any recipe; [own-tools.md](own-tools.md) describes it. `init --force` keeps the file it replaces as `tasks.toml.bak` and says so.
 
-`init` refuses to replace a `tasks.toml` that is already there unless you pass `--force`, and refuses to ask questions when standard input is not a terminal (pass `--yes` and the answers as options). Ctrl-C at any question leaves `tasks.toml` unwritten; a tokenizer file `init` fetched, or a `tools.mcp.json` that `--mcp-command` listed, stays.
+`init` refuses to replace a `tasks.toml` that is already there unless you pass `--force`, and refuses to ask questions when standard input is not a terminal (pass `--yes` and the answers as options). `--fetch` with `--no-fetch`, and `--check-key` with `--no-check-key`, say opposite things: each pair is refused with exit 2. Ctrl-C at any question leaves `tasks.toml` unwritten; a tokenizer file `init` fetched, or a `tools.mcp.json` that `--mcp-command` listed, stays.
 
 A setup with no questions, for a script or a second machine:
 

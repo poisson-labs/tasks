@@ -121,22 +121,27 @@ def _listed(names: Sequence[str]) -> str:
     return ", ".join(names[:-1]) + " or " + names[-1]
 
 
+_OPPOSITES = (("--controls", "--no-controls"), ("--fetch", "--no-fetch"),
+              ("--check-key", "--no-check-key"))
+
+
 def _refuse_opposite(parser: Any, option: str, given: Sequence[str]) -> None:
-    """Refuse `--controls` beside `--no-controls`, whichever comes first: one of the two would be
-    ignored."""
-    pair = ("--controls", "--no-controls")
-    if option in pair and any(other in pair and other != option for other in given):
-        parser.error(f"{pair[0]} and {pair[1]} say opposite things; give one of them")
+    """Refuse an option beside the one that says the opposite, whichever comes first: one of the
+    two would be ignored."""
+    for pair in _OPPOSITES:
+        if option in pair and any(other in pair and other != option for other in given):
+            parser.error(f"{pair[0]} and {pair[1]} say opposite things; give one of them")
 
 
-class _Controls(argparse.Action):
-    """`generate`'s `--controls` and `--no-controls`: `True` and `False` under `controls`."""
+class _YesNo(argparse.Action):
+    """An option and the one that says the opposite: `True` and `False` under one name."""
 
     def __call__(self, parser: Any, namespace: Any, values: Any, option_string: Any = None) -> None:
-        if namespace.controls is not None:
-            _refuse_opposite(parser, str(option_string),
-                             ["--controls" if namespace.controls else "--no-controls"])
-        namespace.controls = option_string == "--controls"
+        (yes, no), = [pair for pair in _OPPOSITES if option_string in pair]
+        held = getattr(namespace, self.dest)
+        if held is not None:
+            _refuse_opposite(parser, str(option_string), [yes if held else no])
+        setattr(namespace, self.dest, option_string == yes)
 
 
 class _Setting(argparse.Action):
@@ -350,14 +355,14 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
                    help="no questions: every answer from a flag or its default (default: ask)")
     p.add_argument("--force", action="store_true",
                    help="replace an existing settings file (default: refuse)")
-    p.add_argument("--fetch", dest="fetch", action="store_true", default=None,
+    p.add_argument("--fetch", dest="fetch", action=_YesNo, nargs=0, default=None,
                    help="fetch the tokenizer file if it is missing (default: ask, then fetch)")
-    p.add_argument("--no-fetch", dest="fetch", action="store_false",
+    p.add_argument("--no-fetch", dest="fetch", action=_YesNo, nargs=0, default=None,
                    help="do not fetch the tokenizer file; the file is still written, with no "
                         "estimate (default: ask, then fetch)")
-    p.add_argument("--check-key", dest="check_key", action="store_true", default=None,
+    p.add_argument("--check-key", dest="check_key", action=_YesNo, nargs=0, default=None,
                    help="check the key with one free request (default: ask, then check)")
-    p.add_argument("--no-check-key", dest="check_key", action="store_false",
+    p.add_argument("--no-check-key", dest="check_key", action=_YesNo, nargs=0, default=None,
                    help="make no network call (default: ask, then check)")
     _add_setting_flags(p)
     p.set_defaults(settings=[])
@@ -379,9 +384,9 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
                         "baddata; on your own tools, any knob the set reaches (default: none)")
     p.add_argument("--levels", metavar="L,L,…", default=None,
                    help="with --knob: the levels, comma-separated (default: every level)")
-    p.add_argument("--controls", dest="controls", action=_Controls, nargs=0, default=None,
+    p.add_argument("--controls", dest="controls", action=_YesNo, nargs=0, default=None,
                    help="with --knob: add the control arms (default: no)")
-    p.add_argument("--no-controls", dest="controls", action=_Controls, nargs=0, default=None,
+    p.add_argument("--no-controls", dest="controls", action=_YesNo, nargs=0, default=None,
                    help="with --knob: no control arms (default: no)")
     p.add_argument("--tasks-per-level", metavar="N", type=int, default=None,
                    help="how many tasks per level, the published seeds' first N (default: 10, or "
