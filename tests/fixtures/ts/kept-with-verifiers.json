@@ -102,6 +102,7 @@
     "  model       gpt-6-luna at api.openai.com · key in OPENAI_API_KEY: not checked (--offline)",
     "  calls       25 if every task is solved the shortest way · about 25 expected · at most 320 (32 per episode)",
     "  cost        about $0.004 expected · the run stops at $1.00",
+    "  cache       gpt-6-luna bills cache writes at 1.25 times the input price, which is not in this figure or the cap: they can add a quarter of the input cost at most",
     "  estimate    from the published gpt-5-nano card: its per-call usage on the built-in tasks, scaled to your tools' size; your model's usage will differ, and the cap is what holds",
     "  harness     the first episode sets up uv with astral.sh's installer unless uv 0.6.10 or later is already on your PATH, and fetches four packages and their dependencies from PyPI",
     "  folder      runs/custom-gpt-6-luna (a new run)"
@@ -274,6 +275,7 @@
     "  model     gpt-6-luna at api.openai.com · key in OPENAI_API_KEY: not checked (--offline)",
     "  calls     25 if every task is solved the shortest way · about 50 expected · at most 320 (32 per episode)",
     "  cost      about $0.009 expected · the run stops at $1.00",
+    "  cache     gpt-6-luna bills cache writes at 1.25 times the input price, which is not in this figure or the cap: they can add a quarter of the input cost at most",
     "  estimate  from the published gpt-5-nano card; your model's usage will differ, and the cap is what holds",
     "  harness   the first episode sets up uv with astral.sh's installer unless uv 0.6.10 or later is already on your PATH, and fetches four packages and their dependencies from PyPI",
     "  folder    runs/custom-gpt-6-luna (a new run)"

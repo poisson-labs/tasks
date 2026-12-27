@@ -287,6 +287,13 @@ def init(ctx: Context) -> Result:
                                      f"{ctx.command('doctor', '--fix', '--yes', settings=False)} "
                                      "fetches it"))
     rows.append(Row("key", _key_words(made, found, check)))
+    # the questions ask for the price, and a blank answer is `--no-price`
+    if made.model.price is None and _given(settings, "--no-price") is None and (
+            config.PRESETS[made.model.provider].asks_price):
+        stop = _format.count(made.limits.tokens or 0)
+        rows.append(Row("price", f"none for {made.model.name}, so its plan has no dollar figure "
+                                 f"and a run stops at {stop} tokens; to set one, run init --force "
+                                 "with --price and --price-read-on added"))
     decoding = [words for words in (_unsent_words(made), _no_reasoning_words(made)) if words]
     if decoding:
         rows.append(Row("decoding", "; ".join(decoding)))

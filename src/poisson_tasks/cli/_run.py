@@ -284,9 +284,14 @@ def run(ctx: Context) -> Result:
             rows.append(Row("cost", f"no price, so no dollar figure: about "
                                     f"{_format.count(expected_tokens or 0)} tokens expected · "
                                     f"the run stops at {cap_words}"))
-        rows.append(Row("estimate", _estimate_words(estimate, own=plan.own is not None)))
     else:
         rows.append(Row("cost", f"no estimate for this install; the run stops at {cap_words}"))
+    if config.cache_writes_billed(model):
+        rows.append(Row("cache", f"{model.name} bills cache writes at 1.25 times the input price, "
+                                 "which is not in this figure or the cap: they can add a quarter "
+                                 "of the input cost at most"))
+    if estimate is not None:
+        rows.append(Row("estimate", _estimate_words(estimate, own=plan.own is not None)))
     rows.append(Row("harness", HARNESS_LINE))
     rows.append(Row("folder", _folder_words(ctx, folder)))
     plan_result = Result(

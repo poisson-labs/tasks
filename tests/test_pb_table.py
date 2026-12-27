@@ -13,7 +13,7 @@
   text, exit 1 from a file and exit 2 from `init`'s options, with nothing written.  Every row runs
   beside `[own]` and with no `[own]`.  `doctor` shows the same line.  What only the tool file can
   tell, a dial or a level out of its reach, is refused when the plan is made, with no line number,
-  and `doctor` calls the file ok, as it does for `levels`.
+  and `doctor` gives the same line and is not ready, as it does for `levels`.
 
 The settings files are written by hand (`pb_support.dials_file`), so the tests of the table do not
 rest on `init --dial`.
@@ -438,7 +438,7 @@ def test_pb_22_what_only_the_tool_file_can_tell_is_refused_when_the_plan_is_made
     doctor = run(["doctor", "--offline"], monkeypatch)
     (row,) = [" ".join(text.split()) for text in doctor.lines
               if text.strip().startswith("config ")]
-    assert row.startswith("config ok "), doctor
+    assert (doctor.code, row) == (4, f"config not ok {refusal.removeprefix('error: ')}"), doctor
 
 
 # ---------------------------------------------------------------------------

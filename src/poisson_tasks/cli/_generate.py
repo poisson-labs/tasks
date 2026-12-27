@@ -4,6 +4,8 @@ The tokenizer file is checked before anything that generates is imported.  The p
 settings file's, or the flags' (`--arm`, or `--knob` with `--levels`); in a folder whose settings
 file has `[own]` the flags change the settings file's plan and its `[own]` table is kept, so an arm
 named by a flag is the one `generate` writes, on your tools, and never the built-in table's.
+On the built-in tasks `--arm` with `--show` finds its task in the settings file's plan: the file's
+seeds, strictness and generator version.  The files `--arm` writes there take only its split.
 With neither `--arm` nor `--knob`, `--seeds`, `--tasks-per-level`, `--split` and
 `--generator-version` change the settings file's plan on either kind of tasks, and an option that is
 read only beside one of the two is refused.  So is one that changes nothing beside them: `--levels`
@@ -51,8 +53,9 @@ from poisson_tasks.cli._result import Part, Refusal, Result, Row, Usage
 SCHEMA = "poisson-tasks.generate/1"
 
 
-def _plan_from_flags(ctx: Context, split: str) -> tuple[Any, Path]:
-    """The flags' plan with its tasks on `split`, and where its files go by default."""
+def _plan_from_flags(ctx: Context, split: str, beside: Any | None = None) -> tuple[Any, Path]:
+    """The flags' plan with its tasks on `split`, and where its files go by default.  With `beside`,
+    a settings file on the built-in tasks, the arms of `--arm` are on that file's own tasks."""
     args = ctx.args
     flags: list[str] = []
     if args.knob is not None:
@@ -71,19 +74,33 @@ def _plan_from_flags(ctx: Context, split: str) -> tuple[Any, Path]:
         flags += ["--generator-version", args.generator_version]
     flags += ["--split", split]
     if args.arm:
-        version = args.generator_version or arms.DEFAULT_GENERATOR_VERSION
-        # A repeated `--arm` names one arm: it is taken once, in the place it was first given.
-        specs = tuple(dict.fromkeys(
-            arm_from_typed(arm_id, strictness=args.strictness or "strict", split=split,
-                           generator_version=version)
-            for arm_id in args.arm
-        ))
+        # the options first: one that is wrong is a command-line mistake, whatever the file says
         try:
             made = config.config_from_init_args(flags)
             decoding = config.resolve_plan(made).decoding
         except config.ConfigError as refused:
             raise Usage(str(refused)) from None
-        if made.tasks.seeds is not None:
+        # The file's own tasks, as `verify --arm` takes them: its seeds, strictness and generator
+        # version, unless an option says another.
+        held = None
+        if beside is not None:
+            if args.generator_version is not None:
+                beside = dataclasses.replace(beside, tasks=dataclasses.replace(
+                    beside.tasks, generator_version=args.generator_version))
+            held = resolve(beside, settings_root(ctx))
+        version = (args.generator_version or (beside.tasks.generator_version if beside else None)
+                   or arms.DEFAULT_GENERATOR_VERSION)
+        strictness = (args.strictness or (beside.measure.strictness if beside else None)
+                      or "strict")
+        # A repeated `--arm` names one arm: it is taken once, in the place it was first given.
+        specs = tuple(dict.fromkeys(
+            arm_from_typed(arm_id, strictness=strictness, split=split,
+                           generator_version=version)
+            for arm_id in args.arm
+        ))
+        if held is not None and args.seeds is None and args.tasks_per_level is None:
+            seeds = held.seeds
+        elif made.tasks.seeds is not None:
             seeds = made.tasks.seeds
         else:
             from poisson_tasks import calibration
@@ -244,8 +261,12 @@ def _plan(ctx: Context) -> tuple[Any, Path, int]:
             folder = Path(ctx.config_path).parent / beside.output.tasks
             return _own_plan_from_flags(ctx, beside), folder, beside.limits.max_model_calls
         # Beside a built-in settings file the flags name the arms by themselves, and only the split
-        # is the file's: an arm of a training file is never made as a test task.
+        # is the file's: an arm of a training file is never made as a test task.  `--arm --show`
+        # looks at one task of the folder, so it finds it among the file's own.
         split = args.split or ("eval" if beside is None else beside.tasks.split)
+        if args.arm and args.show and beside is not None:
+            plan, folder = _plan_from_flags(ctx, split, beside)
+            return plan, folder, beside.limits.max_model_calls
         plan, folder = _plan_from_flags(ctx, split)
         cap = config.INIT_FLAGS[[flag.flag for flag in config.INIT_FLAGS].index(
             "--max-model-calls")].default

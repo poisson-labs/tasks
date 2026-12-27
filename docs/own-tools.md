@@ -124,7 +124,7 @@ param = "order_id"
 
 ### Check the set with `doctor`
 
-`doctor` reads the file again and reports the same summary, each refusal and which dials your set reaches. It also prints a note per dial, left out here by `grep`: what the knob probe found for it on the built-in tasks, or that it is experimental, no model having been measured on it yet.
+With `OPENAI_API_KEY` set, `doctor` reads the file again and reports the summary, each refusal and the dials your set reaches. It also prints a note per dial, left out here by `grep`: what the knob probe found for it on the built-in tasks, or that it is experimental, unmeasured on any model.
 
 <!-- docs-check: run fixture -->
 ```bash
@@ -162,6 +162,7 @@ plan  20 episodes against gpt-6-luna: about $0.007, and the run stops at $1.00
   model       gpt-6-luna at api.openai.com · key in OPENAI_API_KEY: not checked (--offline)
   calls       50 if every task is solved the shortest way · about 50 expected · at most 640 (32 per episode)
   cost        about $0.007 expected · the run stops at $1.00
+  cache       …
   estimate    from the published gpt-5-nano card: its per-call usage on the built-in tasks, scaled to your tools' size; your model's usage will differ, and the cap is what holds
   harness     the first episode sets up uv with astral.sh's installer unless uv 0.6.10 or later is already on your PATH, and fetches four packages and their dependencies from PyPI
   folder      runs/first-look-gpt-6-luna (a new run)

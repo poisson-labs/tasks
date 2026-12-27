@@ -15,6 +15,11 @@ Every run has a finite cap, by default the larger of $1.00 and twice the estimat
 to a whole dollar. The cap is checked on measured usage, so a run can pass it by at most what
 the calls already in flight cost. [config.md](config.md) has the cap's settings.
 
+One charge is in neither the estimate nor the cap: OpenAI's cache writes, on GPT-5.6 and later,
+`gpt-6-luna` among them. They can put OpenAI's bill at most 25% above the figure or the cap. The plan
+says so in a `cache` line, and [config.md](config.md#modelprice) says how to have the cap
+cover them.
+
 ## What gets written outside your folder
 
 `init` and `run` write only to the folder you work in (`tasks.toml`, `runs/`, `tasks/`), apart

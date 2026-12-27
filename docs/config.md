@@ -106,7 +106,9 @@ Dollars per million tokens, from your provider's price page: `input`, `cached_in
 | `claude-haiku-5-5` | `anthropic` | 0.10 | 0.01 | 0.50 | 2026-11-15 |
 | `gpt-5-nano-2025-08-07` | `openai` | 0.05 | 0.005 | 0.40 | 2026-09-25 |
 
-`gpt-5-nano-2025-08-07` stays in the table until OpenAI retires the model on 2026-12-11. A model is filled in only on the provider that serves it, and no other model is filled in. Without a price a run is capped in tokens, not dollars, and its plan shows no dollar figure.
+`gpt-5-nano-2025-08-07` stays in the table until OpenAI retires the model on 2026-12-11. A model is filled in only on the provider that serves it, and no other model is filled in. Without a price a run is capped in tokens, not dollars, and its plan shows no dollar figure; `init` says so in a `price` line when you give it a model with no price.
+
+A run's dollars leave out one charge. OpenAI bills a cache write at 1.25 times the uncached input price on GPT-5.6 and later, `gpt-6-luna` among them ([its page](https://developers.openai.com/api/docs/guides/prompt-caching), read 2026-12-25), and a run's records hold no count of cache writes, so they are priced as plain input in the estimate, the spend and the cap. It adds at most a quarter of the cost of the uncached input, so OpenAI's bill is never more than 25% above the figure, or the cap, because of it. For a cap that covers it, set `input` to 1.25 times the page's price: the figure is then the most it can be. OpenAI's earlier models bill no cache writes.
 
 ### `[measure]`
 
@@ -174,6 +176,8 @@ Sent with every model call. A value of `"not sent"` leaves a field out of every 
 On the `anthropic` provider `init` writes `top_p = "not sent"` and `reasoning_effort = "not sent"`, and says so when it writes the file. Current Claude models answer a request that carries both `temperature` and `top_p` with an error, and Anthropic's OpenAI-compatible endpoint ignores `reasoning_effort`, so the model runs at its own default for both. `--top-p` and `--reasoning-effort` still set either.
 
 For OpenAI's `gpt-6-luna`, `gpt-6-sol` and its GPT-5.4, 5.5 and 5.6 models `init` writes `reasoning_effort = "none"`, and says so: OpenAI takes their tool calls on Chat Completions, the interface every run uses, at no other effort. So the default run measures the model with no reasoning. `doctor` and `run` refuse a file that gives one of them another effort, before anything is sent, and print the command that writes the file again with `"none"`; a file from 0.5.0 says `"low"` and meets this. They also refuse the OpenAI models whose tool calls Chat Completions takes at no effort: `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.3-astra`, and the GPT-5.4 to 6.2 pro and cyber models. Only OpenAI's own address is checked, and `--reasoning-effort` still sets any value.
+
+Two runs are set side by side only when they sent the same sampling settings, so a default run on OpenAI and a default run on Anthropic are not. To compare an OpenAI model with an Anthropic one, leave the same two settings out of the OpenAI run as well: write its file with `--top-p "not sent" --reasoning-effort "not sent"`. Each model then runs at its provider's own default for both. That works for the GPT-5.4 models, and for any OpenAI model that takes tool calls with no effort sent. It does not work for `gpt-6-luna`, `gpt-6-sol` and the GPT-5.5 and 5.6 models: OpenAI takes their tool calls only with `"none"` sent, and Anthropic's endpoint ignores that value, so a Claude file that says `"none"` too would record a setting the model did not run at. For those there is no pair of settings that compares them with an Anthropic model.
 
 | key | allowed | default |
 |---|---|---|
