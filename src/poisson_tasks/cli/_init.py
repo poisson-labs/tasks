@@ -40,6 +40,7 @@ from poisson_tasks.cli._common import (
     _arms_words,
     config_words,
     host_of,
+    need_tokenizer,
     own_summary,
     refused_next,
     tokenizer_present,
@@ -219,10 +220,11 @@ def init(ctx: Context) -> Result:
         check: bool | None = args.check_key
         found: Any = None
         if not args.yes:
-            settings, found, check, own_setup = _dialogue(ctx, settings, present)
+            settings, found, check, own_setup = _dialogue(ctx, settings, present, fetch_problem)
         elif args.mcp_command is not None or _given(settings, "--own-file") is not None:
             # --yes on your own tools: the file (or the listed server) read and summarised,
             # the set's default recipe when none is given
+            _need_tokenizer_for_own(ctx, fetch_problem)
             if args.mcp_command is not None:
                 settings = _list_server(ctx, settings, consent=True)
             own_setup = _read_own(ctx, settings)
@@ -398,7 +400,8 @@ def _key_words(made: Any, found: Any, check: bool | None) -> str:
 
 
 def _dialogue(
-    ctx: Context, settings: list[tuple[str, str | None]], present: bool
+    ctx: Context, settings: list[tuple[str, str | None]], present: bool,
+    fetch_problem: str | None,
 ) -> tuple[list[tuple[str, str | None]], Any, bool | None, _OwnSetup | None]:
     """Ask the questions, each defaulting to the flag given, and return the flags the answers
     make, the key check made (or `None`), whether a check was declined, and the tool file read
@@ -414,6 +417,8 @@ def _dialogue(
     # what to test: the built-in tasks or your own tools (G7)
     wants_own = _given(settings, "--own-file") is not None or ctx.args.mcp_command is not None
     kind = ui.choice(asked(), "What do you want to test?", KINDS, 1 if wants_own else 0)
+    if kind == 1:
+        _need_tokenizer_for_own(ctx, fetch_problem)
 
     # the provider
     names = list(config.PRESET_NAMES)
@@ -635,6 +640,15 @@ class _OwnSetup:
     @property
     def unknown(self) -> list[str]:
         return [tool.name for tool in self.toolset.tools if tool.effect == "unknown"]
+
+
+def _need_tokenizer_for_own(ctx: Context, fetch_problem: str | None) -> None:
+    """Refuse your own tools without the tokenizer file, before the tool file is read or a server
+    is started: the generator, which says what the set reaches, loads it.  On the built-in tasks
+    only the estimate needs it, and the settings file is written without one."""
+    if fetch_problem is not None:
+        ctx.ui.note(fetch_problem)
+    need_tokenizer(ctx, SCHEMA)
 
 
 def _provisional_own(settings: list[tuple[str, str | None]]) -> Any:
