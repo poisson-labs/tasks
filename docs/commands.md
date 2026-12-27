@@ -1099,7 +1099,7 @@ Says whether this environment can run the settings file, line by line: Python, t
 
 The `config` line is `not ok` when the settings file asks for something your tool file does not reach: a dial, a level, a recipe, or an intent for a tool that is not in it. It is the line `generate` and `run` refuse the file with.
 
-On a tasks file made on your own tools, `doctor` reads the tool file again and reports its summary, each refusal, the file's digest, which knobs the set reaches with what the knob probe found on each, and the newest run on the same file ([own-tools.md](own-tools.md)).
+On a tasks file made on your own tools, `doctor` reads the tool file again and reports its summary, each refusal, the file's digest, which knobs the set reaches with what the knob probe found on each, and the newest run on the same file ([own-tools.md](own-tools.md)). Without the tokenizer file it leaves the knobs out and says so.
 
 Here `OPENAI_API_KEY` is set in the shell. When it is not, the `key` line is `not ok`, and `doctor` says `not ready` and exits 4, with `--offline` too.
 
