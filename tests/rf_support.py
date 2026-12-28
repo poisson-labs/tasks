@@ -534,6 +534,19 @@ def no_cap(rw: RowWorld) -> None:
     patch_everywhere(rw.monkeypatch, "poisson_tasks.cli._common", "load_settings", load_settings)
 
 
+def ended_and_no_key(rw: RowWorld) -> None:
+    """The key's variable is not set, and the plan's run folder holds every episode."""
+    from poisson_tasks import runs
+
+    real = runs.find_run
+
+    def find_run(*args: Any, **kwargs: Any) -> Any:
+        return dataclasses.replace(real(*args, **kwargs), status="complete")
+
+    rw.monkeypatch.delenv(KEY_VAR)
+    patch_everywhere(rw.monkeypatch, "poisson_tasks.runs", "find_run", find_run)
+
+
 def edit_after_resolve(rw: RowWorld) -> None:
     """The tool file changes once the plan is read, as an editor saving it while the command
     runs would: one byte is added after `resolve` returns the plan."""
@@ -1106,10 +1119,11 @@ WALK: list[Row] = [
         extra=True),
     Row("_run.py:run#3", "run", ("run", "--yes"), "the open-files limit too low",
         prepare=_plan_world, fresh=True, fresh_job=_low_open_files, extra=True),
-    Row("_run.py:run#4", "run", ("run", "--yes"), "the key's variable is not set",
-        prepare=_plan_world, patch=lambda rw: rw.monkeypatch.delenv(KEY_VAR), extra=True),
-    Row("_run.py:run#5", "run", ("run", "--run", "nowhere", "--yes"),
+    Row("_run.py:run#4", "run", ("run", "--run", "nowhere", "--yes"),
         "the run folder refused", prepare=_plan_world, extra=True),
+    Row("_run.py:run#5", "run", ("run", "--yes"),
+        "the key's variable is not set, and every episode is there", prepare=started_run,
+        patch=ended_and_no_key, extra=True),
     Row("_run.py:run#6", "run", ("run", "--yes"), "a key endpoint on plain HTTP",
         prepare=lambda rw: plan_file(rw, base_url=PLAIN_HTTP), extra=True),
     Row("_run.py:run#7", "run", ("run", "--yes"), "the key refused",
@@ -1122,9 +1136,12 @@ WALK: list[Row] = [
     Row("_run.py:run#10", "run", ("run", "--yes"),
         "the folder was started with another generator", prepare=_started_elsewhere,
         extra=True),
-    Row("_run.py:run#11", "run", ("run", "--yes"), "over the cap, after the plan",
+    Row("_run.py:run#11", "run", ("run", "--yes"),
+        "the key's variable is not set, after the plan",
+        prepare=_plan_world, patch=lambda rw: rw.monkeypatch.delenv(KEY_VAR), extra=True),
+    Row("_run.py:run#12", "run", ("run", "--yes"), "over the cap, after the plan",
         prepare=lambda rw: plan_file(rw, spend_cap=0.0001), extra=True),
-    Row("_run.py:run#12", "run", ("run",), "stdin is not a terminal and no --yes, after the plan",
+    Row("_run.py:run#13", "run", ("run",), "stdin is not a terminal and no --yes, after the plan",
         prepare=_plan_world, extra=True),
     Row("_run.py:_refuse_held#1", "run", ("run", "--yes"),
         "the run folder held by another process before the call", prepare=_held_before,

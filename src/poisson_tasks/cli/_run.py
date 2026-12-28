@@ -1,11 +1,12 @@
 """`run`: show the plan and its cost, ask, then run the tasks against the model.
 
-The order of events: the platform, the tokenizer file, the settings file and the plan, the key's
-presence, the run folder, whether the model takes a run's calls at all, the free key check, the
-tasks and their contrast, what produces them against what started the folder, the plan on stdout,
-the question on stderr, then the run. Nothing costs money before the run. A plan expected to cost
-more than its cap is refused before the question, with a cap that would let it finish; a dry run
-shows the plan and stops.
+The order of events: the platform, the tokenizer file, the settings file and the plan, the run
+folder, whether the model takes a run's calls at all, the free key check, the tasks and their
+contrast, what produces them against what started the folder, the plan on stdout, the question on
+stderr, then the run. Nothing costs money before the run. A key that is not set is refused once the
+plan and its cost are shown, since neither needs it. A plan expected to cost more than its cap is
+refused before the question, with a cap that would let it finish; a dry run shows the plan and
+stops.
 """
 
 from __future__ import annotations
@@ -151,13 +152,13 @@ def run(ctx: Context) -> Result:
             raise Refusal(str(refused)) from None
     model = settings.model
 
-    # the key's presence, with no network; a run its provider would refuse is refused as that,
-    # below, whether or not the key is set
+    # a run its provider would refuse is refused as that, whether or not the key is set
     takes_none = config.tool_calls_refused(settings)
+    # the key's presence, with no network: what a run refuses for, once its plan is shown
+    unset: str | None = None
     if (takes_none is None and model.api_key_env and not args.offline
             and not providers.key_is_set(model.api_key_env)):
-        found = providers.check_key(model)
-        raise Refusal(f"{found.detail}; nothing was spent")
+        unset = f"{providers.check_key(model).detail}; nothing was spent"
 
     from poisson_tasks import runs
 
@@ -181,6 +182,8 @@ def run(ctx: Context) -> Result:
     _refuse_held(Path(folder.path))
     spent_dollars, spent_tokens = _spent(folder, settings)
     if folder.status == "complete":
+        if unset is not None:
+            raise Refusal(unset)
         kept, total = _kept_and_total(plan, folder)
         return _done(ctx, plan, folder, kept, total, 0, spent_dollars, spent_tokens)
 
@@ -189,6 +192,8 @@ def run(ctx: Context) -> Result:
     if args.offline:
         key_words = ("not checked (--offline)" if model.api_key_env
                      else f"none needed for {model_words(model)}")
+    elif unset is not None:
+        key_words = "not set"
     else:
         try:
             check = providers.check_key(model)
@@ -329,8 +334,11 @@ def run(ctx: Context) -> Result:
     if args.dry_run:
         if over is not None:
             ui.note(over)
-        return plan_result
+        if unset is None:
+            return plan_result
     ctx.show(plan_result)
+    if unset is not None:
+        raise Refusal(unset)
     if over is not None:
         raise Refusal(over, [suggestion])
 
