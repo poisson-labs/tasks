@@ -473,6 +473,27 @@ def _settings_differ(names: tuple[str, str], settings: Sequence[tuple[str, str, 
     return f"{what} differ: {a} ran with {mine}, {b} with {theirs}; {meaning}: {_SIDE_BY_SIDE}"
 
 
+def _other_tasks(names: tuple[str, str], tasks: tuple[tuple[int, int], tuple[int, int]],
+                 versions: tuple[Any, Any], own_settings: bool) -> str:
+    """Why two runs measured in one way still hold other task ids: their `[own]` settings, a run
+    that was stopped before it had made every task of its plan, or the label their built-in tasks
+    were made under."""
+    short = [(name, held, planned) for name, (held, planned) in zip(names, tasks, strict=True)
+             if held < planned]
+    if own_settings:
+        return "their [own] settings differ"
+    if len(short) == 1:
+        ((name, held, planned),) = short
+        return (f"{name} holds {held} of its plan's {planned} tasks; running it again finishes it")
+    if short:
+        (a, a_held, a_planned), (b, b_held, b_planned) = short
+        return (f"{a} holds {a_held} of its plan's {a_planned} tasks and {b} {b_held} of "
+                f"{b_planned}; running each again finishes it")
+    if versions[0] != versions[1]:
+        return f'their generator versions differ ("{versions[0]}" and "{versions[1]}")'
+    return "their task ids differ"
+
+
 def compare(
     names: tuple[str, str],
     records: tuple[Mapping[str, Any] | None, Mapping[str, Any] | None],
@@ -482,6 +503,8 @@ def compare(
     reason: str | None,
     settings: Sequence[tuple[str, str, str]] = (),
     same_model: bool = False,
+    tasks: tuple[tuple[int, int], tuple[int, int]],
+    own_settings: bool = False,
 ) -> Compared:
     """The answer for two runs `names` with their records (`None` for one that recorded none)
     and the task ids each holds per arm, given the arms both hold a cell of and the reason
@@ -490,7 +513,9 @@ def compare(
     arm on both; a side that recorded nothing with other task ids; what `comparable` names; two
     records with other task ids; the settings that differ, `settings` with each one's two values
     (`calibration.comparable` with `name_settings`), named first; else the same tasks the same
-    way.  `same_model` is whether both ran one model, which the line on the settings says."""
+    way.  `same_model` is whether both ran one model, which the line on the settings says.
+    `tasks` is how many tasks each run holds an attempt of and how many its plan names, and
+    `own_settings` whether their `[own]` settings differ: what the line on other task ids says."""
     a, b = names
     ra, rb = records
     both = ra is not None and rb is not None
@@ -540,8 +565,10 @@ def compare(
     if reason is not None:
         return different(f"{a} and {b} cannot be read side by side: {reason}")
     if not same_ids:
-        return different(f"{a} and {b} did not measure the same tasks: their [own] settings "
-                         "differ")
+        versions = (ra["generator_version"] if ra is not None else None,
+                    rb["generator_version"] if rb is not None else None)
+        return different(f"{a} and {b} did not measure the same tasks: "
+                         + _other_tasks(names, tasks, versions, own_settings))
     note: str | None = None
     if ra is None or rb is None:
         if ra is None and rb is None:

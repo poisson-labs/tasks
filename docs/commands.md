@@ -525,7 +525,7 @@ The result's `made with` row, right after `run`, says what produced the run as t
 4. no level is on both: `different`;
 5. a run recorded nothing (made before poisson-tasks 0.2.0) and the task ids differ on a level both hold: `different`, saying that whether its tools or generator changed is not known;
 6. the two were measured another way (the seeds, the attempts, the strictness, the split): `different`, saying which. Sampling settings that differ do not refuse, and never hide one of these ([config.md](config.md#decoding) has the commands that compare an OpenAI model with a Claude model);
-7. both recorded and the task ids still differ: `different`, since their `[own]` settings differ;
+7. both recorded and the task ids still differ: `different`, saying why: on your own tools their `[own]` settings differ, or their generator versions do, or a run was stopped before it had made every task of its plan. For a stopped run the line says which, how many of how many tasks it holds, and that running it again finishes it;
 8. the sampling settings differ (`temperature`, `top_p`, `reasoning_effort` or `max_tokens`): `ok`, with each one that differs named first with both values. The line says that a shift between the two is the model's and its settings' together, not the model's alone, or, when both ran one model, that it is the settings'. A cap on model calls that differs as well is named with them. A `note:` may follow, as in answer 9;
 9. otherwise `ok`: they measured the same tasks the same way, with one `note:` when only the package or verifiers version differs, or when a run recorded nothing but its task ids match.
 
