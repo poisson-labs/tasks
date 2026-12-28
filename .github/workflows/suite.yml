@@ -47,7 +47,10 @@
 # agent for every attempt, test_ty_test.py, test_nc_test.py, test_fr_report.py and test_pb_run.py,
 # are in shards 3 and 4: with them, `rest` took 43 minutes on Python 3.12. test_ts_runs.py,
 # which makes runs of its own, is in shard 5, which had room, and so is test_dw_gate_workflow.py,
-# which starts an agent for every attempt. The timeout is 60.
+# which starts an agent for every attempt. On 2026-12-28 eleven files of `rest` went to shards 1
+# and 7, the two with the most room: `rest` had taken 48 of its 60 minutes on a slow machine.
+# test_je_card.py, test_cs_compare.py and test_fx_json_failure_main_routes.py sit beside
+# test_fd4_card.py, which makes the same runs. The timeout is 60.
 # A file that grows past a few minutes is moved out of `rest` by name.
 #
 # Third-party actions are pinned to a commit, with the release it is in beside it. The steps
@@ -76,7 +79,9 @@ env:
        tests/test_fd4_pending_published_page.py tests/test_k0_published_concurrency.py
        tests/test_k1_hash.py tests/test_k3_kept.py tests/test_k4_kept.py tests/test_k5_kept.py
        tests/test_k6_kept.py tests/test_k7_kept.py tests/test_k8_kept.py tests/test_k8b_kept.py
-       tests/test_o2b_kept.py tests/test_pv_canonical.py
+       tests/test_o2b_kept.py tests/test_pv_canonical.py tests/test_oe_openai_effort.py
+       tests/test_ts_kept.py tests/test_pb_kept.py tests/test_f2_kept.py
+       tests/test_fx_do_nothing.py tests/test_ty_serve.py
     2: tests/test_k9_driver.py tests/test_k5_block.py tests/test_fd3_folders.py
     3: tests/test_fd9_session.py tests/test_o2d_look.py tests/test_tg_m5_standalone.py
        tests/test_k9_outcomes.py tests/test_ty_test.py tests/test_nc_test.py
@@ -88,7 +93,9 @@ env:
     6: tests/test_k9_regate.py tests/test_k9_notebook.py tests/test_check3_fixes.py
        tests/test_fd5_card.py tests/test_o2_verdict.py
     7: tests/test_fd3_cap.py tests/test_fd5_look.py tests/test_fd4_card.py tests/test_nofile.py
-       tests/test_o1_mcp_command.py
+       tests/test_o1_mcp_command.py tests/test_je_card.py tests/test_cs_compare.py
+       tests/test_fx_json_failure_main_routes.py tests/test_cr_own_order.py
+       tests/test_cr_run_card_note.py
     8: tests/test_c2_provenance.py tests/test_c2_bridge.py tests/test_c2_records.py
        tests/test_c2_wire.py tests/test_d2_compare.py tests/test_bd_own.py
     9: tests/test_d2_archive.py tests/test_c2_phase1.py tests/test_c2_own_fixture.py
