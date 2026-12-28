@@ -40,6 +40,7 @@ from poisson_tasks.cli._common import (
     arm_from_typed,
     load_settings,
     need_tokenizer,
+    not_compared_rows,
     own_plan_words,
     plan_words,
     refuse_overwrite,
@@ -382,8 +383,21 @@ def generate(ctx: Context) -> Result:
         wrote.append(f"{shown(path)} ({_format.plural(len(made[spec]), 'task')})")
     total = sum(len(bundles) for bundles in made.values())
     rows: list[Any] = [Row("pin ledger", " ".join(sentences))]
+    held: dict[str, Any] = {}
     if plan.own is not None:
+        from poisson_tasks import own_compared
+
+        found = own_compared.find((bundle for spec in plan.arms for bundle in made[spec]),
+                                  config.plan_toolset(plan))
         rows.append(Row("your tools", own_plan_words(plan)))
+        # `doctor` reads the settings file's plan, which these flags change for this one command,
+        # and of a large one not every task
+        other = bool(args.arm) or own_compared.read_of_each(plan) is not None or any(
+            flag is not None for flag in (args.knob, args.seeds, args.tasks_per_level, args.split,
+                                          args.generator_version))
+        rows += not_compared_rows(ctx, found, str(plan.own["file"]),
+                                  " (--json lists them)" if other else None)
+        held = found.key()
     rows.append(Row("wrote", ", ".join(wrote)))
     if split != "eval" and plan.own is not None:
         # The built-in tasks' two splits share no record; your own tools' draw from one pool.
@@ -396,7 +410,7 @@ def generate(ctx: Context) -> Result:
         rows=rows,
         next=[ctx.command("run")],
         data={**split_key(split), "tasks": total, "files": [str(path) for path in paths],
-              "pin_ledger": sentences},
+              "pin_ledger": sentences, **held},
     )
 
 

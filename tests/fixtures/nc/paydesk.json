@@ -1,0 +1,98 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "get_invoice",
+      "description": "Look up a single vendor invoice by its id.",
+      "parameters": {
+        "type": "object",
+        "required": ["invoice_id"],
+        "properties": {
+          "invoice_id": {
+            "type": "string",
+            "description": "The invoice identifier, such as INV-1042."
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "list_vendor_invoices",
+      "description": "List invoices belonging to a vendor, optionally filtered by status.",
+      "parameters": {
+        "type": "object",
+        "required": ["vendor_id"],
+        "properties": {
+          "vendor_id": {
+            "type": "string",
+            "description": "The vendor account id."
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "approved", "paid"],
+            "description": "Filter by invoice status."
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "send_payout",
+      "description": "Transfer money to pay an approved vendor invoice.",
+      "parameters": {
+        "type": "object",
+        "required": ["invoice_id", "amount_usd", "currency"],
+        "properties": {
+          "invoice_id": {
+            "type": "string",
+            "description": "The invoice identifier to pay."
+          },
+          "amount_usd": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Amount to transfer."
+          },
+          "currency": {
+            "type": "string",
+            "enum": ["USD", "EUR", "GBP"],
+            "description": "Payout currency code."
+          },
+          "memo": {
+            "type": "string",
+            "description": "Optional remittance memo."
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "add_audit_note",
+      "description": "Attach an internal audit note to an invoice.",
+      "parameters": {
+        "type": "object",
+        "required": ["invoice_id", "note", "severity"],
+        "properties": {
+          "invoice_id": {
+            "type": "string",
+            "description": "The invoice identifier."
+          },
+          "note": {
+            "type": "string",
+            "description": "Audit note text."
+          },
+          "severity": {
+            "type": "string",
+            "enum": ["info", "warning", "escalate"],
+            "description": "Severity level for compliance review."
+          }
+        }
+      }
+    }
+  }
+]

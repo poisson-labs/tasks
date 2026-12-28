@@ -258,11 +258,22 @@ def _transcript(ctx: Context, bundle: Any, name: str) -> Result:
               f"{'passed' if verdict.leaky_pass else 'not passed'} · tool calls {calls} · "
               f"records changed {len(verdict.mutations)}")
     passed = verdict.label == "passed"
+    rows = [Row("verdict", detail), Row("answers", _answers_words(answers))]
+    held: dict[str, Any] = {}
+    if transcripts.is_own_task(bundle):
+        from poisson_tasks import own_compared
+
+        found = own_compared.find([bundle])
+        # under a label of its own: `answers` has another "not compared"
+        rows += [Row("values", f"{label}: {words}")
+                 for label, words in found.rows(rest=" (--json lists them)")]
+        held = found.key()
+    rows.append(Row("transcript",
+                    f"{args.transcript}, read as {_form_words(transcript.form)}"))
     return Result(
         schema=SCHEMA, verdict=verdict.label, tone="good" if passed else "warn",
         sentence=f"{name}: {outcomes.describe(verdict)}",
-        rows=[Row("verdict", detail), Row("answers", _answers_words(answers)),
-              Row("transcript", f"{args.transcript}, read as {_form_words(transcript.form)}")],
+        rows=rows,
         exit=0 if passed else 4,
         data={"task": name, "task_id": bundle.task_id, "label": verdict.label,
               "strict": verdict.strict_label, "leaky": verdict.leaky_pass,
@@ -271,7 +282,8 @@ def _transcript(ctx: Context, bundle: Any, name: str) -> Result:
               "answers": {"calls": answers.calls, "compared": answers.compared,
                           "difference": None if differs is None else {
                               "call": differs.call, "name": differs.name,
-                              "transcript": differs.held, "tool": differs.given}}},
+                              "transcript": differs.held, "tool": differs.given}},
+              **held},
     )
 
 

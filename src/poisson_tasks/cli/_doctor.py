@@ -34,6 +34,7 @@ from poisson_tasks.cli._common import (
     have_verifiers,
     host_of,
     load_settings,
+    not_compared_rows,
     own_summary,
     refused_next,
     settings_exist,
@@ -296,6 +297,11 @@ def _own_rows(ctx: Context, settings: Any, *,
     rows.append(Row("file", f"{summary[len(reading.refused) + 1]}", "ok"))
     held: dict[str, Any] = {"file": path, "readable": True, "digest": toolset.file_digest}
     if has_tokenizer:
+        found = _uncompared(settings, settings_root(ctx))
+        if found is not None:
+            for row in not_compared_rows(ctx, found, path):
+                rows.append(Row(row.label, row.value, "note"))
+            held.update(found.key())
         knob_rows, knob_data, refused_flow = _knob_rows(settings, toolset)
         rows += knob_rows
         held.update(knob_data)
@@ -318,10 +324,23 @@ def _own_rows(ctx: Context, settings: Any, *,
     return rows, held
 
 
+def _uncompared(settings: Any, root: Path) -> Any:
+    """The arguments no verdict on the plan's tasks compares, or `None` for a settings file that
+    makes no plan on these tools, which the `config` or the `knobs` line says why."""
+    from poisson_tasks import own_compared
+
+    try:
+        plan = config.resolve_plan(settings, root=root)
+        return own_compared.find_in_plan(plan, own_compared.read_of_each(plan))
+    except ValueError:
+        return None
+
+
 def _knob_rows(settings: Any, toolset: Any) -> tuple[list[Row], dict[str, Any], bool]:
     """The lines about the knobs this set reaches, what `--json` holds of them, and whether a flow
     of the settings file was refused, which is then the only line.  Loads the task generator, so
     it needs the tokenizer file."""
+    from poisson_tasks import own_compared
     from poisson_tasks.own import card as own_card
     from poisson_tasks.own import recipes as own_recipes
     from poisson_tasks.own.generator import LANDED_NEEDS_A_CHECK_READ, Flow
@@ -354,8 +373,9 @@ def _knob_rows(settings: Any, toolset: Any) -> tuple[list[Row], dict[str, Any], 
             words = "measured on the published cards, not by the knob probe"
         rows.append(Row(knob, words, "note"))
     if "faults" in offered and "landed" not in offered:
-        rows.append(Row("check read", f"landed is not offered on this set. "
-                                      f"{LANDED_NEEDS_A_CHECK_READ}", "note"))
+        rows.append(Row("check read", "landed is not offered on this set. "
+                        + own_compared.dial_sentence(toolset, "landed", LANDED_NEEDS_A_CHECK_READ),
+                        "note"))
     # What the set lacks for the two stale-data knobs, each a note row under its own label and
     # not a knob's name, as `check read` is: `carrier read`, `named key`, `showing read`.
     from poisson_tasks.cli._init import stale_data_notes

@@ -41,6 +41,7 @@ from poisson_tasks.cli._common import (
     config_words,
     host_of,
     need_tokenizer,
+    not_compared_rows,
     own_summary,
     refused_next,
     tokenizer_present,
@@ -240,10 +241,11 @@ def init(ctx: Context) -> Result:
         config.refuse_left_generator_version(made)
     except config.ConfigError as refused:
         raise Usage(str(refused)) from None
+    plan: Any = None
     if made.own is not None and present:
         # the recipe, or the knob and its levels, on this set: the library's refusal, exit 2
         try:
-            config.resolve_plan(made, root=path.parent)
+            plan = config.resolve_plan(made, root=path.parent)
         except config.ConfigError as refused:
             raise Usage(str(refused)) from None
     estimate = None
@@ -307,6 +309,12 @@ def init(ctx: Context) -> Result:
     if own_setup is not None:
         rows.append(Row("your tools", _tools_row(own_setup)))
         data["tools"] = _tools_data(own_setup)
+        if plan is not None:
+            from poisson_tasks import own_compared
+
+            uncompared = own_compared.find_in_plan(plan, own_compared.read_of_each(plan))
+            rows += not_compared_rows(ctx, uncompared, str(plan.own["file"]))
+            data["tools"].update(uncompared.key())
     if kept is not None:
         rows.append(Row("kept", f"the old {path.name} as {kept.name}"))
     rows.append(Row("as one command", f"{ctx.command('doctor', '--show-command')} prints it"))
@@ -694,9 +702,11 @@ def stale_data_notes(toolset: Any, offered: Sequence[str], flows: Any) -> list[t
     """What a set lacks for baddata and lagged, each as a label and one line that says so in
     the own generator's sentence: no read that can carry a value (`carrier read`), no read
     whose answer names what it was asked, so baddata has no level 1 (`named key`), and no read
-    that shows a write (`showing read`).  Nothing on a set with no write to target, which no
-    knob reaches.  `init` says each line as a warning and `doctor` as a note row under its
-    label."""
+    that shows a write (`showing read`).  Where a read is passed over because an argument of it
+    is plain text, the sentence ends with that (`own_compared.dial_sentence`).  Nothing on a set
+    with no write to target, which no knob reaches.  `init` says each line as a warning and
+    `doctor` as a note row under its label."""
+    from poisson_tasks import own_compared
     from poisson_tasks.own.generator import (
         BADDATA_NEEDS_A_CARRIER,
         BADDATA_NEEDS_A_NAMED_KEY,
@@ -709,13 +719,15 @@ def stale_data_notes(toolset: Any, offered: Sequence[str], flows: Any) -> list[t
         return notes
     if "baddata" not in offered:
         notes.append(("carrier read",
-                      f"baddata is not offered on this set. {BADDATA_NEEDS_A_CARRIER}"))
+                      "baddata is not offered on this set. "
+                      + own_compared.dial_sentence(toolset, "baddata", BADDATA_NEEDS_A_CARRIER)))
     elif 1 not in knob_levels(toolset, "baddata", flows=flows):
         notes.append(("named key",
                       f"baddata has no level 1 on this set. {BADDATA_NEEDS_A_NAMED_KEY}"))
     if "lagged" not in offered:
         notes.append(("showing read",
-                      f"lagged is not offered on this set. {LAGGED_NEEDS_A_SHOWING_READ}"))
+                      "lagged is not offered on this set. " + own_compared.dial_sentence(
+                          toolset, "lagged", LAGGED_NEEDS_A_SHOWING_READ)))
     return notes
 
 
@@ -723,6 +735,7 @@ def _say_summary(ctx: Context, setup: _OwnSetup) -> None:
     """One summary line, then each refusal, the sentence on landed when the set has a write to
     target and no read that can check it, the sentences on baddata and lagged when the set lacks
     what each needs, and the sentence on depth and shape when no flow is declared."""
+    from poisson_tasks import own_compared
     from poisson_tasks.own import recipes
     from poisson_tasks.own.generator import LANDED_NEEDS_A_CHECK_READ, UNAVAILABLE_WITHOUT_FLOWS
 
@@ -736,7 +749,8 @@ def _say_summary(ctx: Context, setup: _OwnSetup) -> None:
         ui.say(line)
     offered = recipes.offered_knobs(setup.toolset, flows=setup.flows)
     if "faults" in offered and "landed" not in offered:
-        ui.say(f"landed is not offered on this set. {LANDED_NEEDS_A_CHECK_READ}", status="warn")
+        ui.say("landed is not offered on this set. " + own_compared.dial_sentence(
+            setup.toolset, "landed", LANDED_NEEDS_A_CHECK_READ), status="warn")
     for _label, line in stale_data_notes(setup.toolset, offered, setup.flows):
         ui.say(line, status="warn")
     if not setup.flows:
