@@ -129,7 +129,7 @@ param = "order_id"
 
 ### Check the set with `doctor`
 
-`doctor` reads the file again and reports the summary, each refusal and the dials your set reaches. It also prints a note per dial, left out here by `grep`: what the knob probe found for it on the built-in tasks, or that it is experimental, and why.
+With `OPENAI_API_KEY` set, `doctor` reads the file again and reports the summary, each refusal and the dials your set reaches. It also prints a note per dial, left out here by `grep`: what the knob probe found for it on the built-in tasks, or that it is experimental, and why.
 
 <!-- docs-check: run fixture -->
 ```bash
@@ -205,7 +205,7 @@ For each attempt `test` serves the task's simulated tools over MCP on 127.0.0.1 
 - **An agent that varies** will sometimes fail at the default: `--attempts 3 --require 0.9` holds it to nine in ten. The share is of all attempts together, so at 0.5 a level that fails every time can be green.
 - **The gate compares with nothing.** To see whether a change made your agent worse, compare two versions in Prove: [prove.md](prove.md).
 - **On GitHub**, [a workflow to copy](commands.md#gate-a-pull-request-on-github) shows on the pull request what failed.
-- **In the guided session**, `test` runs your agent, and the home screen shows its newest run.
+- **The guided session** has `test` too, and shows its newest run.
 - **Simulated tools** show how your agent chooses, fills in and recovers, not how your backend answers.
 - **Values not compared** are counted in the first line and named in a row.
 - **Keys** stay in the environment, which is never written down; the report holds the command as given.
