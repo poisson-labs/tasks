@@ -634,7 +634,7 @@ poisson-tasks verify --arm depth:d1 --task 1 --transcript attempt.json
 <!-- docs-check: output -->
 ```
 replay_mismatch  depth:d1 task 1 (seed 13553586): The tool answers the model saw are not the answers its calls would have produced, so the attempt was not scored.
-  verdict     strict  replay_mismatch · leaky  not passed · tool calls 1 · records changed 3
+  verdict     strict  replay_mismatch · leaky  not passed · tool calls 1 · records changed 1
   answers     call 1, submit_review_purchase: the transcript holds "error: the service is down", the tool answers "000001 ok           484a96b1ac1cc22e078d9482a37e79b6"
   transcript  attempt.json, read as OpenAI chat messages
 ```
@@ -1226,6 +1226,8 @@ A card folder whose `artifact.json` names another schema is refused, naming `poi
 `not_compared` is one list in every document that has it: `test --json` and `report.json`, `generate --json`, `run --dry-run --json`, `verify --json` on a transcript, and `init --json` and `doctor --json` under `tools`. It holds the arguments of your own tools that no verdict on the tasks compares, each an object with `tool`, `argument` and `why`: `"plain text"`, or `"no value fits"` for one no value can be made up for. It is whole, however many there are, but for `init` and `doctor` on a plan of more than 1,000 tasks, which read the first of each level. Required arguments come first. Where every value is compared, as on the built-in tasks, the key is not there.
 
 `never_asked` is a list in `init --json` and `doctor --json`, under `tools`: the tools of yours that change something and that no task asks for. Each is an object with `tool`, `why` and `arguments`, the arguments that are the reason. `why` is `"plain text"` where all of them are plain text, `"no value fits"` where no value can be made up for them, and `"no argument"` for a tool that takes none. Where tasks ask for every such tool the key is not there.
+
+`records_changed`, in `verify --json` on a transcript, is how many different records the attempt changed on a built-in task, however many fields of each. On your own tools it is how many writes were taken: each makes one record.
 
 Each document's `verdict` is one word of a closed set, the same word the result line opens with:
 

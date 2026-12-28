@@ -256,9 +256,10 @@ def _transcript(ctx: Context, bundle: Any, name: str) -> Result:
     answers = transcripts.compare_answers(bundle, transcript)
     differs = answers.difference
     calls = sum(len(turn.calls) for turn in transcripts.models_part(bundle, transcript).turns)
+    changed = _records_changed(bundle, verdict)
     detail = (f"strict  {verdict.strict_label} · leaky  "
               f"{'passed' if verdict.leaky_pass else 'not passed'} · tool calls {calls} · "
-              f"records changed {len(verdict.mutations)}")
+              f"records changed {changed}")
     passed = verdict.label == "passed"
     rows = [Row("verdict", detail), Row("answers", _answers_words(answers))]
     held: dict[str, Any] = {}
@@ -279,7 +280,7 @@ def _transcript(ctx: Context, bundle: Any, name: str) -> Result:
         exit=0 if passed else 4,
         data={"task": name, "task_id": bundle.task_id, "label": verdict.label,
               "strict": verdict.strict_label, "leaky": verdict.leaky_pass,
-              "tool_calls": calls, "records_changed": len(verdict.mutations),
+              "tool_calls": calls, "records_changed": changed,
               "form": transcript.form,
               "answers": {"calls": answers.calls, "compared": answers.compared,
                           "difference": None if differs is None else {
@@ -287,6 +288,17 @@ def _transcript(ctx: Context, bundle: Any, name: str) -> Result:
                               "transcript": differs.held, "tool": differs.given}},
               **held},
     )
+
+
+def _records_changed(bundle: Any, verdict: Any) -> int:
+    """How many records the attempt changed.  On the built-in tasks the verdict lists each field
+    that changed, under its ledger and its record; on your own tools, each write the simulator
+    took, which makes one record."""
+    from poisson_tasks import transcripts
+
+    if transcripts.is_own_task(bundle):
+        return len(verdict.mutations)
+    return len({(ledger, record) for ledger, record, _field in verdict.mutations})
 
 
 def _answers_words(answers: Any) -> str:
