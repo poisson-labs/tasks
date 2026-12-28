@@ -9,7 +9,8 @@
 - **NC1.4**: a value a declared flow carries is named on both ends of the flow;
 - **NC1.5**: several tasks make one list: required arguments first, then the file's order, each
   named once under the tool's own name, also on tasks that show the tool under another;
-- **NC1.6**: the payments set and the acme sample have nothing to name;
+- **NC1.6**: the payments set and the acme sample have nothing to name; a flow that starts from a
+  search in the acme sample has the words searched for, which the judge does not hold;
 - **NC1.7**: the hashes stand, and no file they cover imports the module.
 """
 
@@ -108,7 +109,14 @@ def test_nc1_5_several_tasks_make_one_list_in_one_order() -> None:
 
 @pytest.mark.parametrize("label", ["payments", "acme-mcp", "acme-openapi-3.1"])
 def test_nc1_6_a_set_whose_values_are_all_compared_has_nothing_to_name(label: str) -> None:
-    assert nc.listed(_tasks(label)) == []
+    toolset, _flows = _sets()[label]
+    tasks = [o2.make(toolset, arm.knob, arm.level, seed)
+             for arm in o2.every_arm(toolset) for seed in (1, 2, 3)]
+    assert tasks and nc.listed(tasks) == []
+
+
+def test_nc1_6_the_words_a_flow_starts_from_are_named() -> None:
+    assert nc.listed(_tasks("acme-mcp")) == [("search_orders", "query", nc.PLAIN)]
 
 
 def test_nc1_7_the_hashes_stand_and_no_hashed_file_imports_the_module() -> None:

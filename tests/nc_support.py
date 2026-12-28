@@ -89,32 +89,33 @@ def _needed(bundle: Any) -> list[Mapping[str, Any]]:
     return [bundle.steps[at] for at in sorted(held)]
 
 
-def another(schema: Any, value: Any) -> Any:
-    """Another value of an argument that fits its schema: one the generator draws, or, where it
-    can draw none, one written here for the pattern these tests use."""
-    generator = o2.generator()
+def another(schema: Any, values: Sequence[Any]) -> Any:
+    """A value of an argument that fits its schema and is none of `values`: one the generator
+    draws, or, where it can draw none, one written here for the pattern these tests use."""
+    generator, same = o2.generator(), o2.simulator().same
     for salt in range(20):
         drawn = generator._value(schema, b"another", str(salt))
-        if drawn is not None and not o2.simulator().same(drawn, value):
+        if drawn is not None and not any(same(drawn, value) for value in values):
             return drawn
     written = "INV-9999"
-    return written if o2.simulator().conforms(written, schema) and value != written else None
+    return written if o2.simulator().conforms(written, schema) and written not in values else None
 
 
 def by_judge(bundle: Any) -> set[tuple[str, str]]:
     """The arguments a wrong value of which passes: the right answer with that argument changed on
-    each call to the tool, judged.  An argument of a read is asked about when the right answer gives
-    it, and one of a change when its schema has it."""
+    each call to the tool, to a value none of them has, judged.  An argument of a read is asked about
+    when the right answer gives it, and one of a change when its schema has it."""
     schemas = {str(tool["name"]): tool["parameters"] for tool in bundle.tools}
-    asked: dict[str, dict[str, Any]] = defaultdict(dict)
+    asked: dict[str, dict[str, list[Any]]] = defaultdict(lambda: defaultdict(list))
     for tool, arguments in bundle.reference_calls:
-        asked[tool].update(arguments)
+        for name, value in dict(arguments).items():
+            asked[tool][name].append(value)
     out = set()
     for tool, effect in {(step["tool"], step["effect"]) for step in _needed(bundle)}:
         for name, schema in schemas[tool].get("properties", {}).items():
             if effect == "read" and name not in asked[tool]:
                 continue
-            value = another(schema, asked[tool].get(name))
+            value = another(schema, asked[tool].get(name, []))
             if value is None:
                 continue
             calls = [(called, {**arguments, name: value} if called == tool else dict(arguments))
@@ -172,11 +173,13 @@ def one_argument(schema: Any, required: bool = False) -> bytes:
         o2.read_tool("get_rate", {"day": {"type": "integer"}}, ["day"])]}).encode("utf-8")
 
 
-def init_argv(*more: str, name: str = "paydesk", effects: bool = True) -> list[str]:
+def init_argv(*more: str, name: str = "paydesk", effects: bool = True,
+              tasks: int = 2) -> list[str]:
+    """`init` on the tool file with `tasks` a level: at two, not every change is asked for."""
     declared = [word for flag, tools in (("--own-read", READS), ("--own-write", WRITES))
                 for tool in tools for word in (flag, tool)] if effects else []
     return ["init", *QUIET, "--own-file", "tools.json", "--own-name", name, *declared,
-            "--tasks-per-level", "2", *more]
+            "--tasks-per-level", str(tasks), *more]
 
 
 # ---------------------------------------------------------------------------

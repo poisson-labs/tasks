@@ -77,7 +77,7 @@ FOUR = [("send_payout", "invoice_id", nc.PLAIN), ("add_audit_note", "invoice_id"
 def test_nc2_1_init_doctor_and_generate_say_it_in_the_same_words(
     world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    made = _folder(world, monkeypatch)
+    made = _folder(world, monkeypatch, tasks=5)
     words = nc.plain_text(nc.ALL_FOUR)
     assert nc.row(made.out, "not compared") == words
     labels = [line.split("  ")[1].strip() for line in made.out.splitlines()
@@ -95,12 +95,24 @@ def test_nc2_1_init_doctor_and_generate_say_it_in_the_same_words(
 
 def test_nc2_2_the_documents_hold_the_list(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     (world.work / "tools.json").write_bytes(nc.PAYDESK.read_bytes())
-    made = _document(nc.init_argv(), monkeypatch)
+    made = _document(nc.init_argv(tasks=5), monkeypatch)
     doctor = _document(["doctor", "--offline"], monkeypatch, None)
     generated = _document(["generate"], monkeypatch)
     assert _flat(made["tools"]["not_compared"]) == FOUR
     assert _flat(doctor["tools"]["not_compared"]) == FOUR
     assert _flat(generated["not_compared"]) == FOUR
+
+
+def test_nc2_2_a_plan_that_never_asks_for_a_change_does_not_name_it(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from poisson_tasks.agent_session import load_tasks
+
+    made = _folder(world, monkeypatch)
+    _call(["generate"], monkeypatch)
+    assert {bundle.target_tool for bundle in load_tasks(world.work / "tasks.toml")} == {
+        "send_payout"}
+    assert nc.row(made.out, "not compared") == nc.plain_text("send_payout: invoice_id, memo")
 
 
 def test_nc2_3_verify_says_it_of_the_task_it_judges(
@@ -138,13 +150,14 @@ def test_nc2_4_a_declared_flows_id_is_named_on_both_ends(
 def test_nc2_5_once_the_ids_are_never_empty_they_are_not_named(
     world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    made = _folder(world, monkeypatch, nc.with_min_length(*nc.IDS))
+    made = _folder(world, monkeypatch, nc.with_min_length(*nc.IDS), tasks=5)
     assert nc.row(made.out, "not compared") == nc.plain_text(
         "send_payout: memo · add_audit_note: note")
-    made = _folder(world, monkeypatch, nc.with_min_length(*nc.IDS, ("send_payout", "memo")))
+    made = _folder(world, monkeypatch, nc.with_min_length(*nc.IDS, ("send_payout", "memo")),
+                   tasks=5)
     assert nc.row(made.out, "not compared") == nc.plain_text("add_audit_note: note", one=True)
     made = _folder(world, monkeypatch, nc.with_min_length(
-        *nc.IDS, ("send_payout", "memo"), ("add_audit_note", "note")))
+        *nc.IDS, ("send_payout", "memo"), ("add_audit_note", "note")), tasks=5)
     nc.says_nothing(made.out)
 
 
@@ -178,7 +191,7 @@ def test_nc2_6_the_advice_is_true_of_a_pattern_that_leaves_no_short_value(
     checkable = nc.o2.generator()._checkable
     for changed, compared in (({**schema, "minLength": 1}, False),
                               ({"type": "string", "minLength": 1}, True)):
-        (tool,) = own.read_tools(nc.one_argument(changed), name="pay").toolset.tools
+        tool, _read = own.read_tools(nc.one_argument(changed), name="pay").toolset.tools
         assert ("value" in checkable(tool)) is compared
     made = _folder(world, monkeypatch, nc.one_argument(schema), name="pay", effects=False)
     said = str(nc.row(made.out, "not compared"))
@@ -189,7 +202,7 @@ def test_nc2_6_the_advice_is_true_of_a_pattern_that_leaves_no_short_value(
 def test_nc2_7_forty_of_them_are_one_short_row(
     world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    made = _folder(world, monkeypatch, nc.forty(), name="desk", effects=False)
+    made = _folder(world, monkeypatch, nc.forty(), name="desk", effects=False, tasks=20)
     said = str(nc.row(made.out, "not compared"))
     names = ("open_ticket: ticket_id, title · move_ticket: ticket_id, title · "
              "close_ticket: ticket_id, title")
@@ -202,6 +215,12 @@ def test_nc2_7_forty_of_them_are_one_short_row(
     assert required == sorted(required, reverse=True)
     generated = _call(["generate"], monkeypatch)
     assert nc.row(generated.out, "not compared") == said
+    # a plan the flags change is not the one `doctor` reads
+    for flags in (["--tasks-per-level", "21"], ["--seeds", "1-20"], ["--arm", "faults:f0"],
+                  ["--knob", "faults", "--levels", "0", "--tasks-per-level", "20"]):
+        changed = _call(["generate", "--force", *flags], monkeypatch)
+        assert " more (--json lists them). The tool file" in str(
+            nc.row(changed.out, "not compared")), flags
 
 
 def test_nc2_8_the_payments_set_prints_nothing_new(

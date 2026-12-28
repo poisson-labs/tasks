@@ -33,6 +33,7 @@ from poisson_tasks.cli._common import (
     model_words,
     need_tokenizer,
     need_verifiers,
+    not_compared_rows,
     own_plan_words,
     plan_words,
     refused_next,
@@ -206,10 +207,12 @@ def run(ctx: Context) -> Result:
     # made, and a tool file that no longer has the plan's digest is refused here
     from poisson_tasks import arms, knobs, tasks
 
+    uncompared: Any = None
     if plan.own is not None:
+        from poisson_tasks import own_compared
+
         try:
-            for spec in plan.arms:
-                runs.own_bundles(plan, spec, plan.seeds)
+            uncompared = own_compared.find_in_plan(plan)
         except ValueError as refused:
             raise Refusal(str(refused)) from None
     for seed in plan.seeds if plan.own is None else ():
@@ -263,6 +266,7 @@ def run(ctx: Context) -> Result:
         "leaky" if any(spec.strictness == "leaky" for spec in plan.arms) else "strict"))]
     if plan.own is not None:
         rows.append(Row("your tools", own_plan_words(plan)))
+        rows += not_compared_rows(ctx, uncompared, str(plan.own["file"]))
     if folder.status == "resume":
         spent_words = (f"{_format.dollars(spent_dollars)} spent" if spent_dollars is not None
                        else f"{_format.count(spent_tokens)} tokens used")
@@ -300,7 +304,8 @@ def run(ctx: Context) -> Result:
               "estimate": None if estimate is None else {
                   "dollars": expected_dollars, "tokens": expected_tokens,
                   "source": estimate.source, "same_model": estimate.same_model},
-              "cap": {"spend_usd": caps["spend_usd"], "tokens": caps["tokens"]}},
+              "cap": {"spend_usd": caps["spend_usd"], "tokens": caps["tokens"]},
+              **({} if uncompared is None else uncompared.key())},
     )
     # the cap against the estimate, before the question (`docs/cli-look.md`, rule 7)
     over: str | None = None

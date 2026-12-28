@@ -22,7 +22,7 @@ KEY = "OPENAI_API_KEY"
 def test_nc3_1_the_plan_names_them(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(KEY, "sk-" + "made-up")
     (world.work / "tools.json").write_bytes(nc.PAYDESK.read_bytes())
-    assert invoke(nc.init_argv(), prog=PROG, monkeypatch=monkeypatch).code == 0
+    assert invoke(nc.init_argv(tasks=5), prog=PROG, monkeypatch=monkeypatch).code == 0
     ran = invoke(["run", "--dry-run", "--offline"], prog=PROG, monkeypatch=monkeypatch)
     assert ran.code == 0, ran
     assert nc.row(ran.out, "not compared") == nc.plain_text(nc.ALL_FOUR)

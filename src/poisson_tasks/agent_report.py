@@ -24,6 +24,9 @@ that timed out once and gave a wrong answer once is a failure.
 entry for each arm, and each attempt's `did` its own figures and words, both as `own_figures` made
 them.
 
+**What no verdict compared** is said the same way: `not_compared` lists the arguments that a wrong
+value still passes in (`own_compared`), and the key is not there when there are none.
+
 **The report** (`SCHEMA`) holds no time of day and nothing of the environment, so two runs of an
 agent that does the same thing write the same report but for each attempt's `seconds`.
 
@@ -34,7 +37,9 @@ is one `<failure>`, or one `<error>` when all of them were errors, whose message
 attempt's label and its sentence.  Each attempt's line ends with what the agent did, where there
 is something to say, and an arm with lines has them in a `<system-out>` at the end of its suite.
 The flaky count is a property of the root, and so is the sentence that says every record is
-synthetic (`RECORDS`).
+synthetic (`RECORDS`).  Where an argument was not compared, the root has a property `not_compared`
+that names them and says what makes them compared, and the `<system-out>` of each suite whose tasks
+hold one ends with a line that names its own.
 """
 
 from __future__ import annotations
@@ -151,12 +156,14 @@ def number(value: str | float) -> int | float:
 def report(*, package_version: str, set_: Mapping[str, Any], generator_hashes: Mapping[str, str],
            agent: str, attempts: int, timeout_seconds: float, require: str,
            stopped: str | None, notes: Sequence[str], what: Sequence[Mapping[str, Any]],
-           episodes: Sequence[Episode], split: str = "eval") -> dict[str, Any]:
+           episodes: Sequence[Episode], split: str = "eval",
+           not_compared: Sequence[Mapping[str, str]] = ()) -> dict[str, Any]:
     """The `report.json` document.  `agent` is the command as it was given, `require` the share
     as it was typed, `stopped` `None` or why the run stopped (`"interrupted"`,
     `"broken_agent"`, `"failure"`), `what` each arm's entry as `own_figures.entry` gives it, and
     `episodes` the finished attempts in plan order.  `split` is the document's second key for
-    tasks to train on, and no key at all for tasks to test on: no mark means the eval split."""
+    tasks to train on, and no key at all for tasks to test on: no mark means the eval split.
+    `not_compared` is a key only when it names an argument."""
     held = gate(episodes, require, stopped=stopped is not None)
     return {
         "schema": SCHEMA,
@@ -171,6 +178,7 @@ def report(*, package_version: str, set_: Mapping[str, Any], generator_hashes: M
         "stopped": stopped,
         "gate": held,
         "counts": counts(episodes, held["met"]),
+        **({"not_compared": [dict(one) for one in not_compared]} if not_compared else {}),
         "notes": list(notes),
         "records": RECORDS,
         "what_the_agent_did": [dict(held) for held in what],
@@ -202,11 +210,13 @@ def _attempt_line(episode: Episode) -> str:
     return f"{line} What it did: {words}." if words else line
 
 
-def junit(report_: Mapping[str, Any], names: Mapping[tuple[str, int], str]) -> str:
+def junit(report_: Mapping[str, Any], names: Mapping[tuple[str, int], str], *,
+          not_compared: str = "", not_compared_by_arm: Mapping[str, str] | None = None) -> str:
     """The JUnit file for a report: `names` gives each task's name by its arm and place.  The
     root's `tests`, `failures` and `errors` and its `flaky` property are the report's `counts`;
     each `time` is the sum of its attempts' seconds; and a suite ends with its arm's lines, when
-    it has any."""
+    it has any.  `not_compared` is the root's property of that name, and `not_compared_by_arm`
+    names each arm's own arguments for the last of its lines; nothing is written for no words."""
     episodes = [Episode(**held) for held in report_["episodes"]]
     met = report_["gate"]["met"]
     held_counts = report_["counts"]
@@ -219,7 +229,13 @@ def junit(report_: Mapping[str, Any], names: Mapping[tuple[str, int], str]) -> s
     ET.SubElement(properties, "property", {"name": "records", "value": _clean(report_["records"])})
     if "split" in report_:
         ET.SubElement(properties, "property", {"name": "split", "value": report_["split"]})
-    said = {held["arm"]: held["lines"] for held in report_["what_the_agent_did"]}
+    if not_compared:
+        ET.SubElement(properties, "property",
+                      {"name": "not_compared", "value": _clean(not_compared)})
+    said = {held["arm"]: list(held["lines"]) for held in report_["what_the_agent_did"]}
+    for arm, named in (not_compared_by_arm or {}).items():
+        if named:
+            said[arm].append(f"not compared: {named}; a wrong value there still passes")
     tasks = by_task(episodes)
     for arm in dict.fromkeys(episode.arm for episode in episodes):
         cases = {key: found for key, found in tasks.items() if key[0] == arm}

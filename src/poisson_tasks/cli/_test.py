@@ -42,6 +42,11 @@ sentences how many attempts met the arm's fault, what they did next, and which c
 that the job did not ask for; the report and the JUnit file hold the same sentences.  It moves no
 verdict, no count and no gate, and an attempt that cannot be read back is counted as such.
 
+**What is not compared.**  An argument your tool file gives as plain text is not compared, and a
+wrong value in it still passes.  Where the tasks that ran have one, the result's line counts them, a
+row names them and says what makes them compared (`own_compared`), and the report, the `--json`
+document and the JUnit file hold them.  It moves no verdict, no gate and no exit code.
+
 **The run before.**  When Poisson Prove is installed and an earlier run beside this one holds the
 same jobs, the last `next:` line is the `export --to prove` that compares the two.
 
@@ -64,7 +69,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Container, Iterator
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -76,6 +81,7 @@ from poisson_tasks.cli._common import (
     is_windows,
     load_settings,
     need_tokenizer,
+    not_compared_rows,
     settings_root,
     shown,
     split_key,
@@ -183,7 +189,7 @@ class _Tasks:
     an arm these tools do not reach."""
 
     def __init__(self, ctx: Context, settings: Any) -> None:
-        from poisson_tasks import knobs
+        from poisson_tasks import config, knobs
         from poisson_tasks.cli._generate import _own_plan_from_flags
         from poisson_tasks.runs import own_bundles
 
@@ -198,6 +204,17 @@ class _Tasks:
         self.split = split_of(plan)
         self.tasks = [_Task(knobs.arm_id(spec), place, bundle) for spec in plan.arms
                       for place, bundle in enumerate(own_bundles(plan, spec, plan.seeds), 1)]
+        self.toolset = config.plan_toolset(plan)
+
+    def uncompared(self, asked: Container[tuple[str, int]] | None = None,
+                   arm: str | None = None) -> Any:
+        """The arguments no verdict compares (`own_compared.Uncompared`) on the plan's tasks, or on
+        those `asked` holds by arm and place, or on one arm's of them."""
+        from poisson_tasks import own_compared
+
+        return own_compared.find(
+            (task.bundle for task in self.tasks if arm in (None, task.arm)
+             and (asked is None or (task.arm, task.place) in asked)), self.toolset)
 
 
 # ---------------------------------------------------------------------------
@@ -329,6 +346,8 @@ class _Run:
                 "require": agent_report.number(self.require),
                 "gate": None if report is None else report["gate"],
                 "counts": None if report is None else report["counts"],
+                **(self.planned.uncompared().key() if report is None else
+                   {key: report[key] for key in ("not_compared",) if key in report}),
                 "report": None if report is None else shown(self.folder / "report.json"),
                 "junit": self.ctx.args.junit if junit else None,
                 "records": agent_report.RECORDS}
@@ -601,14 +620,30 @@ class _Run:
             notes=[*self.notes, *self.unreached_note(finished)],
             what=[own_figures.entry(arm, by_arm[arm]) for arm in self.planned.arms
                   if arm in by_arm],
-            episodes=[finished[at] for at in sorted(finished)], split=self.planned.split)
+            episodes=[finished[at] for at in sorted(finished)], split=self.planned.split,
+            not_compared=self.planned.uncompared(self.attempted(finished)).held())
         (self.folder / "report.json").write_text(
             json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
             encoding="utf-8")
         if self.junit is not None:
             names = {(task.arm, task.place): task.name for task in self.tasks}
-            self.junit.write_text(agent_report.junit(report, names), encoding="utf-8")
+            attempted = self.attempted(finished)
+            words = ". ".join(row.value for row in self.uncompared_rows(finished))
+            each = {arm: self.planned.uncompared(attempted, arm).names(rest=" in the report")
+                    for arm in by_arm}
+            self.junit.write_text(agent_report.junit(report, names, not_compared=words,
+                                                     not_compared_by_arm=each), encoding="utf-8")
         return report
+
+    @staticmethod
+    def attempted(finished: dict[int, Any]) -> set[tuple[str, int]]:
+        """The tasks with a finished attempt, by arm and place."""
+        return {(episode.arm, episode.task) for episode in finished.values()}
+
+    def uncompared_rows(self, finished: dict[int, Any]) -> list[Row]:
+        """The rows on the arguments no verdict of this run compared."""
+        return not_compared_rows(self.ctx, self.planned.uncompared(self.attempted(finished)),
+                                 self.planned.file, " in the report")
 
     def result(self, finished: dict[int, Any], stopped: str | None) -> Result:
         from poisson_tasks import agent_report, prove_export
@@ -635,6 +670,7 @@ class _Run:
                     if all(episode.label == "passed" for episode in found))
         rows.append(Row("every time", f"{every} of {_format.plural(len(by_task), 'task')} passed "
                                       "every attempt"))
+        rows += self.uncompared_rows(finished)
         rows += [Row("note", note) for note in self.unreached_note(finished)]
         rows.append(Row("report", shown(self.folder / "report.json")))
         if self.junit is not None:
@@ -665,7 +701,8 @@ class _Run:
         needs = ("every one" if share == 1 else "none" if share == 0
                  else f"at least {self.require} of them")
         sentence = (f"{gate['passed']} of {_format.plural(gate['total'], 'attempt')} passed on "
-                    f"{self.planned.set['name']}{split_words(self.planned.split)}; the gate "
+                    f"{self.planned.set['name']}{split_words(self.planned.split)}"
+                    f"{self.planned.uncompared(self.attempted(finished)).count_words()}; the gate "
                     f"needs {needs}")
         # also after a gate that was not met: a version that got worse is the one to compare
         earlier = prove_export.earlier_run(self.folder)

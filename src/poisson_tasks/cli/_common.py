@@ -17,7 +17,7 @@ from typing import Any
 from poisson_tasks import arms, config, providers
 from poisson_tasks._extra_line import PIP_LINE, refusal
 from poisson_tasks.cli import _format
-from poisson_tasks.cli._result import Refusal, Result, Usage
+from poisson_tasks.cli._result import Refusal, Result, Row, Usage
 
 DEFAULT_SETTINGS = "tasks.toml"
 HARNESS_LINE = (
@@ -317,6 +317,15 @@ def own_plan_words(plan: Any) -> str:
     return (f"{own['name']}, {_format.plural(int(own['tools']), 'tool')} from "
             f"{shown(str(own['file']))}; the responses are simulated from your schemas, and your "
             "backend is never called")
+
+
+def not_compared_rows(ctx: Context, found: Any, file: str, rest: str | None = None) -> list[Row]:
+    """The rows on the arguments no verdict compares (`own_compared.Uncompared`), for a command
+    that shows a plan on your own tools.  `rest` says where the ones a row does not name are
+    listed: `doctor --json`, which reads the same plan, when it is not given."""
+    if rest is None:
+        rest = f" ({ctx.command('doctor', '--json')} lists them)"
+    return [Row(label, words) for label, words in found.rows(shown(file), rest)]
 
 
 def model_words(model: Any) -> str:
