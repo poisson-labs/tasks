@@ -6,7 +6,8 @@ Prove could not use the Prove route.  These tests hold what 0.3.1 says instead:
 
 - **The import.**  `poisson_tasks.adapter` takes `Episode` (and, if it ever needs it, `Rollout`)
   from the top level of `poisson_prove` and nothing else from Prove, and no module of the
-  package names the old import.
+  package names the old import.  `poisson_tasks.prove_export`, which writes finished runs to a
+  Prove store, imports Prove inside its functions only.
 - **Prove stays optional.**  Nothing the package imports on its own path reaches the adapter or
   Prove: every other module imports with `poisson_prove` unavailable, and importing the adapter
   then is refused with a message that names the extra, `poisson-tasks[prove]`, and says nothing
@@ -113,6 +114,7 @@ def test_pi1_3_the_control_the_check_sees_a_wrong_import() -> None:
 
 
 PROVE_EXAMPLE = SRC / "poisson_tasks" / "prove_example.py"
+PROVE_EXPORT = SRC / "poisson_tasks" / "prove_export.py"
 
 
 def module_level_imports(tree: ast.Module) -> list[tuple[str, tuple[str, ...], int]]:
@@ -148,13 +150,28 @@ def check_the_packaged_prove_example(source: str) -> None:
         assert not (level > 0 and (module == "adapter" or "adapter" in names)), "the adapter, at module level"
 
 
-def test_pi2_1_no_module_but_the_adapter_imports_prove_or_the_adapter() -> None:
+def check_what_writes_runs_for_prove(source: str) -> None:
+    """`export --to prove` writes with Prove's own store, so its module imports Prove, and only
+    inside a function: importing it reaches neither Prove nor the adapter, which it never uses."""
+    tree = ast.parse(source)
+    for module, names, level in imported_roots(tree):
+        assert module.split(".")[0] != OLD_NAME, f"prove_export.py imports {module}"
+        assert not (level == 0 and module == "poisson_tasks.adapter"), "the adapter"
+        assert not (level > 0 and (module == "adapter" or "adapter" in names)), "the adapter"
+    for module, _names, _level in module_level_imports(tree):
+        assert module.split(".")[0] != NEW_NAME, f"prove_export.py imports {module} at module level"
+
+
+def test_pi2_1_no_module_but_the_two_routes_imports_prove_or_the_adapter() -> None:
     for path in source_modules():
         if path == ADAPTER:
             continue
         source = path.read_text(encoding="utf-8")
         if path == PROVE_EXAMPLE:
             check_the_packaged_prove_example(source)
+            continue
+        if path == PROVE_EXPORT:
+            check_what_writes_runs_for_prove(source)
             continue
         for module, names, level in imported_roots(ast.parse(source)):
             root = module.split(".")[0]
@@ -184,6 +201,25 @@ def test_pi2_1_the_control_the_packaged_example_s_rule_sees_a_wrong_import() -> 
         except AssertionError:
             continue
         raise AssertionError(f"the rule did not see: {wrong!r}")
+
+
+def test_pi2_1_the_control_the_exports_rule_sees_a_wrong_import() -> None:
+    """Prove at module level (bare, or under a `try`) and the adapter anywhere are each refused;
+    Prove inside a function is not."""
+    check_what_writes_runs_for_prove("def write():\n    from poisson_prove.store import Store\n")
+    for wrong in (
+        "import poisson_prove\n",
+        "try:\n    from poisson_prove.store import Store\nexcept ImportError:\n    pass\n",
+        "def write():\n    from poisson_tasks.adapter import load_registry\n",
+        "def write():\n    from . import adapter\n",
+        "def write():\n    from proofload import Episode\n",
+    ):
+        try:
+            check_what_writes_runs_for_prove(wrong)
+        except AssertionError:
+            continue
+        raise AssertionError(f"the rule did not see: {wrong!r}")
+
 
 def test_pi2_2_every_module_but_the_adapter_imports_with_prove_unavailable_and_the_adapter_is_refused(
     tmp_path: Path,

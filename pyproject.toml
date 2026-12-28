@@ -72,23 +72,26 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# The Prove route. Prove is public on PyPI as `poisson-prove` (the package is `poisson_prove`), and
-# `poisson_tasks.adapter` is the only module that needs it: nothing on `import poisson_tasks`'s
-# path reaches that module, so a plain install works without it, and `pip install
-# "poisson-tasks[prove]"` adds it. It is an extra, and not a dependency, because it is one of two
-# output routes and brings its own scientific stack (numpy, pandas, scipy, pyarrow, textual).
+# Comparing two runs in Prove. Prove is public on PyPI as `poisson-prove` (the package is
+# `poisson_prove`), and two modules need it: `poisson_tasks.prove_export`, which writes two finished
+# runs for it (`export --to prove`) and imports it only when it does, and `poisson_tasks.adapter`,
+# which runs the built-in tasks under it and which nothing on `import poisson_tasks`'s path reaches.
+# So a plain install works without it, and `pip install "poisson-tasks[prove]"` adds it. It is an
+# extra, and not a dependency, because most commands never need it and it brings its own scientific
+# stack (numpy, pandas, scipy, pyarrow, textual).
 #
-# The floor was measured, not guessed: on 2026-11-03 the end-to-end check
-# (scripts/release/prove_e2e.py) ran against each published version, with this tree's wheel
-# installed beside `poisson-prove==X`. 0.1.0, 0.1.1 and 0.1.2 each passed all twenty checks; 0.0.1,
-# the yanked name-hold, has no command and no Episode, and failed ten. 0.1.0 is the first release
-# with what Tasks uses, so that is the floor. There is no ceiling: Prove's `tasks-check` job runs
-# this check from Tasks' latest release tag, on a wheel of the tree under a local version, on every
-# pull request and before every release, and a red check stops it. So a Prove that moves what Tasks
-# follows of its command line (the run id in `sweep --json`, `truncated` in `diff --json`, the exit
-# code of a target that cannot be resolved, the store's `.poisson` folder) is met there, and a
-# ceiling would refuse the very wheel that job offers once Prove's version passes it.
-prove = ["poisson-prove>=0.1.0"]
+# The floor is what `export --to prove` needs. 0.7.5 is the first release whose `check` passes two
+# runs in which nothing failed, whose `check` fails when a setting has nothing left to compare, and
+# that promises every name the export uses (Prove's docs/stability.md). At 0.7.4 the first is
+# refused and the second is passed over. The adapter alone would run on 0.1.0, by the end-to-end
+# check (scripts/release/prove_e2e.py), which tests/test_pi_range.py runs again at whatever floor
+# stands here. There is no ceiling: Prove's `tasks-check` job runs this check from Tasks' latest
+# release tag, on a wheel of the tree under a local version, on every pull request and before every
+# release, and a red check stops it. So a Prove that moves what Tasks follows of its command line
+# (the run id in `sweep --json`, `truncated` in `diff --json`, the exit code of a target that cannot
+# be resolved, the store's `.poisson` folder) is met there, and a ceiling would refuse the very
+# wheel that job offers once Prove's version passes it.
+prove = ["poisson-prove>=0.7.5"]
 
 # Running a model (`run`), handing tasks to verifiers (`export`) and making a card from a run's
 # traces need verifiers; every other command works without it, and refuses with this extra's
@@ -187,11 +190,11 @@ disallow_subclassing_any = false
 disallow_untyped_decorators = false
 
 # poisson_prove is the optional extra, so `mypy` over a plain install has nothing to read and
-# would fail on adapter.py's import alone. This silences that one error and nothing else:
-# where the extra IS installed, Prove ships py.typed and mypy checks the adapter
-# against the real types, which is the configuration the gate is run in.
+# would fail on the imports of adapter.py and prove_export.py alone. This silences those errors
+# and nothing else: where the extra IS installed, Prove ships py.typed and mypy checks both
+# modules against the real types. The fast lane runs it both ways.
 [[tool.mypy.overrides]]
-module = ["poisson_prove"]
+module = ["poisson_prove", "poisson_prove.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

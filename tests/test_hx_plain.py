@@ -46,14 +46,15 @@ lowest the floors job installs, and for `starlette` and `uvicorn`, added for `se
 the floors mcp itself sets; both came with mcp already, so the plain install gains no package."""
 
 RELEASED_EXTRAS = {
-    "prove": ["poisson-prove>=0.1.0"],
+    "prove": ["poisson-prove>=0.7.5"],
     "verifiers": ["verifiers==0.3.1; python_version < '3.14'"],
     "dev": ["pytest>=9.1.1", "hypothesis>=6.168.0", "mypy>=2.3.1", "ruff>=0.16.7",
             "jinja2>=3.1.6", "hatchling>=1.27.0"],
 }
 """`[project.optional-dependencies]` as 0.4.3 released them, but for the marker on the verifiers
 extra: verifiers 0.3.1 declares Python below 3.14, so the extra asks for it only there and the
-package itself carries no upper bound."""
+package itself carries no upper bound. The floor of the prove extra has moved from 0.1.0 to 0.7.5,
+the first Prove that compares what `export --to prove` stores."""
 
 
 # ---------------------------------------------------------------------------

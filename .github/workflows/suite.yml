@@ -225,7 +225,7 @@ jobs:
       - *checkout
       - *setup-python
       - *setup-uv
-      # Prove from PyPI, through the extra: the newest poisson-prove the extra allows (>=0.1.0).
+      # Prove from PyPI, through the extra: the newest poisson-prove the extra allows (>=0.7.5).
       - &install-with-prove
         name: Install
         run: |
@@ -378,7 +378,7 @@ jobs:
     # Once per Python 3.11 dispatch; a dispatch on 3.12 or 3.13 leaves it out.
     if: (inputs.python || '3.11') == '3.11'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -475,6 +475,7 @@ jobs:
             tests/test_ts_settings.py tests/test_ts_commands.py tests/test_ts_overlap.py \
             tests/test_ts_file.py tests/test_ts_log.py tests/test_ts_kept.py \
             tests/test_ts_runs.py tests/test_ts_docs.py tests/test_holdout_edges.py \
+            tests/test_rp_command.py tests/test_rp_install.py tests/test_rp_test_line.py \
             tests/test_lr_*.py
       - name: The wheel, at the same versions, shows its first screen
         run: |

@@ -63,7 +63,8 @@ commands:
     verify       judge an answer with the task's own verifier, with no model
     serve        serve one task's simulated tools over MCP to your own agent
     test         run your own agent on every task and gate on how many pass
-    export       write the configs another runner reads
+    export       write the configs another runner reads, or two finished runs
+                 to compare
     holdout      write down which tasks are held out, or check that file or a
                  training log
     doctor       say whether this environment is ready, and what to do if not
@@ -880,6 +881,8 @@ It holds no time of day, so two runs of an agent that does the same thing differ
 
 A figure about what came after a fault is counted over the attempts that met it. A total is the attempts the line is about, and several attempts may be at one task. A call the job did ask for, but with one value wrong, is said as a call with a value the job did not ask for. An attempt that ran out of time or calls right after a fault is not said to have stopped calling the tool. The report does not say whether the agent checked before it went on: an agent that checked and one that did not can read the same. A card's read again after a bad answer asks whether the read came before the next write; the report's line asks only whether it came. An attempt that cannot be read back, such as one with a whole number too large to compare, is left out, and the first line says how many there were.
 
+**The run before.** When Poisson Prove is installed and an earlier run beside this one did the same jobs, the last `next:` line is the `export --to prove` that compares the two, whether the gate was met or not ([prove.md](prove.md)). Without Prove nothing is said.
+
 **The task counts** are the same in the report and in the JUnit file. An error is an attempt that could not be judged, `wall_timeout` or `verifier_error`; every other outcome but `passed` is a failure, and a failure outranks an error.
 
 | count | gate met | gate not met, or the run stopped |
@@ -955,7 +958,9 @@ examples:
 
 ## export
 
-Writes the plan's tasks as configs another runner reads, and needs the `verifiers` extra. There is one target now, `--to verifiers`: one eval config for every arm, `eval-<arm>.json` (`train-<arm>.json` for tasks to train on), holding the taskset, the arm, the seeds, the model, the endpoint, the name of the key's variable (never the key) and the decoding, with `push` off. It prints, for each file, the command that runs it, with verifiers' `eval` by its absolute path in this environment, so that the shell's own `eval` builtin cannot take its place ([verifiers-export.md](verifiers-export.md) says why that matters). Beside the configs it writes `produced_by.json` (`train-produced_by.json`): what produces the plan's tasks (the package and verifiers versions, the generator's hash, on your own tools the own-tools generator's and your tool file's contract hash, the plan's hash and its seeds), with no time in it, so two exports of one plan write the same bytes; `--json` carries it as `produced_by`. The configs carry nothing of it: they are what `run` sends. `export` reads no key and opens no socket, and refuses to replace files that are already there unless you pass `--force`.
+There are two targets. `--to prove BEFORE AFTER` takes two finished `test` folders, one for each version of your agent, puts both runs in a Poisson Prove store and prints the command that compares them. It needs the `prove` extra, reads no settings file, starts nothing and changes neither folder, and it never writes over a run: the same export again writes nothing, and one that was cut off is finished by the same command. [prove.md](prove.md) is its guide.
+
+`--to verifiers`, the default, writes the plan's tasks as configs another runner reads, and needs the `verifiers` extra: one eval config for every arm, `eval-<arm>.json` (`train-<arm>.json` for tasks to train on), holding the taskset, the arm, the seeds, the model, the endpoint, the name of the key's variable (never the key) and the decoding, with `push` off. It prints, for each file, the command that runs it, with verifiers' `eval` by its absolute path in this environment, so that the shell's own `eval` builtin cannot take its place ([verifiers-export.md](verifiers-export.md) says why that matters). Beside the configs it writes `produced_by.json` (`train-produced_by.json`): what produces the plan's tasks (the package and verifiers versions, the generator's hash, on your own tools the own-tools generator's and your tool file's contract hash, the plan's hash and its seeds), with no time in it, so two exports of one plan write the same bytes; `--json` carries it as `produced_by`. The configs carry nothing of it: they are what `run` sends. `export` reads no key and opens no socket, and refuses to replace files that are already there unless you pass `--force`.
 
 Run that way, `eval` runs what `run` runs for the arm, without what `run` adds: the plan, the spend cap, the tally of failures that are not the model's, the stop when the account is out of credit, the stop for a streak of failures, and the watchdog. It also exits 0 when every episode errored. So each printed command calls the model and spends money with no cap and no estimate, and `export` says so in the line above them. Its display is verifiers', and `export` says what it means in a second note: `[success ]` beside an episode means it ended without an error, whatever it scored, and the usage line counts each conversation once, so it shows less than the run spent ([verifiers-export.md](verifiers-export.md) says where the real figure is).
 
@@ -979,34 +984,57 @@ poisson-tasks export --help
 <!-- docs-check: output -->
 ```
 usage: poisson-tasks export [-h] [--config PATH] [--json] [--plain] [--debug]
-                            [--to RUNNER] [--out DIR] [--force]
+                            [--to RUNNER] [--store DIR] [--arm ID]
+                            [--no-whole-set] [--shared-jobs] [--accept CHANGE]
+                            [--out DIR] [--force]
+                            [BEFORE AFTER ...]
 
 Writes the plan's tasks as configs another runner reads: with --to verifiers,
 one eval config per level, each the one run uses for that level, and prints
 the command that runs it. Run that way, eval leaves out what run adds: the
 plan, the spend cap, the instrument tally, the out-of-credit stop, the
 failure-streak stop and the watchdog, and it exits 0 when every episode
-errored.
+errored. With --to prove, it takes two folders that test wrote instead, one
+for each version of your agent, puts both runs in a Poisson Prove store and
+prints the command that compares them.
+
+positional arguments:
+  BEFORE AFTER     with --to prove: two finished test folders, the earlier run
+                   first; no default
 
 options:
-  -h, --help     show this help message and exit
-  --config PATH  the settings file to read, or to write (default:
-                 ./tasks.toml)
-  --json         print the result as one JSON document on stdout (default:
-                 text)
-  --plain        the plain style, text only, even on a terminal (default:
-                 pretty on a terminal, plain in a pipe, under NO_COLOR or CI,
-                 or with --json)
-  --debug        on an unexpected failure, print the traceback as well as
-                 writing it to the log (default: the log only)
-  --to RUNNER    the runner (default: verifiers, the one runner there is)
-  --out DIR      where the configs go (default: export/ beside the settings
-                 file)
-  --force        write over files already there (default: refuse)
+  -h, --help       show this help message and exit
+  --config PATH    the settings file to read, or to write (default:
+                   ./tasks.toml)
+  --json           print the result as one JSON document on stdout (default:
+                   text)
+  --plain          the plain style, text only, even on a terminal (default:
+                   pretty on a terminal, plain in a pipe, under NO_COLOR or
+                   CI, or with --json)
+  --debug          on an unexpected failure, print the traceback as well as
+                   writing it to the log (default: the log only)
+  --to RUNNER      where the result goes: verifiers, the settings another
+                   runner reads, or prove, two finished runs to compare
+                   (default: verifiers)
+  --store DIR      with --to prove: the Prove store to write to (default:
+                   prove-runs)
+  --arm ID         with --to prove: compare only this setting, as landed:l1;
+                   repeat it for more (default: every setting)
+  --no-whole-set   with --to prove: leave out the row that compares the whole
+                   set (default: it is there when two or more settings are)
+  --shared-jobs    with --to prove: compare only the jobs both runs hold, when
+                   each does not hold them all; this can hide jobs a broken
+                   version never finished (default: refuse)
+  --accept CHANGE  with --to prove: the smallest change the comparison must be
+                   able to see, as 0.10 (default: Prove's own, 0.200)
+  --out DIR        where the configs go (default: export/ beside the settings
+                   file)
+  --force          write over files already there (default: refuse)
 
 examples:
   poisson-tasks export --to verifiers
   poisson-tasks export --to verifiers --out configs/
+  poisson-tasks export --to prove test-runs/tools-1 test-runs/tools-2
 ```
 
 ## holdout

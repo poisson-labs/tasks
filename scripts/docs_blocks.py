@@ -8,10 +8,10 @@ Markdown files, by default every page of the README, `docs/` and the READMEs of 
 `docs-check: run` block. Each page runs in a fresh folder with a fresh HOME, its blocks in file
 order, the markers read as CONTRIBUTING.md gives them. The README of a ready-made set
 (`sets/<name>/README.md`) runs in a copy of the set's folder, since its commands read the files
-beside it. `docs/training.md` runs with the payments set's tool file in its folder, the file its
-first block downloads. A `run` block runs under bash (a `python` block under VENV's python) and
-must exit 0, or the `exit=N` its marker names; a `tty` block runs on a pseudo-terminal, typing the
-marker's answers; a `fixture` block runs against the repository's fixture model
+beside it. `docs/training.md` and `docs/prove.md` run with the payments set's files in their folder
+that their first blocks download. A `run` block runs under bash (a `python` block under VENV's
+python) and must exit 0, or the `exit=N` its marker names; a `tty` block runs on a pseudo-terminal,
+typing the marker's answers; a `fixture` block runs against the repository's fixture model
 (`tests/fixtures/model_server.py`), with a made-up key. An `output` block is
 compared line by line with what the block before it printed to standard output, trailing spaces
 ignored and a `…` matching any run of characters. The blocks marked `skip` are listed, not run.
@@ -29,9 +29,11 @@ the output block after it: one that runs a model (`run`, `export`, `card` on a r
 imports the export or the taskset, or runs `doctor` where the output it shows has the extra's
 `harness ... ok` line.  Every other block runs, so the plain install is checked on each page.
 
-A block that runs the packaged Prove example (`python -m poisson_tasks.prove_example`) needs
-Prove, which is an optional extra: it runs when VENV holds `poisson_prove`, and is listed and not
-run when it does not.
+A block that runs the packaged Prove example (`python -m poisson_tasks.prove_example`) or
+`export --to prove` needs Prove, which is an optional extra: it runs when VENV holds
+`poisson_prove`, and is listed and not run when it does not. Where VENV holds it, `test` ends with
+one line more, the export that compares the run with the one before it. A page shows what `test`
+prints without Prove, so that line is not compared, unless the page shows it.
 
 Prints a transcript, writes it to `--out` too when given, and exits 0 only when every block held.
 """
@@ -55,8 +57,10 @@ sys.path.insert(0, str(REPO))
 from tests.test_fd6_docs import RUN, Block, blocks_of  # noqa: E402
 
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07|\r")
-DOWNLOADED = {"docs/training.md": REPO / "sets" / "payments-back-office" / "tools.json"}
-"""A page's download, which the check does not make: this checkout's copy of the file."""
+PAYMENTS = REPO / "sets" / "payments-back-office"
+DOWNLOADED = {"docs/training.md": [PAYMENTS / "tools.json"],
+              "docs/prove.md": [PAYMENTS / "tools.json", PAYMENTS / "tasks.toml"]}
+"""A page's downloads, which the check does not make: this checkout's copies of the files."""
 TOKENIZER = REPO / "src" / "poisson_tasks" / "data" / "o200k_base.tiktoken"
 MADE_UP_KEY = "sk-fixture-made-up"
 RUN_TIMEOUT = 1800
@@ -140,7 +144,7 @@ def differences(expected: str, actual: str) -> list[str]:
 
 
 NEEDS_THE_EXTRA = re.compile(
-    r"^\s*poisson-tasks (?:run|export)\b(?!.*--help)"
+    r"^\s*poisson-tasks (?:run|export)\b(?!.*--help)(?!.*--to prove\b)"
     r"|^\s*poisson-tasks card\b(?!.*--help)(?!\s+--(?:published|check)\b)"
     r"(?!\s+--page\s*(?:--out\s+\S+\s*)?$)"
     r"|\buv run eval\b"
@@ -162,8 +166,19 @@ def needs_the_extra(block: Block, following: Block | None) -> bool:
             and shows and following is not None and HARNESS_OK.search(following.body) is not None)
 
 
-NEEDS_PROVE = re.compile(r"\bpoisson_tasks\.prove_example\b")
-"""A block body that needs Prove: the packaged example, which starts Prove's own command."""
+NEEDS_PROVE = re.compile(r"\bpoisson_tasks\.prove_example\b|\bexport --to prove\b")
+"""A block body that needs Prove: the packaged example, which starts Prove's own command, and the
+export that writes to its store."""
+COMPARE_LINE = "next: poisson-tasks export --to prove "
+"""How the line starts that `test` ends with where Prove is installed and an earlier run fits."""
+
+
+def without_compare_line(expected: str, actual: str) -> str:
+    """`actual` with no last line that offers the comparison, unless `expected` shows one."""
+    lines = actual.rstrip("\n").splitlines()
+    if COMPARE_LINE in expected or not lines or not lines[-1].startswith(COMPARE_LINE):
+        return actual
+    return "\n".join(lines[:-1]) + "\n"
 
 
 def holds_prove(venv: Path) -> bool:
@@ -180,8 +195,9 @@ def run_page(page: Path, venv: Path, report: list[str], install: str = "verifier
     work = Path(tempfile.mkdtemp(prefix="docs-blocks-"))
     if page.parent.parent.name == "sets":
         shutil.copytree(page.parent, work, dirs_exist_ok=True)
-    if page.is_relative_to(REPO) and (file := DOWNLOADED.get(page.relative_to(REPO).as_posix())):
-        shutil.copyfile(file, work / file.name)
+    if page.is_relative_to(REPO):
+        for file in DOWNLOADED.get(page.relative_to(REPO).as_posix(), []):
+            shutil.copyfile(file, work / file.name)
     (work / ".home").mkdir()
     (work / ".tmp").mkdir()
     uv = shutil.which("uv")
@@ -226,7 +242,7 @@ def run_page(page: Path, venv: Path, report: list[str], install: str = "verifier
                     report.append(f"  output block at line {block.line}: no run before it")
                     failures += 1
                     continue
-                problems = differences(block.body, last_out)
+                problems = differences(block.body, without_compare_line(block.body, last_out))
                 report.append(f"  output block at line {block.line}: "
                               + ("DIFFERS" if problems else "matches"))
                 report.extend(problems)

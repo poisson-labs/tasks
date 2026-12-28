@@ -141,9 +141,9 @@ Two cards ship inside the package, for `gpt-5-nano` and `Qwen3-8B`: depth and th
 
 - `poisson-tasks generate`: make the plan's tasks, or show one task in full.
 - `poisson-tasks verify`: judge an answer with the task's own verifier, with no model.
-- `poisson-tasks serve`: serve one task made from your own tools over MCP to your own agent; `verify` judges the attempt.
+- `poisson-tasks serve`: serve one task on your own tools over MCP to your agent; `verify` judges the attempt.
 - `poisson-tasks test`: run your own agent on every such task, and gate on how many pass.
-- `poisson-tasks export`: write the configs another runner reads (verifiers).
+- `poisson-tasks export`: hand tasks to verifiers, or test runs to Prove.
 - `poisson-tasks holdout`: write down which tasks are held out from training ([training.md](https://github.com/poisson-labs/tasks/blob/main/docs/training.md)).
 - `poisson-tasks doctor`: say whether this environment is ready, and what to do if not.
 

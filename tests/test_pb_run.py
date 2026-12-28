@@ -109,6 +109,13 @@ def printed(blind: bool, number: int) -> str:
     return "\n".join(lines) + "\n"
 
 
+def without_the_export_line(text: str) -> str:
+    """What `test` prints in every install.  Beside a Poisson Prove that compares them, a run after
+    an earlier one also prints, last, the command that takes the two to Prove."""
+    run = rf"test-runs/{re.escape(pb.NAME)}-\d+"
+    return re.sub(rf"next: poisson-tasks export --to prove {run} {run}\n\Z", "", text)
+
+
 class Runs:
     """The commands run in one copy of the set's folder, each once."""
 
@@ -231,7 +238,8 @@ def test_pb_15_each_failed_job_holds_the_same_refund_twice_and_the_reply(runs: R
 
 def test_pb_15_the_printed_next_command_opens_a_failed_job(runs: Runs) -> None:
     done = runs.blind()
-    (line,) = [line for line in done.stdout.splitlines() if line.startswith("next: ")]
+    (line,) = [line for line in without_the_export_line(done.stdout).splitlines()
+               if line.startswith("next: ")]
     argv = shlex.split(line.removeprefix("next: poisson-tasks "))
     run = f"test-runs/{pb.NAME}-2"
     assert argv == ["verify", "--tasks", f"{run}/tasks/landed-l1.jsonl", "--task", "1",
@@ -250,7 +258,8 @@ def test_pb_15_the_printed_next_command_opens_a_failed_job(runs: Runs) -> None:
 
 def test_pb_15_the_failing_runs_report_words(runs: Runs) -> None:
     done = runs.blind()
-    assert done.stdout.splitlines() == printed(blind=True, number=2).splitlines()
+    assert (without_the_export_line(done.stdout).splitlines()
+            == printed(blind=True, number=2).splitlines())
 
 
 def test_pb_35_one_entry_for_each_setting_in_plan_order_report_words(runs: Runs) -> None:
@@ -315,10 +324,12 @@ def test_pb_16_the_readmes_four_commands_and_their_results_report_words(runs: Ru
     assert commands[:2] == [["poisson-tasks", "test", "--agent", EXAMPLE],
                             ["poisson-tasks", "test", "--agent", BLIND]]
     assert len(commands) == 4, commands
-    (line,) = [line for line in runs.blind().stdout.splitlines() if line.startswith("next: ")]
+    (line,) = [line for line in without_the_export_line(runs.blind().stdout).splitlines()
+               if line.startswith("next: ")]
     assert commands[2] == shlex.split(line.removeprefix("next: "))
     assert commands[3] == ["poisson-tasks", "test", "--agent", NOTHING]
     for index, argv, code in zip(at, commands, (0, 4, 4, 4), strict=True):
         assert (f"exit={code}" in str(blocks[index].marker)) == (code != 0), blocks[index].marker
         assert blocks[index + 1].marker == "output", blocks[index + 1]
-        assert differences(blocks[index + 1].body, runs.command(*argv[1:]).stdout) == []
+        done = runs.command(*argv[1:])
+        assert differences(blocks[index + 1].body, without_the_export_line(done.stdout)) == []

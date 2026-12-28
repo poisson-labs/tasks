@@ -6,13 +6,15 @@ The invariants.
   (`tiktoken`, `pyyaml`, `rich`, `questionary`, `prompt-toolkit`, `mcp`, `pydantic`, `anyio`,
   `starlette`, `uvicorn`), each
   a floor with no ceiling but `tiktoken`'s exact pin; `verifiers` appears only under
-  `extra == "verifiers"`, as `==0.3.1`, alone in that extra; the `prove` extra is unchanged
-  (`poisson-prove>=0.1.0`); the only exact pins are `tiktoken` and `verifiers`; `Requires-Python`
+  `extra == "verifiers"`, as `==0.3.1`, alone in that extra; the `prove` extra is
+  `poisson-prove>=0.7.5` alone, the first that compares what `export --to prove` stores; the only
+  exact pins are `tiktoken` and `verifiers`; `Requires-Python`
   is `>=3.11`, with no upper bound, and the classifiers name 3.11, 3.12 and 3.13.  `mcp` is
   admitted on both majors: its floor is on 1.x, so the extra's mcp 1.30.0 and the lab's 2.3 both
   satisfy it.
 - **LR.7** every third-party module imported anywhere under `src/` is declared: the plain list's
-  modules anywhere; `poisson_prove` only in the Prove route's adapter; `verifiers` (and mcp 1's
+  modules anywhere; `poisson_prove` only in the Prove route's adapter and in what writes
+  finished runs for Prove (`prove_export`); `verifiers` (and mcp 1's
   `mcp.server.fastmcp`) only in the modules only the extra's commands import (`export`,
   `own.export`, `taskset`, `calibration_run`, `knob_probe`, `poisson_tasks_own`) and inside the
   functions that only those commands reach.  And no other module imports one of those modules at
@@ -163,10 +165,10 @@ def test_lr_6_verifiers_is_only_in_its_extra_and_alone_there(built_wheel: Path) 
         "dev", "prove", "verifiers"]
 
 
-def test_lr_6_the_prove_extra_is_unchanged(built_wheel: Path) -> None:
+def test_lr_6_the_prove_extra_is_one_floor(built_wheel: Path) -> None:
     found = [str(r).split(";")[0].strip() for r in requirements(built_wheel)
              if extra_of(r) == "prove"]
-    assert found == ["poisson-prove>=0.1.0"], found
+    assert found == ["poisson-prove>=0.7.5"], found
 
 
 def test_lr_6_the_only_exact_pins_are_tiktoken_and_verifiers(built_wheel: Path) -> None:
@@ -216,10 +218,10 @@ def test_lr_7_every_third_party_module_is_declared() -> None:
     assert stray == [], f"imported but not declared: {stray}"
 
 
-def test_lr_7_prove_is_imported_only_by_its_route() -> None:
+def test_lr_7_prove_is_imported_only_by_its_two_routes() -> None:
     places = {module for module, name, _, _ in third_party_imports()
               if name.split(".", 1)[0] == "poisson_prove"}
-    assert places <= {"poisson_tasks.adapter"}, places
+    assert places <= {"poisson_tasks.adapter", "poisson_tasks.prove_export"}, places
 
 
 def test_lr_7_verifiers_and_mcp_1s_server_only_where_the_extra_runs() -> None:
