@@ -89,10 +89,9 @@ from poisson_tasks.cli._common import (
     split_words,
 )
 from poisson_tasks.cli._result import Bullets, Refusal, Result, Row, Usage
+from poisson_tasks.folder import TEST_RUNS
 
 SCHEMA = "poisson-tasks.test/1"
-RUNS_FOLDER = "test-runs"
-"""Where run folders go by default, beside the settings file."""
 GRACE_SECONDS = 5.0
 """How long an agent's process group has to stop once it is asked to, before it is killed."""
 BROKEN_AFTER = 5
@@ -143,7 +142,7 @@ def test(ctx: Context) -> Result:
     if shutil.which(command[0]) is None:
         raise Refusal(f"the agent's command, {command[0]}, is not found; --agent takes a program "
                       "on your PATH, or the path of one, and what it is given")
-    out = Path(args.out) if args.out is not None else settings_root(ctx) / RUNS_FOLDER
+    out = Path(args.out) if args.out is not None else settings_root(ctx) / TEST_RUNS
     if out.exists() and not out.is_dir():
         raise Refusal(f"{shown(out)} is a file; --out names the folder the run folders go in")
     junit = None if args.junit is None else Path(args.junit)

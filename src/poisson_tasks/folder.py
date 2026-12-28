@@ -2,9 +2,9 @@
 shows.
 
 `read_folder(config_path)` reads the settings file, the environment, whether the key's variable is
-set, the tool file's counts on your own tools, every run folder under the settings' `runs` folder
-and the newest card's levels.  It opens no socket and does not load the tokenizer.  `Folder` holds
-facts only: no sentence and no command.
+set, the tool file's counts on your own tools, every run folder under the settings' `runs` folder,
+the runs of your own agent under `test-runs`, and the newest card's levels.  It opens no socket and
+does not load the tokenizer.  `Folder` holds facts only: no sentence and no command.
 """
 
 from __future__ import annotations
@@ -15,7 +15,10 @@ import os
 from pathlib import Path
 from typing import Any
 
-__all__ = ["Folder", "RunFacts", "ToolsFacts", "read_folder"]
+__all__ = ["TEST_RUNS", "Folder", "RunFacts", "TestFacts", "ToolsFacts", "read_folder"]
+
+TEST_RUNS = "test-runs"
+"""Where `test` puts its run folders by default, beside the settings file."""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -45,6 +48,22 @@ class RunFacts:
 
 
 @dataclasses.dataclass(frozen=True)
+class TestFacts:
+    """One run of your own agent, by its `report.json`: the folder's `name` and `path`, the
+    `agent`'s command as it was given, the attempts that `passed` of `total`, and `met`, whether
+    the gate was, `None` for a run that was stopped."""
+
+    __test__ = False  # not a test, whatever a collector makes of the name
+
+    name: str
+    path: Path
+    agent: str
+    passed: int
+    total: int
+    met: bool | None
+
+
+@dataclasses.dataclass(frozen=True)
 class ToolsFacts:
     """Your own tools, as the tool file reads with the effects you declared: the set's `name`,
     its `tools`, how many were `refused`, and how many `flows` are declared."""
@@ -61,7 +80,8 @@ class Folder:
     is none or the reader refuses it (`problem` then holds the reader's words); `environment` is
     `providers.environment_report()`; `runs` is newest first; `levels` is the newest card's
     (arm id, strict pass@1) per level, empty when no card is built, and `leaky_levels` the same
-    card's (arm id, leaky pass@1), the rate the built-in card reads depth on."""
+    card's (arm id, leaky pass@1), the rate the built-in card reads depth on; `tests` is the runs
+    of your own agent, newest first, on your own tools."""
 
     config_path: Path
     settings: Any | None
@@ -73,6 +93,24 @@ class Folder:
     runs: tuple[RunFacts, ...]
     levels: tuple[tuple[str, float], ...]
     leaky_levels: tuple[tuple[str, float], ...] = ()
+    tests: tuple[TestFacts, ...] = ()
+
+
+def _tests(root: Path) -> tuple[TestFacts, ...]:
+    """The runs of your own agent in the folder `test` writes to, newest first.  One with no
+    report was ended before it could write it, and is left out."""
+    found: list[tuple[tuple[int, str], TestFacts]] = []
+    for report in (root / TEST_RUNS).glob("*/report.json"):
+        try:
+            held = json.loads(report.read_text(encoding="utf-8"))
+            gate = held["gate"]
+            facts = TestFacts(name=report.parent.name, path=report.parent, agent=str(held["agent"]),
+                              passed=int(gate["passed"]), total=int(gate["total"]),
+                              met=gate["met"])
+            found.append(((report.stat().st_mtime_ns, report.parent.name), facts))
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return tuple(facts for _, facts in sorted(found, key=lambda item: item[0], reverse=True))
 
 
 def _lock_held(path: Path) -> bool:
@@ -294,4 +332,5 @@ def read_folder(config_path: str | os.PathLike[str]) -> Folder:
             break
     return Folder(config_path=path, settings=settings, problem=problem, environment=environment,
                   key_variable=variable, key_set=key_set, tools=tools, runs=ordered,
-                  levels=levels, leaky_levels=leaky)
+                  levels=levels, leaky_levels=leaky,
+                  tests=_tests(root) if tools is not None else ())
