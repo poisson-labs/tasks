@@ -9,11 +9,11 @@ The invariants.
 - **LR.14** (lane R) from the built wheel, on Python 3.11, 3.12 and 3.13, with a cache of its own,
   `uv pip compile` against PyPI resolves A (the plain install beside the lab: `mcp>=2.3,<3`,
   `openai>=3.59`, `anthropic>=2.14`, `poisson-prove>=0.4.0`), B (the same with
-  `poisson-prove>=0.5.0`), C (the `prove` extra at `poisson-prove==0.5.0` beside the lab) and D
-  (the `verifiers` extra), and fails E (the `verifiers` extra beside the lab) and F (0.4.2 from
-  PyPI beside the lab), each failure naming `verifiers==0.3.1` and `mcp`.
+  `poisson-prove>=0.5.0`), C (the `prove` extra at its floor, `poisson-prove==0.7.5`, beside the
+  lab) and D (the `verifiers` extra), and fails E (the `verifiers` extra beside the lab) and F
+  (0.4.2 from PyPI beside the lab), each failure naming `verifiers==0.3.1` and `mcp`.
 - **LR.15** (lane W) the Prove route passes: `scripts/release/prove_e2e.py` on the built wheel,
-  against every final Prove release from 0.1.0 to 0.5.0 pinned, and unpinned.
+  against every final Prove release from the `prove` extra's floor on, pinned, and unpinned.
 - **LR.21, LR.22** (lane W) `--version`'s exact line, and no connection as the lab's doctor runs
   it, from each venv the built wheel is installed in.
 - **LR.25** (lane W) every `docs-check: run` block passes from the wheel, each in the install it
@@ -216,7 +216,8 @@ LAB = ["mcp>=2.3,<3", "openai>=3.59", "anthropic>=2.14"]
 RESOLVES = {
     "A": (lambda w: [f"poisson-tasks @ {w}", *LAB, "poisson-prove>=0.4.0"], True),
     "B": (lambda w: [f"poisson-tasks @ {w}", *LAB, "poisson-prove>=0.5.0"], True),
-    "C": (lambda w: [f"poisson-tasks[prove] @ {w}", "poisson-prove==0.5.0", *LAB,
+    # Retrofitted for 0.7.0: at the extra's new floor, 0.7.5; it was 0.5.0, which the extra took.
+    "C": (lambda w: [f"poisson-tasks[prove] @ {w}", "poisson-prove==0.7.5", *LAB,
                      "poisson-prove>=0.4.0"], True),
     "D": (lambda w: [f"poisson-tasks[verifiers] @ {w}"], True),
     "E": (lambda w: [f"poisson-tasks[verifiers] @ {w}", *LAB, "poisson-prove>=0.4.0"], False),
@@ -259,6 +260,11 @@ def test_lr_14_the_resolves_from_the_built_wheel(name: str, python: str, tmp_pat
 # ---------------------------------------------------------------------------
 
 
+# Retrofitted for 0.7.0: the `prove` extra needs 0.7.5, so the releases the route must pass on start
+# there.  They were 0.1.0 to 0.5.0, which the extra no longer takes.
+PROVE_FLOOR = (0, 7, 5)
+
+
 def prove_releases() -> list[str]:
     with urllib.request.urlopen("https://pypi.org/pypi/poisson-prove/json", timeout=60) as answer:
         releases = json.load(answer)["releases"]
@@ -269,16 +275,16 @@ def prove_releases() -> list[str]:
         if all(file.get("yanked") for file in files):
             continue
         key = tuple(int(x) for x in version.split("."))
-        if (0, 1, 0) <= key <= (0, 5, 0):
+        if key >= PROVE_FLOOR:
             found.append(version)
     return sorted(found, key=lambda v: tuple(int(x) for x in v.split(".")))
 
 
 @lane_w
-def test_lr_15_the_prove_route_passes_on_every_prove_from_0_1_0_to_0_5_0(tmp_path: Path) -> None:
+def test_lr_15_the_prove_route_passes_on_every_prove_from_the_extras_floor(tmp_path: Path) -> None:
     assert WHEEL is not None
     versions = prove_releases()
-    assert versions[0] == "0.1.0" and versions[-1] == "0.5.0", versions
+    assert versions[0] == "0.7.5", versions
     tokenizer = REPO / "src" / "poisson_tasks" / "data" / "o200k_base.tiktoken"
     failed = []
     for version in [*versions, None]:
