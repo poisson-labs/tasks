@@ -249,7 +249,9 @@ def _transcript(ctx: Context, bundle: Any, name: str) -> Result:
                         "the agent's reply")
         elif transcript.form == transcripts.OBJECT_FORM:
             ctx.ui.note(f"{args.transcript} records no final reply and no turn limit, so the "
-                        "attempt is judged as it stands; --reply TEXT gives the agent's reply")
+                        "attempt is not scored: an agent that printed nothing, or whose command "
+                        "ended with an error, leaves it so; --reply TEXT gives a reply the file "
+                        "does not hold")
     verdict = transcripts.verdict_of(bundle, transcript, turn_limit_hit=limit)
     answers = transcripts.compare_answers(bundle, transcript)
     differs = answers.difference

@@ -497,7 +497,9 @@ class _Run:
             task_id=str(task.bundle.task_id), attempt=number, label=label, strict_label=strict,
             leaky_pass=leaky, calls=calls, replied=reply is not None, exit_code=exit_code,
             seconds=seconds, transcript=f"episodes/{task.folder}/{number}.json", did=did)
-        _say(f"  {task.name}, attempt {number} of {self.attempts}: {label}")
+        why = episode.why_unscored()
+        _say(f"  {task.name}, attempt {number} of {self.attempts}: {label}"
+             + ("" if why is None else f", {why}"))
         return episode, exit_code not in (None, 0) and calls == 0
 
     def read_unreached(self, at: int, errors: Path, url: str) -> None:

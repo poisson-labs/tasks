@@ -614,7 +614,7 @@ The attempt in this tool's own turns is a JSON list of turns, each with its `con
  "turn_limit_hit": false}
 ```
 
-`--hit-turn-limit` says the limit was hit for a form that cannot. `--reply TEXT` gives the agent's final reply for a transcript of any form that does not hold one. It needs `--transcript` and a text that is not blank (exit 2 otherwise), and a transcript that already ends with a reply is refused (exit 1). Without it, an object that holds no reply and did not hit the limit is judged as it stands, which is `verifier_error`, and a `note:` on standard error names the option.
+`--hit-turn-limit` says the limit was hit for a form that cannot. `--reply TEXT` gives the agent's final reply for a transcript of any form that does not hold one. It needs `--transcript` and a text that is not blank (exit 2 otherwise), and a transcript that already ends with a reply is refused (exit 1). Without it, an object that holds no reply and did not hit the limit is `verifier_error`: an agent that printed nothing, or whose command ended with an error, leaves it so. A `note:` on standard error says that and names the option.
 
 A last message that holds no text is no reply, in every form: `null`, empty, or only white space. `verify` judges such an attempt as one that ended without a reply, and the `note:` says so. In chat messages the text of a `content` given in parts counts, and so does a `refusal`. One rule holds everywhere an attempt is judged: `poisson-tasks test`, `ToolSession.finish`, the training reward and a card's records count a reply the same way.
 
@@ -803,7 +803,7 @@ Runs your own agent on every task made from your own tools, judges each attempt 
 | `POISSON_TASKS_TASK` | the task's name, as `depth:d2 task 4 (seed 55)` |
 | `POISSON_TASKS_MESSAGES` | the path of a JSON file with the task's opening messages, without the system text |
 
-The reply is what the command prints on standard output, read as UTF-8 with the space around it removed. Exit 0 with a reply that is not empty ends the attempt with a reply; anything else does not, and is judged `verifier_error` unless the call limit was hit. Standard error goes to a file in the run folder. An attempt may make the settings file's `[limits] max_model_calls` tool calls. It is judged as a run judges one, from the calls the server answered and the reply.
+The reply is what the command prints on standard output, read as UTF-8 with the space around it removed. Exit 0 with a reply that is not empty ends the attempt with a reply; anything else does not, and is judged `verifier_error` unless the call limit was hit; the attempt's line and the JUnit message then say that the agent gave no reply, or how its command ended. Standard error goes to a file in the run folder. An attempt may make the settings file's `[limits] max_model_calls` tool calls. It is judged as a run judges one, from the calls the server answered and the reply.
 
 Your command runs with your own rights, on your machine, and is not kept apart from anything on it, so a result is only as good as the agent is honest. An agent you do not trust belongs in an environment of its own.
 

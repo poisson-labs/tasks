@@ -34,8 +34,9 @@ agent that does the same thing write the same report but for each attempt's `sec
 task with attempts that did not pass still passes, with one `<flakyFailure>` per such attempt
 (Maven Surefire's convention, which CI readers show as a pass).  When it is not met, such a task
 is one `<failure>`, or one `<error>` when all of them were errors, whose message lists each
-attempt's label and its sentence.  Each attempt's line ends with what the agent did, where there
-is something to say, and an arm with lines has them in a `<system-out>` at the end of its suite.
+attempt's label and its sentence, and then, for an attempt that could not be judged, why
+(`Episode.why_unscored`).  Each attempt's line ends with what the agent did, where there is
+something to say, and an arm with lines has them in a `<system-out>` at the end of its suite.
 The flaky count is a property of the root, and so is the sentence that says every record is
 synthetic (`RECORDS`).  Where an argument was not compared, the root has a property `not_compared`
 that names them and says what makes them compared, and the `<system-out>` of each suite whose tasks
@@ -93,6 +94,17 @@ class Episode:
 
     def as_dict(self) -> dict[str, Any]:
         return dataclasses.asdict(self)
+
+    def why_unscored(self) -> str | None:
+        """Why an attempt that ended in time could not be judged, in the agent's terms: its command
+        ended with an error, or it gave no reply.  `None` for any other label."""
+        if self.label != "verifier_error":
+            return None
+        if self.exit_code:
+            how = (f"with exit code {self.exit_code}" if self.exit_code > 0
+                   else f"on signal {-self.exit_code}")
+            return f"the agent's command ended {how}"
+        return "the agent gave no reply (its command printed no text)"
 
 
 def by_task(episodes: Sequence[Episode]) -> dict[tuple[str, int], list[Episode]]:
@@ -206,6 +218,9 @@ def _attempt_line(episode: Episode) -> str:
     from poisson_tasks import outcomes
 
     line = f"attempt {episode.attempt}: {episode.label}: {outcomes.describe(episode.label)}"
+    why = episode.why_unscored()
+    if why is not None:
+        line += f" {why[0].upper()}{why[1:]}."
     words = episode.did["words"]
     return f"{line} What it did: {words}." if words else line
 
