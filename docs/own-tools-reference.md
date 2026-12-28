@@ -126,13 +126,13 @@ A value the tool file gives as plain text is stated in the request and not compa
 | row | the argument | what makes it compared |
 |---|---|---|
 | `not compared` | plain text: a string, or an argument with no type, that has no format, list of values or length | `"minLength": 1` on it, which says that it is never empty. Beside some patterns Tasks can then make up no value; there it takes the pattern's place, and the row says so |
-| `not stated` | one with a `pattern`, or another limit, that no value Tasks can make up fits. No request states it, and any value your agent sends there passes | a limit that a made-up value can fit: for an id with a `pattern`, `"minLength": 1` in the pattern's place |
+| `not stated` | one with a `pattern`, or another limit, that no value Tasks can make up fits. No request states it, and any value the tool file allows there passes | a limit that a made-up value can fit: for an id with a `pattern`, `"minLength": 1` in the pattern's place |
 
 - A row names six arguments at most, required ones first, and says where the rest are listed. The documents hold them all, as [`not_compared`](commands.md#machine-outputs).
 - A tool that changes something is in no task when all its arguments are plain text, when it has none, or when it needs one that no value fits, unless a flow you declared uses it. `init` and `doctor` name each in a `never asked` row, with the reason, and what makes tasks ask for it where something does.
 - `generate`, `run` and `test` read every task. `init` and `doctor` read 1,000 of a plan's tasks at most, as many of each level, and the row says when that is not every one.
 - An id that one call reads and a later call uses, as on a declared flow, is held by the same rule, on both ends.
-- Either change is a change to the tool file, so it makes new tasks, and earlier runs no longer compare with them.
+- Either change is a change to the tool file, so it makes new tasks, and earlier runs no longer compare with them. On `arguments`, whose levels are how many compared values a call carries, it can also change which levels there are, and the settings file then has to name one of those.
 - With `"minLength": 1` a note or a memo is compared too, byte for byte. Leave it plain text unless your agent has to send it word for word.
 - `landed`, `baddata` and `lagged` need a read with an argument that is compared. Where a set has the read and its argument is plain text, the line that says the dial is not offered names both, and with `"minLength": 1` on the argument the dial is offered.
 
