@@ -31,7 +31,7 @@ With `--mcp-command`, Tasks:
 
 The command is kept nowhere, and none of your server's tools is ever called. It works with the MCP client of `mcp` 1.x and of `mcp` 2.x, and saves the same file with either.
 
-From Python, `poisson_tasks.mcp_list.list_mcp_tools(command, consent=True)` is the same listing, and it works on either `mcp` major. `poisson_tasks.own.list_mcp_tools` works on `mcp` 1 only: on `mcp` 2 it fails, so call the `mcp_list` function there.
+From Python, `poisson_tasks.mcp_list.list_mcp_tools(command, consent=True)` is the same listing, on either `mcp` major. `poisson_tasks.own.list_mcp_tools` works on `mcp` 1 only.
 
 ## A first run
 
@@ -71,6 +71,8 @@ cat > tools.json <<'EOF'
 ]
 EOF
 ```
+
+**Say of every id that it is never empty.** An argument the file gives as plain text, with no format, list of values or length, is not compared: an agent that sends another value still passes. With `"minLength": 1` on it, it is compared. Adding it makes new tasks, and earlier runs no longer compare with them. `init`, `doctor` and `test` [name every such argument](own-tools-reference.md#what-is-not-compared).
 
 ### Point `init` at it
 
@@ -199,6 +201,7 @@ For each attempt `test` serves the task's simulated tools over MCP on 127.0.0.1 
 
 - **An agent that varies** will sometimes fail at the default: `--attempts 3 --require 0.9` holds it to nine in ten.
 - **Simulated tools** show how your agent chooses, fills in and recovers, not how your backend answers.
+- **Values not compared** are counted in the first line and named in a row.
 - **Keys** stay in the environment, which is never written down; the report holds the command as given.
 - **An agent in a container** needs the host's network to reach 127.0.0.1.
 - **Compare two versions** of your agent, in Prove: [prove.md](prove.md).
@@ -271,7 +274,7 @@ The verdict is the same vocabulary as on the built-in tasks, judged by replaying
 - `malformed_call`: a call named a tool outside the block, or broke its schema;
 - `turn_limit`.
 
-Arguments compare exactly: strings byte for byte, numbers by value, booleans and enums exactly.
+Arguments compare exactly: strings byte for byte, numbers by value, booleans and enums exactly. Plain text is not compared.
 
 On your tools every dial, depth included, is read on strict pass@1 against its first level, because a tool of yours has no stage past its goal, and what the leaky rate accepts is a side effect.
 
@@ -281,7 +284,7 @@ The request names what to do without naming the tool, or choosing the tool would
 
 The request states every value the call takes that Tasks can make up from the schema, required or not, so the model never has to ask which record to change or what to change it to: `Update an existing pet: id 482, name "mjmkhns", ...` rather than `Update an existing pet: photoUrls ["stvfi"].`
 
-A free-text value is stated and not checked. On the arguments dial the number of values stated is the level, so there the request states that many.
+A plain-text value is stated and not compared; one whose `pattern` no made-up value fits is not stated either ([both](own-tools-reference.md#what-is-not-compared)). On the arguments dial the number of values stated is the level, so there the request states that many.
 
 ## The dials on your tools
 
@@ -309,7 +312,7 @@ The probe ran on the built-in tasks and two models, so the statuses `doctor` pri
 
 - The decoy-tools dial (`distractor`) is not offered on your tools, and no dial has a control arm there.
 - The three dials added in 0.3.0 and the two added in 0.4.0 are experimental, no model having been measured on them yet, and `doctor` and `init` say so beside each.
-- Where a set has a write to target but no such read for `landed`, both say in one line why it is not offered. Since 0.4.0 the read's answer must be able to show one of the write's arguments: a read that answers the same before the write and after it tells a model nothing.
+- Where a set has a write to target but no such read for `landed`, both say in one line why it is not offered. A read's plain-text argument does not count, and where only that is in the way the line names it.
 
 ### Flows, for depth and shape
 
@@ -414,9 +417,9 @@ On both dials a read costs nothing, and reading until two answers in a row agree
 
 `init` warns, and `doctor` notes under the rows `carrier read`, `named key` and `showing read`, when a set falls short:
 
-- "baddata is not offered on this set": it needs a read tool with a checkable argument, and a write with a checkable argument that the read's answer has a field for.
+- "baddata is not offered on this set": it needs the read and the write the table names.
 - "baddata has no level 1 on this set": level 1 needs a read whose answer names what it was asked for; without one the set reaches 0, 2 and 3. The Petstore example document is such a set: none of its reads returns a field named as the argument it was read by.
-- "lagged is not offered on this set": it needs a read tool that takes one of the target write's arguments and whose answer shows another of them, or a lagging read could not be told from a write that failed. A read with no output schema can show a whole write; a read with one needs a field named as another of the write's arguments.
+- "lagged is not offered on this set": it needs the read the table names, or a lagging read could not be told from a write that failed. A read with no output schema can show a whole write; a read with one needs a field named as another of the write's arguments.
 
 ## The settings for your tools
 
@@ -479,11 +482,11 @@ The card's result names its run (the folder, the dollars spent, episodes kept of
 poisson-tasks card --compare published
 ```
 
-`poisson-tasks card --compare published` reads the card already written (no `--force` needed), prints that verdict in one line, `different  ...`, and writes `card/compare.md`: your card beside the published card of the same model when one measured it, each whole and pooling nothing.
+It writes `card/compare.md`, your card beside the same model's published card when there is one ([commands.md](commands.md#card)).
 
 ### The replies, in the guided session
 
-In the guided session, `replies` lists the episodes of the arm where the model broke most, each with its outcome and last reply, and opens one: every call with its arguments and the simulated answer, and the model's last reply, read from the run's own traces. Reading the traces needs the `verifiers` extra: without it, `replies` shows the two lines `run` shows without it, and the session stays open.
+In the guided session, `replies` lists the episodes of the arm where the model broke most, each with its outcome and last reply, and opens one: every call with its arguments and the simulated answer, and the model's last reply, read from the run's own traces. It needs the `verifiers` extra.
 
 ## Your tool file's contract hash
 

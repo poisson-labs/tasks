@@ -119,6 +119,21 @@ An answer for another record can then be told from an answer for the record aske
 
 Neither is an error: both come back in the tool's ordinary answer shape, with nothing on them to say so.
 
+### What is not compared
+
+A value the tool file gives as plain text is stated in the request and not compared, because nothing in the file says that it is anything but words. An attempt that sends another value there still passes. `init`, `doctor`, `generate`, `run`, `test` and `verify` name each such argument of the tasks they are about, under two rows:
+
+| row | the argument | what makes it compared |
+|---|---|---|
+| `not compared` | plain text: a string, or an argument with no type, that has no format, list of values or length | `"minLength": 1` on it, which says that it is never empty. Beside some patterns Tasks can then make up no value; there it takes the pattern's place, and the row says so |
+| `not stated` | one with a `pattern`, or another limit, that no value Tasks can make up fits. No request states it, and any value your agent sends there passes | `"minLength": 1` in the pattern's place |
+
+- A row names six arguments at most, required ones first, and says where the rest are listed. The documents hold them all, as [`not_compared`](commands.md#machine-outputs).
+- An id that one call reads and a later call uses, as on a declared flow, is held by the same rule, on both ends.
+- Either change is a change to the tool file, so it makes new tasks, and earlier runs no longer compare with them.
+- With `"minLength": 1` a note or a memo is compared too, byte for byte. Leave it plain text unless your agent has to send it word for word.
+- `landed`, `baddata` and `lagged` need a read with an argument that is compared. Where a set has the read and its argument is plain text, the line that says the dial is not offered names both, and with `"minLength": 1` on the argument the dial is offered.
+
 ### Two limits of the judge, for now
 
 - On a `shape` arm, two jobs can make the same middle call: the same tool with the same arguments, such as a lookup whose one argument is a two-value enum. Such a call is taken as the step of the job listed first that has not made it yet. For now, a run that does the jobs in the order the request lists them is judged right; in another order, the repeated call is answered `not_ready` when that earlier job has not made the step before it, and a correct run can be judged wrong.
