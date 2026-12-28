@@ -2,6 +2,91 @@
 
 All notable changes to Poisson Tasks.
 
+## 0.7.0 (2026-12-29)
+
+`poisson-tasks export --to prove` takes two runs of `poisson-tasks test`, one before and one after a change to your agent, to Poisson Prove, which says whether the agent got better, got worse, or whether the runs are too small to tell. On your own tools, every command that shows a plan or a result now names the arguments in which a wrong value still passes.
+
+A few commands answer differently on the same input. The next section lists them, with what to type for the old answer where there is a way. No hashed file changed: every task id is 0.6.1's, and so are the hashes of both generators, the engine and the vocabulary.
+
+### What answers differently
+
+- **`generate --arm` and `--knob` make your settings file's tasks (#179).** Beside a `tasks.toml` on the built-in tasks they wrote ten strict tasks a level into `tasks`, whatever the file said. They now take the file's count or seeds and its strictness, and write to its tasks folder, so the files hold the tasks a run of that folder uses. An option still wins over the file. For the old files, add `--tasks-per-level 10 --strictness strict --out tasks`. On your own tools `--knob` now keeps the file's strictness, where it made strict tasks; `--strictness strict` makes those. With no settings file nothing changes.
+- **`card --compare OTHER_RUN` answers `ok` where it said `different`, when the sampling settings are all that differs (#173).** It names each setting that differs first, with both values, and sets the two cards side by side, so a model that takes tool calls only at `reasoning_effort = "none"` can be compared with a Claude model. The line says that a shift between the two is then the model's and its settings' together. No option brings the old answer back. A script that must not mix settings reads the new `--json` key `differences`: it holds `decoding` for such a pair, `max_model_calls` where the cap on model calls differs, and nothing for every other answer. The exit code is 0 in both cases, as it was.
+- **The verifiers export gives a reward of 0 to a trace whose tool answers are not the ones its calls get.** The verdict comes from replaying the calls, so it is about an agent that read the replay's answers. A trace that holds other answers could earn 1. It now earns 0, its `leaky_pass` is 0 too, and one warning in the log names the first call that differs. A trace of an unchanged harness is not affected. There is no option for the old reward: if you see the warning, look at what stands between the tool server and the model.
+- **`verify --transcript` compares the tool answers too.** Where the transcript holds an answer its call does not get, the verdict is `replay_mismatch` with exit 4, whatever the calls did. A new `answers` row, and the key `answers` in `--json`, show the first such call and both answers. A transcript that holds no tool answers is judged on its calls alone, as before, and the row says so. A card's records make the same comparison for every dial.
+- **A last message with no text is no reply.** `null`, an empty string and white space alone were a reply in some places and not in others. The attempt is now `verifier_error` everywhere, or `turn_limit` where the limit was hit. A card counts it as a failed attempt, so a card made again from an earlier run that holds one can show a lower pass rate, and its record says `ended_without_text`.
+- **`verify --tasks` and `serve --tasks` refuse a line that was changed.** A line whose task id does not fit the rest of it is refused by its number, with exit 1, whichever task you name. Files that earlier releases wrote are read as they are.
+- **Options that were ignored are refused, with exit 2 (#183).** `generate` refuses `--show` with `--print`, `--out` or `--force` beside either, and `--controls` with `--no-controls`. `init` refuses `--controls` with `--no-controls`, `--fetch` with `--no-fetch` and `--check-key` with `--no-check-key`; the last one given used to win. Leave out the one you did not mean.
+- **`doctor` is `not ready`, with exit 4, when the settings file asks for something your tool file does not have (#176)**: a dial, a level, a recipe or an intent. It said `ok`, and `generate` then refused the file. The line is the one `generate` gives.
+- **`records changed` counts records.** On a built-in task, one call that changed three fields of one record was `records changed 3`. It is now 1, and so is `records_changed` in `verify --json`. On your own tools the number is what it was.
+- **The first line of `test` can be longer.** On a tool file with arguments that are not compared, it ends the count with `with 4 arguments not compared`. The word it opens with and the exit code are what they were.
+- **`init` asks one more question on your own tools**, what they are called, right after the file. With `--yes` nothing is asked and the name is what it was.
+- **The `prove` extra needs `poisson-prove` 0.7.5 or later.** It took any from 0.1.0. `pip install --upgrade "poisson-tasks[prove]"` brings it.
+
+### Compare two versions of your agent
+
+- **`poisson-tasks export --to prove BEFORE AFTER` puts two finished `test` runs in a Prove store** and prints the `poisson-prove diff` that compares them. Each job is one row, however many attempts it had, and passes when every attempt compared passed, so more attempts do not pass for more evidence. With two settings or more there is one row more for each thing the jobs ask for, under `whole set`. A job with an attempt that could not be judged is left out of both runs, and the output says how many and in which. Tasks prints counts; the rates and the verdict are Prove's.
+- **Two runs that did not do the same jobs are refused**, in a sentence that says what differs and what to do. Nothing is written. `--shared-jobs` compares the jobs both runs hold, and says what it leaves out.
+- **`--store` names the store** (`prove-runs` unless you say), `--arm` compares one setting, `--no-whole-set` leaves the last rows out, and `--accept` sets the smallest change the comparison has to be able to see. `--json` names the two runs, as `before.run` and `after.run`. The same export again writes nothing, and one that was cut off is finished by the same command.
+- **`test` ends with the export that compares the run with the one before it**, where Prove 0.7.5 or later is installed and an earlier run did the same jobs.
+- **[docs/prove.md](docs/prove.md) opens with a guide**: four commands, a try-out on the payments set that needs no agent and no key, what each answer means, how many jobs show how small a change, use in CI, and what can mislead.
+
+### On your own tools, what a pass does not say
+
+- **A `not compared` row names each argument in which a wrong value still passes**, because the tool file gives it as plain text, and says what makes it compared: `"minLength": 1` on it. `init`, `doctor`, `generate`, `run`'s plan and `test` print it, and `verify --transcript` has it for the task it judges, under `values`. What is compared does not change. [docs/own-tools-reference.md](docs/own-tools-reference.md#what-is-not-compared) has the rule.
+- **A `not stated` row names each argument whose `pattern`, or other limit, no made-up value fits.** No request states it, and any value sent there passes.
+- **A `never asked` row, in `init` and `doctor`, names each tool that changes something and that no task asks for**, and why. A set where no task can ask for anything gives that reason too. It said to declare a flow, which does not help.
+- **The documents list both.** `not_compared` is in `report.json` and in the `--json` of `test`, `generate`, `run --dry-run` and `verify --transcript`, and under `tools` for `init` and `doctor`, with `never_asked` beside it. Each key is there only when there is something to name, and no schema number changes. The JUnit file has a property `not_compared`.
+- **Where `landed`, `baddata` or `lagged` is not offered only because a read's argument is plain text, the line says so**, and what makes the dial offered.
+
+### Other additions
+
+- **`test` and `verify` say why an attempt could not be judged**: the agent gave no reply, or its command ended with an error, with the exit code. The label is still `verifier_error`, and the JUnit message says the same.
+- **`run` with no key set shows its plan and what it would cost, and then refuses**, in the same words and with exit 1. Under `--json` the refusal holds the plan's figures.
+- **The guided session knows the runs of your own agent.** On your own tools its home screen says how the newest run of `test` went, `runs` lists them, and `test` is a word and a step.
+- **A broken tool file is refused with the line and the column**, for JSON and YAML, and a misspelled option with the closest one there is.
+- **`init` has a `price` line when it knows no price for the model (#174)**, and a plan for a model whose cache writes OpenAI charges for has a `cache` line (#175). The charge is in neither the figure nor the cap, and adds a quarter of the input cost at most.
+- **[docs/commands.md](docs/commands.md) has a GitHub Actions workflow for `test`** that shows on the pull request which level failed and what the gate needs. [docs/config.md](docs/config.md#decoding) has the commands that compare an OpenAI model with a Claude model.
+
+### Fixes
+
+- **`generate --arm ID --show` finds the settings file's own tasks (#172)**, by its seeds and strictness. It refused most of them.
+- **`generate` and `test` take `--arm` and `--knob` on a settings file with a price and only a token cap (#182).**
+- **`card --compare` gives the right reason.** A cap on model calls that differs is named, with both values (#191). A run that was stopped is said to be, with how many tasks it holds (#190); it was said to have other `[own]` settings. A strictness or a split that differs is named also where the sampling settings differ. `compare.md` no longer says "measured the same way" of cards it names a difference between, for `--compare published` too.
+- **`doctor` and `init` on your own tools say that the tokenizer file is missing (#178).** Both ended in an unexpected failure.
+- **The example agent tries again for 20 seconds when a connection cannot be opened, and says why it could not (#187).** A call that may have reached the server is never sent twice. `test` says how many attempts ended without their server, and asks again for 20 seconds when no port is free.
+- **Chat messages that open with the earlier calls of the task's own prompt are judged on the calls after them.** `verify --transcript` took a `history` task's earlier calls for the model's.
+- **A tasks file with a Unicode line separator in a description is read.** Such a character inside a line ended it.
+- **`init` on your own tools** says what the set is not offered once the questions that decide it are answered, and its settings file no longer names the built-in generator's version and the preset `card` in two comments.
+- **`python -m poisson_tasks.prove_example` prints commands that run as printed.** They needed a `PYTHONPATH` that nothing named. Its `registry.py` is now beside `sweep.toml`, where it was in `modules`, and the end says where to compare two versions of an agent.
+- **`timeouts`, `ratelimits`, `landed`, `baddata` and `lagged` are said to have been measured once**, on a model since shut down, with no published result. They were said not to have been measured on any model. They are still experimental. The price table and the docs say that `gpt-5-nano-2025-08-07` is shut down.
+
+### Not fixed yet
+
+These are in the hashed generator, simulator and engine files, which change only with a new generator version.
+
+- **A request that leaves out a value the read or the write needs.** On your own tools, a request on `baddata`, `arguments` or `spread` can leave out a required argument that the tool file gives as plain text, so an agent that asks for it cannot pass and one that makes it up can. `"minLength": 1` on the argument puts it in the request.
+- **Jobs done in another order (#140).** On a `shape` arm, a correct run that does two jobs in another order can be judged wrong. `docs/own-tools-reference.md`, "Two limits of the judge, for now". #140 has two more cases, on reading back a write and on `lagged`.
+- **Numbers compared as floats (#138).** On your own tools two integers are taken as equal when they round to the same float, which happens only above `2**53`, and an integer argument larger than the largest float is judged `verifier_error`. Same section.
+- **Tool sets that fail at some seeds (#142).** `init` can take a set that `generate` then refuses at some seeds, for example one whose argument has a `pattern` that few strings match.
+- **A tool file that refers to itself, read from Python (#139).** `own.read_tools` called from Python raises `RecursionError` on such a file. The commands refuse it in one line.
+- **The own-tools readers' schemas (#143).** The readers take a set whose tools all read, which `init` then refuses, and keep or refuse the wrong schemas in the three other cases #143 lists.
+- **Misspellings in Python (#134, #141).** `ArmSpec` checks neither its strictness nor its depth and distractor levels, and `own.generator.generate` takes a misspelled strictness or split. The settings file and the command line refuse them.
+- **Arms that share an id, in Python (#135).** `knobs.check_pins` does not compare a key with its bundle's own arm id, and `tasks.generate_contrast` keeps one of two arms with the same id.
+- **A negative `seq_start`, in Python (#136).** `engine.init_state` takes one, and the next answer's sequence field cannot be read as a number. No generated task has one.
+- **A server that exits at once, read from Python (#110).** The refusal of `own.list_mcp_tools` ends in different words from one call to the next. `init --mcp-command` gives one sentence.
+
+These are in files that are not hashed.
+
+- **A finished run asks for a key.** `run` on a run that holds every episode sends nothing, and is still refused with exit 1 where the key's variable is not set. Set it to see the result again, or build the card, which needs no key.
+- **A card on your own tools says less than `card --compare` accepts.** Its page says that two cards compare only when the tool file, the settings and the seeds are the same. Sampling settings and the cap on model calls may differ, and are named.
+- **A card on your own tools does not name the arguments that are not compared.** The run's plan and `generate` do.
+
+These are in the tooling for the next cards, which no card filed in this release uses.
+
+- **The card run's `gpt-6-luna` is set to an effort OpenAI refuses.** `card_run` asks for `gpt-6-luna` at `reasoning_effort = "low"`, and OpenAI takes that model's tool calls on Chat Completions only at `"none"`.
+- **The six points 0.5.0 lists under "Not fixed yet"** for `card_void`, `card_v2`, `cards.recompute`, `calibration.card_claims`, `card_run rerun-void` and a version 2 card's files are as they were.
+
 ## 0.6.1 (2026-12-27)
 
 0.6.0 was never published on PyPI. This is the same code under a new version number, and the section lists everything that changed since 0.5.0.

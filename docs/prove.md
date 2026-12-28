@@ -9,6 +9,8 @@ Prove is a separate tool that compares two runs and says how sure it can be. It 
 pip install "poisson-tasks[prove]"
 ```
 
+This needs Tasks 0.7.0 or later. On an older install, `pip install --upgrade "poisson-tasks[prove]"` brings it.
+
 ## Four commands
 
 In the folder that holds your `tasks.toml` ([own-tools.md](own-tools.md) makes one), with your own commands in place of `python v1.py` and `python v2.py`:

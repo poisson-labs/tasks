@@ -136,5 +136,6 @@ def test_contributing_names_the_re_freeze_and_the_count() -> None:
     # Retrofitted again for 0.5.0: or 0.5.0.
     # Retrofitted again for 0.6.0: or 0.6.0.
     # Retrofitted again for 0.6.1: or 0.6.1.
-    assert re.search(r"At 0\.(?:4\.[012345678]|5\.0|6\.[01]) the suite is [\d,]+ tests", contributing), contributing[:0]
+    # Retrofitted again for 0.7.0: or 0.7.0.
+    assert re.search(r"At 0\.(?:4\.[012345678]|5\.0|6\.[01]|7\.0) the suite is [\d,]+ tests", contributing), contributing[:0]
     assert "`N1` to `N36`" in contributing
