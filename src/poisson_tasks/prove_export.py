@@ -637,6 +637,7 @@ class State(enum.Enum):
     """How far a run is written.  Prove writes a run's rows as one batch or not at all."""
 
     ABSENT = "not there"
+    BEGUN = "there, with its folders and no manifest"
     OPEN = "there, with no row"
     FILLED = "there with every row, and not marked complete"
     WHOLE = "complete"
@@ -656,6 +657,8 @@ def _state(store: str, run: Run) -> State:
     place = os.path.join(store, run.id)
     if not os.path.lexists(place):
         return State.ABSENT
+    if _only_begun(place):
+        return State.BEGUN
     held = Store(store)
     half = Refused(f"{place} is not a whole run; delete it, or give --store another folder")
     try:
@@ -672,6 +675,31 @@ def _state(store: str, run: Run) -> State:
     if rows == 0 and manifest.status != "complete":
         return State.OPEN
     raise half
+
+
+_HALF_MANIFEST = "manifest.json.tmp"
+"""What Prove calls a run's manifest until all of it is written."""
+
+
+def _only_begun(place: str) -> bool:
+    """Whether `place` holds no more than Prove makes before a run's manifest: its folder for the
+    rows, with nothing in it, and a manifest under its first name."""
+    if os.path.islink(place) or not os.path.isdir(place):
+        return False
+    held = set(os.listdir(place))
+    rows = os.path.join(place, "episodes")
+    return held <= {"episodes", _HALF_MANIFEST} and (
+        "episodes" not in held or (os.path.isdir(rows) and not os.path.islink(rows)
+                                   and not os.listdir(rows)))
+
+
+def _clear_begun(place: str) -> None:
+    """Take away what `_only_begun` allows, and nothing else: a folder with a file in it stays."""
+    if os.path.lexists(os.path.join(place, _HALF_MANIFEST)):
+        os.unlink(os.path.join(place, _HALF_MANIFEST))
+    if os.path.lexists(os.path.join(place, "episodes")):
+        os.rmdir(os.path.join(place, "episodes"))
+    os.rmdir(place)
 
 
 def changed(store: str, runs: Sequence[Run], before: Sequence[State]) -> bool:
@@ -691,7 +719,9 @@ def write(store: str, run: Run, state: State) -> None:
     if state is State.WHOLE:
         return
     held = Store(store)
-    if state is State.ABSENT:
+    if state is State.BEGUN:
+        _clear_begun(os.path.join(store, run.id))
+    if state in (State.ABSENT, State.BEGUN):
         # A backend that starts with `import:` would pair with nothing.  `passed` is declared as
         # neither a failure nor a success, so each row is tested once.
         held.create_run(

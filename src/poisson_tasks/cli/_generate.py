@@ -540,11 +540,19 @@ def _show(ctx: Context, plan: Any, turn_cap: int) -> Result:
                                for key, value in dict(arguments).items())
         steps.append((call_name, shown_args, observation))
     answers = [(name_, label, sentence) for name_, label, sentence, _ in wrong_answers(bundle)]
+    held: dict[str, Any] = {}
+    uncompared: list[Any] = []
+    if plan.own is not None:
+        from poisson_tasks import own_compared
+
+        found = own_compared.find([bundle])
+        uncompared = not_compared_rows(ctx, found, str(plan.own["file"]), " (--json lists them)")
+        held = found.key()
     return Result(
         schema=SCHEMA, verdict="ok", sentence=f"{name}: {header}",
         rows=[Row("task id", bundle.task_id)] + (
             [Row("the plan's other arms", f"{_format.words(others)} (--arm names one)")]
-            if others else []),
+            if others else []) + uncompared,
         document=[
             Part("what the model is shown", "quote", f"{bundle.system_prompt}\n\n{prompt}"),
             Part("the tools it may call", "tools", tools),
@@ -552,5 +560,6 @@ def _show(ctx: Context, plan: Any, turn_cap: int) -> Result:
             Part("the wrong answers it ships with, and their verdicts", "answers", answers),
         ],
         data={"task": name, "task_id": bundle.task_id, "seed": bundle.seed,
-              "arm": bundle.arm_id, **split_key(str(spec.split)), "reference_calls": calls},
+              "arm": bundle.arm_id, **split_key(str(spec.split)), "reference_calls": calls,
+              **held},
     )

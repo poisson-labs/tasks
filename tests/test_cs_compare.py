@@ -9,7 +9,8 @@ and the two could not be compared at all.
   settings' together; `compare.md` starts with the line, and `--json` has `differences`.
 - **CS.2** the values follow the order the two folders are given in.
 - **CS.3** a setting that is the same is not named, whichever one differs.
-- **CS.4** one model with two settings is not said to be a change of model.
+- **CS.4** one model with two settings is not said to be a change of model; one model's name with
+  two revisions, or with one on one side only, is not said to be the same model.
 - **CS.5** any other difference refuses as it does without a sampling difference, in the same words.
 - **CS.6** a cap on model calls that differs beside the settings is named with them; alone, it
   is named by itself.
@@ -199,6 +200,23 @@ def test_cs_4_one_model_with_two_settings_is_not_a_change_of_model(
     named_first(answer, said("a-openai", "b-claude", TWO, "the sampling settings", ONE_MODEL),
                 "a-openai", "b-claude", TWO, ["decoding"])
     assert "the model's" not in answer.document["sentence"]
+
+
+@needs_uv
+@pytest.mark.parametrize(("one", "other", "meaning"), [
+    ("runner@1", "runner@2", TWO_MODELS), ("runner@1", "runner", TWO_MODELS),
+    ("runner@1", "runner@1", ONE_MODEL),
+])
+def test_cs_4_two_revisions_of_a_model_are_not_one_model(
+    one: str, other: str, meaning: str, fd4_runs: RunFolders, world: World,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    a = with_plan(fd4_runs["strict"].folder, world.tmp / "a-openai", decoding=SENT, model=one)
+    b = with_plan(fd4_runs["strict_again"].folder, world.tmp / "b-claude", decoding=UNSENT,
+                  model=other)
+    named_first(compare(a, b, monkeypatch),
+                said("a-openai", "b-claude", TWO, "the sampling settings", meaning),
+                "a-openai", "b-claude", TWO, ["decoding"])
 
 
 # ---------------------------------------------------------------------------

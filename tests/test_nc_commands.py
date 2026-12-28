@@ -15,7 +15,14 @@ frozen as tests.  `test` is in `tests/test_nc_test.py` and `run`'s plan in `test
 - **NC2.8**: a file whose values are all compared prints what it printed: no row, no key;
 - **NC2.10**: a settings file may name a million seeds, so `init` and `doctor` read a thousand tasks
   at most, as many of each level, and say so; `generate` makes every task and reads every one;
-- **NC2.9**: without the tokenizer file `doctor` still answers, and says nothing it cannot know.
+- **NC2.9**: without the tokenizer file `doctor` still answers, and says nothing it cannot know;
+- **NC2.11**: `generate --show` says it of the one task it shows, in a row and under `--json`;
+- **NC2.12**: on the `arguments` dial the advice also changes which levels the set reaches, and the
+  row says so;
+- **NC2.13**: `init` has read the plan's tasks before it writes, so a Ctrl-C while it reads them
+  leaves the settings file, and its copy of an older one, as they were, as the line says;
+- **NC2.14**: a set the generator makes no task of at some seed is taken by `init`, exit 0, as it
+  was, and a row gives the generator's own words for it.
 """
 
 from __future__ import annotations
@@ -29,7 +36,15 @@ import pytest
 
 from tests import nc_support as nc
 from tests import pb_support as pb
-from tests.fd5_support import Ran, World, invoke, patch_everywhere, strict_json, world
+from tests.fd5_support import (
+    Ran,
+    World,
+    invoke,
+    patch_everywhere,
+    strict_json,
+    tree,
+    world,
+)
 from tests.ty_support import PROG
 
 __all__ = ["world"]
@@ -297,3 +312,95 @@ def test_nc2_9_doctor_without_the_tokenizer_file_says_only_what_it_knows(
     ran = _call(["doctor", "--offline"], monkeypatch, 4)
     assert nc.row(ran.out, "not compared") is None
     assert nc.row(ran.out, "file") is not None and nc.row(ran.out, "knobs") is not None
+
+
+def test_nc2_11_generate_show_says_it_of_the_task_it_shows(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from poisson_tasks.agent_session import load_tasks
+
+    _folder(world, monkeypatch, tasks=5)
+    bundles = list(load_tasks(world.work / "tasks.toml"))
+    arm = bundles[0].arm_id
+    for number, bundle in enumerate((one for one in bundles if one.arm_id == arm), 1):
+        argv = ["generate", "--arm", arm, "--show", "--task", str(number)]
+        want = nc.listed([bundle])
+        assert want, "every task of this set has one"
+        assert _flat(_document(argv, monkeypatch)["not_compared"]) == want
+        names = ", ".join(name for _tool, name, _why in want)
+        assert nc.row(_call(argv, monkeypatch).out, "not compared") == nc.plain_text(
+            f"{want[0][0]}: {names}", one=len(want) == 1)
+    nc.says_nothing(_call(["generate", "--arm", "depth:d1", "--show", "--config", "none.toml"],
+                          monkeypatch, None).out)
+
+
+def test_nc2_12_on_arguments_the_advice_says_that_it_moves_the_levels(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def tools(**invoice: Any) -> bytes:
+        def tool(name: str, properties: dict[str, Any]) -> dict[str, Any]:
+            return {"type": "function", "function": {
+                "name": name, "description": f"{name} for an invoice.", "parameters": {
+                    "type": "object", "properties": properties, "required": list(properties)}}}
+
+        invoice_id = {"type": "string", **invoice}
+        return json.dumps([
+            tool("send_payout", {"invoice_id": invoice_id, "amount": {"type": "integer"},
+                                 "currency": {"type": "string", "enum": ["USD", "CAD"]}}),
+            tool("get_payout", {"invoice_id": {"type": "string"}})]).encode()
+
+    level_two = ("--own-read", "get_payout", "--recipe", "custom", "--knob", "arguments",
+                 "--levels", "2")
+    made = _folder(world, monkeypatch, tools(), *level_two, name="pay", effects=False)
+    said = nc.plain_text("send_payout: invoice_id", one=True) + nc.OTHER_LEVELS
+    assert nc.row(made.out, "not compared") == said
+    assert _says(world, monkeypatch, "not compared") == {"doctor": said, "generate": said}
+    # it is true: with the advice taken, the level the settings file names is not there
+    (world.work / "tools.json").write_bytes(tools(minLength=1))
+    ran = _call(["generate", "--force"], monkeypatch, 1)
+    assert "level 2 is not a arguments level on this set; the levels it reaches are 3" in ran.err
+    # on another dial the levels stay, and nothing is said of them
+    made = _folder(world, monkeypatch, tools(), "--own-read", "get_payout", "--recipe", "custom",
+                   "--knob", "faults", "--levels", "0", name="pay", effects=False)
+    assert nc.row(made.out, "not compared") == nc.plain_text("send_payout: invoice_id", one=True)
+
+
+@pytest.mark.parametrize("older", [False, True])
+def test_nc2_13_ctrl_c_while_init_reads_the_tasks_leaves_the_folder_as_it_was(
+    older: bool, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (world.work / "tools.json").write_bytes(nc.PAYDESK.read_bytes())
+    if older:
+        _folder(world, monkeypatch, tasks=1)
+    before = tree(world.work)
+
+    def stopped(*_args: Any, **_kwargs: Any) -> Any:
+        raise KeyboardInterrupt
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(nc.own_compared(), "find_in_plan", stopped)
+        ran = _call(nc.init_argv("--force", tasks=5), monkeypatch, 130)
+    assert ran.out.splitlines()[-1] == "stopped  interrupted: nothing was written", ran
+    assert tree(world.work) == before
+
+
+def test_nc2_14_a_set_that_fails_at_some_seed_is_taken_and_the_row_says_so(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    few = nc.one_argument({"type": "string", "pattern": "^[a-f]"}, required=True)
+    (world.work / "tools.json").write_bytes(few)
+    argv = [word for word in nc.init_argv("--recipe", "custom", "--knob", "faults", "--levels", "0",
+                                          "--seeds", "1-60", name="pay", effects=False)
+            if word not in ("--tasks-per-level", "2")]
+    made = _call(argv, monkeypatch)
+    assert made.first.startswith("ok  wrote tasks.toml: faults at 0 on your tools"), made
+    generated = _call(["generate"], monkeypatch, 1)
+    refusal = generated.err.splitlines()[0].removeprefix("error: ")
+    assert refusal.startswith("generation refuses faults:f0 at seed "), refusal
+    assert nc.row(made.out, "tasks") == (
+        f"{refusal}. generate, run and test refuse the whole plan for it, so choose other seeds: "
+        "run init again with --force and --seeds")
+    assert nc.row(made.out, "not compared") is None
+    tested = _call(["test", "--agent", "true", "--dry-run"], monkeypatch, 1)
+    assert tested.err.splitlines()[0] == f"error: {refusal}"
+    assert _call(["doctor", "--offline"], monkeypatch, None).code in (0, 4)

@@ -4478,7 +4478,8 @@ def _settings_that_differ(a: Provenance, b: Provenance) -> tuple[tuple[str, str,
 def comparable(a: Artifact, b: Artifact, *, name_settings: bool = False) -> Comparison:
     """Whether `a` and `b` were measured the same way, and what they share: the first field of
     `_COMPARABLE` they differ in, said in words, or none; whether both measured one model
-    (matched without a revision); and the arms both hold a cell of, in `a`'s order.
+    (matched without a revision, but for two runs, whose records name what each asked for); and the
+    arms both hold a cell of, in `a`'s order.
 
     With `name_settings`, for two runs, sampling settings that differ are listed in `settings`
     and are not that field: the first of the others is, so nothing else is hidden by them.  A cap
@@ -4488,8 +4489,9 @@ def comparable(a: Artifact, b: Artifact, *, name_settings: bool = False) -> Comp
     if settings:
         differ = [name for name in differ if name not in _NAMED]
     field = differ[0] if differ else None
-    a_models = {_bare(str(cell["model"])) for cell in a.cells}
-    b_models = {_bare(str(cell["model"])) for cell in b.cells}
+    called = str if name_settings else _bare
+    a_models = {called(str(cell["model"])) for cell in a.cells}
+    b_models = {called(str(cell["model"])) for cell in b.cells}
     b_arms = {str(cell["arm_id"]) for cell in b.cells}
     return Comparison(
         field=field,

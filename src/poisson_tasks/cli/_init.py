@@ -272,6 +272,19 @@ def init(ctx: Context) -> Result:
                           ) from None
         found = providers.check_key(made.model)
 
+    # the plan's tasks are read before anything is written, since that can take a while: a Ctrl-C
+    # then leaves the folder as it was
+    uncompared: Any = None
+    unmade = ""
+    if plan is not None:
+        from poisson_tasks import own_compared
+
+        try:
+            uncompared = own_compared.find_in_plan(plan, own_compared.read_of_each(plan))
+        except ValueError as refused:
+            # the generator's own line for a seed it can make no task of on these tools
+            unmade = str(refused)
+
     # the file, once, atomically; a file it replaces is kept as `<name>.bak` (G10)
     text = config.dump_config(made)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -317,11 +330,13 @@ def init(ctx: Context) -> Result:
         rows.append(Row("your tools", _tools_row(own_setup)))
         data["tools"] = _tools_data(own_setup)
         if plan is not None:
-            from poisson_tasks import own_compared
-
-            uncompared = own_compared.find_in_plan(plan, own_compared.read_of_each(plan))
-            rows += not_compared_rows(ctx, uncompared, str(plan.own["file"]))
-            data["tools"].update(uncompared.key())
+            if unmade:
+                rows.append(Row("tasks", f"{unmade}. generate, run and test refuse the whole plan "
+                                         "for it, so choose other seeds: run init again with "
+                                         "--force and --seeds"))
+            else:
+                rows += not_compared_rows(ctx, uncompared, str(plan.own["file"]))
+                data["tools"].update(uncompared.key())
             unasked = own_compared.never_asked(own_setup.toolset, own_setup.flows)
             rows += never_asked_rows(ctx, unasked, str(plan.own["file"]))
             data["tools"].update(unasked.key())
