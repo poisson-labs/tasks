@@ -7,7 +7,8 @@
 - **NC5.3**: the same on the tasks of a declared flow, where the id the read gave is ignored;
 - **NC5.4**: with `"minLength": 1` on the ids the same agent fails every attempt, exit 4, and an
   agent that is right passes;
-- **NC5.5**: only the arms that ran are counted, and a gate that is not met says it too;
+- **NC5.5**: only the arms that ran are counted, each suite names its own arm's, and a gate that is
+  not met says it too;
 - **NC5.6**: forty of them are one row that names six and points to the report, in the JUnit file
   too, and the report holds them all;
 - **NC5.7**: the payments set prints, and writes, nothing new.
@@ -154,6 +155,29 @@ def test_nc5_5_only_the_arms_that_ran_are_counted_and_a_failed_gate_says_it(
     assert _verdict(done) == ("failed  0 of 2 attempts passed on paydesk, with 1 argument not "
                               "compared; the gate needs every one")
     assert nc.row(_after(done), "not compared") == nc.plain_text("send_payout: memo", one=True)
+
+
+def test_nc5_5_arms_that_reach_other_arguments_name_other_arguments(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With no fault either change is asked for; at depth 2 the payment, of the invoice that was
+    read."""
+    _folder(world, monkeypatch, None, *nc.FLOW, "--recipe", "custom", "--dial", "faults=0",
+            "--dial", "depth=2", tasks=5)
+    done = _test(world, "--junit", "results.xml")
+    assert ", with 5 arguments not compared; " in _verdict(done)
+    assert nc.row(_after(done), "not compared") == nc.plain_text(
+        "get_invoice: invoice_id · send_payout: invoice_id, memo · add_audit_note: invoice_id, note")
+    lines = {suite.get("name"): str(suite.findall("system-out")[0].text).splitlines()[-1]
+             for suite in junit_of(world.work / "results.xml").iter("testsuite")}
+    ends = "; a wrong value there still passes"
+    assert lines == {
+        "faults:f0": "not compared: send_payout: invoice_id, memo · add_audit_note: invoice_id, "
+                    f"note{ends}",
+        "depth:d2": f"not compared: get_invoice: invoice_id · send_payout: invoice_id, memo{ends}"}
+    one = _test(world, arms=["depth:d2"])
+    assert ", with 3 arguments not compared; " in _verdict(one)
+    assert nc.row(_after(one), "not compared") == nc.plain_text(nc.WITH_THE_FLOW)
 
 
 def test_nc5_6_forty_of_them_are_one_short_row_and_the_report_has_them_all(

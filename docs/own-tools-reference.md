@@ -126,7 +126,7 @@ A value the tool file gives as plain text is stated in the request and not compa
 | row | the argument | what makes it compared |
 |---|---|---|
 | `not compared` | plain text: a string, or an argument with no type, that has no format, list of values or length | `"minLength": 1` on it, which says that it is never empty. Beside some patterns Tasks can then make up no value; there it takes the pattern's place, and the row says so |
-| `not stated` | one with a `pattern`, or another limit, that no value Tasks can make up fits. No request states it, and any value your agent sends there passes | `"minLength": 1` in the pattern's place |
+| `not stated` | one with a `pattern`, or another limit, that no value Tasks can make up fits. No request states it, and any value your agent sends there passes | a limit that a made-up value can fit: for an id with a `pattern`, `"minLength": 1` in the pattern's place |
 
 - A row names six arguments at most, required ones first, and says where the rest are listed. The documents hold them all, as [`not_compared`](commands.md#machine-outputs).
 - `generate`, `run` and `test` read every task. `init` and `doctor` read 1,000 of a plan's tasks at most, as many of each level, and the row says when that is not every one.
