@@ -16,7 +16,8 @@ calls get is no measurement of the model on this task.  Frozen as tests:
   `turn_limit` for the reward, for `verify` and in its record, built-in and on your own tools;
 - **JB6**: a trace that holds no tool message is judged on its calls, as it was;
 - **JB7**: calls made at once on a built-in task are compared in the order the tools numbered their
-  answers, as they are judged, whatever order the message lists them in.
+  answers, as they are judged, whatever order the message lists them in, and also where the trace
+  holds each answer as a list of one text part.
 """
 
 from __future__ import annotations
@@ -193,14 +194,22 @@ def test_jb6_a_trace_with_no_tool_message_is_judged_on_its_calls(
     assert row_label(argv, trace, monkeypatch) == "passed"
 
 
+@pytest.mark.parametrize("parts", [False, True])
+@pytest.mark.parametrize(("arm", "listed"), [
+    ("depth:d3", [2, 0, 1]),  # the third call listed first; the server took them as numbered
+    ("shape:w4", [1, 0, 2, 3]),
+])
 def test_jb7_calls_made_at_once_are_compared_in_the_order_their_answers_were_numbered(
-    world: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    arm: str, listed: list[int], parts: bool, world: World, tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import verifiers.v1 as vf
 
-    argv, bundle, calls, _said = named("built-in", "depth:d3", world, monkeypatch)
+    argv, bundle, calls, _said = named("built-in", arm, world, monkeypatch)
     served = said_by_the_server("built-in", bundle, calls)
-    listed = [2, 0, 1]  # the message lists the third call first; the server took them as numbered
+
+    def content(text: str) -> Any:
+        return [vf.TextContentPart(text=text)] if parts else text
 
     def at_once(said: list[str]) -> tuple[Any, Any]:
         task, trace = trace_of("built-in", bundle, (), (), reply=None)
@@ -208,8 +217,8 @@ def test_jb7_calls_made_at_once_are_compared_in_the_order_their_answers_were_num
                 (vf.AssistantMessage(content=None, tool_calls=[
                     vf.ToolCall(id=f"made-{n}", name=calls[n][0],
                                 arguments=json.dumps(calls[n][1])) for n in listed]), True),
-                *((vf.ToolMessage(tool_call_id=f"made-{n}", content=said[n], name=calls[n][0]),
-                   False) for n in listed),
+                *((vf.ToolMessage(tool_call_id=f"made-{n}", content=content(said[n]),
+                                  name=calls[n][0]), False) for n in listed),
                 (vf.AssistantMessage(content="Done."), True)):
             trace.nodes.append(vf.MessageNode(parent=len(trace.nodes) - 1, message=message,
                                               sampled=sampled))
@@ -219,7 +228,7 @@ def test_jb7_calls_made_at_once_are_compared_in_the_order_their_answers_were_num
     assert scored(task, trace) == (1.0, 1.0)
     assert row_label(argv, trace, monkeypatch) == "passed"
     assert record_of(tmp_path, trace).label == "passed"
-    task, trace = at_once([served[0], changed(served[1]), served[2]])
+    task, trace = at_once([served[0], changed(served[1]), *served[2:]])
     assert scored(task, trace) == (0.0, 0.0)
     assert row_label(argv, trace, monkeypatch) == MISMATCH
     assert record_of(tmp_path, trace).label == MISMATCH

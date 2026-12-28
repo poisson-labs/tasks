@@ -22,7 +22,9 @@ nothing about how the model does on this task.  Frozen as tests:
   `ToolSession.call` returns is that answer; the same text in other white space is not;
 - **JA8**: `ToolSession.finish` and `verify` on the session's own transcript agree, as they did;
 - **JA9**: calls made at once on a built-in task are compared in the order the tools numbered their
-  answers, which is the order they are judged in, whatever order the message lists them in.
+  answers, which is the order they are judged in, whatever order the message lists them in;
+- **JA10**: chat messages with a tool answer that answers no call are refused in one line that names
+  the message and the id, exit 1: an answer nobody compared is not left out of a pass in silence.
 
 What each answer should be comes from the engine and the own simulator, not from the code that
 compares.
@@ -35,9 +37,10 @@ from typing import Any
 
 import pytest
 
-from tests.fd5_support import World, world
+from tests.fd5_support import World, invoke, world
 from tests.helpers import live_observations
 from tests.ty_support import (
+    PROG,
     answers,
     attempts,
     chat,
@@ -406,3 +409,58 @@ def test_ja9_calls_made_at_once_are_compared_in_the_order_their_answers_were_num
     assert found["label"] == MISMATCH, found
     assert found["answers"]["difference"] == {
         "call": 2, "name": calls[1][0], "transcript": changed(served[1]), "tool": served[1]}, found
+
+
+# ---------------------------------------------------------------------------
+# JA10
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("kind", "arm"), [("built-in", "depth:d2"), ("own", "faults:f0")])
+def test_ja10_an_answer_to_no_call_is_refused(
+    kind: str, arm: str, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    argv, _bundle, calls, said = named(kind, arm, world, monkeypatch)
+    good = messages(calls, said, "Done.")
+    first = next(n for n, row in enumerate(good) if row["role"] == "tool")
+    answer = good[first]
+
+    def refused(rows: list[dict[str, Any]], number: int, names: str) -> None:
+        write(rows)
+        ran = invoke([*argv, "--transcript", "attempt.json"], prog=PROG, monkeypatch=monkeypatch)
+        assert (ran.code, ran.out) == (1, ""), ran
+        assert ran.err.splitlines()[0] == (
+            f"error: the transcript's message {number} is a tool answer {names}, so it cannot be "
+            "compared with what the tool gives"), ran.err
+
+    other = "to the call \"somebody-elses\", which no message before it made"
+    # its id is no call's; it has no id; it comes before its call
+    refused([*good[:first], {**answer, "tool_call_id": "somebody-elses"}, *good[first + 1:]],
+            first + 1, other)
+    refused([*good[:first], {"role": "tool", "content": answer["content"]}, *good[first + 1:]],
+            first + 1, "with no tool_call_id")
+    refused([good[0], answer, *good[1:]], 2, "to the call \"made-0\", which no message before it "
+                                             "made")
+    # a second answer to a call that has one, whatever it says
+    for text in (said[0], "Another answer"):
+        refused([*good[:first + 1], {**answer, "content": text}, *good[first + 1:]], first + 2,
+                "to the call \"made-0\", which is answered already")
+    write(good)
+    assert verified(argv, monkeypatch)["label"] == "passed"
+
+
+def test_ja10_calls_that_share_an_id_or_have_none_are_answered_in_their_order(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    argv, _bundle, calls, said = named("built-in", "depth:d2", world, monkeypatch)
+    good = messages(calls, said, "Done.")
+    for same in ("call_0", None):
+        rows = json.loads(json.dumps(good))
+        for row in rows:
+            for call_made in row.get("tool_calls") or ():
+                call_made["id"] = same
+            if row["role"] == "tool":
+                row["tool_call_id"] = same
+        write(rows)
+        found = verified(argv, monkeypatch)
+        assert (found["label"], found["answers"]["compared"]) == ("passed", len(calls)), same

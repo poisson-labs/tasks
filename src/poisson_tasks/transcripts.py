@@ -181,8 +181,7 @@ def from_trace(trace: Any, *, own: bool) -> Transcript:
     return Transcript(
         form=TRACES_FORM, turns=turns, ended_with_reply=ended,
         turn_limit_hit=trace.stop_condition == "max_turns",
-        answers=tuple(_answer_text(content) for content, _call
-                      in _ordered_exchanges(trace, as_made=own)),
+        answers=tuple(content for content, _call in _ordered_exchanges(trace, as_made=own)),
     )
 
 
@@ -443,6 +442,11 @@ def _ordered(
     return tuple(turns), reply_of(reply) is not None, order
 
 
+def _call_id(value: Any) -> str:
+    """The id a chat message gives a call, and nothing where it gives none."""
+    return "" if value is None else str(value)
+
+
 def _message_text(message: Mapping[str, Any]) -> str:
     """The text an assistant's chat message shows: its content, or of a content given in parts
     the text of each; and where that says nothing, its refusal."""
@@ -461,7 +465,7 @@ def _from_messages(messages: Sequence[Mapping[str, Any]], as_written: bool) -> T
     calls: list[tuple[str, Any]] = []
     answered: dict[int, str | None] = {}
     reply: str | None = None
-    for message in messages:
+    for number, message in enumerate(messages, 1):
         role = message.get("role")
         if role not in _ROLES:
             raise ValueError(
@@ -484,15 +488,21 @@ def _from_messages(messages: Sequence[Mapping[str, Any]], as_written: bool) -> T
                 )
             for call in made:
                 function = call["function"]
-                open_ids.append(str(call.get("id", "")))
+                open_ids.append(_call_id(call.get("id")))
                 calls.append((function["name"], _arguments(function.get("arguments"))))
             reply = None if made else _message_text(message)
         elif role == "tool":
-            wanted = str(message.get("tool_call_id", ""))
-            for index, call_id in enumerate(open_ids):
-                if call_id == wanted and index not in answered:
-                    answered[index] = _answer_text(message.get("content")) or ""
-                    break
+            wanted = _call_id(message.get("tool_call_id"))
+            index = next((index for index, call_id in enumerate(open_ids)
+                          if call_id == wanted and index not in answered), None)
+            if index is None:
+                to = f"to the call {json.dumps(wanted, ensure_ascii=False)}, which"
+                names = ("with no tool_call_id" if not wanted else
+                         f"{to} is answered already" if wanted in open_ids else
+                         f"{to} no message before it made")
+                raise ValueError(f"the transcript's message {number} is a tool answer {names}, so "
+                                 "it cannot be compared with what the tool gives")
+            answered[index] = _answer_text(message.get("content")) or ""
     rows = [(None if as_written else _seq_of(answered.get(index)), call)
             for index, call in enumerate(calls)]
     turns, ended, order = _ordered(rows, reply)

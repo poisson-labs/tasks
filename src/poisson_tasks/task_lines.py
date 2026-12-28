@@ -32,6 +32,7 @@ from poisson_tasks.tasks import Turn as _Turn
 from poisson_tasks.tasks import Verdict as _Verdict
 from poisson_tasks.tasks import VerifierSpec as _VerifierSpec
 from poisson_tasks.tasks import _task_id as _built_in_task_id
+from poisson_tasks.transcripts import _answer_text
 from poisson_tasks.transcripts import from_trace as _from_trace
 from poisson_tasks.transcripts import verdict_of as _verdict_of
 
@@ -536,7 +537,8 @@ def _sampled_exchanges(trace: _Any) -> list[tuple[_Any, tuple[str, _Any]]]:
     history's call ids are `call_0`, `call_1`, ..., which a model's ids can collide with.
     Walking the nodes and consuming each tool message once matches a call to the message
     that follows it rather than to the first one that shares its id.  A message is read by its
-    `role`, so a verifiers trace and any object of the same shape are read alike.
+    `role`, so a verifiers trace and any object of the same shape are read alike; its content is
+    taken as text, which a trace may hold as a list of one text part.
     """
     open_calls: list[tuple[str, _Any]] = []
     open_ids: list[str] = []
@@ -556,7 +558,7 @@ def _sampled_exchanges(trace: _Any) -> list[tuple[_Any, tuple[str, _Any]]]:
         elif role == "tool":
             for index, call_id in enumerate(open_ids):
                 if call_id == message.tool_call_id and index not in found:
-                    found[index] = message.content
+                    found[index] = _answer_text(message.content)
                     break
     return [(found.get(index), call) for index, call in enumerate(open_calls)]
 
