@@ -314,6 +314,7 @@ def test_choosing_the_knob_yourself_on_own_tools_offers_every_knob_shipped_first
     chosen = ordered[-1]
     err = io.StringIO()
     stdin = Answers(["2", "", "", "", "", "tools.json",  # the guided session's first question
+                     "tools",  # the set's name, the file's own
                      custom_entry, str(len(ordered)), "", ""])
     saved = sys.stderr
     ran = invoke(["init", "--no-check-key", *FLOWS], monkeypatch, stdin)

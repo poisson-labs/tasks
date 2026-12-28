@@ -1550,11 +1550,13 @@ def dump_config(config: ProjectConfig) -> str:
         else ("depth", _FIRST_LOOK_LEVELS, False, "strict")
     )
     knob, chosen, controls, strictness = custom_values
-    presets = _OWN_PRESETS if own is not None else _PRESETS
+    # `card` is the published cards' design, which is never run on your tools
+    presets = _PRESETS if own is None else tuple(name for name in _OWN_PRESETS if name != "card")
     knob_words = (
         _listed(_OWN_KNOBS, "or") if own is not None
         else "depth | distractor | timeouts | ratelimits | baddata (experimental)"
     )
+    label = DEFAULT_GENERATOR_VERSION if own is None else _OWN_GENERATOR_VERSION
 
     out = [
         "# Poisson Tasks: what to run, against which model, and when to stop.",
@@ -1651,7 +1653,7 @@ def dump_config(config: ProjectConfig) -> str:
     if tasks.generator_version is None:
         out.append(
             _line(
-                f"# generator_version = {_toml(DEFAULT_GENERATOR_VERSION)}",
+                f"# generator_version = {_toml(label)}",
                 "leave unset: another version moves every task id",
             )
         )

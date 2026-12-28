@@ -106,6 +106,7 @@ def test_the_answers_to_the_per_tool_question_are_counted(
     is written to `tasks.toml` and is what the result line counts."""
     (work / "tools.json").write_bytes(fixture("acme-openai-chat.json"))
     stdin = Answers(["2", "", "", "", "", "tools.json",  # the guided session's first question
+                     "",  # the name of the set
                      "r", "r", "w", "", "r"])
     ran = invoke(["init", "--no-check-key"], monkeypatch, stdin)
     assert ran.code == 0, ran
