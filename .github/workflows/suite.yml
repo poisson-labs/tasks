@@ -99,6 +99,7 @@ env:
        tests/test_pv_records.py tests/test_d2_pending_shipped_three.py tests/test_cal_colab_env.py
        tests/test_d2_words.py tests/test_d2_bridge.py tests/test_k9_pending_resume.py
        tests/test_rf_main_routes.py tests/test_bd_builtin.py tests/test_k9_rule.py
+       tests/test_sm_cap.py tests/test_sm_stopped.py tests/test_sm_never_asked.py
     13: rest
 
 jobs:
@@ -478,6 +479,9 @@ jobs:
             tests/test_rp_command.py tests/test_rp_install.py tests/test_rp_test_line.py \
             tests/test_nc_list.py tests/test_nc_commands.py tests/test_nc_test.py \
             tests/test_nc_dials.py tests/test_nc_run.py \
+            tests/test_sm_attempts.py tests/test_sm_run_plan.py tests/test_sm_session.py \
+            tests/test_sm_records.py tests/test_sm_init.py tests/test_sm_errors.py \
+            tests/test_sm_never_asked.py tests/test_sm_cap.py tests/test_sm_stopped.py \
             tests/test_lr_*.py
       - name: The wheel, at the same versions, shows its first screen
         run: |
