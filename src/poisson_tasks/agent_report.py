@@ -16,9 +16,9 @@ reported and never gated on.  A run that was stopped has no gate: `met` is `None
 | `failures` | 0 | tasks with an attempt that failed |
 | `errors` | 0 | tasks whose attempts that did not pass were all errors |
 
-An error is an attempt that could not be judged (`ERRORS`: it ran out of time, or it ended with
-no reply); every other label but `passed` is a failure.  A failure outranks an error: a task
-that timed out once and gave a wrong answer once is a failure.
+An error is an attempt that could not be judged (`ERRORS`: it ran out of time, it ended with no
+reply, or the judge failed on it); every other label but `passed` is a failure.  A failure outranks
+an error: a task that timed out once and gave a wrong answer once is a failure.
 
 **What the agent did** is said beside the outcomes and never moves one: `what_the_agent_did` has an
 entry for each arm, and each attempt's `did` its own figures and words, both as `own_figures` made
@@ -96,15 +96,19 @@ class Episode:
         return dataclasses.asdict(self)
 
     def why_unscored(self) -> str | None:
-        """Why an attempt that ended in time could not be judged, in the agent's terms: its command
-        ended with an error, or it gave no reply.  `None` for any other label."""
+        """Why an attempt that ended in time could not be judged: the agent's command ended with an
+        error, or it gave no reply, or it did neither and the judge failed on it.  `None` for any
+        other label."""
         if self.label != "verifier_error":
             return None
         if self.exit_code:
             how = (f"with exit code {self.exit_code}" if self.exit_code > 0
                    else f"on signal {-self.exit_code}")
             return f"the agent's command ended {how}"
-        return "the agent gave no reply (its command printed no text)"
+        if not self.replied:
+            return "the agent gave no reply (its command printed no text)"
+        return ("Tasks could not judge it: the agent replied, and its command ended without an "
+                "error")
 
 
 def by_task(episodes: Sequence[Episode]) -> dict[tuple[str, int], list[Episode]]:

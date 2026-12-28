@@ -668,6 +668,7 @@ replay_mismatch  depth:d1 task 1 (seed 13553586): The tool answers the model saw
 
 - **An answer is compared as text, byte for byte.** A list of one text part is its text, and on your own tools the object `ToolSession.call` returns, as JSON, is that answer. An answer your agent shortened, wrapped or laid out again is another answer.
 - **A call with no answer** differs when the attempt went on after it. Calls left without one at the end were cut off, and are not compared. Nor is a call your agent's own harness answered, to a tool the task does not have or with arguments that are not a JSON object.
+- **A call with a whole number too large to compare**, on your own tools, ends the comparing: the `answers` row names the call, and the attempt is `verifier_error`, unless an answer before that call differs.
 - **A transcript that holds no tool answers**, as this tool's own turns never do, is judged on its calls alone, and the `answers` row says `not compared`.
 - **A tool answer in chat messages that answers no call** is refused with exit 1, and the line names the message: its `tool_call_id` is that of no call before it, or of a call that has its answer already. Nothing could be compared with it.
 - **Chat messages that open with the earlier calls of the task's own prompt** (a `history` task's) are judged on the calls after them, which are the model's.
@@ -831,7 +832,7 @@ Runs your own agent on every task made from your own tools, judges each attempt 
 | `POISSON_TASKS_TASK` | the task's name, as `depth:d2 task 4 (seed 55)` |
 | `POISSON_TASKS_MESSAGES` | the path of a JSON file with the task's opening messages, without the system text |
 
-The reply is what the command prints on standard output, read as UTF-8 with the space around it removed. Exit 0 with a reply that is not empty ends the attempt with a reply; anything else does not, and is judged `verifier_error` unless the call limit was hit; the attempt's line and the JUnit message then say that the agent gave no reply, or how its command ended. Standard error goes to a file in the run folder. An attempt may make the settings file's `[limits] max_model_calls` tool calls. It is judged as a run judges one, from the calls the server answered and the reply.
+The reply is what the command prints on standard output, read as UTF-8 with the space around it removed. Exit 0 with a reply that is not empty ends the attempt with a reply; anything else does not, and is judged `verifier_error` unless the call limit was hit; the attempt's line and the JUnit message then say that the agent gave no reply, or how its command ended. An attempt that sends a whole number too large to compare ([own-tools-reference.md](own-tools-reference.md#two-limits-of-the-judge-for-now)) is `verifier_error` too, and they say that Tasks could not judge it; the other attempts run as they would. Standard error goes to a file in the run folder. An attempt may make the settings file's `[limits] max_model_calls` tool calls. It is judged as a run judges one, from the calls the server answered and the reply.
 
 Your command runs with your own rights, on your machine, and is not kept apart from anything on it, so a result is only as good as the agent is honest. An agent you do not trust belongs in an environment of its own.
 

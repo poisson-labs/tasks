@@ -39,7 +39,7 @@ import dataclasses
 import json
 import logging
 import os
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from typing import Any
 
 from poisson_tasks import surface
@@ -134,11 +134,13 @@ class Difference:
 class Compared:
     """What comparing an attempt's tool answers with the tools' own found: how many of the model's
     calls reach the tools, how many of those had an answer to compare, and the first that
-    differs."""
+    differs.  `ended_at` is the call, by its place and its tool, that the replay fails on, as on a
+    number too large to compare: no answer is known from there on, and none is compared."""
 
     calls: int
     compared: int
     difference: Difference | None
+    ended_at: tuple[int, str] | None = None
 
 
 def is_traces_row(document: Any) -> bool:
@@ -299,38 +301,63 @@ def compare_answers(bundle: Any, transcript: Transcript) -> Compared:
     JSON object) is answered by the agent's own harness and is not compared.  A call with no
     answer is a difference when the attempt went on after it, with a reply or with a call that
     was answered; calls left without one at the end were cut off, and are not compared.  Nor is
-    an attempt that holds no answer at all."""
+    an attempt that holds no answer at all, nor a call the replay fails on or one after it."""
     return _compared(bundle, models_part(bundle, transcript))
 
 
 def _compared(bundle: Any, attempt: Transcript) -> Compared:
     calls = [call for turn in attempt.turns for call in turn.calls]
     held = attempt.answers or (None,) * len(calls)
-    given = _answers_given(bundle, calls)
+    reached = _reach_the_tools(bundle, calls)
+    given: dict[int, dict[str, Any]] = {}
+    ended_at: tuple[int, str] | None = None
+    try:
+        for index, answer in zip(reached, _answers_given(
+                bundle, [calls[index] for index in reached]), strict=True):
+            given[index] = answer
+    except Exception:  # as the judge takes it: the attempt cannot be judged, and nothing else ends
+        for index in reached[len(given):][:1]:
+            ended_at = (index + 1, calls[index][0])
     answered = [index for index, answer in enumerate(held) if answer is not None]
     end = 0 if not answered else len(calls) if attempt.ended_with_reply else answered[-1] + 1
     first = next((index for index in given if index < end
                   and not _is_answer(held[index], given[index])), None)
     return Compared(
-        calls=len(given), compared=sum(1 for index in given if held[index] is not None),
+        calls=len(reached), compared=sum(1 for index in given if held[index] is not None),
         difference=None if first is None else Difference(
-            call=first + 1, name=calls[first][0], held=held[first], given=given[first]["text"]))
+            call=first + 1, name=calls[first][0], held=held[first], given=given[first]["text"]),
+        ended_at=ended_at)
 
 
-def _answers_given(bundle: Any, calls: Sequence[tuple[str, Any]]) -> dict[int, dict[str, Any]]:
-    """What the tools answer to each call that reaches them, by the call's place: its `text`, and
-    on the user's own tools its `structured` and `is_error` too.  The calls are answered in their
-    order, as the tool server answered them, by the functions it and the verifier use."""
+def _reach_the_tools(bundle: Any, calls: Sequence[tuple[str, Any]]) -> list[int]:
+    """The places of the calls that reach the tools: the task shows the tool, and the arguments
+    are a JSON object."""
     if is_own_task(bundle):
         from poisson_tasks.own import simulator
 
         block = {str(tool["name"]): tool for tool in bundle.tools}
-        reached = [(index, call) for index, call in enumerate(calls)
-                   if simulator.reaches_the_server(call[0], call[1], block)]
-        _state, answers = simulator.replay(bundle, [call for _index, call in reached])
-        return {index: {"text": answer.text, "structured": answer.structured,
-                        "is_error": answer.is_error}
-                for (index, _call), answer in zip(reached, answers, strict=True)}
+        return [index for index, (name, arguments) in enumerate(calls)
+                if simulator.reaches_the_server(name, arguments, block)]
+    names = {str(tool["name"]) for tool in bundle.tools}
+    return [index for index, (name, arguments) in enumerate(calls)
+            if name in names and isinstance(arguments, dict)]
+
+
+def _answers_given(
+    bundle: Any, calls: Sequence[tuple[str, Any]]
+) -> Iterator[dict[str, Any]]:
+    """What the tools answer to each of the calls that reach them: its `text`, and on the user's
+    own tools its `structured` and `is_error` too.  The calls are answered in their order, as the
+    tool server answered them, by the functions it and the verifier use."""
+    if is_own_task(bundle):
+        from poisson_tasks.own import simulator
+
+        held = simulator.start(bundle)
+        for call in calls:
+            held, answer = simulator.step(bundle, held, call)
+            yield {"text": answer.text, "structured": answer.structured,
+                   "is_error": answer.is_error}
+        return
     names = tuple(str(tool["name"]) for tool in bundle.tools)
     shown = surface.display_map(bundle.seed, bundle.split, bundle.arm_id, bundle.goal, names)
     plan = surface.reference_plan(bundle.arm_id, shown, bundle.reference_calls)
@@ -340,15 +367,11 @@ def _answers_given(bundle: Any, calls: Sequence[tuple[str, Any]]) -> dict[int, d
                                     bundle.reference_observations)
     state = init_state(scenario_for(bundle.seed, bundle.split), bundle.seq_start)
     counts: dict[str, int] = {}
-    given: dict[int, dict[str, Any]] = {}
-    for index, (name, arguments) in enumerate(calls):
-        if name not in names or not isinstance(arguments, dict):
-            continue
+    for name, arguments in calls:
         state, counts, observation = surface.apply_planned(
             state, counts, (surface.engine_name(shown, name), arguments), plan, stated=stated,
             spread=spread, kind=kind)
-        given[index] = {"text": observation}
-    return given
+        yield {"text": observation}
 
 
 def _is_answer(held: str | None, given: Mapping[str, Any]) -> bool:

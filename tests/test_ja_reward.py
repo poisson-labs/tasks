@@ -17,7 +17,9 @@ calls get is no measurement of the model on this task.  Frozen as tests:
 - **JB6**: a trace that holds no tool message is judged on its calls, as it was;
 - **JB7**: calls made at once on a built-in task are compared in the order the tools numbered their
   answers, as they are judged, whatever order the message lists them in, and also where the trace
-  holds each answer as a list of one text part.
+  holds each answer as a list of one text part;
+- **JB8**: on your own tools a trace with a number too large to compare is `verifier_error` in its
+  record and its row, its reward is 0.0, and scoring it raises nothing.
 """
 
 from __future__ import annotations
@@ -31,7 +33,7 @@ from typing import Any
 import pytest
 
 from tests.fd5_support import World, world
-from tests.test_ja_answers import BOTH, MISMATCH, changed, named, verified
+from tests.test_ja_answers import BOTH, MISMATCH, changed, named, verified, with_too_large
 from tests.ty_support import attempts, judged
 
 __all__ = ["world"]
@@ -232,3 +234,19 @@ def test_jb7_calls_made_at_once_are_compared_in_the_order_their_answers_were_num
     assert scored(task, trace) == (0.0, 0.0)
     assert row_label(argv, trace, monkeypatch) == MISMATCH
     assert record_of(tmp_path, trace).label == MISMATCH
+
+
+def test_jb8_a_number_too_large_to_compare_scores_nothing_and_raises_nothing(
+    world: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    argv, bundle, right, said = named("own", "depth:d2", world, monkeypatch)
+    calls = with_too_large(right, 1)
+    with caplog.at_level(logging.WARNING, logger="poisson_tasks"):
+        for held in ([said[0], "int too large to convert to float"], [None, None]):
+            task, trace = trace_of("own", bundle, calls, held)
+            assert scored(task, trace) == (0.0, 0.0)
+            assert row_label(argv, trace, monkeypatch) == "verifier_error"
+            record = record_of(tmp_path, trace)
+            assert (record.label, record.strict, record.leaky) == ("verifier_error", False, False)
+            assert record.ended_without_text is None
+    assert not [r for r in caplog.records if r.name.startswith("poisson_tasks")]

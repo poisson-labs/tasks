@@ -41,7 +41,7 @@ A few commands answer differently on the same input. The next section lists them
 
 ### Other additions
 
-- **`test` and `verify` say why an attempt could not be judged**: the agent gave no reply, or its command ended with an error. `test` and its JUnit file give the exit code; `verify` reads a transcript, which does not hold it, and names both causes. The label is still `verifier_error`.
+- **`test` and `verify` say why an attempt could not be judged**: the agent gave no reply, or its command ended with an error. `test` and its JUnit file give the exit code; `verify` reads a transcript, which does not hold it, and names both causes. Where the agent sent a whole number too large to compare (#138), `test` says that Tasks could not judge the attempt, and `verify` names the call. The label is still `verifier_error`.
 - **`run` with no key set shows its plan and what it would cost, and then refuses**, in the same words and with exit 1. Under `--json` the refusal holds the plan's figures.
 - **The guided session knows the runs of your own agent.** On your own tools its home screen says how the newest run of `test` went, `runs` lists them, and `test` is a word and a step.
 - **`init` on your own tools says when no task can be made at one of the seeds**, and why. `generate`, `run` and `test` refuse such a plan, as they did; `init` wrote it without a word.

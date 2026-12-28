@@ -24,7 +24,10 @@ nothing about how the model does on this task.  Frozen as tests:
 - **JA9**: calls made at once on a built-in task are compared in the order the tools numbered their
   answers, which is the order they are judged in, whatever order the message lists them in;
 - **JA10**: chat messages with a tool answer that answers no call are refused in one line that names
-  the message and the id, exit 1: an answer nobody compared is not left out of a pass in silence.
+  the message and the id, exit 1: an answer nobody compared is not left out of a pass in silence;
+- **JA11**: on your own tools a call with a number too large to compare costs that attempt its
+  verdict and nothing more: it is `verifier_error`, exit 4, in each form and from a session.  The
+  answers before that call are still compared, and the row names the call.
 
 What each answer should be comes from the engine and the own simulator, not from the code that
 compares.
@@ -32,6 +35,7 @@ compares.
 
 from __future__ import annotations
 
+import contextlib
 import json
 from typing import Any
 
@@ -464,3 +468,57 @@ def test_ja10_calls_that_share_an_id_or_have_none_are_answered_in_their_order(
         write(rows)
         found = verified(argv, monkeypatch)
         assert (found["label"], found["answers"]["compared"]) == ("passed", len(calls)), same
+
+
+# ---------------------------------------------------------------------------
+# JA11
+# ---------------------------------------------------------------------------
+
+
+def with_too_large(calls: Any, index: int) -> list[tuple[str, Any]]:
+    """The calls with the amount of one of them a whole number that no float holds."""
+    out = [(name, dict(arguments)) for name, arguments in calls]
+    assert "amount" in out[index][1]
+    out[index][1]["amount"] = 10 ** 400
+    return out
+
+
+def test_ja11_a_number_too_large_to_compare_is_not_judged_and_ends_nothing_else(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from poisson_tasks.agent_session import ToolSession
+
+    argv, bundle, right, said = named("own", "depth:d2", world, monkeypatch)
+    calls = with_too_large(right, 1)
+    held = [said[0], "error: the amount cannot be taken"]
+    unjudged = ("verifier_error", "verifier_error", False)
+
+    def judged_as(rows: Any, compared: int) -> None:
+        write(rows)
+        found = verified(argv, monkeypatch)
+        assert (found["label"], found["strict"], found["leaky"]) == unjudged, found
+        assert found["answers"] == {"calls": 2, "compared": compared, "difference": None}, found
+
+    judged_as(messages(calls, held, "Done."), 1)
+    judged_as(messages(calls, [None, None], "Done."), 0)
+    judged_as(envelope(calls, "Done."), 0)
+    judged_as([{"content": "", "calls": [[name, arguments]], "finish_reason": "tool_calls"}
+               for name, arguments in calls]
+              + [{"content": "Done.", "calls": [], "finish_reason": "stop"}], 0)
+    write(messages(calls, held, "Done."))
+    ran = invoke([*argv, "--transcript", "attempt.json"], prog=PROG, monkeypatch=monkeypatch)
+    assert ran.code == 4 and ran.err == "", ran
+    assert (f"  answers     1 of 2 compared, each the one the tool gives; call 2, {calls[1][0]}, "
+            "holds a value Tasks cannot compare, so the rest are not") in ran.out.splitlines(), ran
+
+    # an answer before it that is not the tool's is still named
+    write(messages(calls, [changed(said[0]), held[1]], "Done."))
+    found = verified(argv, monkeypatch)
+    assert found["label"] == MISMATCH and found["answers"]["difference"]["call"] == 1, found
+
+    session = ToolSession(bundle)
+    for name, arguments in calls:
+        with contextlib.suppress(OverflowError):
+            session.call(name, arguments)
+    verdict = session.finish("Done.")
+    assert (verdict.label, verdict.strict_label, verdict.leaky_pass) == unjudged
