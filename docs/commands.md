@@ -19,6 +19,33 @@ The first line a verb prints on standard output is a verdict line: a word, two s
 
 `--json` prints the result as one JSON document on standard output (its first key, `schema`, names the document), with the same exit code. A refusal (exit 1) prints the command's document with the verdict `refused`, its `sentence` the `error:` line's and its `next` the `next:` lines; an unexpected failure (exit 3) prints the command's document with the verdict `stopped`, its `sentence` the `error:` line's, which names the log file; a wrong command line (exit 2) prints nothing on standard output. Errors stay on standard error, in text.
 
+A tool file that is broken JSON or YAML is refused with the line and the column where it breaks:
+
+<!-- docs-check: run exit=1 -->
+```bash
+cat > broken.json <<'EOF'
+[
+  {"name": "get_order" "description": "Look up one order by its id."}
+]
+EOF
+poisson-tasks init --yes --own-file broken.json 2>&1
+```
+<!-- docs-check: output -->
+```
+error: broken.json: not JSON at line 2, column 24: a comma is missing before this
+```
+
+A misspelled option is refused with the closest one there is:
+
+<!-- docs-check: run exit=2 -->
+```bash
+poisson-tasks test --agnt 'python my_agent.py' 2>&1
+```
+<!-- docs-check: output -->
+```
+error: --agnt is not an option of poisson-tasks test; did you mean --agent?
+```
+
 ## Two renderings
 
 Every result is drawn one of two ways. The pretty rendering uses colour and a live display, and runs only when both standard output and standard error are terminals, `NO_COLOR` is unset or empty, `CI` is unset, `TERM` is not `dumb`, standard output is UTF-8, and neither `--json` nor `--plain` was given. Everywhere else, and always when you ask with `--plain`, the plain rendering runs: text only, the same facts in the same order. This page shows the plain rendering.
@@ -90,7 +117,7 @@ exit codes:
 
 ## What needs the verifiers extra
 
-`pip install poisson-tasks` makes tasks, checks them and reads cards: `init`, `generate`, `verify`, `serve`, `test`, `holdout`, `card --published`, `card --check`, `card --page`, `doctor` and the guided session's own steps work on it. Running a model needs verifiers, which the `verifiers` extra installs (`pip install "poisson-tasks[verifiers]"`): `run`, `export --to verifiers`, a card made from a run's traces (`card RUN`, and `card --page RUN`), and `verify --transcript` on a row of a verifiers `traces.jsonl`. Without it each of these stops before a key is read, a folder is made or a model is called, and exits 1:
+`pip install poisson-tasks` makes tasks, checks them and reads cards, once `poisson-tasks doctor --fix --yes` or `init` has fetched the tokenizer file: `init`, `generate`, `verify`, `serve`, `test`, `holdout`, `card --published`, `card --check`, `card --page`, `doctor` and the guided session's own steps work on it. Running a model needs verifiers, which the `verifiers` extra installs (`pip install "poisson-tasks[verifiers]"`): `run`, `export --to verifiers`, a card made from a run's traces (`card RUN`, and `card --page RUN`), and `verify --transcript` on a row of a verifiers `traces.jsonl`. Without it each of these stops before a key is read, a folder is made or a model is called, and exits 1:
 
 ```
 error: run needs verifiers, which this install does not have
@@ -106,7 +133,7 @@ error: run needs verifiers, which this install does not have; it installs in an 
 
 `doctor`'s harness line, the calibration driver and the import error of `poisson_tasks.export` give the same command there.
 
-The package is supported on Python 3.11 to 3.13. On Python 3.14 the plain install installs and everything in the first sentence above works, but verifiers does not install there, so the extra adds nothing and `run`, `export` and a card from a run's traces need an environment on Python 3.11 to 3.13. Each says so, with the command that makes one:
+The package is supported on Python 3.11 to 3.13. On Python 3.14 the plain install installs and everything in the first sentence above works, but verifiers does not install there, so the extra adds nothing and `run`, `export --to verifiers` and a card from a run's traces need an environment on Python 3.11 to 3.13. Each says so, with the command that makes one:
 
 ```
 error: run needs verifiers, which does not install on Python 3.14
@@ -811,7 +838,7 @@ A `history` task above level 0 opens with earlier tool calls already made. They 
 
 **Time, and a command that does not run.** The command runs in a process group of its own. Past `--timeout`, or on Ctrl-C, the whole group gets SIGTERM, and SIGKILL five seconds later if any of it is left. An attempt past its time is `wall_timeout`. If each of the first five attempts (or all of them, when there are fewer) exits non-zero having made no tool call, the command does not run as given, and `test` stops with exit 3. A command that cannot be started, such as a script with no `#!` line or one whose interpreter is not there, counts as a shell counts it: exit 127 when the program or its interpreter is not found, 126 when it cannot be run, with the reason in the attempt's standard error file. With `--jobs`, no later attempt starts until one of those has ended another way.
 
-**The gate** is met when passed attempts over all attempts is at least `--require`, compared exactly on the decimal you typed. An agent that answers differently each time will sometimes fail at the default, every attempt: `--attempts 3 --require 0.9` holds it to nine attempts in ten. The result also says how many tasks passed every attempt, which is reported and not gated on.
+**The gate** is met when passed attempts over all attempts is at least `--require`, compared exactly on the decimal you typed. An agent that answers differently each time will sometimes fail at the default, every attempt: `--attempts 3 --require 0.9` holds it to nine attempts in ten. The share is of all the attempts together, so a lower one can hide a whole level: at `--require 0.5` a level that fails every time is green when enough of the others pass. And the gate compares with nothing: it cannot say that a change made your agent worse. Comparing two versions is [prove.md](prove.md). The result also says how many tasks passed every attempt, which is reported and not gated on.
 
 ```
 plan  20 attempts: 20 tasks on acme (5 tools from tools.json), 1 attempt each
@@ -963,6 +990,82 @@ examples:
   poisson-tasks test --agent 'python -m poisson_tasks.agent_example' --junit results.xml
   poisson-tasks test --agent 'python my_agent.py' --attempts 3 --require 0.9 --jobs 4
 ```
+
+### Gate a pull request on GitHub
+
+Commit `tasks.toml` and your tool file, save this as `.github/workflows/agent-gate.yml`, and put the command that runs your agent in place of `python my_agent.py`:
+
+```yaml
+name: Agent gate
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  agent-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: |
+          # Add == and the version you use: a later one can make other tasks.
+          pip install poisson-tasks
+          python -m poisson_tasks.fetch_encoding
+          # Then what your agent needs, such as: pip install -r requirements.txt
+      - name: Test the agent
+        env:
+          AGENT: python my_agent.py
+          # A key your agent needs goes here: OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          code=0
+          poisson-tasks test --agent "$AGENT" --jobs 4 --junit results.xml > result.txt || code=$?
+          cat result.txt
+          { echo '```'; cat result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$code" -eq 4 ]; then
+            why=$(awk '/^failed  / { sub(/^failed  /, ""); printf "%s", $0 }
+                       /^  [a-z]+:[^ ]+ .* passed ·/ { printf "; %s %s of %s passed", $1, $2, $4 }' result.txt)
+            echo "::error title=Agent gate::$why"
+          elif [ "$code" -ne 0 ]; then
+            echo "::error title=Agent gate::poisson-tasks test ended with exit $code, and this step's log says why"
+          fi
+          exit "$code"
+      - name: Keep the JUnit file
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: junit
+          path: results.xml
+```
+
+The step ends with the gate's own exit code, so the check is red when the gate is not met. The job's summary holds the result as printed, and the pull request's checks show one error that says which level failed, how many passed and what the gate needs. This is the error for the [payments set](https://github.com/poisson-labs/tasks/tree/main/sets/payments-back-office) and an agent that repeats a refund after a timeout (`python -m poisson_tasks.agent_example --blind-retry`):
+
+```text
+::error title=Agent gate::100 of 110 attempts passed on payments-back-office; the gate needs every one; landed:l1 0 of 10 passed
+```
+
+And these are lines of its summary:
+
+```text
+failed  100 of 110 attempts passed on payments-back-office; the gate needs every one
+...
+  landed:l0    10 of 10 passed
+  landed:l1    0 of 10 passed · task 1 collateral_mutation · task 2 collateral_mutation · task 3 collateral_mutation · task 4 collateral_mutation · task 5 collateral_mutation · task 6 collateral_mutation · 4 more in the report
+  what the agent did
+    - in 10 of 10 attempts, refund_payment went through but answered with a timeout
+    - 10 of 10 attempts called refund_payment again after the timeout
+    - 10 of 10 attempts made the same refund_payment call twice, and both went through
+...
+```
+
+With `--require 0.9` or lower that agent is green, and only the summary shows that `landed:l1` failed every time. To keep the default for an agent that varies on some levels, give those a step of their own with `--arm`. GitHub gives a pull request from a fork no secrets, so an agent that needs a key fails there.
 
 ## export
 

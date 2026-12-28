@@ -15,7 +15,7 @@ Each task asks a model to move one record of a small mock ledger up a ladder of 
 pip install "poisson-tasks[verifiers]"
 ```
 
-The `verifiers` extra is what runs a model; `pip install poisson-tasks` alone makes tasks, checks them and reads cards. verifiers holds `mcp` below 2: where another package needs `mcp` 2, give the extra an environment of its own (`uv tool install "poisson-tasks[verifiers]"`).
+The `verifiers` extra is what runs a model; `pip install poisson-tasks` alone makes tasks, checks them and reads cards. That needs a 3.6 MB file, fetched once by `init` or by `poisson-tasks doctor --fix --yes`. verifiers holds `mcp` below 2: where another package needs `mcp` 2, give the extra an environment of its own (`uv tool install "poisson-tasks[verifiers]"`).
 
 **2. Open it.** `poisson-tasks` with no command opens a guided session in your terminal. Nothing calls a model until you say yes to a run's cost.
 
@@ -50,7 +50,7 @@ poisson-tasks run
 poisson-tasks card
 ```
 
-Python 3.11 to 3.13, on macOS or Linux. On Python 3.14 only the plain install works: `run`, `export` and a card from a run's traces need verifiers, so an environment on 3.11 to 3.13 (`uv tool install --python 3.13 "poisson-tasks[verifiers]"`). A first run against `gpt-6-luna` is 30 episodes and costs about three cents.
+Python 3.11 to 3.13, on macOS or Linux. On Python 3.14 only the plain install works: `run`, `export --to verifiers` and a card from a run's traces need verifiers, so a Python from 3.11 to 3.13 (`uv tool install --python 3.13 "poisson-tasks[verifiers]"`).
 
 ---
 
@@ -120,7 +120,7 @@ There are fourteen dials. Each is labelled with what the evidence says, and no m
 | `baddata` | how little a read that answers "ok" and is wrong gives away; the same read made again is right | **Experimental.** Measured once, unpublished, on a model since shut down; added in 0.4.0 |
 | `lagged` | whether the first read after a write still shows the record as it was, so believing it means writing twice; on your own tools | **Experimental.** Measured once, unpublished, on a model since shut down; added in 0.4.0 |
 
-"Bites" means a drop of at least 0.15 in strict pass@1 from the dial's lowest level to its highest, with a 95% interval that excludes zero. Every dial has tasks, and `--arm` reaches all fourteen:
+"Bites" means a drop of at least 0.15 in strict pass@1 from the dial's lowest level to its highest, with a 95% interval that excludes zero. Every dial has tasks, and `--arm` reaches all fourteen, `landed` and `lagged` on your own tools only:
 
 <!-- docs-check: run -->
 ```bash
@@ -151,10 +151,10 @@ Two cards ship inside the package, for `gpt-5-nano` and `Qwen3-8B`: depth and th
 
 ## From Python, and under verifiers yourself
 
-From Python, the plain install makes, judges and reads tasks; the taskset verifiers loads (`poisson_tasks.taskset`) and the export need the `verifiers` extra.
+From Python, the plain install makes, judges and reads tasks; the taskset verifiers loads (`poisson_tasks.taskset`) and `export --to verifiers` need the `verifiers` extra.
 
-- [python.md](https://github.com/poisson-labs/tasks/blob/main/docs/python.md): everything the command does is a library: make a task, judge an answer, check a contrast, rebuild a published card, read your own tools. Five short example programs are source to read.
-- [verifiers-export.md](https://github.com/poisson-labs/tasks/blob/main/docs/verifiers-export.md): running the tasks under verifiers' own `eval`: the taskset's id, the signals it reports, the harness the numbers were measured under, and why `eval` is run by its path.
+- [python.md](https://github.com/poisson-labs/tasks/blob/main/docs/python.md): everything the command does is a library: make a task, judge an answer, check a contrast, rebuild a published card, read your own tools.
+- [verifiers-export.md](https://github.com/poisson-labs/tasks/blob/main/docs/verifiers-export.md): running the tasks under verifiers' own `eval`: the taskset's id, the signals it reports, and the harness the numbers were measured under.
 
 ## What is not claimed
 

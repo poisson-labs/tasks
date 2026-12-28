@@ -57,11 +57,11 @@ arm's drop too).
 "Available · retested in v2" labels the four dials the knob probe measured on both models and
 that did not ship, because none bit on either (the table's last column): they work, but are not
 shown to make tasks harder. The probe's own table, with every contrast and its interval, and what
-"cannot tell" means, are in [What the knob probe measured](#what-the-knob-probe-measured) below.
+"cannot tell" means, are in [What the knob probe measured](#what-the-knob-probe-measured).
 
 ### Which dials a run reaches
 
-Every dial has tasks, and `--arm` reaches all fourteen:
+Every dial has tasks, and `--arm` reaches all fourteen (two on own tools):
 
 <!-- docs-check: run -->
 ```bash
