@@ -12,11 +12,13 @@ The invariants:
 - **I1.1** from an installed wheel with `[prove]`, in an empty folder outside the repository,
   `python -m poisson_tasks.prove_example --store DIR` exits 0 and prints the lines the repository
   script printed at 0.4.5 for the same store (`tests/fixtures/px/run-0.4.5.py`, run in the same
-  environment), paths and Prove's run ids aside;
+  environment), paths and Prove's run ids aside, down to the line that names the store. After it
+  come the commands to look at the episodes, which run as printed from the example's folder, and
+  where to go next (`ENDING`; `tests/test_dw_prove_example.py` runs them);
 - **I1.2** with no `--store` it writes under `./example-store` in the current folder, and the
   installed package's folder lists the same files after the run as before;
 - **I1.3** the repository script runs unedited with its store beside itself, and prints what the
-  0.4.5 script prints; `scripts/release/prove_e2e.py` keeps its `--example` default and also runs
+  packaged module prints; `scripts/release/prove_e2e.py` keeps its `--example` default and also runs
   the packaged command (its run is `tests/test_pi_e2e.py`'s PI5.1, rerun);
 - **I1.4** without Prove installed, the module refuses with exit 1, one `error:` line and
   `next: pip install "poisson-tasks[prove]"`, before writing anything;
@@ -145,6 +147,27 @@ def reference_lines(python: Path, root: Path) -> list[str]:
     return normalised(done.stdout, store)
 
 
+ENDING = """
+to look at the episodes, and call one again with the `next:` line this ends with:
+  cd <store>
+  poisson-prove --store runs inspect <run id> --event passed
+
+to compare an agent before and after a change, with Trace (another example, with runs of its own):
+  https://github.com/poisson-labs/trace/blob/main/docs/recipes/with-tasks-and-prove.md
+""".splitlines()
+"""What the example prints after the line that names the store."""
+
+
+def expected_lines(python: Path, root: Path) -> list[str]:
+    """The 0.4.5 script's lines, with `ENDING` in place of its one last command."""
+    lines = reference_lines(python, root)
+    assert lines[-2:] == [
+        "the store is at <store>/runs.",
+        "  poisson-prove --store <store>/runs inspect <run id> --event passed",
+    ]
+    return [*lines[:-1], *ENDING]
+
+
 def test_px_the_reference_is_the_0_4_5_script() -> None:
     assert hashlib.sha256(REFERENCE.read_bytes()).hexdigest() == REFERENCE_SHA256
 
@@ -160,7 +183,7 @@ def test_px_i1_1_the_packaged_module_prints_what_the_0_4_5_script_printed(
     store = tmp_path / "work" / "store"
     done = run(with_prove, ["-m", MODULE, "--store", str(store)], tmp_path / "work")
     assert done.returncode == 0, (done.stdout + done.stderr)[-3000:]
-    assert normalised(done.stdout, store) == reference_lines(with_prove, tmp_path)
+    assert normalised(done.stdout, store) == expected_lines(with_prove, tmp_path)
 
 
 def test_px_i1_2_with_no_store_it_writes_in_the_current_folder_and_not_in_the_package(
@@ -192,7 +215,7 @@ def test_px_i1_3_the_repository_script_runs_with_its_store_beside_itself(
     store = copy.parent / "example-store"
     assert (store / "registration.toml").is_file()
     assert not (tmp_path / "elsewhere" / "example-store").exists()
-    assert normalised(done.stdout, store) == reference_lines(with_prove, tmp_path)
+    assert normalised(done.stdout, store) == expected_lines(with_prove, tmp_path)
 
 
 def test_px_i1_3_the_release_check_keeps_its_example_and_runs_the_packaged_command() -> None:

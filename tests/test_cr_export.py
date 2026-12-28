@@ -217,7 +217,7 @@ RUN_ID = re.compile(r"\b\d{8}T\d{6}Z-[0-9a-f]{4}\b")
 
 def test_the_repository_prove_sweep_script_prints_what_it_prints_now(world: World) -> None:
     """Guard: `examples/prove_sweep/run.py --store DIR` prints the lines recorded in
-    `tests/fixtures/cr/prove-sweep-run.txt` at 0.4.7, with `<STORE>` for the store's folder and
+    `tests/fixtures/cr/prove-sweep-run.txt`, with `<STORE>` for the store's folder and
     `<RUN_ID>` for each of Prove's run ids.  It runs offline, three short sweeps.  The seeds are
     main's: Prove derives a sweep's seeds from the target's code, which main's generator modules
     change, so they were recorded from main before the fixes merged."""

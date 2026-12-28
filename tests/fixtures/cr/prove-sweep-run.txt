@@ -41,4 +41,10 @@ registry: slack 4, horizon 8
   ... (run the command yourself, without --json, for the report)
 
 the store is at <STORE>/runs.
-  poisson-prove --store <STORE>/runs inspect <RUN_ID> --event passed
+
+to look at the episodes, and call one again with the `next:` line this ends with:
+  cd <STORE>
+  poisson-prove --store runs inspect <RUN_ID> --event passed
+
+to compare an agent before and after a change, with Trace (another example, with runs of its own):
+  https://github.com/poisson-labs/trace/blob/main/docs/recipes/with-tasks-and-prove.md
