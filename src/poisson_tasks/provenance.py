@@ -461,7 +461,11 @@ def _settings_differ(names: tuple[str, str], settings: Sequence[tuple[str, str, 
     with both values, and then what a shift between the two is."""
     a, b = names
     capped = any(name == _CAP for name, _, _ in settings)
-    what = "the sampling settings" + (" and the cap on model calls" if capped else "")
+    if capped and len(settings) == 1:
+        what = "the cap on model calls differs"
+    else:
+        what = ("the sampling settings" + (" and the cap on model calls" if capped else "")
+                + " differ")
     mine = _listed([f"{name} {value}" for name, value, _ in settings])
     theirs = _listed([f"{name} {value}" for name, _, value in settings])
     if same_model:
@@ -470,7 +474,7 @@ def _settings_differ(names: tuple[str, str], settings: Sequence[tuple[str, str, 
     else:
         meaning = ("both measured the same tasks, so a shift between them is the model's and its "
                    "settings' together, not the model's alone")
-    return f"{what} differ: {a} ran with {mine}, {b} with {theirs}; {meaning}: {_SIDE_BY_SIDE}"
+    return f"{what}: {a} ran with {mine}, {b} with {theirs}; {meaning}: {_SIDE_BY_SIDE}"
 
 
 def _other_tasks(names: tuple[str, str], tasks: tuple[tuple[int, int], tuple[int, int]],
@@ -588,7 +592,8 @@ def compare(
     if settings:
         return Compared(
             "ok", _settings_differ(names, settings, same_model), note, keys,
-            differences=("decoding", *(name for name, _, _ in settings if name == _CAP)),
+            differences=tuple(dict.fromkeys(name if name == _CAP else "decoding"
+                                            for name, _, _ in settings)),
             settings=tuple(f"{name}: {mine} in {a}, {theirs} in {b}"
                            for name, mine, theirs in settings))
     return Compared(

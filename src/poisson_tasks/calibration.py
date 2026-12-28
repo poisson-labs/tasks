@@ -4461,12 +4461,12 @@ def _differs(field: str, a: Provenance, b: Provenance) -> str:
 
 def _settings_that_differ(a: Provenance, b: Provenance) -> tuple[tuple[str, str, str], ...]:
     """The sampling settings two blocks differ in, each with both values, and the cap on model
-    calls after them when it differs too.  Empty when the sampling settings are the same, and
-    when they differ in one that has no name here, since it could not be said."""
+    calls after them when it differs.  Empty when they differ in a sampling setting that has no
+    name here, since it could not be said."""
     names = [name for name in (*a.decoding, *b.decoding)
              if name not in a.decoding or name not in b.decoding
              or a.decoding[name] != b.decoding[name]]
-    if not names or not set(names) <= set(SAMPLING_FIELDS):
+    if not set(names) <= set(SAMPLING_FIELDS):
         return ()
     found = [(name, str(a.decoding[name]), str(b.decoding[name]))
              for name in SAMPLING_FIELDS if name in names]
@@ -4481,7 +4481,8 @@ def comparable(a: Artifact, b: Artifact, *, name_settings: bool = False) -> Comp
     (matched without a revision); and the arms both hold a cell of, in `a`'s order.
 
     With `name_settings`, for two runs, sampling settings that differ are listed in `settings`
-    and are not that field: the first of the others is, so nothing else is hidden by them."""
+    and are not that field: the first of the others is, so nothing else is hidden by them.  A cap
+    on model calls that differs is listed there too, and is never that field."""
     differ = _differing(a.provenance, b.provenance)
     settings = _settings_that_differ(a.provenance, b.provenance) if name_settings else ()
     if settings:
@@ -4630,8 +4631,8 @@ def render_side_by_side(
     is pooled.  Refused in one line naming the two labels when `comparable` names a field for
     any pair, or when a pair shares no level, since nothing can be read side by side there.
 
-    `differences` is for a card set beside the published cards, and for two runs whose sampling
-    settings differ: each line says one way the cards were measured differently that is named and
+    `differences` is for a card set beside the published cards, and for two runs whose settings
+    differ: each line says one way the cards were measured differently that is named and
     not refused (a decoding, a call cap).
     They are printed before anything is set side by side, a decoding that differs then refuses
     no pair, and a pair needs a shared level only with the first card, the one being read."""
