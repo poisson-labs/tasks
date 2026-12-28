@@ -97,7 +97,7 @@ On your own tools it also names the own-tools generator and your tool file's con
 
 **The card's two machine files name their schema.** A card made with poisson-tasks 0.4.3 or later writes `"schema": "poisson-tasks.artifact/1"` in `artifact.json` and `"schema": "poisson-tasks.tallies/1"` in `tallies.json`, among the files' other keys. A card made before 0.4.3 has neither, reads as before and rebuilds byte for byte; a card folder that names a schema this release does not read is refused. [commands.md](commands.md#machine-outputs) lists every schema.
 
-`card --compare OTHER_RUN` reads two runs on these records and sets their figures side by side only when they measured the same tasks the same way; [commands.md](commands.md) gives its answers.
+`card --compare OTHER_RUN` reads two runs on these records and sets their figures side by side only when they measured the same tasks the same way, or differ in their sampling settings alone. It names those settings first, since a shift between the two cards is then the model's and its settings' together. [commands.md](commands.md) gives its answers.
 
 ## What a card says it means, and what it does not claim
 

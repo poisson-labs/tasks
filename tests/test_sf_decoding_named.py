@@ -1,7 +1,7 @@
 """Two cards whose decoding differs: which settings, and both values.
 
-`init` writes different sampling settings for OpenAI and for Anthropic, so two default runs cannot
-be compared, and the answer said only that the settings were not the same.
+`init` writes different sampling settings for OpenAI and for Anthropic, and the reason two such cards
+differ said only that the settings were not the same.
 
 - **SN.1** the reason names each setting that differs, with each card's value in the cards' order,
   and no setting that is the same.  A setting a run left out is `not sent`, as its file has it.
@@ -9,7 +9,7 @@ be compared, and the answer said only that the settings were not the same.
   names, and the options `docs/config.md` gives make an OpenAI file and an Anthropic file whose
   sampling settings are equal.
 - **SN.3** for a model OpenAI takes at `"none"` only, those options are refused by `doctor`, which is
-  what the page says: no pair of settings compares it with an Anthropic model.
+  what the page says: no pair of settings is the same for it and an Anthropic model.
 - **SN.4** `docs/config.md` says both, and `docs/commands.md` points there.
 """
 

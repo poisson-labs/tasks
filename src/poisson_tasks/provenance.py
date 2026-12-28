@@ -434,15 +434,43 @@ class Compared:
     """Two runs read on what produced them: `verdict` is `ok` (the figures are set side by
     side) or `different`; `sentence` says why; `note` is the one line on what differs without
     changing the tasks, or `None`; `changed` the record's keys whose values differ, in `KEYS`
-    order, empty when a side recorded nothing."""
+    order, empty when a side recorded nothing.  When the two ran with other settings and are
+    still set side by side, `differences` names what differs (`"decoding"`,
+    `"max_model_calls"`) and `settings` has a line for each setting with both values."""
 
     verdict: str
     sentence: str
     note: str | None
     changed: tuple[str, ...]
+    differences: tuple[str, ...] = ()
+    settings: tuple[str, ...] = ()
 
 
 _NOT_THE_MODEL = "so their tasks differ and a shift between them is not the model's alone"
+_SIDE_BY_SIDE = "compare.md sets them side by side"
+_CAP = "max_model_calls"
+
+
+def _listed(parts: Sequence[str]) -> str:
+    return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+
+
+def _settings_differ(names: tuple[str, str], settings: Sequence[tuple[str, str, str]],
+                     same_model: bool) -> str:
+    """The line for two runs of the same tasks with other settings: each setting that differs
+    with both values, and then what a shift between the two is."""
+    a, b = names
+    capped = any(name == _CAP for name, _, _ in settings)
+    what = "the sampling settings" + (" and the cap on model calls" if capped else "")
+    mine = _listed([f"{name} {value}" for name, value, _ in settings])
+    theirs = _listed([f"{name} {value}" for name, _, value in settings])
+    if same_model:
+        meaning = ("both measured the same tasks with the same model, so a shift between them is "
+                   "the settings', not a model's")
+    else:
+        meaning = ("both measured the same tasks, so a shift between them is the model's and its "
+                   "settings' together, not the model's alone")
+    return f"{what} differ: {a} ran with {mine}, {b} with {theirs}; {meaning}: {_SIDE_BY_SIDE}"
 
 
 def compare(
@@ -452,13 +480,17 @@ def compare(
     *,
     shared_arms: Sequence[str],
     reason: str | None,
+    settings: Sequence[tuple[str, str, str]] = (),
+    same_model: bool = False,
 ) -> Compared:
     """The answer for two runs `names` with their records (`None` for one that recorded none)
     and the task ids each holds per arm, given the arms both hold a cell of and the reason
     `calibration.comparable` gives, or `None`.  The first rule that applies gives the answer:
     a generator, the tool contract, or the tool file's bytes differ between two records; no
     arm on both; a side that recorded nothing with other task ids; what `comparable` names; two
-    records with other task ids; else the same tasks the same way."""
+    records with other task ids; the settings that differ, `settings` with each one's two values
+    (`calibration.comparable` with `name_settings`), named first; else the same tasks the same
+    way.  `same_model` is whether both ran one model, which the line on the settings says."""
     a, b = names
     ra, rb = records
     both = ra is not None and rb is not None
@@ -526,9 +558,14 @@ def compare(
                 f"verifiers {ra['verifiers_version']}, {b} with poisson-tasks "
                 f"{rb['poisson_tasks_version']} and verifiers {rb['verifiers_version']}; the "
                 "generator and the tasks are the same")
+    if settings:
+        return Compared(
+            "ok", _settings_differ(names, settings, same_model), note, keys,
+            differences=("decoding", *(name for name, _, _ in settings if name == _CAP)),
+            settings=tuple(f"{name}: {mine} in {a}, {theirs} in {b}"
+                           for name, mine, theirs in settings))
     return Compared(
-        "ok", f"{a} and {b} measured the same tasks the same way: compare.md sets them side by "
-        "side", note, keys)
+        "ok", f"{a} and {b} measured the same tasks the same way: {_SIDE_BY_SIDE}", note, keys)
 
 
 def _cell(record: Mapping[str, Any] | None, key: str) -> str:

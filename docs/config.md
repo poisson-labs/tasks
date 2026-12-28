@@ -177,7 +177,26 @@ On the `anthropic` provider `init` writes `top_p = "not sent"` and `reasoning_ef
 
 For OpenAI's `gpt-6-luna`, `gpt-6-sol` and its GPT-5.4, 5.5 and 5.6 models `init` writes `reasoning_effort = "none"`, and says so: OpenAI takes their tool calls on Chat Completions, the interface every run uses, at no other effort. So the default run measures the model with no reasoning. `doctor` and `run` refuse a file that gives one of them another effort, before anything is sent, and print the command that writes the file again with `"none"`; a file from 0.5.0 says `"low"` and meets this. They also refuse the OpenAI models whose tool calls Chat Completions takes at no effort: `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.3-astra`, and the GPT-5.4 to 6.2 pro and cyber models. Only OpenAI's own address is checked, and `--reasoning-effort` still sets any value.
 
-Two runs are set side by side only when they sent the same sampling settings, so a default run on OpenAI and a default run on Anthropic are not. To compare an OpenAI model with an Anthropic one, leave the same two settings out of the OpenAI run as well: write its file with `--top-p "not sent" --reasoning-effort "not sent"`. Each model then runs at its provider's own default for both. That works for the GPT-5.4 models, and for any OpenAI model that takes tool calls with no effort sent. It does not work for `gpt-6-luna`, `gpt-6-sol` and the GPT-5.5 and 5.6 models: OpenAI takes their tool calls only with `"none"` sent, and Anthropic's endpoint ignores that value, so a Claude file that says `"none"` too would record a setting the model did not run at. For those there is no pair of settings that compares them with an Anthropic model.
+`init`'s defaults for an OpenAI model and for a Claude model are therefore not the same settings, and their runs can still be set side by side. Two settings files, one for each model:
+
+<!-- docs-check: run -->
+```bash
+poisson-tasks init --yes --no-check-key --config openai.toml --provider openai --model gpt-6-luna
+poisson-tasks init --yes --no-check-key --config claude.toml --provider anthropic --model claude-haiku-5-5
+```
+
+Then the two runs, which need a key for each provider, and the comparison:
+
+<!-- docs-check: skip reason="runs two hosted models, which needs a key for each and is charged" -->
+```bash
+poisson-tasks run --config openai.toml
+poisson-tasks run --config claude.toml
+poisson-tasks card runs/first-look-gpt-6-luna --compare runs/first-look-claude-haiku-5-5
+```
+
+`--compare` names the settings that differ first, each with both values, and sets the two cards side by side. What differs between them is then the model and its settings together, and no figure tells you how much of it is the model's alone. Everything else has to be the same: the tasks, the attempts, the strictness and the split.
+
+To keep the settings out of it, leave the same two out of the OpenAI run as well: write its file with `--top-p "not sent" --reasoning-effort "not sent"`. Each model then runs at its provider's own default for both. That works for the GPT-5.4 models, and for any OpenAI model that takes tool calls with no effort sent. It does not work for `gpt-6-luna`, `gpt-6-sol` and the GPT-5.5 and 5.6 models: OpenAI takes their tool calls only with `"none"` sent, and Anthropic's endpoint ignores that value, so a Claude file that says `"none"` too would record a setting the model did not run at. For those no pair of settings is the same on both sides, and a comparison with an Anthropic model is always of the model and its settings together.
 
 | key | allowed | default |
 |---|---|---|
