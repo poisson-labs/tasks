@@ -390,11 +390,13 @@ def generate(ctx: Context) -> Result:
         found = own_compared.find((bundle for spec in plan.arms for bundle in made[spec]),
                                   config.plan_toolset(plan))
         rows.append(Row("your tools", own_plan_words(plan)))
-        # `doctor` reads the settings file's plan, which these flags change for this one command
-        changed = bool(args.arm) or any(flag is not None for flag in (
-            args.knob, args.seeds, args.tasks_per_level, args.split, args.generator_version))
+        # `doctor` reads the settings file's plan, which these flags change for this one command,
+        # and of a large one not every task
+        other = bool(args.arm) or own_compared.read_of_each(plan) is not None or any(
+            flag is not None for flag in (args.knob, args.seeds, args.tasks_per_level, args.split,
+                                          args.generator_version))
         rows += not_compared_rows(ctx, found, str(plan.own["file"]),
-                                  " (--json lists them)" if changed else None)
+                                  " (--json lists them)" if other else None)
         held = found.key()
     rows.append(Row("wrote", ", ".join(wrote)))
     if split != "eval" and plan.own is not None:

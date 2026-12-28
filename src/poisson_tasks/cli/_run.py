@@ -266,7 +266,8 @@ def run(ctx: Context) -> Result:
         "leaky" if any(spec.strictness == "leaky" for spec in plan.arms) else "strict"))]
     if plan.own is not None:
         rows.append(Row("your tools", own_plan_words(plan)))
-        rows += not_compared_rows(ctx, uncompared, str(plan.own["file"]))
+        rows += not_compared_rows(ctx, uncompared, str(plan.own["file"]), None if (
+            own_compared.read_of_each(plan) is None) else " (--dry-run --json lists them)")
     if folder.status == "resume":
         spent_words = (f"{_format.dollars(spent_dollars)} spent" if spent_dollars is not None
                        else f"{_format.count(spent_tokens)} tokens used")

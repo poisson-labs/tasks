@@ -129,6 +129,7 @@ A value the tool file gives as plain text is stated in the request and not compa
 | `not stated` | one with a `pattern`, or another limit, that no value Tasks can make up fits. No request states it, and any value your agent sends there passes | `"minLength": 1` in the pattern's place |
 
 - A row names six arguments at most, required ones first, and says where the rest are listed. The documents hold them all, as [`not_compared`](commands.md#machine-outputs).
+- `generate`, `run` and `test` read every task. `init` and `doctor` read 1,000 of a plan's tasks at most, as many of each level, and the row says when that is not every one.
 - An id that one call reads and a later call uses, as on a declared flow, is held by the same rule, on both ends.
 - Either change is a change to the tool file, so it makes new tasks, and earlier runs no longer compare with them.
 - With `"minLength": 1` a note or a memo is compared too, byte for byte. Leave it plain text unless your agent has to send it word for word.

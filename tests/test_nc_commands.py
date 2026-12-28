@@ -13,6 +13,8 @@ frozen as tests.  `test` is in `tests/test_nc_test.py` and `run`'s plan in `test
   place;
 - **NC2.7**: forty of them are one row that names six and counts the rest; `--json` holds them all;
 - **NC2.8**: a file whose values are all compared prints what it printed: no row, no key;
+- **NC2.10**: a settings file may name a million seeds, so `init` and `doctor` read a thousand tasks
+  at most, as many of each level, and say so; `generate` makes every task and reads every one;
 - **NC2.9**: without the tokenizer file `doctor` still answers, and says nothing it cannot know.
 """
 
@@ -243,6 +245,44 @@ def test_nc2_8_the_built_in_tasks_say_nothing(
 ) -> None:
     ran = _call(["generate", "--arm", "depth:d1", "--seeds", "404"], monkeypatch)
     nc.says_nothing(ran.out + ran.err)
+
+
+def test_nc2_10_init_and_doctor_read_a_thousand_tasks_at_most_and_say_so(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from poisson_tasks import runs
+
+    made: list[int] = []
+    real = runs.own_bundles
+
+    def own_bundles(plan: Any, spec: Any, seeds: Any) -> Any:
+        made.append(len(seeds))
+        return real(plan, spec, seeds)
+
+    patch_everywhere(monkeypatch, "poisson_tasks.runs", "own_bundles", own_bundles)
+    (world.work / "tools.json").write_bytes(nc.PAYDESK.read_bytes())
+    argv = [word for word in nc.init_argv("--seeds", "1-1000000")
+            if word not in ("--tasks-per-level", "2")]
+    whole = nc.plain_text(nc.ALL_FOUR)
+    said = f"{whole}. Read from the first 250 tasks of each level; generate reads every one"
+    ran = _call(argv, monkeypatch)
+    assert nc.row(ran.out, "not compared") == said
+    assert sum(made) <= 1000, made
+    made.clear()
+    ran = _call(["doctor", "--offline"], monkeypatch, None)
+    assert nc.row(ran.out, "not compared") == said
+    assert sum(made) <= 1000, made
+
+
+def test_nc2_10_generate_reads_every_task_and_does_not_send_you_to_doctor(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _folder(world, monkeypatch, nc.forty(), name="desk", effects=False, tasks=20)
+    monkeypatch.setattr(nc.own_compared(), "MOST_READ", 40)
+    said = str(nc.row(_call(["doctor", "--offline"], monkeypatch, None).out, "not compared"))
+    assert said.endswith(". Read from the first 10 tasks of each level; generate reads every one")
+    generated = str(nc.row(_call(["generate"], monkeypatch).out, "not compared"))
+    assert "Read from" not in generated and " more (--json lists them). The tool" in generated
 
 
 def test_nc2_9_doctor_without_the_tokenizer_file_says_only_what_it_knows(

@@ -37,13 +37,16 @@ from typing import Any
 from poisson_tasks.own import generator, simulator
 from poisson_tasks.own._schema import is_free_text
 
-__all__ = ["NAMED", "NO_VALUE", "PLAIN", "Uncompared", "dial_sentence", "find", "find_in_plan",
-           "uncompared"]
+__all__ = ["MOST_READ", "NAMED", "NO_VALUE", "PLAIN", "Uncompared", "dial_sentence", "find",
+           "find_in_plan", "read_of_each", "uncompared"]
 
 PLAIN = "plain text"
 NO_VALUE = "no value fits"
 NAMED = 6
 """How many arguments a printed row names; the rest are counted."""
+MOST_READ = 1000
+"""How many of a plan's tasks `init` and `doctor` read, which make none otherwise: a settings file
+may name a million seeds."""
 
 _NEVER_EMPTY = '"minLength": 1'
 _BESIDE = "beside"
@@ -67,10 +70,12 @@ class _Argument:
 @dataclasses.dataclass(frozen=True)
 class Uncompared:
     """The arguments no verdict on some tasks compares, required ones first and then in the file's
-    order; `tools` is the file's order of the tools."""
+    order; `tools` is the file's order of the tools, and `first` how many tasks of each level were
+    read, where that is not every one."""
 
     arguments: tuple[_Argument, ...]
     tools: tuple[str, ...]
+    first: int | None = None
 
     def __len__(self) -> int:
         return len(self.arguments)
@@ -125,6 +130,11 @@ class Uncompared:
                 words += (f". Without its pattern and with {_NEVER_EMPTY} in {where}, {one_is} "
                           f"stated and compared{'' if plain else f'. {_NEW_TASKS}'}")
             out.append(("not stated", words))
+        if out and self.first is not None:
+            label, words = out[-1]
+            many = "task" if self.first == 1 else f"{self.first} tasks"
+            out[-1] = (label, f"{words}. Read from the first {many} of each level; generate reads "
+                              "every one")
         return out
 
 
@@ -208,16 +218,27 @@ def find(bundles: Iterable[Any], toolset: Any = None) -> Uncompared:
     ), tuple(tools))
 
 
-def find_in_plan(plan: Any) -> Uncompared:
-    """The same for every task of a plan on your own tools; nothing for a plan on the built-in
-    ones, whose every value is compared.  A `ValueError` is the generator's refusal of an arm."""
+def read_of_each(plan: Any) -> int | None:
+    """How many tasks of each level `init` and `doctor` read of a plan with more than `MOST_READ`
+    tasks; `None` where they read every one."""
+    if len(plan.arms) * len(plan.seeds) <= MOST_READ:
+        return None
+    return max(1, MOST_READ // len(plan.arms))
+
+
+def find_in_plan(plan: Any, first: int | None = None) -> Uncompared:
+    """The same for the tasks of a plan on your own tools, every one or the `first` of each level;
+    nothing for a plan on the built-in ones, whose every value is compared.  A `ValueError` is the
+    generator's refusal of an arm."""
     from poisson_tasks.config import plan_toolset
     from poisson_tasks.runs import own_bundles
 
     if plan.own is None:
         return Uncompared((), ())
-    return find((bundle for spec in plan.arms for bundle in own_bundles(plan, spec, plan.seeds)),
-                plan_toolset(plan))
+    seeds = plan.seeds if first is None else plan.seeds[:first]
+    found = find((bundle for spec in plan.arms for bundle in own_bundles(plan, spec, seeds)),
+                 plan_toolset(plan))
+    return dataclasses.replace(found, first=first)
 
 
 def uncompared(bundles: Iterable[Any], toolset: Any = None) -> list[dict[str, str]]:

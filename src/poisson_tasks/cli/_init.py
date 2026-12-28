@@ -312,7 +312,7 @@ def init(ctx: Context) -> Result:
         if plan is not None:
             from poisson_tasks import own_compared
 
-            uncompared = own_compared.find_in_plan(plan)
+            uncompared = own_compared.find_in_plan(plan, own_compared.read_of_each(plan))
             rows += not_compared_rows(ctx, uncompared, str(plan.own["file"]))
             data["tools"].update(uncompared.key())
     if kept is not None:

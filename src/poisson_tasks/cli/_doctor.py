@@ -330,7 +330,8 @@ def _uncompared(settings: Any, root: Path) -> Any:
     from poisson_tasks import own_compared
 
     try:
-        return own_compared.find_in_plan(config.resolve_plan(settings, root=root))
+        plan = config.resolve_plan(settings, root=root)
+        return own_compared.find_in_plan(plan, own_compared.read_of_each(plan))
     except ValueError:
         return None
 
