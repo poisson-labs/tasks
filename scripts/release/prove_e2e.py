@@ -310,14 +310,12 @@ def main() -> int:
     listing = run(["poisson-prove", "--store", str(runs_dir), "--plain", "runs"], env, cwd)
     check(listing.returncode == 0 and all(r in listing.stdout for r in stored) and len(stored) == 3,
           "the real command lists the runs", listing.stdout + listing.stderr)
-    modules = example_store / "modules"
+    # The registry module the example wrote is beside its sweep file, where Prove looks for it.
     spec = example_store / "sweep.toml"
-    sweep_env = dict(env)
-    sweep_env["PYTHONPATH"] = str(modules)  # the registry module the example wrote, and nothing else
     ids: dict[str, str] = {}
     for arm, attr in (("depth:d1", "registry:reference_depth_d1"), ("depth:d3", "registry:reference_depth_d3")):
         swept = run(["poisson-prove", "--store", str(work / "real-store"), "sweep", str(spec), "--target", attr,
-                     "--max-mde", MAX_MDE, "--salt", SALT, "--yes", "--json"], sweep_env, cwd)
+                     "--max-mde", MAX_MDE, "--salt", SALT, "--yes", "--json"], env, cwd)
         try:
             document = json.loads(swept.stdout)
         except ValueError:

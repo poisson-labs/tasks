@@ -45,8 +45,8 @@ python examples/prove_sweep/run.py [--store DIR]
 
 **Needs Prove installed**: `pip install "poisson-tasks[prove]"` brings `poisson-prove` from PyPI; [docs/prove.md](../docs/prove.md) says more. The other three examples run without it.
 
-Writes a pre-registration, builds a registry module from it under its own hash, writes a Prove sweep spec, and runs three real `poisson-prove sweep` processes -- one per arm -- driven by the reference policy, the one that plays each task correctly. Then it reads the stored episodes back out of the run store and prints their outcomes, and runs a `poisson-prove diff` of the two depth arms.
+Writes a pre-registration, a registry module that loads it under its own hash, and a Prove sweep spec beside them, and runs three real `poisson-prove sweep` processes -- one per arm -- driven by the reference policy, the one that plays each task correctly. Then it reads the stored episodes back out of the run store and prints their outcomes, and runs a `poisson-prove diff` of the two depth arms.
 
 Every episode comes back `passed`, and the depth arms differ in `t` -- 2 turns at `d1`, 4 at `d3` -- which is the scripted path doing its job: the instrument is exercised with the model taken out, so a later failure is a model's and not the harness's.
 
-It takes a few seconds and writes about 80 KB under `examples/prove_sweep/example-store`, which is git-ignored. Delete that directory to start over.
+It takes a few seconds and writes about 70 KB under `examples/prove_sweep/example-store`, which is git-ignored. Delete that directory to start over.

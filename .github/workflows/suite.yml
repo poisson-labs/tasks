@@ -46,7 +46,8 @@
 # build the same arms. Shard 12 holds the longer files that were in `rest`. The files that start an
 # agent for every attempt, test_ty_test.py, test_nc_test.py, test_fr_report.py and test_pb_run.py,
 # are in shards 3 and 4: with them, `rest` took 43 minutes on Python 3.12. test_ts_runs.py,
-# which makes runs of its own, is in shard 5, which had room. The timeout is 60.
+# which makes runs of its own, is in shard 5, which had room, and so is test_dw_gate_workflow.py,
+# which starts an agent for every attempt. The timeout is 60.
 # A file that grows past a few minutes is moved out of `rest` by name.
 #
 # Third-party actions are pinned to a commit, with the release it is in beside it. The steps
@@ -83,6 +84,7 @@ env:
        tests/test_fd3_machine.py tests/test_pb_run.py tests/test_fr_report.py
     5: tests/test_cal_qwen_prep.py tests/test_fd5_fresh.py tests/test_fd6f2_card_line.py
        tests/test_fd3_key_mask.py tests/test_o2_run.py tests/test_ts_runs.py
+       tests/test_dw_gate_workflow.py
     6: tests/test_k9_regate.py tests/test_k9_notebook.py tests/test_check3_fixes.py
        tests/test_fd5_card.py tests/test_o2_verdict.py
     7: tests/test_fd3_cap.py tests/test_fd5_look.py tests/test_fd4_card.py tests/test_nofile.py
@@ -100,6 +102,7 @@ env:
        tests/test_d2_words.py tests/test_d2_bridge.py tests/test_k9_pending_resume.py
        tests/test_rf_main_routes.py tests/test_bd_builtin.py tests/test_k9_rule.py
        tests/test_sm_cap.py tests/test_sm_stopped.py tests/test_sm_never_asked.py
+       tests/test_dw_prove_example.py
     13: rest
 
 jobs:

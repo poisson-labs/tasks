@@ -93,10 +93,13 @@ ok  wrote tasks.toml: the first-look recipe on your tools (acme), 10 tasks each,
 next: poisson-tasks run
 ```
 
-The first lines summarise your file: how many tools, how many read and write, how many Tasks could not use, and the file's digest.
+- **`your tools`** counts the set as you declared it: the two tools nothing was said about stay "not known (treated as write)".
+- **The file's digest** goes into every task's id, so a task is a pure function of your file's bytes, the arm and the seed.
+- **A `never asked` row**, on a set that has one, names the tools that change something and that no task asks for, and [says why](own-tools-reference.md#what-is-not-compared).
 
-- The read and write counts are of your set as you declared it: the three tools named with `--own-read` count as reads, and the two nothing was said about stay "not known (treated as write)".
-- The digest goes into every task's id, so a task is a pure function of your file's bytes, the arm and the seed.
+Without `--yes`, `init` asks questions, one of them a name for your tools, which every request and the card use.
+
+**To test your own agent, go straight to [Test your own agent](#test-your-own-agent)**, whatever `next:` says: that needs no key. The steps between are for running a model. They need its key and the `verifiers` extra, and without them `doctor` says `not ready`.
 
 What `init` wrote for your tools is the `[own]` table of `tasks.toml`, with the flow as an `[[own.flow]]` table:
 
@@ -149,7 +152,7 @@ ok  this environment is ready to run tasks.toml
 
 ### Make the tasks and look at the plan
 
-Neither command sends anything. `generate` writes the tasks, and says that there is no pin ledger on your tools: each arm's tasks differ in the knob's level alone by the generator's own construction, with no built-in table to hold fixed.
+Neither command sends anything:
 
 <!-- docs-check: run -->
 ```bash
@@ -197,14 +200,16 @@ ok  20 of 20 attempts passed on acme; the gate needs every one
   junit       results.xml
 ```
 
-For each attempt `test` serves the task's simulated tools over MCP on 127.0.0.1 and starts your command, with the server's address in `POISSON_TASKS_MCP_URL` and the request on standard input. What the command prints is its reply, which code judges. Exit 0 means the gate was met, 4 that it was not, and `--junit` writes a file for your CI ([commands.md](commands.md#test)).
+For each attempt `test` serves the task's simulated tools over MCP on 127.0.0.1 and starts your command, with the server's address in `POISSON_TASKS_MCP_URL` and the request on standard input. What the command prints is its reply, and code judges the attempt. Exit 0 means the gate was met, 4 that it was not, and `--junit` writes a file for your CI ([commands.md](commands.md#test)).
 
-- **An agent that varies** will sometimes fail at the default: `--attempts 3 --require 0.9` holds it to nine in ten.
+- **An agent that varies** will sometimes fail at the default: `--attempts 3 --require 0.9` holds it to nine in ten. The share is of all attempts together, so at 0.5 a level that fails every time can be green.
+- **The gate compares with nothing.** To see whether a change made your agent worse, compare two versions in Prove: [prove.md](prove.md).
+- **On GitHub**, [a workflow to copy](commands.md#gate-a-pull-request-on-github) shows on the pull request what failed.
+- **The guided session** has `test` too, and shows its newest run.
 - **Simulated tools** show how your agent chooses, fills in and recovers, not how your backend answers.
 - **Values not compared** are counted in the first line and named in a row.
 - **Keys** stay in the environment, which is never written down; the report holds the command as given.
 - **An agent in a container** needs the host's network to reach 127.0.0.1.
-- **Compare two versions** of your agent, in Prove: [prove.md](prove.md).
 - **Other routes**: `poisson-tasks serve` hands one task to any MCP client, and a `ToolSession` runs an attempt under pytest ([python.md](python.md#your-own-agent-on-your-own-tools)).
 
 ## What Tasks refuses
@@ -222,7 +227,7 @@ A tool whose effect is unknown is treated as a write (an extra call to it counts
 
 ## How the responses are made
 
-Tasks' simulator makes every answer from your schemas with no clock, no randomness but a keyed draw, and no network. [own-tools-reference.md](own-tools-reference.md#how-the-responses-are-made) has every rule: the answers to calls, reads and writes, the errors in each format's idiom, the store, and the reads on the bad-data dials.
+Tasks' simulator makes every answer from your schemas with no clock, no randomness but a keyed draw, and no network. [own-tools-reference.md](own-tools-reference.md#how-the-responses-are-made) has every rule.
 
 ## A task on your tools, and how it is checked
 
@@ -288,7 +293,7 @@ A plain-text value is stated and not compared; one whose `pattern` no made-up va
 
 ## The dials on your tools
 
-Every dial is offered on your tools, within what each set can support, whether or not the knob probe showed it to bite; the recipes lead with the ones it did. Where a row names no levels, they are the dial's own ([knobs-and-arms.md](knobs-and-arms.md)).
+Every dial but `distractor` is offered on your tools, within what each set can support, whether or not the knob probe showed it to bite; the recipes lead with the ones it did. Where a row names no levels, they are the dial's own ([knobs-and-arms.md](knobs-and-arms.md)).
 
 The probe ran on the built-in tasks and two models, so the statuses `doctor` prints beside each dial are about those; the card on your tools measures your tools.
 
@@ -311,7 +316,7 @@ The probe ran on the built-in tasks and two models, so the statuses `doctor` pri
 ### What is not offered, and what is experimental
 
 - The decoy-tools dial (`distractor`) is not offered on your tools, and no dial has a control arm there.
-- The three dials added in 0.3.0 and the two added in 0.4.0 are experimental, no model having been measured on them yet, and `doctor` and `init` say so beside each.
+- The three dials added in 0.3.0 and the two added in 0.4.0 are experimental: each was measured once, unpublished, on a model since shut down. `doctor` and `init` say so beside each.
 - Where a set has a write to target but no such read for `landed`, both say in one line why it is not offered. A read's plain-text argument does not count, and where only that is in the way the line names it.
 
 ### Flows, for depth and shape
@@ -321,9 +326,9 @@ A flow is a link you declare from one tool's output field into another tool's in
 - `--own-flow get_order.id:refund_order.order_id` to `init`;
 - or `[[own.flow]]` in `tasks.toml`.
 
-Tasks will not guess one. Without flows, depth and shape are listed as unavailable, and `init` says so in a note that names both ways to declare one.
+Tasks will not guess one: without flows, depth and shape are not offered, and `init` says so.
 
-In the guided session, the `flow` step asks which tool's output, which field, into which tool and which input, and writes the flow through `init --force`, keeping the old `tasks.toml` as `tasks.toml.bak`.
+In the guided session, the `flow` step asks for the link and writes it, keeping the old `tasks.toml` as `tasks.toml.bak`.
 
 ### The two bad-data dials
 
@@ -423,13 +428,13 @@ On both dials a read costs nothing, and reading until two answers in a row agree
 
 ## The settings for your tools
 
-An `[own]` table in `tasks.toml` means the tasks are on your tools; the rest of the file is as in [config.md](config.md). Every setting has an `init` option, so the command `init` prints writes the same file.
+An `[own]` table in `tasks.toml` means the tasks are on your tools; the rest of the file is as in [config.md](config.md). Every setting has an `init` option, and `doctor --show-command` prints the command that writes the same file.
 
 | setting | option | what it is |
 |---|---|---|
 | `file` | `--own-file PATH` | your tool file, beside `tasks.toml` |
 | `format` | `--own-format NAME` | `auto`, `openai`, `mcp` or `openapi` |
-| `name` | `--own-name NAME` | the set's name, shown on the card (default: the file's name) |
+| `name` | `--own-name NAME` | the set's name, in every request and on the card (default: the file's name) |
 | `read`, `write` | `--own-read TOOL`, `--own-write TOOL` (repeatable) | effects the file does not say |
 | `[own.intents]` | `--own-intent TOOL=TEXT` (repeatable) | what a request says instead of the tool's name |
 | `[[own.flow]]` | `--own-flow FROM.FIELD:TO.PARAM` (repeatable) | a value from one tool's output (a path in it, such as `orders[].order_id`) into another's input |
@@ -469,7 +474,7 @@ Every line that applies:
 
 - it says nothing about your real tools' outputs, errors or latency, or about your app;
 - it is not comparable with the published cards or with built-in runs: the tasks differ;
-- within this card, levels compare with each other; across two cards, only when the tool file, the settings and the seeds are the same;
+- within this card, levels compare with each other; across two cards, only when the tool file, the `[own]` settings and the seeds are the same. `card --compare` checks that, and names first a sampling setting or a cap on model calls that differs;
 - without an intent for every tool, choosing a tool was partly a word match with its description;
 - a knob that shows no effect here may still matter in your app, and the reverse.
 
@@ -486,11 +491,11 @@ It writes `card/compare.md`, your card beside the same model's published card wh
 
 ### The replies, in the guided session
 
-In the guided session, `replies` lists the episodes of the arm where the model broke most, each with its outcome and last reply, and opens one: every call with its arguments and the simulated answer, and the model's last reply, read from the run's own traces. It needs the `verifiers` extra.
+In the guided session, `replies` lists the episodes of the arm where the model broke most, each with its outcome and last reply, and opens one: every call with its arguments and the simulated answer, and the model's last reply. It needs the `verifiers` extra.
 
 ## Your tool file's contract hash
 
-Every run on your tools records two hashes of your file: the SHA-256 of its bytes, and a **contract hash** of what the file says, which two files that say the same thing share however they are laid out. [own-tools-reference.md](own-tools-reference.md#your-tool-files-contract-hash) says how it is computed, and what moves it and what does not.
+Every run on your tools records the SHA-256 of your file's bytes, and a **contract hash** of what the file says, whatever its layout. [own-tools-reference.md](own-tools-reference.md#your-tool-files-contract-hash) says what moves it.
 
 ## `verify`, `export` and `doctor` on your tools
 
@@ -508,8 +513,6 @@ poisson-tasks verify --self-check --arm depth:d1 --task 1
 ### `export`
 
 `export --to verifiers` writes eval configs that name the taskset `poisson-tasks-own` and carry your set whole, so verifiers' own `eval` can run them; [verifiers-export.md](verifiers-export.md) describes the command.
-
-Beside them it writes `produced_by.json`: what produces the plan's tasks, with both generators' hashes and your file's contract hash and file hash, and the configs carry nothing of it.
 
 ### `doctor`
 

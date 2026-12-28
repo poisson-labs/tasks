@@ -19,8 +19,10 @@ Files it writes, under `--store` (default: ./example-store in the current folder
 the installed package):
 
     registration.toml   the pre-registration: knob, arms, slack, horizon, split
-    modules/registry.py `load_registry(...)` plus one module-level callable per arm
     sweep.toml          Prove's own spec: the cfg axes, held at one value each
+    registry.py         `load_registry(...)` plus one module-level callable per arm. It is beside
+                        `sweep.toml` because Prove imports a target with the spec's folder first
+                        on the path, so a printed command needs no PYTHONPATH
     runs/               the store the sweep writes to
 
 `examples/prove_sweep/run.py` in the repository runs this module with its store beside itself.
@@ -32,9 +34,9 @@ import argparse
 import hashlib
 import inspect
 import json
-import os
 import pathlib
 import re
+import shlex
 import subprocess
 import sys
 from collections.abc import Callable, Mapping, Sequence
@@ -46,6 +48,7 @@ from poisson_tasks.knobs import ArmSpec, arm_id
 DEFAULT_STORE = "./example-store"
 EXTRA_LINE = 'pip install "poisson-tasks[prove]"'
 FETCH_LINE = "poisson-tasks doctor --fix --yes"
+TRACE_PAGE = "https://github.com/poisson-labs/trace/blob/main/docs/recipes/with-tasks-and-prove.md"
 
 GENERATOR_VERSION = PUBLISHED_GENERATOR_VERSION  # the version the published cards were measured at
 SLACK = 4  # N16: the turn budget is the turns the arm needs, plus this
@@ -92,11 +95,14 @@ def registration_text() -> str:
 
 
 def registry_text(registration: pathlib.Path, digest: str) -> str:
-    """A registry module is three lines: load the registration under its hash, then put
-    the targets it built into the module's globals, where `--target` can reach them."""
+    """A registry module loads the registration under its hash, then puts the targets it built
+    into the module's globals, where `--target` can reach them. It finds the registration beside
+    itself, so it imports from any folder."""
     return (
+        "from pathlib import Path\n\n"
         "from poisson_tasks.adapter import load_registry\n\n"
-        f"REGISTRY = load_registry({str(registration)!r}, sha256={digest!r})\n"
+        f"REGISTRY = load_registry(Path(__file__).with_name({registration.name!r}),\n"
+        f"                         sha256={digest!r})\n"
         "globals().update(REGISTRY.targets)\n"
     )
 
@@ -125,22 +131,18 @@ def sweep_text(horizon: int) -> str:
     )
 
 
-def prove(store: pathlib.Path, *words: str, env: Mapping[str, str] | None = None,
+def prove(store: pathlib.Path, *words: str,
           timeout: int = 300) -> subprocess.CompletedProcess[str]:
     """Run Prove's command line on `store`, as `python -m poisson_prove` of this Python."""
     return subprocess.run(
         [sys.executable, "-m", "poisson_prove", "--store", str(store), *words],
-        env=None if env is None else dict(env), capture_output=True, text=True, timeout=timeout,
+        capture_output=True, text=True, timeout=timeout,
     )
 
 
-def sweep(store: pathlib.Path, spec: pathlib.Path, target: str, modules: pathlib.Path) -> str:
-    env = dict(os.environ)
-    env["PYTHONPATH"] = os.pathsep.join(
-        [str(modules)] + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else [])
-    )
+def sweep(store: pathlib.Path, spec: pathlib.Path, target: str) -> str:
     done = prove(store, "sweep", str(spec), "--target", target, "--max-mde", MAX_MDE,
-                 "--salt", SALT, "--yes", "--json", env=env, timeout=600)
+                 "--salt", SALT, "--yes", "--json", timeout=600)
     # The text form of `sweep` names the run by its name; the id is in the JSON document.
     try:
         run_id = json.loads(done.stdout)["run_id"]
@@ -270,9 +272,7 @@ def main(argv: Sequence[str] | None = None, *, default_store: pathlib.Path | Non
     print(f"registration {registration}\n  sha256 {digest}")
     print("  " + registration_text().replace("\n", "\n  ").rstrip())
 
-    modules = out / "modules"
-    modules.mkdir(exist_ok=True)
-    (modules / "registry.py").write_text(registry_text(registration, digest))
+    (out / "registry.py").write_text(registry_text(registration, digest))
 
     registry = load_registry(registration, sha256=digest)
     print(f"\nregistry: slack {registry.slack}, horizon {registry.horizon}")
@@ -289,7 +289,7 @@ def main(argv: Sequence[str] | None = None, *, default_store: pathlib.Path | Non
         # will not take a colon or a plus in an attribute name.
         target = "reference_" + re.sub(r"[^0-9A-Za-z]+", "_", arm_id(arm))
         print(f"\n--- poisson-prove sweep --target registry:{target} ---")
-        run_id = sweep(store, spec, f"registry:{target}", modules)
+        run_id = sweep(store, spec, f"registry:{target}")
         rows = episodes(store, run_id)
         labels: dict[str, int] = {}
         for row in rows:
@@ -320,8 +320,15 @@ def main(argv: Sequence[str] | None = None, *, default_store: pathlib.Path | Non
     print(f"  truncated {compared['truncated']}  (episodes the horizon cut short)")
     print("  ... (run the command yourself, without --json, for the report)")
 
+    # Prove names a sweep file by where the reader stands, so the commands run from its folder:
+    # there the `next:` line `inspect` ends with, which calls one episode again, runs as printed.
     print(f"\nthe store is at {store}.")
-    print(f"  poisson-prove --store {store} inspect {run_ids['depth:d3']} --event passed")
+    print("\nto look at the episodes, and call one again with the `next:` line this ends with:")
+    print(f"  cd {shlex.quote(str(out))}")
+    print(f"  poisson-prove --store {store.name} inspect {run_ids['depth:d3']} --event passed")
+    print("\nto compare an agent before and after a change, with Trace "
+          "(another example, with runs of its own):")
+    print(f"  {TRACE_PAGE}")
 
 
 if __name__ == "__main__":

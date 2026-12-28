@@ -21,7 +21,7 @@ poisson-tasks export --to prove test-runs/tools-1 test-runs/tools-2
 poisson-prove diff tools-1-4848f0 tools-2-cd2d80
 ```
 
-You do not have to work out the last two. Each command ends with a `next:` line that holds the one after it, with your folders' names in it. `test` prints its line when an earlier run of the same jobs is beside the new one, also when the new version failed its gate. It may print another `next:` above it, which opens a failed job.
+You do not have to work out the last two. From the second `test` on, each command ends with a `next:` line that holds the one after it, with your folders' names in it. `test` prints its line when an earlier run of the same jobs is beside the new one, also when the new version failed its gate. It may print another `next:` above it, which opens a failed job.
 
 No command here needs a key, but your own agent may.
 
@@ -204,9 +204,13 @@ poisson-tasks doctor --fix --yes
 python -m poisson_tasks.prove_example
 ```
 
-The example writes a pre-registration, builds a registry module from it under its own hash, writes a Prove sweep spec, and runs three real `poisson-prove sweep` processes, one per arm, driven by the reference policy: the one that plays each task correctly. It then reads the stored episodes back through Prove's own command and prints their outcomes, and runs a `poisson-prove diff` of the two depth arms. Every episode comes back `passed`, and the depth arms differ in turns: 2 at `d1`, 4 at `d3`. The example reads the `diff` from `--json`, where `truncated` is 0, which is the registration's horizon cutting no arm short. That is the point of the scripted path: the instrument is exercised with the model taken out, so a later failure is a model's and not the instrument's.
+The example writes a pre-registration, a registry module that loads it under its own hash, and a Prove sweep spec beside them, and runs three real `poisson-prove sweep` processes, one per arm, driven by the reference policy: the one that plays each task correctly. It then reads the stored episodes back through Prove's own command and prints their outcomes, and runs a `poisson-prove diff` of the two depth arms. Every episode comes back `passed`, and the depth arms differ in turns: 2 at `d1`, 4 at `d3`. The example reads the `diff` from `--json`, where `truncated` is 0, which is the registration's horizon cutting no arm short. That is the point of the scripted path: the instrument is exercised with the model taken out, so a later failure is a model's and not the instrument's.
 
-It takes a few seconds, calls no model, opens no connection, and writes about 80 KB under `./example-store` in the folder it is run from (`--store DIR` names another). Delete that folder to start over. Without Prove installed it refuses in one line and writes nothing. The module, `poisson_tasks/prove_example.py` in the installed package, is source to read; [python.md](python.md) lists the other examples.
+Its last lines are two commands, and they run as printed: `cd` into the example's folder, then `poisson-prove inspect` on the stored episodes of the `d3` arm. `inspect` ends with a `next:` line, and that one runs there too: it calls one of the episodes again.
+
+This example compares no two versions of an agent. For that on the built-in tasks, go on to [Tasks, Prove and Trace together](https://github.com/poisson-labs/trace/blob/main/docs/recipes/with-tasks-and-prove.md). It starts a new example, with runs of its own: an agent before and after a fix, and at which step the old one stopped.
+
+It takes a few seconds, calls no model, opens no connection, and writes about 70 KB under `./example-store` in the folder it is run from (`--store DIR` names another). Delete that folder to start over. Without Prove installed it refuses in one line and writes nothing. The module, `poisson_tasks/prove_example.py` in the installed package, is source to read; [python.md](python.md) lists the other examples.
 
 From a checkout of this repository, the extra is installed with the development tools, and `examples/prove_sweep/run.py` runs the same module with its store beside itself, under `examples/prove_sweep/example-store`, which git ignores:
 
