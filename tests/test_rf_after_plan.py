@@ -1,20 +1,20 @@
-"""`run`'s three refusals after its plan is shown, under `--json`: the refusal's document with the
+"""`run`'s four refusals after its plan is shown, under `--json`: the refusal's document with the
 plan's figures, frozen as tests.
 
-`run` shows its plan before three of its refusals: the estimate over the cap, stdin not a terminal
-without `--yes`, and the run folder taken by another process between the check for a holder and
-the lock.  Under `--json` each prints one document with the verdict `refused`, the refusal's
-sentence, `next` holding the suggested command when there is one, and the plan document's six
-`data` keys (`episodes`, `left`, `model`, `folder`, `estimate`, `cap`) with the plan's values, so a
-program that read the plan's figures at exit 1 still finds them.
+`run` shows its plan before four of its refusals: the key's variable not set, the estimate over the
+cap, stdin not a terminal without `--yes`, and the run folder taken by another process between the
+check for a holder and the lock.  Under `--json` each prints one document with the verdict
+`refused`, the refusal's sentence, `next` holding the suggested command when there is one, and the
+plan document's six `data` keys (`episodes`, `left`, `model`, `folder`, `estimate`, `cap`) with the
+plan's values, so a program that read the plan's figures at exit 1 still finds them.
 
-The invariant, **I14.6**: for each of the three, the document is that; nothing is spent (the
+The invariant, **I14.6**: for each of the four, the document is that; nothing is spent (the
 served fixture model receives no request but the free key check's, a `GET` of the model, which
-runs before the plan); after the first two no run folder exists, and after the third the run
-folder is the one the other holder made, holding only its lock.
+runs before the plan, and with no key not even that); after the first three no run folder exists,
+and after the fourth the run folder is the one the other holder made, holding only its lock.
 
 The plan's values are read from `run --dry-run --offline --json` from the same start, which
-prints the plan's document and stops (`--offline` skips the key check, so the third row's other
+prints the plan's document and stops (`--offline` skips the key check, so the fourth row's other
 holder does not take the folder for it).
 """
 
@@ -31,10 +31,12 @@ __all__ = ["world"]
 
 PLAN_KEYS = ("episodes", "left", "model", "folder", "estimate", "cap")
 AFTER_THE_PLAN = {row.site: row for row in WALK
-                  if row.site in ("_run.py:run#11", "_run.py:run#12", "_run.py:_locked#1")}
-SUGGESTS = {"_run.py:run#11": True, "_run.py:run#12": False, "_run.py:_locked#1": False}
+                  if row.site in ("_run.py:run#11", "_run.py:run#12", "_run.py:run#13",
+                                  "_run.py:_locked#1")}
+SUGGESTS = {"_run.py:run#11": False, "_run.py:run#12": True, "_run.py:run#13": False,
+            "_run.py:_locked#1": False}
 """Whether the refusal suggests a command: over the cap, `run --spend-cap` with a cap that holds
-the estimate; the other two, none."""
+the estimate; the other three, none."""
 
 
 def the_plan(row: Row, world: World, monkeypatch: pytest.MonkeyPatch,
@@ -84,8 +86,10 @@ def test_rf_i14_6_nothing_is_spent_and_no_run_folder_is_made(
     row = resolved(AFTER_THE_PLAN[site], world)
     pair = run_row(row, world, monkeypatch, request, forms=("json",))
     data = pair.json
+    assert [str(s) for s in data.reached] == [site], str(data)
     assert data.code == 1, data
-    assert data.requests, "the free key check asks the model first"
+    assert bool(data.requests) == (site != "_run.py:run#11"), \
+        "the free key check asks the model first, and there is none with no key"
     assert all(method == "GET" and "/models" in path for method, path in data.requests), \
         data.requests
     folders = sorted(name for name, body in data.work.items()

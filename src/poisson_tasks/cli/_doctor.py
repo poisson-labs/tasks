@@ -34,6 +34,7 @@ from poisson_tasks.cli._common import (
     have_verifiers,
     host_of,
     load_settings,
+    never_asked_rows,
     not_compared_rows,
     own_summary,
     refused_next,
@@ -302,6 +303,11 @@ def _own_rows(ctx: Context, settings: Any, *,
             for row in not_compared_rows(ctx, found, path):
                 rows.append(Row(row.label, row.value, "note"))
             held.update(found.key())
+        unasked = _unasked(settings, toolset)
+        if unasked is not None:
+            for row in never_asked_rows(ctx, unasked, path):
+                rows.append(Row(row.label, row.value, "note"))
+            held.update(unasked.key())
         knob_rows, knob_data, refused_flow = _knob_rows(settings, toolset)
         rows += knob_rows
         held.update(knob_data)
@@ -334,6 +340,20 @@ def _uncompared(settings: Any, root: Path) -> Any:
         return own_compared.find_in_plan(plan, own_compared.read_of_each(plan))
     except ValueError:
         return None
+
+
+def _unasked(settings: Any, toolset: Any) -> Any:
+    """The tools no task on this set asks for, or `None` where a flow is refused, which the `knobs`
+    line says."""
+    from poisson_tasks import own_compared
+    from poisson_tasks.own.generator import Flow, check_flows
+
+    flows = tuple(Flow(*flow) for flow in settings.own.flows)
+    try:
+        check_flows(toolset, flows)
+    except ValueError:
+        return None
+    return own_compared.never_asked(toolset, flows)
 
 
 def _knob_rows(settings: Any, toolset: Any) -> tuple[list[Row], dict[str, Any], bool]:

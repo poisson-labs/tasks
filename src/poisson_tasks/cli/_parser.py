@@ -10,6 +10,7 @@ the library as typed, so a value the library refuses is refused in the library's
 from __future__ import annotations
 
 import argparse
+import difflib
 import inspect
 import math
 import re
@@ -105,6 +106,28 @@ class Parser(argparse.ArgumentParser):
 
     def error(self, message: str) -> Any:
         raise Usage(_plain_words(message))
+
+    def parse_known_args(self, args: Any = None, namespace: Any = None) -> Any:
+        """argparse's own, once the words are read for an option there is none of: argparse says
+        first which required option is missing, and never that one was misspelled."""
+        words = list(sys.argv[1:] if args is None else args)
+        self._refuse_unknown(words)
+        return super().parse_known_args(words, namespace)
+
+    def _refuse_unknown(self, words: Sequence[str]) -> None:
+        """Refuse the first `--word` that is not an option here, with the one it is closest to.  A
+        word with a space in it is a value to argparse, and so is every word after `--`; the words
+        after a verb are the verb's own parser's to read."""
+        known = self._option_string_actions
+        for word in words:
+            if word == "--" or (self._subparsers is not None and not word.startswith("-")):
+                return
+            name = word.partition("=")[0]
+            if not word.startswith("--") or " " in word or name in known:
+                continue
+            close = difflib.get_close_matches(name, known, n=1)
+            self.error(f"{name} is not an option of {self.prog}; " + (
+                f"did you mean {close[0]}?" if close else f"{self.prog} --help lists them"))
 
     def print_help(self, file: Any = None) -> None:
         # either look draws the help on stdout: the plain look's is argparse's own text, which it

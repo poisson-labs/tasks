@@ -12,7 +12,7 @@ and the two could not be compared at all.
 - **CS.4** one model with two settings is not said to be a change of model.
 - **CS.5** any other difference refuses as it does without a sampling difference, in the same words.
 - **CS.6** a cap on model calls that differs beside the settings is named with them; alone, it
-  changes nothing.
+  is named by itself.
 - **CS.7** a run that recorded nothing keeps its note, and refuses where its tasks are others.
 - **CS.8** the same holds on your own tools, where `[own]` settings that differ still refuse.
 - **CS.9** settings that cannot be named with both values are not let through.
@@ -244,11 +244,21 @@ def test_cs_6_a_cap_on_model_calls_beside_the_settings_is_named_with_them(
 
 
 @needs_uv
-@pytest.mark.parametrize("changes", [{}, {"max_model_calls": 16}], ids=["same", "cap alone"])
-def test_cs_6_and_10_the_same_settings_are_answered_as_they_were(
-    changes: dict[str, Any], pair: Pair, monkeypatch: pytest.MonkeyPatch
+def test_cs_6_a_cap_on_model_calls_alone_is_named_by_itself(
+    pair: Pair, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    a, b = pair(decoding=SENT, **changes)
+    a, b = pair(decoding=SENT, max_model_calls=16)
+    one = (setting("max_model_calls", "32", "16"),)
+    sentence = said("a-openai", "b-claude", one, "the cap on model calls", TWO_MODELS)
+    named_first(compare(a, b, monkeypatch), sentence.replace(" differ:", " differs:", 1),
+                "a-openai", "b-claude", one, ["max_model_calls"])
+
+
+@needs_uv
+def test_cs_6_and_10_the_same_settings_are_answered_as_they_were(
+    pair: Pair, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    a, b = pair(decoding=SENT)
     answer = compare(a, b, monkeypatch)
     assert answer.document["verdict"] == "ok"
     assert answer.document["sentence"] == f"a-openai and b-claude {SAME_WAY}{END}"

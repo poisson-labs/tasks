@@ -17,7 +17,7 @@ output = 0.5
 read_on = "2026-11-15"              # when you read them
 
 [measure]
-preset = "custom"                   # first-look | tool-choice | error-recovery | long-sessions | planning | reading-and-filling | profile | card | custom
+preset = "custom"                   # first-look | tool-choice | error-recovery | long-sessions | planning | reading-and-filling | profile | custom
 strictness = "strict"               # strict | leaky
 
 [measure.dials]                     # each dial with its levels, in the order they run
@@ -32,7 +32,7 @@ depth = [2]
 seeds = [1, 5, 8, 26, 28, 29, 30, 56, 85, 95] # one task per seed, at each level; or:
 # per_level = 10
 attempts = 1
-# generator_version = "4"           # leave unset: another version moves every task id
+# generator_version = "own-4"       # leave unset: another version moves every task id
 
 [decoding]                          # sent with every model call; "not sent" leaves a field out
 temperature = 1.0

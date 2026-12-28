@@ -1550,11 +1550,13 @@ def dump_config(config: ProjectConfig) -> str:
         else ("depth", _FIRST_LOOK_LEVELS, False, "strict")
     )
     knob, chosen, controls, strictness = custom_values
-    presets = _OWN_PRESETS if own is not None else _PRESETS
+    # `card` is the published cards' design, which is never run on your tools
+    presets = _PRESETS if own is None else tuple(name for name in _OWN_PRESETS if name != "card")
     knob_words = (
         _listed(_OWN_KNOBS, "or") if own is not None
         else "depth | distractor | timeouts | ratelimits | baddata (experimental)"
     )
+    label = DEFAULT_GENERATOR_VERSION if own is None else _OWN_GENERATOR_VERSION
 
     out = [
         "# Poisson Tasks: what to run, against which model, and when to stop.",
@@ -1651,7 +1653,7 @@ def dump_config(config: ProjectConfig) -> str:
     if tasks.generator_version is None:
         out.append(
             _line(
-                f"# generator_version = {_toml(DEFAULT_GENERATOR_VERSION)}",
+                f"# generator_version = {_toml(label)}",
                 "leave unset: another version moves every task id",
             )
         )
@@ -2619,12 +2621,72 @@ def plan_hash(plan: Plan) -> str:
 def read_own_tools(data: bytes, *, format: str, name: str) -> Any:
     """`own.read_tools` for a command or a plan: the reading, with a file that has no end to
     read refused as the readers refuse any other (`own.OwnToolsError`, kind `shape`) in one
-    line that says where it refers to itself, where the readers would run out of stack."""
+    line that says where it refers to itself, where the readers would run out of stack.  A file
+    that is broken JSON or YAML is refused with the line and the column it breaks at."""
     tools = importlib.import_module("poisson_tasks.own")
     try:
         return tools.read_tools(data, format=format, name=name)
     except RecursionError:
         raise tools.OwnToolsError(_endless(data), "shape") from None
+    except tools.OwnToolsError as refused:
+        broken = _broken_at(data) if refused.kind == "shape" else None
+        if broken is None:
+            raise
+        raise tools.OwnToolsError(broken, "shape") from None
+
+
+# What the JSON reader found, by the words its message starts with, in plain ones.
+_BROKEN_JSON = (
+    ("Expecting ',' delimiter", "a comma is missing before this"),
+    ("Expecting ':' delimiter", "a colon is missing before this"),
+    ("Expecting property name", "a name in double quotes belongs here"),
+    ("Illegal trailing comma", "nothing follows this comma, so it does not belong here"),
+    ("Expecting value", "a value belongs here"),
+    ("Unterminated string", "the text that starts here has no closing quote"),
+    ("Invalid control character", "a line break or a tab stands inside a text, where a closing "
+                                  "quote may be missing"),
+    ("Invalid \\", "this backslash starts no escape that JSON has"),
+    ("Extra data", "the JSON ends before this, and more follows"),
+)
+
+
+def _broken_at(data: bytes) -> str | None:
+    """Where a tool file that is neither JSON nor YAML breaks, and what is wrong there; `None` for
+    a file that parses, or whose place is not known.  A file that opens as a JSON document does is
+    read as JSON, and any other as YAML."""
+    readers = importlib.import_module("poisson_tasks.own._readers")
+    try:
+        readers.parse(data)
+        return None
+    except ValueError:
+        pass
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError as wrong:
+        return f"line {data[:wrong.start].count(10) + 1} holds a byte that is not UTF-8 text"
+    if text.lstrip()[:1] in ("{", "["):
+        try:
+            json.loads(text)
+        except json.JSONDecodeError as wrong:
+            what = ("the file ends with something left open" if not text[wrong.pos:].strip() else
+                    next((words for start, words in _BROKEN_JSON if wrong.msg.startswith(start)),
+                         "it stops being JSON here"))
+            return f"not JSON at line {wrong.lineno}, column {wrong.colno}: {what}"
+    yaml = importlib.import_module("yaml")
+    try:
+        yaml.safe_load(data)
+    except yaml.MarkedYAMLError as wrong:
+        mark = wrong.problem_mark
+        if mark is not None:
+            tab = text[mark.index:mark.index + 1] == "\t"
+            what = ("a tab stands where YAML takes spaces" if tab else
+                    "the lines up to here leave something open, or are indented unevenly"
+                    if isinstance(wrong, (yaml.scanner.ScannerError, yaml.parser.ParserError))
+                    else "it cannot be read here")
+            return f"not YAML at line {mark.line + 1}, column {mark.column + 1}: {what}"
+    except yaml.YAMLError:
+        pass
+    return None
 
 
 def _endless(data: bytes) -> str:

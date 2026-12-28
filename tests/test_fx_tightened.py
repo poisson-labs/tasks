@@ -149,7 +149,7 @@ def test_fx38_3_the_own_tools_menus_notes_are_the_reasons_exactly(
     table = recipes.recipes_for(acme_set(), flows=acme_flows())
     custom = str(sum(1 for recipe in table.values() if recipe.offered) + 1)
     ran = invoke(["init", "--no-check-key", *FLOWS], monkeypatch,
-                 Answers(["2", "", "", "", "", "tools.json", custom]))
+                 Answers(["2", "", "", "", "", "tools.json", "", custom]))
     assert ran.code == 0, ran
     menu = knob_menu(ran.out + ran.err)
     reasons = experimental()

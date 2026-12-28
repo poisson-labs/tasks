@@ -249,7 +249,8 @@ def test_question_six_offers_own_tools_after_the_recipes_and_the_knob_menu_after
     # Retrofitted with the guided session: own tools is the first question's second answer,
     # and the file follows the price; custom is the entry after the recipes.
     custom_entry = str(len(offered_recipes()) + 1)
-    stdin = Answers(["2", "", "", "", "", "tools.json"])
+    # The name follows the file: with the file's own, as `--yes` takes it, none is written.
+    stdin = Answers(["2", "", "", "", "", "tools.json", "tools"])
     ran = invoke(["init", "--no-check-key", *FLOWS], monkeypatch, stdin)
     assert ran.code == 0, ran
     from tests.o2_support import acme_flows

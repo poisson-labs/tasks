@@ -431,7 +431,7 @@ def test_the_guided_menu_on_own_tools_gives_each_knob_its_reason_as_its_note(
     table = recipes.recipes_for(fixture_sets()["petstore"])
     custom = str(sum(1 for recipe in table.values() if recipe.offered) + 1)
     ran = invoke(["init", "--no-check-key"], monkeypatch,
-                 Answers(["2", "", "", "", "", "tools.json", custom]))
+                 Answers(["2", "", "", "", "", "tools.json", "", custom]))
     assert ran.code == 0, ran
     menu = knob_menu(ran.out + ran.err)
     for name in ("baddata", "lagged"):

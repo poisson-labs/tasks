@@ -328,6 +328,12 @@ def not_compared_rows(ctx: Context, found: Any, file: str, rest: str | None = No
     return [Row(label, words) for label, words in found.rows(shown(file), rest)]
 
 
+def never_asked_rows(ctx: Context, found: Any, file: str) -> list[Row]:
+    """The rows on the tools no task asks for (`own_compared.Unasked`), in the same way."""
+    return [Row(label, words) for label, words in found.rows(
+        shown(file), f" ({ctx.command('doctor', '--json')} lists them)")]
+
+
 def model_words(model: Any) -> str:
     return f"{model.name} at {host_of(model.base_url)}"
 

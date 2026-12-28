@@ -983,6 +983,7 @@ tests/test_rf_walk.py::test_rf_i14_1_under_json_the_refusal_is_one_document[_run
 tests/test_rf_walk.py::test_rf_i14_1_under_json_the_refusal_is_one_document[_run.py-run-10]
 tests/test_rf_walk.py::test_rf_i14_1_under_json_the_refusal_is_one_document[_run.py-run-11]
 tests/test_rf_walk.py::test_rf_i14_1_under_json_the_refusal_is_one_document[_run.py-run-12]
+tests/test_rf_walk.py::test_rf_i14_1_under_json_the_refusal_is_one_document[_run.py-run-13]
 tests/test_rf_walk.py::test_rf_i14_1_under_json_the_refusal_is_one_document[_run.py-run-1]
 tests/test_rf_walk.py::test_rf_i14_1_under_json_the_refusal_is_one_document[_run.py-run-2]
 tests/test_rf_walk.py::test_rf_i14_1_under_json_the_refusal_is_one_document[_run.py-run-3]
@@ -1010,6 +1011,7 @@ tests/test_rf_walk.py::test_rf_i14_3_without_json_the_same_call_exits_the_same_a
 tests/test_rf_walk.py::test_rf_i14_3_without_json_the_same_call_exits_the_same_and_writes_the_same_stderr[_run.py-run-10]
 tests/test_rf_walk.py::test_rf_i14_3_without_json_the_same_call_exits_the_same_and_writes_the_same_stderr[_run.py-run-11]
 tests/test_rf_walk.py::test_rf_i14_3_without_json_the_same_call_exits_the_same_and_writes_the_same_stderr[_run.py-run-12]
+tests/test_rf_walk.py::test_rf_i14_3_without_json_the_same_call_exits_the_same_and_writes_the_same_stderr[_run.py-run-13]
 tests/test_rf_walk.py::test_rf_i14_3_without_json_the_same_call_exits_the_same_and_writes_the_same_stderr[_run.py-run-1]
 tests/test_rf_walk.py::test_rf_i14_3_without_json_the_same_call_exits_the_same_and_writes_the_same_stderr[_run.py-run-2]
 tests/test_rf_walk.py::test_rf_i14_3_without_json_the_same_call_exits_the_same_and_writes_the_same_stderr[_run.py-run-3]
@@ -1037,6 +1039,7 @@ tests/test_rf_walk.py::test_rf_i14_7_the_json_run_writes_what_the_text_run_write
 tests/test_rf_walk.py::test_rf_i14_7_the_json_run_writes_what_the_text_run_writes_and_only_the_rows_list[_run.py-run-10]
 tests/test_rf_walk.py::test_rf_i14_7_the_json_run_writes_what_the_text_run_writes_and_only_the_rows_list[_run.py-run-11]
 tests/test_rf_walk.py::test_rf_i14_7_the_json_run_writes_what_the_text_run_writes_and_only_the_rows_list[_run.py-run-12]
+tests/test_rf_walk.py::test_rf_i14_7_the_json_run_writes_what_the_text_run_writes_and_only_the_rows_list[_run.py-run-13]
 tests/test_rf_walk.py::test_rf_i14_7_the_json_run_writes_what_the_text_run_writes_and_only_the_rows_list[_run.py-run-1]
 tests/test_rf_walk.py::test_rf_i14_7_the_json_run_writes_what_the_text_run_writes_and_only_the_rows_list[_run.py-run-2]
 tests/test_rf_walk.py::test_rf_i14_7_the_json_run_writes_what_the_text_run_writes_and_only_the_rows_list[_run.py-run-3]
@@ -1067,6 +1070,9 @@ tests/test_sf_cache_writes.py::test_sw_2_nothing_is_said_where_nothing_is_left_o
 tests/test_sf_cache_writes.py::test_sw_2_nothing_is_said_where_nothing_is_left_out[gpt-6-luna-next]
 tests/test_sf_cache_writes.py::test_sw_2_nothing_is_said_where_nothing_is_left_out[no price]
 tests/test_sf_cache_writes.py::test_sw_3_nothing_else_of_the_plan_moves
+tests/test_sm_cap.py
+tests/test_sm_run_plan.py
+tests/test_sm_stopped.py
 tests/test_tg_m4_export.py
 tests/test_tg_m5_bridge.py
 tests/test_tg_m5_standalone.py

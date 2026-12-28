@@ -27,8 +27,8 @@ from typing import Any
 
 from poisson_tasks.cli._banner import COBALT
 
-WORDS = ("run", "again", "card", "more", "replies", "task", "verify", "runs", "settings", "setup",
-         "flow", "export", "check", "home", "help", "quit")
+WORDS = ("run", "again", "card", "more", "replies", "test", "task", "verify", "runs", "settings",
+         "setup", "flow", "export", "check", "home", "help", "quit")
 """The prompt's closed set of words."""
 HELP = {
     "run": "start or finish a run; its plan and cost come before it spends",
@@ -36,6 +36,7 @@ HELP = {
     "card": "the card of the newest run; card 2 for the second run listed",
     "more": "the whole card, by section",
     "replies": "the model's replies in a run, one episode at a time",
+    "test": "run your own agent on these tasks (your own tools only)",
     "task": "look at one task; task 3 for the third, task d3 for the arm whose id ends d3",
     "verify": "check one task's own answers",
     "runs": "every run in this folder",
@@ -58,7 +59,7 @@ STEPS = (
 """The run-through's five steps: the name, one line on it, and whether it is free."""
 PLAIN_PROMPT = "type a number or a word, then Enter (help, quit): "
 WORD_OF_VERB = {"run": "run", "card": "card", "generate": "task", "init": "setup",
-                "export": "export", "doctor": "check", "verify": "verify"}
+                "export": "export", "doctor": "check", "verify": "verify", "test": "test"}
 """The word that stands for a verb when a refusal's `next:` command becomes a step."""
 PLATFORMS = {"darwin": "macOS", "linux": "Linux", "win32": "Windows"}
 
@@ -118,6 +119,14 @@ def _lowest(levels: Sequence[tuple[str, float]]) -> str | None:
     return min(levels, key=lambda pair: pair[1])[0] if levels else None
 
 
+def test_words(test: Any) -> str:
+    """A run of your own agent in one line: its folder, what passed, and the gate."""
+    if not test.total:
+        return f"{test.name}   stopped before an attempt finished"
+    gate = "stopped" if test.met is None else "gate met" if test.met else "gate not met"
+    return f"{test.name}   {test.passed} of {test.total} passed · {gate}"
+
+
 def card_reading(folder: Any) -> tuple[Sequence[tuple[str, float]], str]:
     """The newest card's levels on the rate the card reads them on, and that rate's name.  On a
     depth plan of the built-in tasks it is leaky pass@1, as the card says: below the top level
@@ -138,8 +147,9 @@ def card_reading(folder: Any) -> tuple[Sequence[tuple[str, float]], str]:
 
 def steps_for(folder: Any) -> list[Step]:
     """The steps for a folder's state, by the action table, at most five.  A step is offered
-    only when its verb accepts this folder: `again` only after a finished run, `flow` and
-    `replies` on your own tools, `run` not on Windows."""
+    only when its verb accepts this folder: `again` only after a finished run, `flow`,
+    `replies` and `test` on your own tools, `run` and `test` not on Windows.  Until a model has
+    run, `test` is second, and first once your agent has been tested here."""
     from poisson_tasks.cli._common import is_windows
 
     check = Step("Check this environment", "check", ["doctor", "--offline"])
@@ -215,8 +225,15 @@ def steps_for(folder: Any) -> list[Step]:
         out += [read_card(newest, "Read the card"),
                 Step("Hand these tasks to verifiers", "export", ["export", "--force"]),
                 again, setup]
+    if folder.tests:
+        last = folder.tests[0]
+        went = f"{last.passed} of {last.total} passed" if last.total else "stopped"
+        test = Step(f"Test your agent again: {went} last time", "test", None)
+        out.insert(0 if ready and newest is None else 1, test)
+    elif own and newest is None:
+        out.insert(out.index(task), Step("Test your own agent on these tasks", "test", None))
     if is_windows():
-        out = [step for step in out if step.word not in ("run", "again")]
+        out = [step for step in out if step.word not in ("run", "again", "test")]
     return out[:5]
 
 
@@ -226,12 +243,16 @@ def first_step_command(prog: str, args: Any) -> str | None:
     from poisson_tasks.folder import read_folder
 
     config_path = args.config or "tasks.toml"
-    step = steps_for(read_folder(config_path))[0]
+    folder = read_folder(config_path)
+    step = steps_for(folder)[0]
     argv = step.argv
     if argv is None:
         # A view has no command.  The run-through is `init`; a built card, which the session
-        # reads where it is, is the verb that makes one, which needs `--force` to replace it.
-        argv = {"setup": ["init"], "card": ["card", "--force"]}.get(step.word)
+        # reads where it is, is the verb that makes one, which needs `--force` to replace it; and
+        # `test` asks for the agent's command, with the last one as its answer.
+        argv = {"setup": ["init"], "card": ["card", "--force"],
+                "test": ["test", "--agent", *(test.agent for test in folder.tests[:1])],
+                }.get(step.word)
     if argv is None:
         return None
     words = [*shlex.split(prog), *argv]
@@ -632,6 +653,10 @@ class Session:
                              f"{run.name}   {run.kept} of {run.total}{spent} · {state}", style))
             if len(folder.runs) > 5:
                 rows.append(("", f"and {len(folder.runs) - 5} more (runs lists them all)", "dim"))
+        if folder.tests:
+            more = len(folder.tests) - 1
+            rows.append(("your agent", test_words(folder.tests[0])
+                         + (f" · and {more} more (runs lists them all)" if more else ""), None))
         if folder.levels:
             read, measure = card_reading(folder)
             levels = " · ".join(f"{arm} {_format.rate(rate)}" for arm, rate in read)
@@ -793,6 +818,20 @@ class Session:
         self.draw(f"card of {run.name}", text)
         self.write(f"  read from {_relative(path)}; nothing was written", "dim")
         return True
+
+    def word_test(self, rest: str) -> None:
+        """`test` with the command that starts your agent: the one typed after the word, or asked
+        for, with the last one used here as the answer Enter gives."""
+        folder = self.folder()
+        if folder.settings is None or folder.settings.own is None:
+            self.write("  test runs your agent on tasks made from your own tools; setup chooses "
+                       "them", "yellow")
+            return
+        agent = rest or self.ui.ask(
+            None, "The command that runs your agent, as python my_agent.py",
+            folder.tests[0].agent if folder.tests else None,
+            validate=lambda text: None if text.strip() else "A command is needed.").strip()
+        self.act(["test", "--agent", agent])
 
     def word_task(self, rest: str) -> None:
         argv = ["generate", "--show"]
@@ -1055,8 +1094,13 @@ class Session:
         from poisson_tasks.cli import _format
 
         folder = self.folder()
+        if folder.tests:
+            self.write("runs of your own agent, in test-runs")
+            for test in folder.tests:
+                self.write(f"  {test_words(test)}")
         if not folder.runs:
-            self.write("  no runs yet; run makes one", "yellow")
+            self.write("  no runs of a model yet; run makes one" if folder.tests else
+                       "  no runs yet; run makes one", "yellow")
             return
         options = []
         for run in folder.runs:

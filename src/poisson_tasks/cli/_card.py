@@ -398,6 +398,12 @@ def _compare(ctx: Context, folder: Path, made: Any) -> Result:
                   rows=[Row("wrote", shown(target))], data={"wrote": [str(target)]})
 
 
+def _tasks_held(folder: Path, task_ids: dict[str, set[str]]) -> tuple[int, int]:
+    """How many tasks a run holds an attempt of, and how many its plan names."""
+    plan = json.loads((folder / "plan.json").read_text(encoding="utf-8"))["plan"]
+    return sum(map(len, task_ids.values())), len(plan["arms"]) * len(plan["seeds"])
+
+
 def _compare_runs(ctx: Context, folder: Path, made: Any, other: Path) -> Result:
     """`--compare OTHER_RUN`: two runs read on what produced them (`provenance.compare`), one
     verdict line, and this run's `compare.md`: for `ok` the record of each beside the other and
@@ -423,13 +429,17 @@ def _compare_runs(ctx: Context, folder: Path, made: Any, other: Path) -> Result:
             ids.setdefault(str(row.arm_id), set()).add(str(row.task_id))
     comparison = calibration.comparable(mine, yours, name_settings=True)
     reason = comparison.reason
-    if comparison.field == "tools" and mine.provenance.tools is not None and (
-            yours.provenance.tools is not None):
+    own_settings = comparison.field == "tools" and mine.provenance.tools is not None and (
+        yours.provenance.tools is not None)
+    if own_settings:
         # Two cards on your own tools: their [own] settings are read through the task ids.
         reason = None
     answer = provenance.compare(names, records, task_ids, shared_arms=comparison.shared_arms,
                                 reason=reason, settings=comparison.settings,
-                                same_model=comparison.same_model)
+                                same_model=comparison.same_model,
+                                tasks=(_tasks_held(folder, task_ids[0]),
+                                       _tasks_held(other, task_ids[1])),
+                                own_settings=own_settings)
     table = "\n".join(provenance.table(names, records, answer.changed))
     if answer.verdict == "ok":
         body = table + "\n\n" + calibration.render_side_by_side(
