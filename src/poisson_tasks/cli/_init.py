@@ -41,6 +41,7 @@ from poisson_tasks.cli._common import (
     config_words,
     host_of,
     need_tokenizer,
+    never_asked_rows,
     not_compared_rows,
     own_summary,
     refused_next,
@@ -315,6 +316,9 @@ def init(ctx: Context) -> Result:
             uncompared = own_compared.find_in_plan(plan, own_compared.read_of_each(plan))
             rows += not_compared_rows(ctx, uncompared, str(plan.own["file"]))
             data["tools"].update(uncompared.key())
+            unasked = own_compared.never_asked(own_setup.toolset, own_setup.flows)
+            rows += never_asked_rows(ctx, unasked, str(plan.own["file"]))
+            data["tools"].update(unasked.key())
     if kept is not None:
         rows.append(Row("kept", f"the old {path.name} as {kept.name}"))
     rows.append(Row("as one command", f"{ctx.command('doctor', '--show-command')} prints it"))
@@ -810,9 +814,10 @@ def _default_recipe(setup: _OwnSetup) -> str:
 
 
 def _no_recipe_words(setup: _OwnSetup) -> str:
-    """Why no recipe applies to the set, in one line.  A set with no tool that writes has
-    nothing for a task to target, which no flow and no knob changes, so it is told that."""
-    from poisson_tasks import own
+    """Why no recipe applies to the set, in one line.  A set with no tool that writes, or with
+    none that a task can ask for, has nothing for a task to target, which no flow and no knob
+    changes, so it is told that."""
+    from poisson_tasks import own, own_compared
     from poisson_tasks.own import recipes
 
     tools = setup.toolset.tools
@@ -821,6 +826,10 @@ def _no_recipe_words(setup: _OwnSetup) -> str:
                 f"to target: {'both' if len(tools) == 2 else f'all {len(tools)}'} tools read. "
                 "A task asks for one call to a tool that writes; if one of these does, "
                 "declare it with --own-write TOOL")
+    unasked = own_compared.never_asked(setup.toolset, setup.flows)
+    if len(unasked) == sum(own.is_write(tool) for tool in tools):
+        return (f"no task can be made on {setup.toolset.name} ({setup.file}): "
+                + ". ".join(words for _label, words in unasked.rows(setup.file)))
     shipped = list(arms.SHIPPED_KNOBS)
     reached = recipes.offered_knobs(setup.toolset, flows=setup.flows)
     missing = []
@@ -917,6 +926,8 @@ def _own_dialogue(
         used = [arms.arm_from_id(arm, generator_version=GENERATOR_VERSION) for arm in recipe.arms]
         options.append((f"{name}: {asks[0].upper()}{asks[1:]}", _arms_words(used)))
         names.append(name)
+    if not recipes.offered_knobs(setup.toolset, flows=setup.flows):
+        _default_recipe(setup)  # nothing can be measured on this set, which it says
     options.append((CUSTOM_LABEL, "every knob this set reaches"))
     names.append("custom")
     if not offered:

@@ -22,6 +22,11 @@ ever states one.
 some patterns no value can then be made up, and there it takes the pattern's place.  Each piece of
 advice is tried on the schema before it is printed (`_change`), by the rule the generator uses.
 
+**A tool no task asks for** (`never_asked`) is the same fault a step earlier: a task asks for a
+change only where a value of it can be stated and compared, so one whose arguments are all plain
+text, or that requires a value no one can make up, is in no task, and a pass says nothing of it.
+The generator is asked which those are, and whether the advice makes it ask for one.
+
 An id cannot be told from a note: both are a plain string, and a name is only a hint.  So every one
 is named, required ones first, and at most `NAMED` of them; the JSON documents hold them all.
 
@@ -37,11 +42,12 @@ from typing import Any
 from poisson_tasks.own import generator, simulator
 from poisson_tasks.own._schema import is_free_text
 
-__all__ = ["MOST_READ", "NAMED", "NO_VALUE", "PLAIN", "Uncompared", "dial_sentence", "find",
-           "find_in_plan", "read_of_each", "uncompared"]
+__all__ = ["MOST_READ", "NAMED", "NO_ARGUMENT", "NO_VALUE", "PLAIN", "Unasked", "Uncompared",
+           "dial_sentence", "find", "find_in_plan", "never_asked", "read_of_each", "uncompared"]
 
 PLAIN = "plain text"
 NO_VALUE = "no value fits"
+NO_ARGUMENT = "no argument"
 NAMED = 6
 """How many arguments a printed row names; the rest are counted."""
 MOST_READ = 1000
@@ -247,16 +253,129 @@ def uncompared(bundles: Iterable[Any], toolset: Any = None) -> list[dict[str, st
 
 
 # ---------------------------------------------------------------------------
+# a tool that no task asks for
+# ---------------------------------------------------------------------------
+
+
+@dataclasses.dataclass(frozen=True)
+class _Tool:
+    name: str
+    why: str
+    arguments: tuple[str, ...]
+    """The arguments that are the reason: all it has, or the required ones no value fits."""
+    change: str | None
+    """What makes a task ask for it: `"minLength": 1` on one of `arguments`, beside what its
+    schema says or in place of the pattern of each; `None` where neither does."""
+
+
+@dataclasses.dataclass(frozen=True)
+class Unasked:
+    """The tools of a set that change something, or may, and that no task on it asks for, in the
+    file's order."""
+
+    tools: tuple[_Tool, ...]
+
+    def __len__(self) -> int:
+        return len(self.tools)
+
+    def key(self) -> dict[str, Any]:
+        """The documents' `never_asked`, and no key at all where there is nothing to name."""
+        return {"never_asked": [
+            {"tool": one.name, "why": one.why, "arguments": list(one.arguments)}
+            for one in self.tools]} if self.tools else {}
+
+    def rows(self, where: str = "your tool file", rest: str = "") -> list[tuple[str, str]]:
+        """What a command prints, a `never asked` line for each reason.  `where` and `rest` are
+        `Uncompared.rows`'s."""
+        out: list[tuple[str, str]] = []
+        advised = False
+        for why in (PLAIN, NO_VALUE, NO_ARGUMENT):
+            mine = [one for one in self.tools if one.why == why]
+            if not mine:
+                continue
+            it, these = ("it" if len(mine) == 1 else "them",
+                         "this" if sum(len(one.arguments) for one in mine) == 1 else "these")
+            reason = {
+                PLAIN: f"The tool file gives {these} as plain text, with nothing to compare",
+                NO_VALUE: "Tasks can make up no value that fits",
+                NO_ARGUMENT: f"{'It takes' if len(mine) == 1 else 'They take'} no argument",
+            }[why]
+            names = " · ".join(one.name + (f": {', '.join(one.arguments[:NAMED])}"
+                                           if one.arguments else "") for one in mine[:NAMED])
+            if len(mine) > NAMED:
+                names += f", and {len(mine) - NAMED} more{rest}"
+            words = f"{names}. {reason}, so no task asks for {it} and a pass says nothing of {it}"
+            changes = {one.change for one in mine}
+            if None not in changes:
+                place = "" if _INSTEAD not in changes else (
+                    " in place of its pattern" if len(changes) == 1 else
+                    " in place of a pattern where it has one")
+                words += (f". An id is never empty: say so with {_NEVER_EMPTY} on it in {where}"
+                          f"{place and ',' + place}, and tasks ask for {it}"
+                          f"{'' if advised else f'. {_NEW_TASKS}'}")
+                advised = True
+            out.append(("never asked", words))
+        return out
+
+
+def _with(tool: Any, schemas: Mapping[str, Any]) -> Any:
+    """The tool with some of its arguments' schemas replaced."""
+    return dataclasses.replace(tool, input_schema={
+        **tool.input_schema, "properties": {**_properties(tool.input_schema), **schemas}})
+
+
+def _asked_for(toolset: Any, tool: Any, change: str, names: Sequence[str]) -> bool:
+    """Whether a task would ask for the tool with `"minLength": 1` on these arguments."""
+    schemas = {}
+    for name in names:
+        held = _properties(tool.input_schema)[name]
+        said = dict(held) if isinstance(held, dict) else {}
+        if change == _INSTEAD:
+            said.pop("pattern", None)
+        schemas[name] = {**said, "minLength": 1}
+    return bool(generator._targets(dataclasses.replace(toolset, tools=(_with(tool, schemas),))))
+
+
+def never_asked(toolset: Any, flows: Sequence[Any] = ()) -> Unasked:
+    """The tools of the set that a task cannot ask for.  One on the way along your flows is asked
+    for there, whatever its arguments are."""
+    asked = {tool.name for tool in generator._targets(toolset)}
+    for keyed_first in (False, True):
+        chain = generator._longest_chain(toolset, flows, keyed_first=keyed_first)
+        asked |= {name for flow in chain for name in (flow.from_tool, flow.to_tool)}
+    out = []
+    for tool in toolset.tools:
+        if tool.effect == "read" or tool.name in asked:
+            continue
+        properties = _properties(tool.input_schema)
+        required = generator._required(tool)
+        never = tuple(name for name in dict.fromkeys((*required, *properties))
+                      if (name in required or not is_free_text(properties[name]))
+                      and not (name in properties and generator._drawable(properties[name])))
+        if not never and not any(generator._drawable(schema) for schema in properties.values()):
+            never = tuple(properties)
+        if never:
+            change = (_INSTEAD if all(name in properties for name in never)
+                      and _asked_for(toolset, tool, _INSTEAD, never) else None)
+            out.append(_Tool(tool.name, NO_VALUE, never, change))
+        elif properties:
+            change = next((how for how in (_BESIDE, _INSTEAD) for name in properties
+                           if _asked_for(toolset, tool, how, (name,))), None)
+            out.append(_Tool(tool.name, PLAIN, tuple(properties), change))
+        else:
+            out.append(_Tool(tool.name, NO_ARGUMENT, (), None))
+    return Unasked(tuple(out))
+
+
+# ---------------------------------------------------------------------------
 # a dial that is not offered because a read's argument is plain text
 # ---------------------------------------------------------------------------
 
 
 def _never_empty(tool: Any, name: str) -> Any:
     """The tool with `"minLength": 1` on one argument."""
-    properties = _properties(tool.input_schema)
-    said = properties[name] if isinstance(properties[name], dict) else {}
-    return dataclasses.replace(tool, input_schema={
-        **tool.input_schema, "properties": {**properties, name: {**said, "minLength": 1}}})
+    said = _properties(tool.input_schema)[name]
+    return _with(tool, {name: {**(said if isinstance(said, dict) else {}), "minLength": 1}})
 
 
 def dial_sentence(toolset: Any, dial: str, sentence: str) -> str:

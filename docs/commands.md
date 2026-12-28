@@ -138,7 +138,7 @@ The providers are `openai`, `anthropic` (through its OpenAI-compatible endpoint)
 
 `init` refuses to replace a `tasks.toml` that is already there unless you pass `--force`, and refuses to ask questions when standard input is not a terminal (pass `--yes` and the answers as options). `--fetch` with `--no-fetch`, and `--check-key` with `--no-check-key`, say opposite things: each pair is refused with exit 2. Ctrl-C at any question leaves `tasks.toml` unwritten; a tokenizer file `init` fetched, or a `tools.mcp.json` that `--mcp-command` listed, stays.
 
-On your own tools, a `not compared` row after `your tools` names the arguments of the plan's tasks in which a wrong value still passes, because the tool file gives them as plain text, and says what makes them compared ([own-tools-reference.md](own-tools-reference.md#what-is-not-compared)). A `not stated` row names those no value can be made up for. With `--json` both are the list [`not_compared`](#machine-outputs), under `tools`.
+On your own tools, a `not compared` row after `your tools` names the arguments of the plan's tasks in which a wrong value still passes, because the tool file gives them as plain text, and says what makes them compared ([own-tools-reference.md](own-tools-reference.md#what-is-not-compared)). A `not stated` row names those no value can be made up for. With `--json` both are the list [`not_compared`](#machine-outputs), under `tools`. A `never asked` row names the tools that change something and that no task asks for, and says why; with `--json` they are the list [`never_asked`](#machine-outputs).
 
 A setup with no questions, for a script or a second machine:
 
@@ -1136,7 +1136,7 @@ Says whether this environment can run the settings file, line by line: Python, t
 
 The `config` line is `not ok` when the settings file asks for something your tool file does not reach: a dial, a level, a recipe, or an intent for a tool that is not in it. It is the line `generate` and `run` refuse the file with.
 
-On a tasks file made on your own tools, `doctor` reads the tool file again and reports its summary, each refusal, the file's digest, which knobs the set reaches with what the knob probe found on each, and the newest run on the same file ([own-tools.md](own-tools.md)). Two note rows, `not compared` and `not stated`, name the arguments no verdict on the plan's tasks compares; with `--json` they are the list [`not_compared`](#machine-outputs), under `tools`. Without the tokenizer file it leaves the knobs and these rows out, and says that the knobs come later.
+On a tasks file made on your own tools, `doctor` reads the tool file again and reports its summary, each refusal, the file's digest, which knobs the set reaches with what the knob probe found on each, and the newest run on the same file ([own-tools.md](own-tools.md)). Two note rows, `not compared` and `not stated`, name the arguments no verdict on the plan's tasks compares; with `--json` they are the list [`not_compared`](#machine-outputs), under `tools`. A third, `never asked`, names the tools that change something and that no task asks for ([`never_asked`](#machine-outputs)). Without the tokenizer file it leaves the knobs and these rows out, and says that the knobs come later.
 
 Here `OPENAI_API_KEY` is set in the shell. When it is not, the `key` line is `not ok`, and `doctor` says `not ready` and exits 4, with `--offline` too.
 
@@ -1224,6 +1224,8 @@ What else other programs may read (two functions of the engine, the published ca
 A card folder whose `artifact.json` names another schema is refused, naming `poisson-tasks.artifact/1`. The files the schemas do not cover are read by their own rules: `episodes.jsonl` (each line a record, written back as it was read), `card.md` (a page for people), `generate`'s task files (each line a task, as verifiers' taskset reads it) and `export`'s `eval-<arm>.json` (verifiers' own input).
 
 `not_compared` is one list in every document that has it: `test --json` and `report.json`, `generate --json`, `run --dry-run --json`, `verify --json` on a transcript, and `init --json` and `doctor --json` under `tools`. It holds the arguments of your own tools that no verdict on the tasks compares, each an object with `tool`, `argument` and `why`: `"plain text"`, or `"no value fits"` for one no value can be made up for. It is whole, however many there are, but for `init` and `doctor` on a plan of more than 1,000 tasks, which read the first of each level. Required arguments come first. Where every value is compared, as on the built-in tasks, the key is not there.
+
+`never_asked` is a list in `init --json` and `doctor --json`, under `tools`: the tools of yours that change something and that no task asks for. Each is an object with `tool`, `why` and `arguments`, the arguments that are the reason. `why` is `"plain text"` where all of them are plain text, `"no value fits"` where no value can be made up for them, and `"no argument"` for a tool that takes none. Where tasks ask for every such tool the key is not there.
 
 Each document's `verdict` is one word of a closed set, the same word the result line opens with:
 

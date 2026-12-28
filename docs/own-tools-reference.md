@@ -129,6 +129,7 @@ A value the tool file gives as plain text is stated in the request and not compa
 | `not stated` | one with a `pattern`, or another limit, that no value Tasks can make up fits. No request states it, and any value your agent sends there passes | a limit that a made-up value can fit: for an id with a `pattern`, `"minLength": 1` in the pattern's place |
 
 - A row names six arguments at most, required ones first, and says where the rest are listed. The documents hold them all, as [`not_compared`](commands.md#machine-outputs).
+- A tool that changes something is in no task when all its arguments are plain text, when it has none, or when it needs one that no value fits, unless a flow you declared uses it. `init` and `doctor` name each in a `never asked` row, with the reason, and what makes tasks ask for it where something does.
 - `generate`, `run` and `test` read every task. `init` and `doctor` read 1,000 of a plan's tasks at most, as many of each level, and the row says when that is not every one.
 - An id that one call reads and a later call uses, as on a declared flow, is held by the same rule, on both ends.
 - Either change is a change to the tool file, so it makes new tasks, and earlier runs no longer compare with them.
