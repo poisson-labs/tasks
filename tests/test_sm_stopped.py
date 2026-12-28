@@ -47,11 +47,15 @@ def make(fd4_runs: RunFolders, own_run: OwnRun, world: World) -> Make:
 
 
 def _cut(folder: Path, arm: str, kept: int) -> None:
-    """The folder of a run stopped after `kept` attempts at one level."""
+    """The folder of a run stopped when `kept` of one level's tasks had been tried.  A file holds the
+    attempts in the order they finished, so its first two can be both of one task."""
     path = folder / arm / "traces.jsonl"
     lines = path.read_bytes().splitlines(keepends=True)
-    assert len(lines) > kept
-    path.write_bytes(b"".join(lines[:kept]))
+    tasks = [json.loads(line)["traces"][0]["task"]["key"] for line in lines]
+    held = list(dict.fromkeys(tasks))
+    assert len(held) > kept
+    path.write_bytes(b"".join(line for line, task in zip(lines, tasks, strict=True)
+                              if task in held[:kept]))
 
 
 @needs_uv
