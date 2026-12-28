@@ -44,8 +44,8 @@
 # test_c2_cap.py make runs of their own, as long again, so each has a shard with shorter files.
 # test_k4_size.py and test_k5_length.py sit beside test_k4_kind.py and test_k5_fixed.py, which
 # build the same arms. Shard 12 holds the longer files that were in `rest`. The files that start an
-# agent for every attempt, test_ty_test.py, test_fr_report.py and test_pb_run.py, are in shards 3
-# and 4, moved there on 2026-12-23, when `rest` took 43 minutes on Python 3.12. test_ts_runs.py,
+# agent for every attempt, test_ty_test.py, test_nc_test.py, test_fr_report.py and test_pb_run.py,
+# are in shards 3 and 4: with them, `rest` took 43 minutes on Python 3.12. test_ts_runs.py,
 # which makes runs of its own, is in shard 5, which had room. The timeout is 60.
 # A file that grows past a few minutes is moved out of `rest` by name.
 #
@@ -78,7 +78,7 @@ env:
        tests/test_o2b_kept.py tests/test_pv_canonical.py
     2: tests/test_k9_driver.py tests/test_k5_block.py tests/test_fd3_folders.py
     3: tests/test_fd9_session.py tests/test_o2d_look.py tests/test_tg_m5_standalone.py
-       tests/test_k9_outcomes.py tests/test_ty_test.py
+       tests/test_k9_outcomes.py tests/test_ty_test.py tests/test_nc_test.py
     4: tests/test_fd5_run.py tests/test_fd3_stops.py tests/test_fd6_wheel.py tests/test_fd5_init.py
        tests/test_fd3_machine.py tests/test_pb_run.py tests/test_fr_report.py
     5: tests/test_cal_qwen_prep.py tests/test_fd5_fresh.py tests/test_fd6f2_card_line.py
@@ -476,6 +476,8 @@ jobs:
             tests/test_ts_file.py tests/test_ts_log.py tests/test_ts_kept.py \
             tests/test_ts_runs.py tests/test_ts_docs.py tests/test_holdout_edges.py \
             tests/test_rp_command.py tests/test_rp_install.py tests/test_rp_test_line.py \
+            tests/test_nc_list.py tests/test_nc_commands.py tests/test_nc_test.py \
+            tests/test_nc_dials.py tests/test_nc_run.py \
             tests/test_lr_*.py
       - name: The wheel, at the same versions, shows its first screen
         run: |
