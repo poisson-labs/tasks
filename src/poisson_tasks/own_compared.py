@@ -345,13 +345,24 @@ def _asked_for(toolset: Any, tool: Any, change: str, names: Sequence[str]) -> bo
     return bool(generator._targets(dataclasses.replace(toolset, tools=(_with(tool, schemas),))))
 
 
+def _along_the_flows(toolset: Any, flows: Sequence[Any]) -> set[str]:
+    """The tools a task calls on the way along your flows: on `depth`, as many of the end of the
+    longest chain as its deepest level has calls, and on `shape` the whole of a chain; on a dial the
+    set does not reach, none."""
+    out: set[str] = set()
+    for dial, keyed_first in (("depth", False), ("shape", True)):
+        levels = generator.knob_levels(toolset, dial, flows=flows)
+        if levels:
+            chain = generator._longest_chain(toolset, flows, keyed_first=keyed_first)
+            tools = generator._chain_tools(toolset, chain)
+            out |= {tool.name for tool in (tools[-max(levels):] if dial == "depth" else tools)}
+    return out
+
+
 def never_asked(toolset: Any, flows: Sequence[Any] = ()) -> Unasked:
-    """The tools of the set that a task cannot ask for.  One on the way along your flows is asked
-    for there, whatever its arguments are."""
-    asked = {tool.name for tool in generator._targets(toolset)}
-    for keyed_first in (False, True):
-        chain = generator._longest_chain(toolset, flows, keyed_first=keyed_first)
-        asked |= {name for flow in chain for name in (flow.from_tool, flow.to_tool)}
+    """The tools of the set that a task cannot ask for.  One a task calls on the way along your
+    flows is asked for there, whatever its arguments are."""
+    asked = {tool.name for tool in generator._targets(toolset)} | _along_the_flows(toolset, flows)
     out = []
     for tool in toolset.tools:
         if tool.effect == "read" or tool.name in asked:

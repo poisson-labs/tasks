@@ -492,6 +492,7 @@ jobs:
             tests/test_sm_attempts.py tests/test_sm_run_plan.py tests/test_sm_session.py \
             tests/test_sm_records.py tests/test_sm_init.py tests/test_sm_errors.py \
             tests/test_sm_never_asked.py tests/test_sm_cap.py tests/test_sm_stopped.py \
+            tests/test_sn_*.py \
             tests/test_lr_*.py
       - name: The wheel, at the same versions, shows its first screen
         run: |
