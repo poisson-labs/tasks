@@ -5,7 +5,9 @@
 - **SN5.2**: every agent is handed `POISSON_TASKS_CONFIG`, the file's full path;
 - **SN5.3**: the example agent's own `--config` comes before the variable, and with neither it
   looks for `tasks.toml` in the current folder;
-- **SN5.4**: the pages name the variable, and none counts five.
+- **SN5.4**: the pages name the variable, and none counts five;
+- **SN5.5**: the path follows no link and keeps its `..`, so the example agent finds the tool file
+  where `test` does: beside a settings file that is a link, and through a folder that is one.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ import re
 import shlex
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -50,17 +53,21 @@ def test_sn5_1_the_example_agent_passes_from_another_folder(
     assert labels == ["passed"] * len(plan(beside)), done
 
 
-def test_sn5_2_every_agent_is_handed_the_files_full_path(
-    beside: World, world: World, tmp_path: Path
-) -> None:
-    seen = tmp_path / "seen.json"
+def _telling(tmp_path: Path, seen: Path) -> str:
+    """The command of an agent that writes what it is handed as the settings file into `seen`."""
     agent = tmp_path / "agent.py"
     agent.write_text(
         "import json, os, pathlib\n"
         f"pathlib.Path({str(seen)!r}).write_text(json.dumps(os.environ.get({NAME!r})))\n"
         "print('Done.')\n", encoding="utf-8")
-    run_test(["--agent", shlex.join([sys.executable, str(agent)]), "--config",
-              "pay desk/tasks.toml"], world)
+    return shlex.join([sys.executable, str(agent)])
+
+
+def test_sn5_2_every_agent_is_handed_the_files_full_path(
+    beside: World, world: World, tmp_path: Path
+) -> None:
+    seen = tmp_path / "seen.json"
+    run_test(["--agent", _telling(tmp_path, seen), "--config", "pay desk/tasks.toml"], world)
     path = json.loads(seen.read_text(encoding="utf-8"))
     assert path == str((beside.work / "tasks.toml").resolve()), path
 
@@ -83,6 +90,59 @@ def test_sn5_3_which_file_the_example_agent_reads(
         monkeypatch.setenv(NAME, variable)
     assert agent_example.main(argv) == 2
     assert f"the settings file {read} cannot be read" in capsys.readouterr().err
+
+
+def _by_a_link(beside: World, world: World) -> tuple[World, list[str], Path]:
+    kept = world.work / "kept" / "shared.toml"
+    kept.parent.mkdir()
+    (beside.work / "tasks.toml").rename(kept)
+    (beside.work / "tasks.toml").symlink_to(kept)
+    return beside, [], beside.work / "tasks.toml"
+
+
+def _by_a_link_from_above(beside: World, world: World) -> tuple[World, list[str], Path]:
+    _, _, at = _by_a_link(beside, world)
+    return world, ["--config", "pay desk/tasks.toml"], at
+
+
+def _by_a_linked_folder(beside: World, world: World) -> tuple[World, list[str], Path]:
+    (world.work / "desk").symlink_to(beside.work, target_is_directory=True)
+    return world, ["--config", "desk/tasks.toml"], world.work / "desk" / "tasks.toml"
+
+
+def _by_the_folder_above(beside: World, world: World) -> tuple[World, list[str], Path]:
+    (world.work / "other").mkdir()
+    there = World(home=world.home, work=world.work / "other", tmp=world.tmp)
+    return (there, ["--config", "../pay desk/tasks.toml"],
+            there.work / ".." / "pay desk" / "tasks.toml")
+
+
+def _above_a_linked_folder(beside: World, world: World) -> tuple[World, list[str], Path]:
+    # the settings file is the one above what the link names; its tool file is looked for above the
+    # link itself, by `test` and by the agent alike
+    (beside.work / "inside").mkdir()
+    (world.work / "desk").symlink_to(beside.work / "inside", target_is_directory=True)
+    (world.work / "tools.json").write_bytes((beside.work / "tools.json").read_bytes())
+    return (world, ["--config", "desk/../tasks.toml"],
+            world.work / "desk" / ".." / "tasks.toml")
+
+
+@pytest.mark.parametrize("laid_out", [
+    _by_a_link, _by_a_link_from_above, _by_a_linked_folder, _by_the_folder_above,
+    _above_a_linked_folder], ids=lambda one: one.__name__.strip("_"))
+def test_sn5_5_the_agent_reads_the_file_where_test_does(
+    laid_out: Any, beside: World, world: World, tmp_path: Path
+) -> None:
+    where, argv, at = laid_out(beside, world)
+    done = run_test(["--agent", example(), *argv], where)
+    assert done.code == 0, done
+    (run,) = run_folders(beside.work / "test-runs")
+    labels = [episode["label"] for episode in report_of(run)["episodes"]]
+    assert labels == ["passed"] * len(labels) and labels, done
+
+    seen = tmp_path / "seen.json"
+    run_test(["--agent", _telling(tmp_path, seen), *argv], where)
+    assert json.loads(seen.read_text(encoding="utf-8")) == str(at)
 
 
 def test_sn5_4_the_pages_name_it() -> None:

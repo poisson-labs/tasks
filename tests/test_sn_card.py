@@ -5,7 +5,8 @@
 - **SN6.2**: under "What it does not claim", `card.md` has a line for each reason, with the names;
 - **SN6.3**: where every value is compared there is no key and no line;
 - **SN6.4**: `card --json` has the list too, and the card rebuilds from its records byte for byte;
-- **SN6.5**: two cards compare as they did, whether both hold the list, one does or neither;
+- **SN6.5**: two cards compare as they did, whether both hold the list, one does or neither, for
+  `card --compare` and for the page that sets several models side by side;
 - **SN6.6**: past six arguments of one reason the line says how many more and where they are.
 """
 
@@ -32,8 +33,7 @@ __all__ = ["world"]
 PLAIN = ("It says nothing about the values given for {}. The tool file gives these as plain text, "
          "so a wrong value there still passes.")
 NO_VALUE = ("It says nothing about the values given for {}. Tasks could make up no value that fits, "
-            "so no request states one, and any value the tool file allows there passes.")
-
+            "so no request states one, and the value an attempt gives there is not compared.")
 
 
 def _tool(name: str, reads: bool, **properties: Any) -> dict[str, Any]:
@@ -149,3 +149,19 @@ def test_sn6_5_two_cards_compare_as_they_did(mine: Any, yours: Any) -> None:
     assert "Cards side by side" in cal.render_side_by_side({"one": one, "two": two})
     other = artifact(tools=tools_block(file_digest="a" * 64, **mine))
     assert cal.comparable(one, other).field == "tools"
+
+
+@pytest.mark.parametrize("held", [("first",), ("second",), ("first", "second")], ids="-".join)
+def test_sn6_5_so_do_the_cards_of_several_models_on_one_page(held: tuple[str, ...]) -> None:
+    def card(model: str, **more: Any) -> cal.Artifact:
+        made = artifact(tools=tools_block(**more))
+        return dataclasses.replace(made, cells=[{**cell, "model": model} for cell in made.cells],
+                                   pairs=[{**pair, "model": model} for pair in made.pairs])
+
+    listed = {"not_compared": _held("pay.memo")}
+    cards = [card(model, **(listed if model in held else {})) for model in ("first", "second")]
+    assert [one.provenance.tools for one in cal._comparable(cards)] == [
+        one.provenance.tools for one in cards]
+    cal.agreement_rows(cards)
+    with pytest.raises(ValueError, match="tools differs"):
+        cal._comparable([cards[0], card("third", file_digest="a" * 64)])

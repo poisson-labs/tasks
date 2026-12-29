@@ -4,7 +4,8 @@
 
 - **SN10.1**: the last day is counted over the end of a month and of a year, and over a leap day;
 - **SN10.2**: a heading that is not the version's own, with one whole date, gives no day;
-- **SN10.3**: the approval lets an upload start on every day `pypi-ready` takes and on none after;
+- **SN10.3**: the approval lets an upload start on every day `pypi-ready` takes and on none before
+  or after;
 - **SN10.4**: `docs/releasing.md` says the rule, in section 7 and under block two.
 """
 
@@ -32,7 +33,7 @@ def _ready(folder: Path, heading: str, today: str) -> tuple[int, str]:
 ], ids=["a-year", "february", "a-leap-year", "a-month"])
 def test_sn10_1_the_days_are_the_calendars(day: str, last: str, after: str, tmp_path: Path) -> None:
     heading = f"## 0.6.0 ({day})"
-    assert _ready(tmp_path / "last", heading, last) == (0, f"last={last}\n")
+    assert _ready(tmp_path / "last", heading, last) == (0, f"day={day}\nlast={last}\n")
     assert _ready(tmp_path / "after", heading, after) == (1, "")
 
 
@@ -46,14 +47,15 @@ def test_sn10_2_any_other_heading_gives_no_day(heading: str, tmp_path: Path) -> 
 
 
 @pytest.mark.parametrize(("today", "passes"), [
-    ("2026-12-28", True), ("2026-12-29", True), ("2026-12-30", True), ("2026-12-31", False),
+    ("2026-12-27", False), ("2026-12-28", True), ("2026-12-29", True), ("2026-12-30", True), ("2026-12-31", False),
     ("2027-01-01", False)])
 def test_sn10_3_the_approval_reads_the_last_day(today: str, passes: bool, tmp_path: Path) -> None:
     code, outputs = _ready(tmp_path / "ready", "## 0.6.0 (2026-12-28)", "2026-12-28")
     assert code == 0
     (tmp_path / "publish").mkdir()
     done = run_step(tmp_path / "publish", "publish", STILL,
-                    {"LAST": outputs.strip().removeprefix("last=")}, {"date": f"echo {today}"})
+                    {name.upper(): value for name, value in
+                     (line.split("=") for line in outputs.splitlines())}, {"date": f"echo {today}"})
     assert (done.code == 0) is passes, done.said
 
 

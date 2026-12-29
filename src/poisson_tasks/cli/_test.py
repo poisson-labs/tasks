@@ -315,7 +315,9 @@ class _Run:
         self.tasks = tasks.tasks
         self.command = command
         self.agent = str(args.agent)
-        self.settings = str(Path(ctx.config_path).resolve())
+        # no link is followed: a settings file finds its tool file beside itself, and the agent has
+        # to look where this command does
+        self.settings = str(Path(ctx.config_path).absolute())
         self.out = out
         self.junit = junit
         self.attempts = int(args.attempts)

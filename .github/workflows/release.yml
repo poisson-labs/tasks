@@ -477,6 +477,7 @@ jobs:
       contents: read
       actions: read
     outputs:
+      day: ${{ steps.day.outputs.day }}
       last: ${{ steps.day.outputs.last }}
     steps:
       - name: The version typed is the tag's
@@ -504,13 +505,14 @@ jobs:
           day=${day%")"}
           last=
           if [ "$heading" = "## $VERSION ($day)" ] && [[ "$day" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
-            last=$(python -c 'import datetime, sys; print(datetime.date.fromisoformat(sys.argv[1]) + datetime.timedelta(days=2))' "$day") || last=
+            last=$(python -c 'import datetime, sys; print(datetime.date.fromisoformat(sys.argv[1]) + datetime.timedelta(days=2))' "$day" 2>/dev/null) || last=
           fi
           # dates written this way compare as text
           if [ -z "$last" ] || [[ "$today" < "$day" ]] || [[ "$today" > "$last" ]]; then
             echo "::error::the UTC date is $today, and the CHANGELOG's first section is \"$heading\": a release uploads on the day its section names or one of the two days after it"
             exit 1
           fi
+          echo "day=$day" >> "$GITHUB_OUTPUT"
           echo "last=$last" >> "$GITHUB_OUTPUT"
       - name: PyPI does not hold the version yet
         env:
@@ -573,11 +575,12 @@ jobs:
       # The approval can come hours after pypi-ready passed.
       - name: The UTC day is still one this release uploads on
         env:
+          DAY: ${{ needs.pypi-ready.outputs.day }}
           LAST: ${{ needs.pypi-ready.outputs.last }}
         run: |
           today=$(date -u +%F)
-          if [ -z "$LAST" ] || [[ "$today" > "$LAST" ]]; then
-            echo "::error::the UTC date is $today, and the last day this release uploads on is ${LAST:-one pypi-ready did not give}: nothing was uploaded"; exit 1
+          if [ -z "$DAY" ] || [ -z "$LAST" ] || [[ "$today" < "$DAY" ]] || [[ "$today" > "$LAST" ]]; then
+            echo "::error::the UTC date is $today, and this release uploads from ${DAY:-a day pypi-ready did not give} to ${LAST:-a day pypi-ready did not give}: nothing was uploaded"; exit 1
           fi
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
