@@ -1,4 +1,4 @@
-"""The reasons a download fails, in a few words: `fetch_encoding`, `init` and `doctor` print them."""
+"""The reasons a download fails, in few words: `fetch_encoding`, `init` and `doctor` print them."""
 
 from __future__ import annotations
 
