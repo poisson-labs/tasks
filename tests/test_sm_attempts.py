@@ -6,7 +6,9 @@
   exit code, or the signal;
 - **SM1.3**: the label in the report, the gate, the counts and the exit code are as they were, and
   every other attempt's line and message are too;
-- **SM1.4**: `verify`, on the transcript of an attempt with no reply, says what leaves one so.
+- **SM1.4**: `verify`, on the transcript of an attempt with no reply, says what leaves one so;
+- **SM1.5**: an attempt with a number too large to compare is `verifier_error` and the others run;
+  its line and message say that Tasks could not judge it, and never that it gave no reply.
 """
 
 from __future__ import annotations
@@ -34,6 +36,8 @@ __all__ = ["world"]
 
 NO_REPLY = "gave no reply (its command printed no text)"
 NOT_JUDGED = "The verifier could not judge the attempt, so it was not scored."
+TASKS_COULD_NOT = ("Tasks could not judge it: the agent replied, and its command ended without an "
+                   "error")
 
 
 def _lines(text: str) -> dict[str, str]:
@@ -117,3 +121,29 @@ def test_sm1_4_verify_says_what_leaves_a_transcript_without_a_reply(
         "TEXT gives a reply the file does not hold"], ran
     given = ty.call([*argv, "--reply", "Done."], monkeypatch)
     assert given.code == 0 and given.err == "", given
+
+
+def test_sm1_5_an_attempt_the_judge_fails_on_is_said_to_be_and_the_others_run(
+    world: World
+) -> None:
+    from tests.test_ja_answers import with_too_large
+
+    folder(world, per_arm=3)
+    tasks = plan(world, ["depth:d2"])
+    script = Script(world)
+    for one in tasks:
+        script.letters(one, "P")
+    calls = with_too_large(tasks[0].bundle.reference_calls, 1)
+    script.on(tasks[0], {"calls": [[name, arguments] for name, arguments in calls],
+                         "past_errors": True, "reply": "Done."})
+    done = run_test(["--agent", script.command(), "--arm", "depth:d2", "--junit", "r.xml"], world)
+    assert done.code == 4, done
+    assert _lines(done.err) == {tasks[0].name: f"verifier_error, {TASKS_COULD_NOT}",
+                                tasks[1].name: "passed", tasks[2].name: "passed"}, done
+    report = report_of(the_run(world))
+    first = min(report["episodes"], key=lambda one: one["task"])
+    assert (first["label"], first["replied"], first["exit_code"]) == ("verifier_error", True, 0)
+    assert report["counts"] == {"tests": 3, "failures": 0, "flaky": 0, "errors": 1}
+    (message,) = [held for kind, held in _messages(world).values() if kind == "verifier_error"]
+    assert message.startswith(f"attempt 1: verifier_error: {NOT_JUDGED} {TASKS_COULD_NOT}.")
+    assert "no reply" not in done.out + done.err + message

@@ -342,7 +342,7 @@ A task is a `poisson_tasks.agent_session.OwnBundle` and the verdict a `poisson_t
 
 | attribute | what it is |
 |---|---|
-| `label` | the outcome under the task's own strictness: `passed`, `malformed_call`, `turn_limit`, `wrong_state`, `collateral_mutation`, or `verifier_error` for an attempt that ended with neither a reply nor the limit |
+| `label` | the outcome under the task's own strictness: `passed`, `malformed_call`, `turn_limit`, `wrong_state`, `collateral_mutation`, or `verifier_error` for an attempt that ended with neither a reply nor the limit, or that sent a number too large to compare |
 | `strict_label` | the outcome a strict task gives |
 | `leaky_pass` | whether the goal was reached, with a side effect or without |
 

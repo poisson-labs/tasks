@@ -9,6 +9,8 @@ Prove is a separate tool that compares two runs and says how sure it can be. It 
 pip install "poisson-tasks[prove]"
 ```
 
+This needs Tasks 0.7.0 or later. On an older install, `pip install --upgrade "poisson-tasks[prove]"` brings it.
+
 ## Four commands
 
 In the folder that holds your `tasks.toml` ([own-tools.md](own-tools.md) makes one), with your own commands in place of `python v1.py` and `python v2.py`:
@@ -127,6 +129,8 @@ More jobs show smaller changes. More attempts at the same jobs do not. This is t
 
 `none` is that no rise at all would be seen that often. These are a guide and not a promise: each holds when only that row changed.
 
+The `whole set` columns are for a set that asks for four different things at each seed, as the payments set does: 40 at ten jobs a setting. The export's `whole set` line says how many yours asks for. With fewer, only a larger rise is seen: with 30 in place of 40, 0.358 and not 0.272.
+
 - **Ten jobs a setting** tell you about the set as a whole. About one setting they tell you only that it broke completely.
 - **Spend on jobs, not attempts.** Give both versions `--tasks-per-level 30` and one attempt. It costs the same as ten jobs at three attempts and shows much smaller changes.
 - **To say that one setting had no large change** (0.200 is Prove's line), use 60 jobs when the earlier version failed none of them, 120 when it failed 1 in 10 and 180 when it failed 3 in 10.
@@ -153,7 +157,7 @@ poisson-prove check tools-1-4848f0 tools-2-cd2d80 --event failed
 
 ## When the two runs do not match
 
-Both versions must do the same jobs: the same tool file, the same settings file, the same version of Tasks. If they did not, the export writes nothing and says which it was. Mostly the answer is to run the earlier version again.
+Both versions must do the same jobs: the same tool file, the same settings file, and versions of Tasks that make the same jobs, as 0.6.1 and 0.7.0 do. If they did not, the export writes nothing and says which it was. Mostly the answer is to run the earlier version again.
 
 **`--shared-jobs` compares only the jobs both runs hold, and it can hide a broken version.** An agent that hangs until you stop the run loses exactly the jobs it would have failed, and Prove cannot see that they are gone. Only the export's own note says so. Use it when you know why the jobs are missing.
 

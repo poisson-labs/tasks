@@ -300,9 +300,10 @@ def test_lr_26_the_changelogs_0_6_0_section_is_first_and_above_0_5_0s() -> None:
     # Retrofitted for 0.5.0: the newest section is 0.5.0, with 0.4.8 and 0.4.7 below it.
     # Retrofitted for 0.6.0: the newest section is 0.6.0, with 0.5.0 and 0.4.8 below it.
     # Retrofitted for 0.6.1: the newest section is 0.6.1, in 0.6.0's place, which PyPI never had.
+    # Retrofitted for 0.7.0: the newest section is 0.7.0, with 0.6.1 and 0.5.0 below it.
     text = read("CHANGELOG.md")
     headings = re.findall(r"^## (\d+\.\d+\.\d+) \(", text, re.MULTILINE)
-    assert headings[:3] == ["0.6.1", "0.5.0", "0.4.8"], headings[:4]
+    assert headings[:3] == ["0.7.0", "0.6.1", "0.5.0"], headings[:4]
 
 
 @pytest.mark.parametrize("fact", [

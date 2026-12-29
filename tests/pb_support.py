@@ -47,6 +47,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -235,16 +236,22 @@ def with_measure(text: str, section: str, version: int = 2) -> str:
     return _MEASURE.sub(lambda _: section, text.replace("version = 1\n", f"version = {version}\n"))
 
 
+_IN_FOLDER = threading.Lock()
+
+
 def plain_text(folder: Path, *flags: str) -> str:
-    """The version 1 settings file the library writes for `init`'s `flags`, in `folder`."""
+    """The version 1 settings file the library writes for `init`'s `flags`, in `folder`.  The
+    working folder is the whole process's, so two threads take turns: one that began inside the
+    other's folder would go back there, and leave every later test in a folder that is removed."""
     from poisson_tasks import config
 
-    here = Path.cwd()
-    os.chdir(folder)
-    try:
-        return str(config.dump_config(config.config_from_init_args(list(flags))))
-    finally:
-        os.chdir(here)
+    with _IN_FOLDER:
+        here = Path.cwd()
+        os.chdir(folder)
+        try:
+            return str(config.dump_config(config.config_from_init_args(list(flags))))
+        finally:
+            os.chdir(here)
 
 
 def base_text(folder: Path, *, own: bool = True, seeds: Sequence[int] = SEEDS) -> str:

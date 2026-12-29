@@ -156,6 +156,9 @@ def test(ctx: Context) -> Result:
     running = _Run(ctx, tasks, command, out, junit)
     plan = running.plan()
     if args.dry_run:
+        # a run names them at its end
+        plan.rows.extend(not_compared_rows(ctx, tasks.uncompared(), tasks.file,
+                                           " (--json lists them)"))
         return plan
     ctx.show(plan)
     return running.go()

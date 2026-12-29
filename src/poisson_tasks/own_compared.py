@@ -59,6 +59,10 @@ _BESIDE = "beside"
 _INSTEAD = "instead"
 _SET_HAS_NONE = "This set has none."
 _NEW_TASKS = "That makes new tasks, and earlier runs no longer compare with them"
+_OTHER_LEVELS = (". It can also change which levels of arguments the set reaches: run init again "
+                 "to choose them")
+"""Said after it where a task is on that dial, whose levels are how many compared values a call
+carries."""
 _ANOTHER_VALUE = object()
 """A value the simulator finds equal to no other."""
 
@@ -76,12 +80,14 @@ class _Argument:
 @dataclasses.dataclass(frozen=True)
 class Uncompared:
     """The arguments no verdict on some tasks compares, required ones first and then in the file's
-    order; `tools` is the file's order of the tools, and `first` how many tasks of each level were
-    read, where that is not every one."""
+    order; `tools` is the file's order of the tools, `first` how many tasks of each level were
+    read, where that is not every one, and `levels` whether one of them is on the `arguments` dial.
+    """
 
     arguments: tuple[_Argument, ...]
     tools: tuple[str, ...]
     first: int | None = None
+    levels: bool = False
 
     def __len__(self) -> int:
         return len(self.arguments)
@@ -116,6 +122,7 @@ class Uncompared:
         `rest` says where the ones past `NAMED` are listed."""
         plain = [one for one in self.arguments if one.why == PLAIN]
         never = [one for one in self.arguments if one.why == NO_VALUE]
+        new_tasks = _NEW_TASKS + (_OTHER_LEVELS if self.levels else "")
         out = []
         if plain:
             these = "this" if len(plain) == 1 else "these"
@@ -126,15 +133,15 @@ class Uncompared:
                 place = ("" if _INSTEAD not in changes else ", in place of its pattern"
                          if len(plain) == 1 else ", in place of a pattern where it has one")
                 words += (f". An id is never empty: say so with {_NEVER_EMPTY} on it in {where}"
-                          f"{place}, and it is compared. {_NEW_TASKS}")
+                          f"{place}, and it is compared. {new_tasks}")
             out.append(("not compared", words))
         if never:
             words = (f"{self.names(NO_VALUE, rest)}. Tasks can make up no value that fits, so no "
-                     "request states one, and any value your agent sends there passes")
+                     "request states one, and any value the tool file allows there passes")
             if all(one.change == _INSTEAD for one in never):
                 one_is = "it is" if len(never) == 1 else "each is"
                 words += (f". Without its pattern and with {_NEVER_EMPTY} in {where}, {one_is} "
-                          f"stated and compared{'' if plain else f'. {_NEW_TASKS}'}")
+                          f"stated and compared{'' if plain else f'. {new_tasks}'}")
             out.append(("not stated", words))
         if out and self.first is not None:
             label, words = out[-1]
@@ -204,7 +211,9 @@ def find(bundles: Iterable[Any], toolset: Any = None) -> Uncompared:
     in."""
     schemas: dict[tuple[str, str], Any] = {}
     shown: dict[str, tuple[dict[str, Any], list[str]]] = {}
+    levels = False
     for bundle in bundles:
+        levels = levels or str(bundle.arm_id).startswith("arguments:")
         own = {str(bundle.target): str(bundle.target_tool)}
         for tool in bundle.tools:
             name, parameters = str(tool["name"]), tool["parameters"]
@@ -221,7 +230,7 @@ def find(bundles: Iterable[Any], toolset: Any = None) -> Uncompared:
     return Uncompared(tuple(
         _Argument(tool, name, PLAIN if generator._drawable(schema) else NO_VALUE, _change(schema))
         for (tool, name), schema in sorted(schemas.items(), key=lambda held: place(held[0]))
-    ), tuple(tools))
+    ), tuple(tools), levels=levels)
 
 
 def read_of_each(plan: Any) -> int | None:

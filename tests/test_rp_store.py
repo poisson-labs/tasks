@@ -2,7 +2,8 @@
 
 - What is stored is written out field by field, and a run's name ends in the first six characters
   of a hash of all of it, so the same export is the same run and any other export is another.
-- An export that was cut off is finished by the next one, with each row once.
+- An export that was cut off is finished by the next one, with each row once, also where it was cut
+  off before Prove had written the first file of a run.
 - Whatever the store holds that is not this run is refused before anything is written.
 - The two folders are only read.
 """
@@ -321,6 +322,64 @@ def test_rp_17_ctrl_c_once_a_run_is_begun_says_that_the_same_command_finishes_it
     assert (ran.code, ran.out, ran.err) == (
         130, "stopped  interrupted: the same command finishes it\n", ""), ran
     bench.answer("a", "b")
+
+
+@pytest.mark.parametrize("raised", [KeyboardInterrupt, Cut])
+@pytest.mark.parametrize("half", [False, True])
+@pytest.mark.parametrize("run", [1, 2])
+def test_rp_17_a_run_with_a_folder_and_no_manifest_yet_is_finished_too(
+    bench: Bench, run: int, half: bool, raised: type[BaseException]
+) -> None:
+    """Prove makes a run's folders first and then its manifest, under a name of its own until it is
+    whole."""
+    from poisson_prove.store import Store
+
+    bench.folder("a")
+    bench.folder("b", failing(("landed:l1", 1)))
+    wanted = runs_of(bench.answer("a", "b", "--store", "whole"))
+    real, calls = Store._write_manifest, [0]
+
+    def manifest(self: Any, made: Any, *args: Any, **kwargs: Any) -> None:
+        if made.status == "partial":
+            calls[0] += 1
+            if calls[0] == run:
+                if half:
+                    path = self._manifest_path(made.run_id)
+                    path.with_name(path.name + ".tmp").write_text("{", encoding="utf-8")
+                raise raised
+        real(self, made, *args, **kwargs)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(Store, "_write_manifest", manifest)
+        ran = bench.export("a", "b")
+    begun = bench.work / STORE / list(wanted)[run - 1]
+    assert begun.is_dir() and not (begun / "manifest.json").exists()
+    if raised is KeyboardInterrupt:
+        assert (ran.code, ran.out, ran.err) == (
+            130, "stopped  interrupted: the same command finishes it\n", ""), ran
+    else:
+        assert ran.code == 3, ran
+    assert runs_of(bench.answer("a", "b")) == wanted
+    assert not list(begun.glob("*.tmp"))
+
+
+@pytest.mark.parametrize("held", ["notes.txt", "episodes/notes.txt", "other/"])
+def test_rp_56_a_folder_with_no_manifest_that_holds_anything_else_is_kept(
+    bench: Bench, held: str
+) -> None:
+    bench.folder("a")
+    bench.folder("b", failing(("landed:l1", 1)))
+    first = bench.answer("a", "b", "--store", "whole").before.id
+    begun = bench.work / STORE / first
+    (begun / "episodes").mkdir(parents=True)
+    path = begun / held
+    if held.endswith("/"):
+        path.mkdir()
+    else:
+        path.write_text("mine", encoding="utf-8")
+    before = tree(bench.work)
+    bench.refused(HALF.format(store=STORE, run=first), "a", "b")
+    assert tree(bench.work) == before
 
 
 def test_rp_17_ctrl_c_before_the_first_write_says_that_nothing_was_written(bench: Bench) -> None:

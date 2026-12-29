@@ -307,6 +307,11 @@ def _answers_words(answers: Any) -> str:
         return str(answers.difference.said("the transcript"))
     if not answers.calls:
         return "none to compare: no call reached the tools"
+    if answers.ended_at is not None:
+        call, name = answers.ended_at
+        each = ", each the one the tool gives" if answers.compared else ""
+        return (f"{answers.compared} of {answers.calls} compared{each}; call {call}, {name}, holds "
+                "a value Tasks cannot compare, so the rest are not")
     if not answers.compared:
         return "not compared: the transcript holds none, so the calls alone are judged"
     if answers.compared < answers.calls:

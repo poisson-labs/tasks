@@ -207,6 +207,8 @@ def agent(world: World, planned: Sequence[Planned]) -> str:
 # ---------------------------------------------------------------------------
 
 NEW_TASKS = "That makes new tasks, and earlier runs no longer compare with them"
+OTHER_LEVELS = (". It can also change which levels of arguments the set reaches: run init again "
+                "to choose them")
 
 
 def plain_text(names: str, where: str = "tools.json", one: bool = False) -> str:
@@ -217,7 +219,7 @@ def plain_text(names: str, where: str = "tools.json", one: bool = False) -> str:
 
 def never_stated(names: str, where: str = "tools.json") -> str:
     return (f"{names}. Tasks can make up no value that fits, so no request states one, and any "
-            "value your agent sends there passes. Without its pattern and with \"minLength\": 1 in "
+            "value the tool file allows there passes. Without its pattern and with \"minLength\": 1 in "
             f"{where}, it is stated and compared")
 
 

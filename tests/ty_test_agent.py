@@ -19,7 +19,9 @@ A behaviour is an object, every key optional:
 - `child`: start a child process in this one's process group that writes its process id to the
   log and then sleeps; with `child_ignores_term`, the child ignores SIGTERM;
 - `ignore_term`: this process ignores SIGTERM;
-- `calls`: the tool calls to make over MCP, `[name, arguments]` each, in order;
+- `calls`: the tool calls to make over MCP, `[name, arguments]` each, in order; with
+  `past_errors`, one the server answers with a protocol error, as mcp 2 does where a tool raises,
+  does not end the agent;
 - `until_limit`: after `calls`, repeat the last call until the server answers that the call
   limit is reached;
 - `sleep_after`: seconds to wait after the calls;
@@ -193,7 +195,12 @@ def run(script_path: str) -> int:
         client = Client(os.environ["POISSON_TASKS_MCP_URL"])
         client.open()
         for name, arguments in calls:
-            answers.append(client.call(name, arguments))
+            try:
+                answers.append(client.call(name, arguments))
+            except RuntimeError as error:
+                if not how.get("past_errors"):
+                    raise
+                answers.append(str(error))
         if how.get("until_limit"):
             name, arguments = calls[-1]
             for _ in range(1000):

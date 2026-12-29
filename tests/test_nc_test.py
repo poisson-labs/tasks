@@ -11,7 +11,9 @@
   not met says it too;
 - **NC5.6**: forty of them are one row that names six and points to the report, in the JUnit file
   too, and the report holds them all;
-- **NC5.7**: the payments set prints, and writes, nothing new.
+- **NC5.7**: the payments set prints, and writes, nothing new;
+- **NC5.8**: `--dry-run` names on screen what its `--json` lists, and a run, which names them at its
+  end, does not name them twice.
 """
 
 from __future__ import annotations
@@ -25,7 +27,7 @@ import pytest
 
 from tests import nc_support as nc
 from tests import pb_support as pb
-from tests.fd5_support import World, invoke, world
+from tests.fd5_support import World, invoke, strict_json, world
 from tests.ty_support import PROG
 from tests.ty_test_support import (
     DOCUMENT_KEYS,
@@ -210,3 +212,19 @@ def test_nc5_7_the_payments_set_prints_and_writes_nothing_new(
     nc.says_nothing(done.out)
     nc.says_nothing((the_run(world) / "report.json").read_text(encoding="utf-8"))
     nc.says_nothing((world.work / "results.xml").read_text(encoding="utf-8"))
+
+
+def test_nc5_8_the_plan_alone_names_them_and_a_run_names_them_once(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _folder(world, monkeypatch, None, *FAULTS)
+    argv = ["test", "--agent", "true", "--dry-run"]
+    shown = invoke(argv, prog=PROG, monkeypatch=monkeypatch)
+    held = strict_json(invoke([*argv, "--json"], prog=PROG, monkeypatch=monkeypatch).out)
+    assert _pairs(held["not_compared"]) == [
+        ("send_payout", "invoice_id"), ("add_audit_note", "invoice_id"),
+        ("add_audit_note", "note"), ("send_payout", "memo")]
+    assert shown.code == 0 and nc.row(shown.out, "not compared") == nc.plain_text(nc.ALL_FOUR)
+    ran = _test(world)
+    before = ran.out[:ran.out.index(_verdict(ran))]
+    assert "not compared" not in before and _after(ran).count("  not compared  ") == 1
