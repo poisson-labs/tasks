@@ -385,17 +385,21 @@ def test_pypi_ready_takes_only_the_version_of_the_tag_it_is_on(
     assert (done.code == 0) if passes else done.refused(kind, ref), done.said
 
 
-DAY_STEP = "The UTC day is the changelog's"
+DAY_STEP = "The UTC day is the changelog's or one of the two after it"
 
 
 @pytest.mark.parametrize(("heading", "today", "passes"), [
     ("## 0.6.0 (2026-12-28)", "2026-12-28", True),
-    ("## 0.6.0 (2026-12-28)", "2026-12-29", False),
+    ("## 0.6.0 (2026-12-28)", "2026-12-29", True),
+    ("## 0.6.0 (2026-12-28)", "2026-12-30", True),
+    ("## 0.6.0 (2026-12-28)", "2026-12-31", False),
     ("## 0.6.0 (2026-12-28)", "2026-12-27", False),
+    ("## 0.6.0 (2026-02-31)", "2026-02-28", False),
     ("## 0.6.0", "2026-12-28", False),
     ("## 0.7.0 (2026-12-28)", "2026-12-28", False),
-], ids=["the-day", "the-day-after", "the-day-before", "no-date", "another-version-first"])
-def test_pypi_ready_takes_only_the_changelogs_day(
+], ids=["the-day", "the-day-after", "two-days-after", "three-days-after", "the-day-before",
+        "a-date-that-is-none", "no-date", "another-version-first"])
+def test_pypi_ready_takes_the_changelogs_day_or_the_two_after_it(
     heading: str, today: str, passes: bool, tmp_path: Path
 ) -> None:
     (tmp_path / "CHANGELOG.md").write_text(
@@ -403,24 +407,27 @@ def test_pypi_ready_takes_only_the_changelogs_day(
     done = run_step(tmp_path, "pypi-ready", DAY_STEP, {"VERSION": "0.6.0"},
                     {"date": f'echo "$*" > \'{tmp_path}/date-asked\'; echo {today}'})
     assert (done.code == 0) if passes else done.refused(heading, today), done.said
-    assert done.outputs == (f"day={today}\n" if passes else "")
+    assert done.outputs == ("last=2026-12-30\n" if passes else "")
     assert (tmp_path / "date-asked").read_text().split() == ["-u", "+%F"], "the day in UTC"
 
 
-@pytest.mark.parametrize(("today", "day", "passes"), [
+@pytest.mark.parametrize(("today", "last", "passes"), [
     ("2026-12-28", "2026-12-28", True),
     ("2026-12-29", "2026-12-28", False),
     ("2026-12-28", "", False),
-], ids=["the-same-day", "approved-a-day-later", "no-day-given"])
+    ("2026-12-27", "2026-12-28", True),
+    ("2026-12-30", "2026-12-28", False),
+], ids=["the-last-day", "approved-a-day-later", "no-day-given", "a-day-before-the-last",
+        "approved-two-days-later"])
 def test_publish_asks_the_day_again_once_it_is_approved(
-    today: str, day: str, passes: bool, tmp_path: Path
+    today: str, last: str, passes: bool, tmp_path: Path
 ) -> None:
-    name = "The UTC day is still the changelog's"
+    name = "The UTC day is still one this release uploads on"
     assert jobs()["publish"]["steps"][0]["name"] == name, "before anything else"
-    assert step("publish", name)["env"] == {"DAY": "${{ needs.pypi-ready.outputs.day }}"}
-    assert jobs()["pypi-ready"]["outputs"] == {"day": "${{ steps.day.outputs.day }}"}
+    assert step("publish", name)["env"] == {"LAST": "${{ needs.pypi-ready.outputs.last }}"}
+    assert jobs()["pypi-ready"]["outputs"] == {"last": "${{ steps.day.outputs.last }}"}
     assert step("pypi-ready", DAY_STEP)["id"] == "day"
-    done = run_step(tmp_path, "publish", name, {"DAY": day},
+    done = run_step(tmp_path, "publish", name, {"LAST": last},
                     {"date": f'[ "$*" = "-u +%F" ] && echo {today}'})
     assert (done.code == 0) if passes else done.refused(today, "nothing"), done.said
 
