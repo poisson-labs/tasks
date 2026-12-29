@@ -8,7 +8,11 @@ written.
   answer that is an error, a connection that is cut, and a proxy setting that is no address;
 - **SN4.3**: a folder that cannot be written is named, and nothing is left in it;
 - **SN4.4**: a file with other bytes than the tokenizer's is one line too;
-- **SN4.5**: `init` and `doctor --fix` give the same few words, after the words they had.
+- **SN4.5**: `init` and `doctor --fix` give the same few words, after the words they had;
+- **SN4.6**: a proxy setting `requests` does not refuse itself, one with no host or with an empty or
+  overlong part in it, is said to be unusable like the others, in all three commands;
+- **SN4.7**: a certificate file the environment names and that is not there is a fetch that failed,
+  not a file that cannot be written.
 """
 
 from __future__ import annotations
@@ -189,3 +193,60 @@ def test_sn4_5_init_and_doctor_give_the_same_few_words(
     said = " ".join(ran.out.split())
     assert f"missing: the fetch failed: {NO_ADDRESS}" in said, ran
     assert "HTTPSConnectionPool" not in ran.out + ran.err, ran
+
+
+NOT_AN_ADDRESS = {
+    "no-host": f"http://someone:{SECRET}@",
+    "an-empty-part": f"http://someone:{SECRET}@a..b:80",
+    "too-long-a-part": f"http://someone:{SECRET}@{'a' * 70}.example:80",
+}
+UNUSABLE = "a proxy set in this environment cannot be used"
+
+
+@pytest.fixture
+def cut_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No name is looked up, so nothing leaves the machine."""
+    def lookup(*args: Any, **kwargs: Any) -> Any:
+        raise ConnectionRefusedError(61, "Connection refused")
+    monkeypatch.setattr(socket, "getaddrinfo", lookup)
+
+
+@pytest.mark.parametrize("proxy", NOT_AN_ADDRESS.values(), ids=NOT_AN_ADDRESS)
+def test_sn4_6_a_proxy_setting_that_requests_does_not_refuse_is_one_line(
+    proxy: str, target: Path, cut_off: None, monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv("HTTPS_PROXY", proxy)
+    assert _said(capsys) == WHERE + UNUSABLE
+    assert not target.exists()
+
+
+@pytest.mark.parametrize("proxy", NOT_AN_ADDRESS.values(), ids=NOT_AN_ADDRESS)
+def test_sn4_6_init_and_doctor_say_so_too(
+    proxy: str, world: World, target: Path, cut_off: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from poisson_tasks import providers
+    from poisson_tasks.cli import _init
+
+    monkeypatch.setenv("HTTPS_PROXY", proxy)
+    with pytest.raises((OSError, RuntimeError)) as failed:
+        fetch_encoding.fetch(force=True)
+    assert _init._fetch_problem(failed.value) == (
+        f"the tokenizer file could not be fetched ({UNUSABLE})")
+
+    held = dataclasses.replace(providers.environment_report(), tokenizer="missing")
+    patch_everywhere(monkeypatch, "poisson_tasks.providers", "environment_report", lambda: held)
+    ran = invoke(["doctor", "--fix", "--yes", "--offline"], prog="poisson-tasks",
+                 monkeypatch=monkeypatch)
+    assert f"missing: the fetch failed: {UNUSABLE}" in " ".join(ran.out.split()), ran
+    assert SECRET not in ran.out + ran.err, ran
+
+
+def test_sn4_7_a_missing_certificate_file_is_a_failed_fetch(
+    target: Path, cut_off: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    missing = tmp_path / "no-such-bundle.pem"
+    monkeypatch.setenv("REQUESTS_CA_BUNDLE", str(missing))
+    said = _said(capsys)
+    assert said.startswith(WHERE) and str(missing) in said and "written" not in said, said

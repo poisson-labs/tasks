@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import socket
 
-__all__ = ["of_requests", "why"]
+__all__ = ["Unfetched", "of_requests", "why"]
+
+UNUSABLE_PROXY = "a proxy set in this environment cannot be used"
+
+
+class Unfetched(OSError):
+    """A fetch that failed with an error that is not one of `requests`; its text is the reason."""
 
 
 def _kinds(failed: BaseException) -> set[str]:
@@ -16,7 +22,7 @@ def _kinds(failed: BaseException) -> set[str]:
 
 def of_requests(failed: BaseException) -> bool:
     """Whether the fetch itself failed, and not the writing of the file: both are an `OSError`."""
-    return bool(_kinds(failed))
+    return isinstance(failed, Unfetched) or bool(_kinds(failed))
 
 
 def why(failed: BaseException) -> str:
@@ -25,10 +31,14 @@ def why(failed: BaseException) -> str:
     An address from the proxy settings is never in the words: it can hold a password."""
     kinds = _kinds(failed)
     if not kinds:
+        if isinstance(failed, (TypeError, ValueError)):
+            # `requests` lets these through where a proxy's address has no host, or a part of it
+            # that is empty or too long
+            return UNUSABLE_PROXY
         return str(failed) or type(failed).__name__
     if kinds & {"InvalidURL", "InvalidSchema"}:
         # the file's own address is a constant, so what cannot be used is a proxy's
-        return "a proxy set in this environment cannot be used"
+        return UNUSABLE_PROXY
     if "SSLError" in kinds:
         return "the server's certificate was not accepted"
     if "Timeout" in kinds:

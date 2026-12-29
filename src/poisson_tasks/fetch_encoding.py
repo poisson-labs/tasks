@@ -33,7 +33,7 @@ from typing import NoReturn
 
 import tiktoken.load
 
-from poisson_tasks._fetch_words import of_requests, why
+from poisson_tasks._fetch_words import Unfetched, of_requests, why
 
 __all__ = ["ENCODING_NAME", "ENCODING_PATH", "encoding_source", "fetch", "main"]
 
@@ -106,7 +106,12 @@ def _fetch(*, force: bool) -> tuple[pathlib.Path, bool]:
         if hashlib.sha256(ENCODING_PATH.read_bytes()).hexdigest() == expected:
             return ENCODING_PATH, False
 
-    blob: bytes = tiktoken.load.read_file(blobpath)
+    try:
+        blob: bytes = tiktoken.load.read_file(blobpath)
+    except (OSError, TypeError, ValueError) as failed:
+        if of_requests(failed):
+            raise
+        raise Unfetched(why(failed)) from failed
     digest = hashlib.sha256(blob).hexdigest()
     if digest != expected:
         raise RuntimeError(
