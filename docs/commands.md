@@ -822,7 +822,7 @@ examples:
 
 Runs your own agent on every task made from your own tools, judges each attempt by code, and gates on the share that passed. It needs a settings file with an `[own]` table, and takes no tasks file. The tasks are the plan's; `--arm`, `--seeds` and `--tasks-per-level` change them for this run, as on `generate`. `test` calls no model and never your backend, and it cannot see or cap what your agent spends, so it asks nothing: it prints its plan and starts. `--dry-run` prints the plan and stops.
 
-**An attempt.** For each one `test` serves the task's simulated tools over MCP at `http://127.0.0.1:<port>/mcp`, as `serve --http` does, and starts your command in the current folder, without a shell, with your environment and five variables more:
+**An attempt.** For each one `test` serves the task's simulated tools over MCP at `http://127.0.0.1:<port>/mcp`, as `serve --http` does, and starts your command in the current folder, without a shell, with your environment and six variables more:
 
 | variable | holds |
 |---|---|
@@ -831,6 +831,7 @@ Runs your own agent on every task made from your own tools, judges each attempt 
 | `POISSON_TASKS_SYSTEM` | the task's system text, which says what the dial needs, such as that a read may be out of date. Your agent may use it, add to it or leave it out |
 | `POISSON_TASKS_TASK` | the task's name, as `depth:d2 task 4 (seed 55)` |
 | `POISSON_TASKS_MESSAGES` | the path of a JSON file with the task's opening messages, without the system text |
+| `POISSON_TASKS_CONFIG` | the full path of the settings file `test` was given. It is there for the example agent, which makes the task again from that file; an agent of yours has no use for it |
 
 The reply is what the command prints on standard output, read as UTF-8 with the space around it removed. Exit 0 with a reply that is not empty ends the attempt with a reply; anything else does not, and is judged `verifier_error` unless the call limit was hit; the attempt's line and the JUnit message then say that the agent gave no reply, or how its command ended. An attempt that sends a whole number too large to compare ([own-tools-reference.md](own-tools-reference.md#two-limits-of-the-judge-for-now)) is `verifier_error` too, and they say that Tasks could not judge it; the other attempts run as they would. Standard error goes to a file in the run folder. An attempt may make the settings file's `[limits] max_model_calls` tool calls. It is judged as a run judges one, from the calls the server answered and the reply.
 

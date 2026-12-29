@@ -33,7 +33,7 @@ from tests import pb_support as pb
 
 README = pb.SET / "README.md"
 VARIABLES = ("POISSON_TASKS_MCP_URL", "POISSON_TASKS_REQUEST", "POISSON_TASKS_SYSTEM",
-             "POISSON_TASKS_TASK", "POISSON_TASKS_MESSAGES")
+             "POISSON_TASKS_TASK", "POISSON_TASKS_MESSAGES", "POISSON_TASKS_CONFIG")
 MEASURES = "chooses, fills in, sequences and recovers with tools"
 
 
