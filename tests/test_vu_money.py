@@ -78,7 +78,9 @@ def test_the_spend_cap_stops_a_run_in_the_middle_of_an_episode(
     assert 16 <= served <= 18 < MONEY_CALLS
     assert stopped.spend == pytest.approx(served * CALL)
     assert summed(Path(folder.path), "dollars") == pytest.approx(served * CALL)
-    assert (stopped.episodes_run, stopped.episodes_owed) == (3, 3), "the deep ones were cut"
+    # ten to twelve calls went to the three deep episodes, which need nine each: one may have ended
+    assert stopped.episodes_owed >= 2, "the ones in flight were cut"
+    assert stopped.episodes_run == 6 - stopped.episodes_owed
     assert len(ledger(Path(folder.path))) == 6, "a cut episode's calls are in the ledger too"
 
 
