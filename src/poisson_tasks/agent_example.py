@@ -3,12 +3,14 @@ to read as an example of what an agent is handed:
 
     poisson-tasks test --agent 'python -m poisson_tasks.agent_example'
 
-`test` starts it once for each attempt.  It reads two of the variables `test` sets,
-`POISSON_TASKS_MCP_URL` (the address of the MCP server that serves the task's simulated tools)
-and `POISSON_TASKS_TASK` (the task's name, which holds its arm and its seed), makes the same
-task from the settings file, calls the task's reference calls over MCP, and prints `Done.`, its
-reply.  A real agent reads the request from standard input, or from `POISSON_TASKS_REQUEST`,
-and decides its own calls; this one knows the answer, so every attempt passes.
+`test` starts it once for each attempt.  It reads three of the variables `test` sets,
+`POISSON_TASKS_MCP_URL` (the address of the MCP server that serves the task's simulated tools),
+`POISSON_TASKS_TASK` (the task's name, which holds its arm and its seed) and
+`POISSON_TASKS_CONFIG` (the settings file `test` was given), makes the same task from that file,
+or from the one its own `--config` names, calls the task's reference calls over MCP, and prints
+`Done.`, its reply.  A real agent reads the request from standard input, or from
+`POISSON_TASKS_REQUEST`, and decides its own calls; this one knows the answer, so every attempt
+passes.
 
 `--wrong NAME` plays one of the wrong answers the task ships with instead, and the attempt
 earns the outcome that answer is named for.  For `turn_limit` it repeats its last call until the
@@ -26,8 +28,8 @@ for each message, answered as JSON or as one server-sent event.  It connects to 
 and through no proxy.  Each message has a connection of its own.  One that cannot be opened is
 tried again for `CONNECT_SECONDS`, since a machine that is short of ports for a moment refuses
 every new one; nothing has been sent by then.  A message that may have reached the server is never
-sent again, because a call made twice is another answer.  Without the two variables it exits 2
-with one line.
+sent again, because a call made twice is another answer.  Without the first two variables it exits
+2 with one line, and without the third it looks for `tasks.toml` in the current folder.
 """
 
 from __future__ import annotations
@@ -248,7 +250,8 @@ def _play(args: argparse.Namespace) -> int:
     if not url.startswith(LOCAL):
         raise _Stop(f"error: POISSON_TASKS_MCP_URL is {url}, which is not on 127.0.0.1; this "
                     "agent connects nowhere else", 2)
-    task = _task(args.config, name)
+    config = args.config or os.environ.get("POISSON_TASKS_CONFIG") or "tasks.toml"
+    task = _task(config, name)
     if args.wrong is None:
         calls = list(task.reference_calls)
     elif args.wrong in task.negative_controls:
@@ -285,8 +288,9 @@ def _play(args: argparse.Namespace) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the example agent on `argv` (the process's own arguments by default); its exit code."""
     parser = _parser()
-    parser.add_argument("--config", metavar="FILE", default="tasks.toml",
-                        help="the settings file the task is made from (default: tasks.toml)")
+    parser.add_argument("--config", metavar="FILE", default=None,
+                        help="the settings file the task is made from (default: the one test was "
+                             "given, which it names in POISSON_TASKS_CONFIG, else tasks.toml)")
     parser.add_argument("--wrong", metavar="NAME", default=None,
                         help="play this wrong answer the task ships with, as wrong_state or "
                              "turn_limit, instead of the reference calls (default: none)")

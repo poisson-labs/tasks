@@ -32,9 +32,9 @@ under `<scratch>` the installs of step 11 write to (default `matrix`). Commands 
   `hatchling` writes its own version into the wheel's `WHEEL` file, which changes the wheel's
   hash); the release itself is built again from `origin/main` after the merge (step 2), and its
   hashes must equal the tip's.
-- [ ] `CHANGELOG.md` opens with `## X.Y.Z (YYYY-MM-DD)`, dated the UTC day the upload is expected
-  to land. A patch release's section holds fixes, docs, tests, and changes to how the package
-  installs that keep every command's output.
+- [ ] `CHANGELOG.md` opens with `## X.Y.Z (YYYY-MM-DD)`, dated the UTC day the blocks are to
+  be handed over (step 7). A patch release's section holds fixes, docs, tests, and changes to how
+  the package installs that keep every command's output.
 - [ ] `pyproject.toml` says `version = "X.Y.Z"`.
 - [ ] If the test count changed, CONTRIBUTING's sentence on the suite gives the whole suite's count
   on the commit being released.
@@ -154,11 +154,14 @@ built wheel with `uv pip compile` and a fresh cache, on 3.11, 3.12 and 3.13.
 `scripts/release/drive.py` drives the built wheel in a real terminal, offline, against the fixture models: the
 built-in tasks and the Petstore tool file, each in the coloured look and in `--plain`.
 
-- [ ] A product venv holds the wheel with its dependencies from pypi.org; a driver venv holds the
-  same wheel with pytest and hypothesis; the tokenizer file is copied into both venvs'
-  `poisson_tasks/data/`.
+- [ ] A product venv holds the wheel with its `verifiers` extra and its dependencies from pypi.org; a
+  driver venv holds the same wheel with pytest and hypothesis; the tokenizer file is copied into
+  both venvs' `poisson_tasks/data/`.
 - [ ] All four scenes exit 0, every word is driven, and the only host the scenes name is
   `127.0.0.1`.
+- [ ] A third venv holds the wheel with no extra, and what the plain install refuses is held there by
+  `scripts/release/matrix_cell.py` and `scripts/release/bare_first_screen.py`, each with
+  `--install plain`.
 - [ ] Keep each scene's `plan.json`, `produced_by.jsonl` and cards with the evidence, not its
   traces.
 - [ ] The Prove route runs from the wheel and from PyPI alone (`scripts/release/prove_e2e.py`): a
@@ -177,10 +180,16 @@ built-in tasks and the Petstore tool file, each in the coloured look and in `--p
 
 ## 7. The date
 
-- [ ] The upload will land on the changelog's date, in UTC, with room to spare: the report says
-  how many minutes of that day were left when the blocks were handed over, and fewer than 180 is
-  too few. If it will not land, or too few remain, stop: re-date the section, which is a new
-  commit through review, and start again at step 2.
+- [ ] The upload will land on the changelog's date or one of the two days after it, in UTC. Date the
+  section the UTC day the blocks are handed over, so that the upload can go out the hour its checks
+  are green. The report says how many minutes were left of the last of the three days when the blocks
+  were handed over, and fewer than 180 is too few. If it will not land, or too few remain, stop
+  before block one: re-date the section, which is a new commit through review, and start again at
+  step 2.
+- [ ] Block one runs only on a release that is meant to go out. TestPyPI takes no file name twice, so
+  once it has, a release that misses all three days cannot be dated again under its number: it needs
+  the next one. A release that is stopped after block one can still be started and approved until the
+  third day ends.
 
 ## 8. The tag
 
@@ -223,7 +232,8 @@ if [[ "$(curl -s -o /dev/null -w '%{http_code}' https://pypi.org/pypi/poisson-ta
 run. The run checks the tag again as block one's did, and then its job `pypi-ready` refuses:
 
 - a version that is not the tag's, and a run that is not on a tag;
-- any UTC day but the changelog's;
+- a UTC day before the changelog's, or more than two days after it, when the release needs a new
+  number (step 7);
 - a version PyPI already holds, or will not answer for;
 - a tag whose newest `release.yml` run, of those its push started, is not green: an older green run
   does not stand in for it;
@@ -233,9 +243,9 @@ A refusal is a red `pypi-ready` with one error line that says why; nothing has b
 nobody is asked to approve. When it is green its summary lists the two files' sha256, which are step
 4's, and the job `publish` waits. The release owner opens the run's page on GitHub and approves it:
 **Review deployments**, the environment `pypi`, **Approve and deploy**. `publish` then reads the UTC
-day once more, so an approval that comes after midnight uploads nothing, and uploads the files the
-tag's run built, through PyPI's trusted publishing. It builds nothing and reads no token. The block
-has landed when the run is green; block three waits for that.
+day once more, so an approval that comes after the last of the three days uploads nothing, and
+uploads the files the tag's run built, through PyPI's trusted publishing. It builds nothing and
+reads no token. The block has landed when the run is green; block three waits for that.
 
 <!-- docs-check: skip reason="starts the upload to PyPI" -->
 ```bash

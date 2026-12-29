@@ -4,7 +4,7 @@
   show with it, the key's state apart, and then refuse in the words and with the exit code they had;
 - **SM2A.2**: nothing is asked, nothing connects and no run folder is made;
 - **SM2A.3**: the guided session's third step, on a folder with no key, shows them too;
-- **SM2A.4**: a run that has every episode is refused without a key as it was.
+- **SM2A.4**: a run that has every episode says that it is done without a key.
 """
 
 from __future__ import annotations
@@ -83,11 +83,11 @@ def test_sm2a_3_the_guided_session_shows_them(
     assert session.connections == []
 
 
-def test_sm2a_4_a_finished_run_is_refused_as_it_was(
+def test_sm2a_4_a_finished_run_says_it_is_done(
     states: States, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     states.copy("D", world.work)
     monkeypatch.delenv(KEY_VAR, raising=False)
     ran = _call(["run"], monkeypatch)
-    assert ran.code == 1 and ran.out == "", ran
-    assert ran.err.startswith(f"error: {KEY_VAR} is not set; "), ran
+    assert ran.code == 0 and ran.err == "" and ran.connections == [], ran
+    assert ran.out.startswith("done  2 of 2 episodes"), ran

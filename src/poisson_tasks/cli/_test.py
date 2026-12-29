@@ -7,14 +7,15 @@ on the built-in tasks is refused.
 
 **An attempt.**  For each attempt `test` serves the task's simulated tools over MCP on
 127.0.0.1, from this process, and starts the agent's command in the current folder, without a
-shell, with your environment and five variables more: `POISSON_TASKS_MCP_URL` (the server's
+shell, with your environment and six variables more: `POISSON_TASKS_MCP_URL` (the server's
 address), `POISSON_TASKS_REQUEST` (the request, also written to standard input, which is then
-closed), `POISSON_TASKS_SYSTEM` (the task's system text), `POISSON_TASKS_TASK` (the task's name)
-and `POISSON_TASKS_MESSAGES` (the path of a JSON file with the task's opening messages).  The
-reply is what the agent prints on standard output, read as UTF-8 with any other byte replaced
-and the space around it removed; exit 0 with a reply that is not empty ends the attempt with a
-reply, and anything else does not.  Standard error goes to a file in the run folder.  The
-attempt is judged as a run judges one, from the calls the server answered and the reply.
+closed), `POISSON_TASKS_SYSTEM` (the task's system text), `POISSON_TASKS_TASK` (the task's name),
+`POISSON_TASKS_MESSAGES` (the path of a JSON file with the task's opening messages) and
+`POISSON_TASKS_CONFIG` (the full path of the settings file, for the example agent).  The reply is
+what the agent prints on standard output, read as UTF-8 with any other byte replaced and the
+space around it removed; exit 0 with a reply that is not empty ends the attempt with a reply, and
+anything else does not.  Standard error goes to a file in the run folder.  The attempt is judged
+as a run judges one, from the calls the server answered and the reply.
 
 **Time and Ctrl-C.**  The command runs in a process group of its own.  Past `--timeout`, or on
 Ctrl-C, the whole group is asked to stop (SIGTERM) and killed five seconds later if any of it is
@@ -103,9 +104,9 @@ HISTORY_NOTE = (
     "POISSON_TASKS_MESSAGES names: an agent that does not read that file ran them as plain tasks"
 )
 VARIABLES = ("POISSON_TASKS_MCP_URL", "POISSON_TASKS_REQUEST", "POISSON_TASKS_SYSTEM",
-             "POISSON_TASKS_TASK", "POISSON_TASKS_MESSAGES")
+             "POISSON_TASKS_TASK", "POISSON_TASKS_MESSAGES", "POISSON_TASKS_CONFIG")
 """What the agent is handed beside your environment, in this order: the server's address, the
-request, the system text, the task's name and the opening messages' file."""
+request, the system text, the task's name, the opening messages' file and the settings file."""
 
 
 def test(ctx: Context) -> Result:
@@ -314,6 +315,7 @@ class _Run:
         self.tasks = tasks.tasks
         self.command = command
         self.agent = str(args.agent)
+        self.settings = str(Path(ctx.config_path).resolve())
         self.out = out
         self.junit = junit
         self.attempts = int(args.attempts)
@@ -436,7 +438,8 @@ class _Run:
         with agent_server.serving(session, stopping=lambda: self.stopping) as url, \
                 open(folder / f"{number}.stderr", "wb") as errors:
             handed = dict(zip(VARIABLES, (url, request, str(task.bundle.system_prompt), task.name,
-                                          str((folder / "messages.json").resolve())),
+                                          str((folder / "messages.json").resolve()),
+                                          self.settings),
                               strict=True))
             with self.lock:
                 if self.stopping:

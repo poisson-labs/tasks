@@ -1,8 +1,8 @@
 #!/bin/zsh
 # Steps 5 and 6 of docs/releasing.md on one build: twine, the version, no tokenizer, the key and
 # token scans (against the last release's), the comparison with the last release's files, the
-# wheel gate, and the Prove route end to end (the wheel with its prove extra, poisson-prove from
-# PyPI, no local Prove).
+# wheel gate on both installs, and the Prove route end to end (the wheel with its prove extra,
+# poisson-prove from PyPI, no local Prove).
 #
 #   RELEASE_ENV_FILE=<checkout>/.env zsh scripts/release/release_checks.sh \
 #       VERSION WORKTREE OLD_VERSION OLD_DIST OLD_REV SCRATCH OUT
@@ -90,14 +90,19 @@ $P -I "$S/explain_diff.py" $W $OREV $NREV $OREV $NREV $OUT/build/git-diff-names-
 grep -E '^counts' $OUT/build/explain-diff.txt
 
 step "the wheel gate"
-for v in gate/venv driver; do rm -rf "${T:?}/$v"; $P -m venv $T/$v; done
-$T/gate/venv/bin/python -m pip install -q --disable-pip-version-check --no-cache-dir --index-url https://pypi.org/simple "$WHL" > $T/gate-install.log 2>&1 || failed=1
+# the scenes use `run`, which needs the verifiers extra; the plain install has the two checks below them
+for v in gate/venv driver plain; do rm -rf "${T:?}/$v"; $P -m venv $T/$v; done
+$T/gate/venv/bin/python -m pip install -q --disable-pip-version-check --no-cache-dir --index-url https://pypi.org/simple "${WHL}[verifiers]" > $T/gate-install.log 2>&1 || failed=1
 $T/driver/bin/python -m pip install -q --disable-pip-version-check --index-url https://pypi.org/simple "$WHL" pytest hypothesis > $T/driver-install.log 2>&1 || failed=1
+$T/plain/bin/python -m pip install -q --disable-pip-version-check --no-cache-dir --index-url https://pypi.org/simple "$WHL" > $T/plain-install.log 2>&1 || failed=1
 for v in gate/venv driver; do d=$($T/$v/bin/python -c 'import poisson_tasks,pathlib;print(pathlib.Path(poisson_tasks.__file__).parent/"data")'); cp $TOK "$d/"; done
 $T/gate/venv/bin/python -m poisson_tasks --version
 # -B: -I makes python ignore PYTHONDONTWRITEBYTECODE, so without it the driver's imports (settle.py, tests/) wrote __pycache__ folders into the release worktree
 (cd $T && trap - INT && unset PYTHONDONTWRITEBYTECODE && PYTHONDONTWRITEBYTECODE=1 $T/driver/bin/python -B -I "$S/drive.py" $W $T/gate $OUT/wheel-gate/transcripts > $OUT/wheel-gate/drive.log 2>&1) || failed=1
 tail -3 $OUT/wheel-gate/drive.log
+$P -I "$S/matrix_cell.py" --venv $T/plain --label plain --work $T/plain-cell --fixtures $W --tokenizer $TOK --expect-version $V --install plain > $OUT/wheel-gate/plain-matrix-cell.txt 2>&1 || failed=1
+$P -I "$S/bare_first_screen.py" --venv $T/plain --label plain --work $T/plain-first-screen --expect-version $V --install plain > $OUT/wheel-gate/plain-first-screen.txt 2>&1 || failed=1
+tail -1 $OUT/wheel-gate/plain-matrix-cell.txt; tail -1 $OUT/wheel-gate/plain-first-screen.txt
 
 step "the Prove route, end to end"
 rm -rf $T/prove-e2e

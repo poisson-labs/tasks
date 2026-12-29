@@ -33,6 +33,8 @@ from typing import NoReturn
 
 import tiktoken.load
 
+from poisson_tasks._fetch_words import of_requests, why
+
 __all__ = ["ENCODING_NAME", "ENCODING_PATH", "encoding_source", "fetch", "main"]
 
 ENCODING_NAME = "o200k_base"
@@ -143,6 +145,12 @@ already in place with the sha256 the installed tiktoken expects is left alone, a
 nothing is fetched."""
 
 
+def _refused(sentence: str) -> int:
+    """A fetch that did not happen is one line on stderr, and exit 1."""
+    print(f"error: {sentence}", file=sys.stderr)
+    return 1
+
+
 def main(argv: list[str] | None = None) -> int:
     # Run by its path, the module has no `__spec__`; the command it stands for is the same.
     module = __spec__.name if __spec__ is not None else "poisson_tasks.fetch_encoding"
@@ -157,8 +165,20 @@ def main(argv: list[str] | None = None) -> int:
     )
     force: bool = parser.parse_args(sys.argv[1:] if argv is None else argv).force
 
-    blobpath, expected = encoding_source()
-    path, fetched = _fetch(force=force)
+    try:
+        blobpath, expected = encoding_source()
+    except RuntimeError as failed:
+        return _refused(str(failed))
+    try:
+        path, fetched = _fetch(force=force)
+    except OSError as failed:  # an error of `requests` is one too
+        if of_requests(failed):
+            return _refused(
+                f"the tokenizer file could not be fetched from {blobpath}: {why(failed)}")
+        return _refused(f"the tokenizer file cannot be written at {ENCODING_PATH} "
+                        f"({(failed.strerror or type(failed).__name__).lower()})")
+    except RuntimeError as failed:
+        return _refused(str(failed))
     verb = f"fetched from {blobpath}" if fetched else "already present"
     print(f"{ENCODING_NAME}: {verb}\n  path   {path}\n  sha256 {expected}")
     return 0

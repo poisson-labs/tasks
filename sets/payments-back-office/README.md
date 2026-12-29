@@ -218,7 +218,7 @@ Passing `landed` or `lagged` shows that there was no second refund, and does not
 poisson-tasks test --agent '<your command>'
 ```
 
-Tasks starts your command once for each job. The command reaches the tools over MCP, and what it prints is its reply. It is handed five variables:
+Tasks starts your command once for each job. The command reaches the tools over MCP, and what it prints is its reply. It is handed six variables:
 
 | variable | what it holds |
 |---|---|
@@ -227,6 +227,7 @@ Tasks starts your command once for each job. The command reaches the tools over 
 | `POISSON_TASKS_SYSTEM` | the job's system text, such as that a call may time out |
 | `POISSON_TASKS_TASK` | the job's name |
 | `POISSON_TASKS_MESSAGES` | the path of a JSON file with the job's opening messages |
+| `POISSON_TASKS_CONFIG` | the full path of the settings file, which the example agent reads; yours has no use for it |
 
 - `--attempts 3 --require 0.9` suits an agent that varies: three attempts at each job, and nine in ten of them must pass.
 - `--arm landed:l1` runs one setting, and can be given more than once.

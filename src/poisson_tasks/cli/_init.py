@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Any
 
 from poisson_tasks import arms, config, providers
+from poisson_tasks._fetch_words import why
 from poisson_tasks.cli import _format
 from poisson_tasks.cli._common import (
     Context,
@@ -362,7 +363,7 @@ def _fetch_problem(reason: BaseException) -> str:
     if isinstance(reason, PermissionError):
         return (f"the tokenizer file cannot be written at {reason.filename or ''} "
                 "(permission denied)")
-    return f"the tokenizer file could not be fetched ({reason})"
+    return f"the tokenizer file could not be fetched ({why(reason)})"
 
 
 def _cap_hint(estimate: Any, expected: float, *, own: bool) -> str:

@@ -4,7 +4,8 @@ A tool file often gives an id as a plain string.  The request then states the va
 and the verdict cannot hold the call to it, because nothing in the file says that the value is
 anything but words.  An attempt that pays another invoice passes.  This module says which arguments
 those are, and every command that shows a plan, a task or a result on your own tools prints what it
-says: `init`, `doctor`, `generate`, `run`, `test` and `verify`.
+says: `init`, `doctor`, `generate`, `run`, `test` and `verify`.  `card` names those of the tasks in
+a run's folder.
 
 **One rule.**  What is compared is asked of the judge and never worked out a second time.  For each
 step a task needs, the call the task asks for is put to the simulator's own comparison
@@ -256,6 +257,14 @@ def find_in_plan(plan: Any, first: int | None = None) -> Uncompared:
     return dataclasses.replace(found, first=first)
 
 
+def _from_held(held: Iterable[Mapping[str, Any]]) -> Uncompared:
+    """`Uncompared` again from the list a document holds (`Uncompared.held`), for its `names`.  The
+    list does not say what would make each compared, so there is no advice in it."""
+    arguments = tuple(_Argument(str(one["tool"]), str(one["argument"]), str(one["why"]), None)
+                      for one in held)
+    return Uncompared(arguments, tuple(dict.fromkeys(one.tool for one in arguments)))
+
+
 def uncompared(bundles: Iterable[Any], toolset: Any = None) -> list[dict[str, str]]:
     """`find`, as the JSON documents hold it: `tool`, `argument` and `why`."""
     return find(bundles, toolset).held()
@@ -345,13 +354,24 @@ def _asked_for(toolset: Any, tool: Any, change: str, names: Sequence[str]) -> bo
     return bool(generator._targets(dataclasses.replace(toolset, tools=(_with(tool, schemas),))))
 
 
+def _along_the_flows(toolset: Any, flows: Sequence[Any]) -> set[str]:
+    """The tools a task calls on the way along your flows: on `depth`, as many of the end of the
+    longest chain as its deepest level has calls, and on `shape` the whole of a chain; on a dial the
+    set does not reach, none."""
+    out: set[str] = set()
+    for dial, keyed_first in (("depth", False), ("shape", True)):
+        levels = generator.knob_levels(toolset, dial, flows=flows)
+        if levels:
+            chain = generator._longest_chain(toolset, flows, keyed_first=keyed_first)
+            tools = generator._chain_tools(toolset, chain)
+            out |= {tool.name for tool in (tools[-max(levels):] if dial == "depth" else tools)}
+    return out
+
+
 def never_asked(toolset: Any, flows: Sequence[Any] = ()) -> Unasked:
-    """The tools of the set that a task cannot ask for.  One on the way along your flows is asked
-    for there, whatever its arguments are."""
-    asked = {tool.name for tool in generator._targets(toolset)}
-    for keyed_first in (False, True):
-        chain = generator._longest_chain(toolset, flows, keyed_first=keyed_first)
-        asked |= {name for flow in chain for name in (flow.from_tool, flow.to_tool)}
+    """The tools of the set that a task cannot ask for.  One a task calls on the way along your
+    flows is asked for there, whatever its arguments are."""
+    asked = {tool.name for tool in generator._targets(toolset)} | _along_the_flows(toolset, flows)
     out = []
     for tool in toolset.tools:
         if tool.effect == "read" or tool.name in asked:
