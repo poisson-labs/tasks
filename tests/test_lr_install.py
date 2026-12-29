@@ -97,6 +97,10 @@ INSIDE = {
 `export`, a card built from a run's traces or a transcript of a traces row reaches.  Retrofitted
 on main: `calibration.answers_recorded`, which only the two run drivers call while they run."""
 
+ANY_FUNCTION = {"poisson_tasks._wheel"}
+"""The one module that reaches inside `verifiers`: any function of it may import it, and its
+module level may not, since the plain install's commands import the module."""
+
 
 def metadata(wheel: Path) -> email.message.Message:
     with zipfile.ZipFile(wheel) as archive:
@@ -233,7 +237,7 @@ def test_lr_7_verifiers_and_mcp_1s_server_only_where_the_extra_runs() -> None:
         if module in EXTRA_ONLY or module.startswith("poisson_tasks_own"):
             continue
         outer = function.split(".", 1)[0] if function else None
-        if outer is not None and outer in INSIDE.get(module, set()):
+        if outer is not None and (module in ANY_FUNCTION or outer in INSIDE.get(module, set())):
             continue
         misplaced.append(f"{module}:{line} {name} ({'module level' if outer is None else outer})")
     assert misplaced == [], "\n".join(misplaced)
