@@ -9,7 +9,7 @@ The card of a run on your own tools now names the arguments whose values it does
 ### What a script could notice
 
 - **`run` on a run that has every episode exits 0 where the key is not set.** It says that the run is done, with its episodes and what was spent, as it does with the key set, and so do `--dry-run` and `--json`. It was refused with exit 1. Nothing is sent. An unfinished run and `--again` still need the key.
-- **`card --json` and a card's `artifact.json` can have one more key, `not_compared`**, under `provenance` and `tools` in `artifact.json`. It is there only for a run on your own tools that left arguments uncompared, and it is the list the other documents have. No schema number changes.
+- **`card --json` and a card's `artifact.json` can have one more key, `not_compared`**, under `provenance` and `tools` in `artifact.json`. It is there only for a run on your own tools that left arguments uncompared, and it names the arguments the other documents name, though the tools can be in another order. No schema number changes.
 - **`test` hands your agent a sixth variable, `POISSON_TASKS_CONFIG`**, the full path of the settings file. It is there for the example agent; an agent of yours has no use for it.
 
 ### Fixes

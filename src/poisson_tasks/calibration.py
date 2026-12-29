@@ -3629,6 +3629,16 @@ def _models_of(artifact: Artifact) -> list[str]:
     return sorted({cell["model"] for cell in artifact.cells})
 
 
+def _held(prov: Provenance, name: str) -> _Any:
+    """A block's field of `_COMPARABLE` as two cards compare it.  What the tasks left uncompared
+    is left out of `tools`: it follows from the tool file and the tasks, which are compared, and a
+    card made before cards held it does not say."""
+    value = getattr(prov, name, None)
+    if name != "tools" or value is None:
+        return value
+    return {key: one for key, one in value.items() if key != "not_compared"}
+
+
 def _comparable(artifacts: _Sequence[Artifact]) -> list[Artifact]:
     """The artifacts in model order, after refusing a set that was not measured the same way
     or that holds one model twice."""
@@ -3637,7 +3647,7 @@ def _comparable(artifacts: _Sequence[Artifact]) -> list[Artifact]:
     first = artifacts[0].provenance
     for artifact in artifacts[1:]:
         for name in _COMPARABLE:
-            if getattr(artifact.provenance, name) != getattr(first, name):
+            if _held(artifact.provenance, name) != _held(first, name):
                 raise ValueError(
                     f"these cards were not measured the same way ({name} differs), so they "
                     "cannot be read side by side"
@@ -4160,15 +4170,7 @@ named first: its decoding.  The call cap is the other, and is not among `_COMPAR
 
 def _differing(a: Provenance, b: Provenance) -> list[str]:
     """The fields of `_COMPARABLE` two blocks differ in, in that tuple's order."""
-    def held(prov: Provenance, name: str) -> _Any:
-        value = getattr(prov, name, None)
-        if name != "tools" or value is None:
-            return value
-        # what the tasks left uncompared follows from the tool file and the tasks, which are
-        # compared, and a card made before cards held it does not say
-        return {key: one for key, one in value.items() if key != "not_compared"}
-
-    return [name for name in _COMPARABLE if held(a, name) != held(b, name)]
+    return [name for name in _COMPARABLE if _held(a, name) != _held(b, name)]
 
 
 def _where(prov: Provenance, model: str) -> str:
@@ -4420,7 +4422,7 @@ def _not_compared_lines(held: _Iterable[_Mapping[str, _Any]]) -> list[str]:
         (_own_compared.PLAIN, "The tool file gives these as plain text, so a wrong value there "
                               "still passes."),
         (_own_compared.NO_VALUE, "Tasks could make up no value that fits, so no request states "
-                                 "one, and any value the tool file allows there passes."),
+                                 "one, and the value an attempt gives there is not compared."),
     ):
         names = found.names(why, " (`artifact.json` lists them)")
         if names:
