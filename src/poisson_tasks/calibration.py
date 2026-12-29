@@ -4358,6 +4358,17 @@ artifact written before the explanation renders again byte for byte (`test_bd_ca
 holds the digest of one)."""
 
 
+_LEVELS_ON_A_RUNS_CARD = (
+    "Within this card, levels compare with each other; across two cards, only when the tool "
+    "file, the `[own]` settings and the seeds are the same."
+)
+"""`own_levels` as the card of a run of a plan says it: which settings two cards have to share.  The
+line in `_OWN_LINES` stays for the same reason."""
+_ON_A_RUNS_CARD = {
+    "own_levels": _LEVELS_ON_A_RUNS_CARD, "own_word_match": _WORD_MATCH_ON_A_RUNS_CARD,
+}
+
+
 def _own_claims(artifact: Artifact, model: str) -> Claims:
     """What an own-tools card means and does not claim: its lines are
     `_OWN_LINES`, every one that applies, one line per experimental knob it holds, `stale`
@@ -4390,7 +4401,7 @@ def _own_claims(artifact: Artifact, model: str) -> Claims:
         f"excludes zero and the gap is at least {prov.delta_star:.2f}."
     )
     lines = [
-        _WORD_MATCH_ON_A_RUNS_CARD if flag == "own_word_match" and prov.arms is not None else line
+        _ON_A_RUNS_CARD.get(flag, line) if prov.arms is not None else line
         for flag, line in _OWN_LINES if flag in flags
     ]
     lines += _not_compared_lines(tools.get("not_compared") or ())
