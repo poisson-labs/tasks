@@ -31,9 +31,9 @@ __all__ = ["world"]
 
 PLAN_KEYS = ("episodes", "left", "model", "folder", "estimate", "cap")
 AFTER_THE_PLAN = {row.site: row for row in WALK
-                  if row.site in ("_run.py:run#11", "_run.py:run#12", "_run.py:run#13",
+                  if row.site in ("_run.py:run#10", "_run.py:run#11", "_run.py:run#12",
                                   "_run.py:_locked#1")}
-SUGGESTS = {"_run.py:run#11": False, "_run.py:run#12": True, "_run.py:run#13": False,
+SUGGESTS = {"_run.py:run#10": False, "_run.py:run#11": True, "_run.py:run#12": False,
             "_run.py:_locked#1": False}
 """Whether the refusal suggests a command: over the cap, `run --spend-cap` with a cap that holds
 the estimate; the other three, none."""
@@ -88,7 +88,7 @@ def test_rf_i14_6_nothing_is_spent_and_no_run_folder_is_made(
     data = pair.json
     assert [str(s) for s in data.reached] == [site], str(data)
     assert data.code == 1, data
-    assert bool(data.requests) == (site != "_run.py:run#11"), \
+    assert bool(data.requests) == (site != "_run.py:run#10"), \
         "the free key check asks the model first, and there is none with no key"
     assert all(method == "GET" and "/models" in path for method, path in data.requests), \
         data.requests

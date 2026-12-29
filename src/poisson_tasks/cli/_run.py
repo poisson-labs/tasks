@@ -181,9 +181,7 @@ def run(ctx: Context) -> Result:
 
     _refuse_held(Path(folder.path))
     spent_dollars, spent_tokens = _spent(folder, settings)
-    if folder.status == "complete":
-        if unset is not None:
-            raise Refusal(unset)
+    if folder.status == "complete":  # nothing is left to send, so no key is asked for
         kept, total = _kept_and_total(plan, folder)
         return _done(ctx, plan, folder, kept, total, 0, spent_dollars, spent_tokens)
 

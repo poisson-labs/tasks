@@ -71,7 +71,7 @@ from tests.rf_support import (
 
 __all__ = ["bare_package", "fd4_runs", "world"]
 
-AFTER_THE_PLAN = ("_run.py:run#11", "_run.py:run#12", "_run.py:run#13", "_run.py:_locked#1")
+AFTER_THE_PLAN = ("_run.py:run#10", "_run.py:run#11", "_run.py:run#12", "_run.py:_locked#1")
 """`run`'s refusals after its plan is shown: the key's variable not set, over the cap, stdin not a
 terminal, and the run folder taken by another process between the check for a holder and the
 lock."""
@@ -141,7 +141,7 @@ def test_rf_i14_2_every_raise_refusal_in_the_commands_has_exactly_one_walk_row()
     assert per_row == per_function
 
 
-def test_rf_i14_2_the_scan_counts_100_sites_at_this_release() -> None:
+def test_rf_i14_2_the_scan_counts_99_sites_at_this_release() -> None:
     """The count the walk was written against: a change to it is a change to the table, row by
     row, never to this number alone.  (68 until 0.6.0: `verify`'s two refusals of tasks on your own
     tools went, and one joined, `--reply` for a transcript that ends with a reply.  Then 67 until
@@ -155,8 +155,9 @@ def test_rf_i14_2_the_scan_counts_100_sites_at_this_release() -> None:
     and `test` stopped refusing `--arm` and `--knob` on a settings file with a price and only a
     token cap.  Then 98 until `export` took two finished runs to Poisson Prove, whose
     refusals are raised in one place.  Then 99 until `run` showed its plan before it refused a key
-    that is not set, which a finished run, with no plan to show, refuses in a place of its own.)"""
-    assert len(sites()) == 100, [str(site) for site in sites()]
+    that is not set, which a finished run, with no plan to show, refused in a place of its own.
+    Then 100 until a finished run, which sends nothing, stopped asking for the key.)"""
+    assert len(sites()) == 99, [str(site) for site in sites()]
 
 
 def test_rf_i14_2_the_walk_has_the_two_exit_1_endings_that_are_not_a_raise() -> None:
