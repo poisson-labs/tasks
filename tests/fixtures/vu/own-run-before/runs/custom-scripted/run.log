@@ -1,0 +1,12 @@
+2026-12-29 15:08:33,433 INFO poisson_tasks.runs: run of 8 episodes, 0 kept, at concurrency 1
+2026-12-29 15:08:33,529 INFO poisson_tasks.runs: serving shape:w1: 4 episodes
+2026-12-29 15:08:42,764 INFO poisson_tasks.runs: 1/8 episodes · shape:w1
+2026-12-29 15:08:50,390 INFO poisson_tasks.runs: 2/8 episodes · shape:w1
+2026-12-29 15:08:56,906 INFO poisson_tasks.runs: 3/8 episodes · shape:w1
+2026-12-29 15:09:02,360 INFO poisson_tasks.runs: 4/8 episodes · shape:w1
+2026-12-29 15:09:02,386 INFO poisson_tasks.runs: serving shape:w2: 4 episodes
+2026-12-29 15:09:07,432 INFO poisson_tasks.runs: 5/8 episodes · shape:w2
+2026-12-29 15:09:12,348 INFO poisson_tasks.runs: 6/8 episodes · shape:w2
+2026-12-29 15:09:18,240 INFO poisson_tasks.runs: 7/8 episodes · shape:w2
+2026-12-29 15:09:24,827 INFO poisson_tasks.runs: 8/8 episodes · shape:w2
+2026-12-29 15:09:24,829 INFO poisson_tasks.runs: done: 8 of 8 episodes

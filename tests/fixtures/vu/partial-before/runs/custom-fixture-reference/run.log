@@ -1,0 +1,12 @@
+2026-12-29 15:05:53,252 INFO poisson_tasks.runs: run of 8 episodes, 0 kept, at concurrency 1
+2026-12-29 15:05:53,390 INFO poisson_tasks.runs: note: no published card covers the arm depth:d1 as given here (their tasks are at generator version "0" and these are at "4"), so its results cannot be read beside the published cards
+2026-12-29 15:05:53,639 INFO poisson_tasks.runs: serving depth:d1: 4 episodes
+2026-12-29 15:06:06,456 INFO poisson_tasks.runs: 1/8 episodes · depth:d1
+2026-12-29 15:06:21,223 INFO poisson_tasks.runs: 2/8 episodes · depth:d1
+2026-12-29 15:06:37,819 INFO poisson_tasks.runs: 3/8 episodes · depth:d1
+2026-12-29 15:06:52,973 INFO poisson_tasks.runs: 4/8 episodes · depth:d1
+2026-12-29 15:06:52,995 INFO poisson_tasks.runs: note: no published card covers the arm depth:d3 as given here (their tasks are at generator version "0" and these are at "4"), so its results cannot be read beside the published cards
+2026-12-29 15:06:52,999 INFO poisson_tasks.runs: serving depth:d3: 4 episodes
+2026-12-29 15:07:04,001 INFO poisson_tasks.runs: 5/8 episodes · depth:d3
+2026-12-29 15:07:04,004 INFO poisson_tasks.runs: the spend_cap leaves no room for another episode
+2026-12-29 15:07:04,006 INFO poisson_tasks.runs: stopped: spend_cap, 3 episodes owed

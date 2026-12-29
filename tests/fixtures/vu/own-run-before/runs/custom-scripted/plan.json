@@ -1,0 +1,74 @@
+{
+  "plan": {
+    "preset": "custom",
+    "arms": [
+      {
+        "knob": "shape",
+        "level": 1,
+        "control": null,
+        "strictness": "strict",
+        "split": "eval",
+        "generator_version": "own-4"
+      },
+      {
+        "knob": "shape",
+        "level": 2,
+        "control": null,
+        "strictness": "strict",
+        "split": "eval",
+        "generator_version": "own-4"
+      }
+    ],
+    "seeds": [
+      13553586,
+      27616517
+    ],
+    "attempts": 2,
+    "model": {
+      "provider": "openai-compatible",
+      "name": "scripted",
+      "base_url": "http://127.0.0.1:21571/v1",
+      "api_key_env": "FIXTURE_API_KEY",
+      "allow_plain_http_key": false,
+      "price": {
+        "input": 10.0,
+        "cached_input": 5.0,
+        "output": 20.0,
+        "read_on": "2026-09-25"
+      }
+    },
+    "decoding": {
+      "temperature": 1.0,
+      "top_p": 1.0,
+      "reasoning_effort": "low",
+      "max_tokens": 2048
+    },
+    "max_model_calls": 32,
+    "own": {
+      "file": "/Users/Shared/vu-fixture/out/work/own-run-before/tools.json",
+      "format": "auto",
+      "name": "acme",
+      "read": [],
+      "write": [],
+      "intents": {},
+      "flows": [
+        {
+          "from": "search_orders",
+          "field": "orders[].order_id",
+          "to": "get_order",
+          "param": "order_id"
+        },
+        {
+          "from": "get_order",
+          "field": "order_id",
+          "to": "refund_order",
+          "param": "order_id"
+        }
+      ],
+      "file_digest": "0de506261513f27acb6672ce74a25b7ce1967e97d49cf174c53068d00d5243e7",
+      "source_format": "mcp",
+      "tools": 5
+    }
+  },
+  "plan_hash": "5c852b4bd1059861c0e484c108263c98dbb30f26bfa9e0b75c4842cef731571e"
+}

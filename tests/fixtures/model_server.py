@@ -18,6 +18,11 @@ reached.  So a task of depth d takes d + 1 model calls, its structural minimum.
 prompt tokens, `CACHED_TOKENS` of them read from the cache, and `COMPLETION_TOKENS` completion
 tokens.  An error answer reports none.  So a test knows to the token what each call costs.
 
+**Whole, or as a stream.**  A completion is one JSON document, unless the request asks for a
+stream (`"stream": true`).  Then it is the same completion as server-sent events: the message, the
+finish reason, the usage where the request asked for it (`stream_options.include_usage`) and the
+answer has one, and `[DONE]`.  With `whole` set it is one document whatever the request asks.
+
 **The model's name selects a mode**, for the refusal paths and the stops:
 
 | name | what it does |
@@ -31,11 +36,22 @@ tokens.  An error answer reports none.  So a test knows to the token what each c
 | `fixture-429-after-<n>` | the reference policy for the first `n` completions, then 429 as above |
 | `fixture-429-quota` | 429 `insufficient_quota`, naming the plan and billing |
 | `fixture-402` | 402, the account out of credit |
+| `fixture-no-usage` | the reference policy, and no answer reports a usage |
+| `fixture-zero-usage` | the reference policy, and every answer reports a usage of zeros |
+| `fixture-no-usage-from-<n>` | the reference policy; the `n`-th completion, counted from 1, and each after it reports no usage |
+| `fixture-context-after-<n>` | the reference policy for the first `n` completions, then 400 `context_length_exceeded` |
+| `fixture-500-first-try` | the reference policy, but the first try of each request gets 500 |
+| `fixture-cut-first-try` | the reference policy, but the connection breaks half way through the answer to the first try of each request |
+
+**A run's folder is found by its model's name**, so a test that wants one folder's calls answered
+in two ways sets `mode` to one of the names above: it is played whatever name the request asks
+for, and `None` goes back to the name.  `answers_as` is the model's name the answers carry, where
+it is not the one asked for.
 
 A key check (`GET .../models/{id}`) answers 200 for every name but `fixture-401`.
 
 **What it records.**  Every request: its method, its path, its headers and its body.  Each
-completion it served with a 200 is a call; a call whose conversation holds no turn the fixture
+completion it served with a 200 is a call, one cut on its way too; a call whose conversation holds no turn the fixture
 made is the start of an episode.  (A control arm's task can open with a seeded history of other
 tools' calls; the fixture's own tool calls carry ids starting `CALL_ID_PREFIX`, and only those
 count as the policy's progress.)  `served()` is the usage of every call served.
@@ -49,6 +65,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import select
 import socket
@@ -76,6 +93,10 @@ RATE_LIMIT_MESSAGE = (
 QUOTA_MESSAGE = (
     "You exceeded your current quota, please check your plan and billing details."
 )
+CONTEXT_MESSAGE = (
+    "This model's maximum context length is 8192 tokens. However, your messages resulted in 9000 "
+    "tokens. Please reduce the length of the messages."
+)
 CREDIT_MESSAGE = "Your account has no credit left. Add credit to continue."
 
 _RECORD = re.compile(r'record "([^"]+)"')
@@ -84,6 +105,8 @@ _LADDER = re.compile(r"Stage ladder: ([a-z ]+?)\.")
 _GOAL = re.compile(r"through (\w+), and no further")
 _ENTRY = re.compile(r'entry code "([^"]+)"')
 _AFTER = re.compile(r"^fixture-429-after-(\d+)$")
+_CONTEXT_AFTER = re.compile(r"^fixture-context-after-(\d+)$")
+_NO_USAGE_FROM = re.compile(r"^fixture-no-usage-from-(\d+)$")
 
 CALL_ID_PREFIX = "fixture-call-"
 
@@ -220,10 +243,22 @@ class FixtureModel:
 
     slow_seconds: float = DEFAULT_SLOW_SECONDS
     log_path: Path | None = None
+    mode: str | None = None
+    """A mode's name, played whatever model a request asks for; `None`: the one it asks for."""
+    answers_as: str | None = None
+    """The model's name every answer carries; `None`: the one the request asked for."""
+    whole: bool = False
+    """Answer with one JSON document even where the request asks for a stream."""
+    stall_from: int | None = None
+    """From this completion on, counted from 1 as they arrive, hold each answer until its client
+    has gone; such a call is neither answered nor counted, as `fixture-slow`'s is not."""
     requests: list[Seen] = field(default_factory=list)
     _calls: list[str] = field(default_factory=list)
     _starts: list[str] = field(default_factory=list)
     _completions: dict[str, int] = field(default_factory=dict)
+    _tried: set[str] = field(default_factory=set)
+    _arrived: int = 0
+    _stalled: int = 0
 
     def __post_init__(self) -> None:
         self._lock = threading.Lock()
@@ -252,6 +287,11 @@ class FixtureModel:
         with self._lock:
             return sum(1 for name in self._starts if model is None or name == model)
 
+    def stalled(self) -> int:
+        """Completions held by `stall_from` so far."""
+        with self._lock:
+            return self._stalled
+
     def served(self) -> dict[str, int]:
         """The usage of every call served, summed as `verifiers` records it."""
         n = self.calls()
@@ -262,6 +302,7 @@ class FixtureModel:
         record of requests is kept."""
         with self._lock:
             self._completions.clear()
+            self._tried.clear()
 
     def posts(self) -> list[Seen]:
         with self._lock:
@@ -299,6 +340,24 @@ class FixtureModel:
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
                 self.wfile.write(data)
+
+            def _send_stream(self, answer: Mapping[str, Any], *, usage: bool) -> None:
+                data = b"".join(b"data: " + event + b"\n\n"
+                                for event in _events(answer, usage=usage))
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def _send_half(self, answer: Mapping[str, Any]) -> None:
+                data = json.dumps(answer).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data[: len(data) // 2])
+                self.close_connection = True
 
             def _record(self, body: Any) -> None:
                 seen = Seen(
@@ -342,10 +401,25 @@ class FixtureModel:
                     self._send(404, {"error": {"message": "not found",
                                                "type": "invalid_request_error", "code": None}})
                     return
-                if body.get("model") == "fixture-slow" and not fixture._hold(self.connection):
+                mode = fixture._mode(body)
+                if mode == "fixture-slow" and not fixture._hold(
+                        self.connection, fixture.slow_seconds):
+                    return
+                if fixture._stalls() and not fixture._hold(self.connection, math.inf):
+                    return
+                again = fixture._tried_before(body)
+                if mode == "fixture-500-first-try" and not again:
+                    self._send(500, {"error": {"message": "overloaded", "type": "server_error",
+                                               "code": None}})
                     return
                 status, answer = fixture._answer(body, _bearer(self.headers))
-                self._send(status, answer)
+                if status == 200 and mode == "fixture-cut-first-try" and not again:
+                    self._send_half(answer)
+                elif status == 200 and body.get("stream") and not fixture.whole:
+                    self._send_stream(answer, usage=bool(
+                        (body.get("stream_options") or {}).get("include_usage")))
+                else:
+                    self._send(status, answer)
 
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self._server.daemon_threads = True
@@ -372,11 +446,18 @@ class FixtureModel:
 
     # -- the answers -------------------------------------------------------------------
 
-    def _hold(self, connection: socket.socket) -> bool:
-        """fixture-slow's wait.  False, and the call is neither answered nor counted, when the
+    def _stalls(self) -> bool:
+        with self._lock:
+            self._arrived += 1
+            held = self.stall_from is not None and self._arrived >= self.stall_from
+            self._stalled += held
+        return held
+
+    def _hold(self, connection: socket.socket, seconds: float) -> bool:
+        """fixture-slow's wait, and `stall_from`'s.  False, and the call is neither answered nor counted, when the
         fixture is closing or the client has gone (it closed the connection) before the wait
         ended: a call nobody receives was never served."""
-        deadline = time.monotonic() + self.slow_seconds
+        deadline = time.monotonic() + seconds
         while True:
             left = deadline - time.monotonic()
             if left <= 0:
@@ -391,8 +472,19 @@ class FixtureModel:
                 except OSError:
                     return False
 
+    def _mode(self, body: Mapping[str, Any]) -> str:
+        return self.mode if self.mode is not None else str(body.get("model", ""))
+
+    def _tried_before(self, body: Mapping[str, Any]) -> bool:
+        """Whether this conversation was sent before; from now on it was."""
+        sent = json.dumps(body.get("messages"), sort_keys=True)
+        with self._lock:
+            tried = sent in self._tried
+            self._tried.add(sent)
+        return tried
+
     def _answer(self, body: Mapping[str, Any], key: str) -> tuple[int, dict[str, Any]]:
-        model = str(body.get("model", ""))
+        model = self._mode(body)
         messages = list(body.get("messages") or [])
         if model == "fixture-401":
             return 401, _refused(key)
@@ -408,15 +500,20 @@ class FixtureModel:
         if model == "fixture-429" or (after is not None and served >= int(after.group(1))):
             return 429, {"error": {"message": RATE_LIMIT_MESSAGE.format(model=model),
                                    "type": "requests", "code": "rate_limit_exceeded"}}
+        context = _CONTEXT_AFTER.match(model)
+        if context is not None and served >= int(context.group(1)):
+            return 400, {"error": {"message": CONTEXT_MESSAGE, "type": "invalid_request_error",
+                                   "param": "messages", "code": "context_length_exceeded"}}
         task = _task_from(messages)
         move = None
         if model != "fixture-silent" and task is not None:
             move = _next_move(task, messages, overshoot=model == "fixture-overshoot")
         with self._lock:
-            self._completions[model] = served + 1
-            self._calls.append(model)
+            nth = self._completions.get(model, 0) + 1
+            self._completions[model] = nth
+            self._calls.append(str(body.get("model", "")))
             if not _own_calls(messages):
-                self._starts.append(model)
+                self._starts.append(str(body.get("model", "")))
             number = len(self._calls)
         if move is None:
             message: dict[str, Any] = {"role": "assistant", "content": "Done."}
@@ -428,9 +525,9 @@ class FixtureModel:
                 "function": {"name": name, "arguments": json.dumps(arguments)},
             }]}
             finish = "tool_calls"
-        return 200, {
+        answer: dict[str, Any] = {
             "id": f"chatcmpl-fixture-{number}", "object": "chat.completion", "created": 0,
-            "model": model,
+            "model": self.answers_as or str(body.get("model", "")),
             "choices": [{"index": 0, "message": message, "finish_reason": finish}],
             "usage": {
                 "prompt_tokens": PROMPT_TOKENS, "completion_tokens": COMPLETION_TOKENS,
@@ -438,6 +535,35 @@ class FixtureModel:
                 "prompt_tokens_details": {"cached_tokens": CACHED_TOKENS},
             },
         }
+        quiet = _NO_USAGE_FROM.match(model)
+        if model == "fixture-no-usage" or (quiet is not None and nth >= int(quiet.group(1))):
+            del answer["usage"]
+        elif model == "fixture-zero-usage":
+            answer["usage"] = {
+                "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0,
+                "prompt_tokens_details": {"cached_tokens": 0},
+            }
+        return 200, answer
+
+
+def _events(answer: Mapping[str, Any], *, usage: bool) -> list[bytes]:
+    """The completion as a stream's events: the message whole in the first, the finish reason, the
+    usage where it is asked for and the answer has one, and the end."""
+    choice = answer["choices"][0]
+    message = choice["message"]
+    head = {"id": answer["id"], "object": "chat.completion.chunk", "created": answer["created"],
+            "model": answer["model"]}
+    delta: dict[str, Any] = {"role": "assistant", "content": message.get("content")}
+    if message.get("tool_calls"):
+        delta["tool_calls"] = [dict(call, index=index)
+                               for index, call in enumerate(message["tool_calls"])]
+    chunks: list[dict[str, Any]] = [
+        dict(head, choices=[{"index": 0, "delta": delta, "finish_reason": None}]),
+        dict(head, choices=[{"index": 0, "delta": {}, "finish_reason": choice["finish_reason"]}]),
+    ]
+    if usage and "usage" in answer:
+        chunks.append(dict(head, choices=[], usage=answer["usage"]))
+    return [*(json.dumps(chunk).encode("utf-8") for chunk in chunks), b"[DONE]"]
 
 
 def _bearer(headers: Any) -> str:
