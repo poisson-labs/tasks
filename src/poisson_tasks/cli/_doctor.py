@@ -146,7 +146,9 @@ def doctor(ctx: Context) -> Result:
                                "denied); give this user write access to that folder, or install "
                                "the package where it can write")
             except (OSError, RuntimeError) as reason:
-                fix_problem = f"the fetch failed: {reason}"
+                from poisson_tasks import fetch_encoding
+
+                fix_problem = f"the fetch failed: {fetch_encoding._why(reason)}"
             else:
                 tokenizer, fetched = "present", True
     if tokenizer == "present":

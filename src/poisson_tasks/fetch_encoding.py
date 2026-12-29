@@ -28,6 +28,7 @@ import hashlib
 import os
 import pathlib
 import secrets
+import socket
 import sys
 from typing import NoReturn
 
@@ -126,6 +127,38 @@ def _fetch(*, force: bool) -> tuple[pathlib.Path, bool]:
     return ENCODING_PATH, True
 
 
+def _why(failed: BaseException) -> str:
+    """Why a fetch failed, in a few words.  `requests` nests three or four errors and prints them
+    all on one line, so the kind of the outer one is read, and the text of the one at the bottom.
+    An address from the proxy settings is never in the words: it can hold a password."""
+    import requests.exceptions as kinds
+
+    if not isinstance(failed, kinds.RequestException):
+        return str(failed) or type(failed).__name__
+    if isinstance(failed, kinds.InvalidURL | kinds.InvalidSchema):
+        # the file's own address is a constant, so what cannot be used is a proxy's
+        return "a proxy set in this environment cannot be used"
+    if isinstance(failed, kinds.SSLError):
+        return "the server's certificate was not accepted"
+    if isinstance(failed, kinds.Timeout):
+        return "no answer in time"
+    if isinstance(failed, kinds.HTTPError) and failed.response is not None:
+        return f"the server answered {failed.response.status_code}"
+    causes: list[BaseException] = []
+    link: BaseException | None = failed
+    while link is not None and link not in causes:
+        causes.append(link)
+        link = link.__cause__ or link.__context__
+    system = [str(one.strerror or one) for one in causes
+              if isinstance(one, OSError) and not isinstance(one, kinds.RequestException)]
+    reason = system[-1] if system else ""
+    if isinstance(failed, kinds.ProxyError):
+        return "the proxy did not let it through" + (f" ({reason})" if reason else "")
+    if any(isinstance(one, socket.gaierror) for one in causes):
+        return "no address was found for that host; is this machine online?"
+    return reason or "the connection was cut"
+
+
 class _Parser(argparse.ArgumentParser):
     """A command-line mistake is one line on stderr, and exit 2."""
 
@@ -143,7 +176,15 @@ already in place with the sha256 the installed tiktoken expects is left alone, a
 nothing is fetched."""
 
 
+def _refused(sentence: str) -> int:
+    """A fetch that did not happen is one line on stderr, and exit 1."""
+    print(f"error: {sentence}", file=sys.stderr)
+    return 1
+
+
 def main(argv: list[str] | None = None) -> int:
+    import requests.exceptions
+
     # Run by its path, the module has no `__spec__`; the command it stands for is the same.
     module = __spec__.name if __spec__ is not None else "poisson_tasks.fetch_encoding"
     parser = _Parser(
@@ -157,8 +198,19 @@ def main(argv: list[str] | None = None) -> int:
     )
     force: bool = parser.parse_args(sys.argv[1:] if argv is None else argv).force
 
-    blobpath, expected = encoding_source()
-    path, fetched = _fetch(force=force)
+    try:
+        blobpath, expected = encoding_source()
+    except RuntimeError as failed:
+        return _refused(str(failed))
+    try:
+        path, fetched = _fetch(force=force)
+    except requests.exceptions.RequestException as failed:
+        return _refused(f"the tokenizer file could not be fetched from {blobpath}: {_why(failed)}")
+    except OSError as failed:
+        return _refused(f"the tokenizer file cannot be written at {ENCODING_PATH} "
+                        f"({(failed.strerror or type(failed).__name__).lower()})")
+    except RuntimeError as failed:
+        return _refused(str(failed))
     verb = f"fetched from {blobpath}" if fetched else "already present"
     print(f"{ENCODING_NAME}: {verb}\n  path   {path}\n  sha256 {expected}")
     return 0

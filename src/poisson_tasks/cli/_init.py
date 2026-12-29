@@ -362,7 +362,9 @@ def _fetch_problem(reason: BaseException) -> str:
     if isinstance(reason, PermissionError):
         return (f"the tokenizer file cannot be written at {reason.filename or ''} "
                 "(permission denied)")
-    return f"the tokenizer file could not be fetched ({reason})"
+    from poisson_tasks import fetch_encoding
+
+    return f"the tokenizer file could not be fetched ({fetch_encoding._why(reason)})"
 
 
 def _cap_hint(estimate: Any, expected: float, *, own: bool) -> str:
