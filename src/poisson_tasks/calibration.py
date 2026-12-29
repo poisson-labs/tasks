@@ -920,8 +920,9 @@ class Provenance:
     """The own-tools provenance kind: `kind` `own`, the set's `name`, its
     usable `tools` count, its `source_format`, the file's `file_digest`, the tools that have an
     intent (`intents`, sorted names), the number of declared `flows` and the own-tools
-    `generator` label.  A block for the built-in tasks has none, and `as_dict` leaves it out,
-    so every published block keeps its bytes."""
+    `generator` label.  On the card of a run it has `not_compared` too, where the run's tasks left
+    an argument uncompared (`own_compared`).  A block for the built-in tasks has no `tools`, and
+    `as_dict` leaves it out, so every published block keeps its bytes."""
     produced_by: _Mapping[str, _Any] | None = None
     """What produced the run, as the run recorded it before its first request
     (`provenance.read_run`): every key of `provenance.KEYS` and `resumed_with`.  The block's
@@ -3532,6 +3533,14 @@ def records_from_run(
     `_first_entry_code` on a spread arm), and its reasoning count is `None` where the provider
     reported none.
     """
+    return _records_and_own_tasks(run_dir, model=model, card_version=card_version)[0]
+
+
+def _records_and_own_tasks(
+    run_dir: _pathlib.Path, *, model: str, card_version: int = 1
+) -> tuple[list[EpisodeRecord], dict[str, dict[str, _Any]]]:
+    """`records_from_run`, and each task on your own tools the episodes were at, by its id, from
+    one reading of the file."""
     import verifiers.v1 as _vf
     from verifiers.v1.cli.output import read_episodes
 
@@ -3540,10 +3549,12 @@ def records_from_run(
     episodes = read_episodes(_pathlib.Path(run_dir), _vf.Trace)
     attempts: dict[str, int] = {}
     out: list[EpisodeRecord] = []
+    own_tasks: dict[str, dict[str, _Any]] = {}
     v2 = _v2_reader(_pathlib.Path(run_dir)) if card_version >= 2 else None
     for episode in episodes:
         dumped = episode.task.data.model_dump(mode="json")
         if _is_own_task(dumped):
+            own_tasks.setdefault(str(dumped["task_id"]), dumped)
             out.append(_own_record(episode, dumped, attempts, model, v2))
             continue
         data = ExportTaskData.model_validate(dumped)
@@ -3594,7 +3605,7 @@ def records_from_run(
             **(_v1_fields(usage) if v2 is None else {
                 **v2(episode, trace), "first_entry_code": _first_entry_code(data, trace)}),
         ))
-    return out
+    return out, own_tasks
 
 
 # ---------------------------------------------------------------------------
@@ -4010,14 +4021,15 @@ def card_from_run(
     tally: dict[str, dict[str, int]] = {}
     cells: dict[CellKey, Cell] = {}
     tallies: dict[CellKey, _Mapping[str, int]] = {}
+    own_tasks: dict[str, dict[str, _Any]] = {}
     for spec in plan.arms:
         arm = _arm_id(spec)
         arm_folder = folder / _run_dir_name(spec)
         tally[arm] = read_tally(arm_folder) if arm_folder.exists() else {}
-        rows = (
-            records_from_run(arm_folder, model=name)
-            if (arm_folder / TRACES_FILE).exists() else []
-        )
+        rows: list[EpisodeRecord] = []
+        if (arm_folder / TRACES_FILE).exists():
+            rows, at = _records_and_own_tasks(arm_folder, model=name)
+            own_tasks.update(at)
         records += rows
         if rows:
             cells[(arm, name)] = rows
@@ -4033,6 +4045,8 @@ def card_from_run(
     record = _provenance.read_run(folder)
     if record is not None:
         prov = _dc.replace(prov, produced_by=record)
+    if prov.tools is not None:
+        prov = _dc.replace(prov, tools={**prov.tools, **_not_compared(own_tasks.values())})
     refused = tuple(
         (arm, gate) for (arm, _), rows in cells.items()
         if (gate := _gate(rows, tallies[(arm, name)], prov)) is not None
@@ -4056,6 +4070,16 @@ def card_from_run(
         claims=card_claims(artifact),
         verdict=card_verdict(artifact),
     )
+
+
+def _not_compared(tasks: _Iterable[_Mapping[str, _Any]]) -> dict[str, _Any]:
+    """The arguments no verdict on these tasks of your own tools compared, as `not_compared`, the
+    key the commands' documents hold them under; no key where every value was compared."""
+    from poisson_tasks import own_compared as _own_compared
+    from poisson_tasks.own.export import OwnTaskData, bundle_from_data
+
+    return _own_compared.find(
+        bundle_from_data(OwnTaskData.model_validate(dict(task))) for task in tasks).key()
 
 
 def card_verdict(artifact: Artifact) -> CardVerdict:
@@ -4140,7 +4164,15 @@ named first: its decoding.  The call cap is the other, and is not among `_COMPAR
 
 def _differing(a: Provenance, b: Provenance) -> list[str]:
     """The fields of `_COMPARABLE` two blocks differ in, in that tuple's order."""
-    return [name for name in _COMPARABLE if getattr(a, name, None) != getattr(b, name, None)]
+    def held(prov: Provenance, name: str) -> _Any:
+        value = getattr(prov, name, None)
+        if name != "tools" or value is None:
+            return value
+        # what the tasks left uncompared follows from the tool file and the tasks, which are
+        # compared, and a card made before cards held it does not say
+        return {key: one for key, one in value.items() if key != "not_compared"}
+
+    return [name for name in _COMPARABLE if held(a, name) != held(b, name)]
 
 
 def _where(prov: Provenance, model: str) -> str:
@@ -4361,12 +4393,32 @@ def _own_claims(artifact: Artifact, model: str) -> Claims:
         _WORD_MATCH_ON_A_RUNS_CARD if flag == "own_word_match" and prov.arms is not None else line
         for flag, line in _OWN_LINES if flag in flags
     ]
+    lines += _not_compared_lines(tools.get("not_compared") or ())
     lines += [_experimental_line(knob) for knob in experimental]
     for flag, line in (("self_served", _LINE_SELF_SERVED), ("stale", _LINE_STALE),
                        ("resumed", _LINE_RESUMED)):
         if flag in flags:
             lines.append(line)
     return Claims(meaning=meaning, not_claimed=tuple(lines), flags=frozenset(flags))
+
+
+def _not_compared_lines(held: _Iterable[_Mapping[str, _Any]]) -> list[str]:
+    """What an own-tools card says of the arguments its run left uncompared: a line for each
+    reason, with the names; none where every value was compared."""
+    from poisson_tasks import own_compared as _own_compared
+
+    found = _own_compared._from_held(held)
+    lines = []
+    for why, words in (
+        (_own_compared.PLAIN, "The tool file gives these as plain text, so a wrong value there "
+                              "still passes."),
+        (_own_compared.NO_VALUE, "Tasks could make up no value that fits, so no request states "
+                                 "one, and any value the tool file allows there passes."),
+    ):
+        names = found.names(why, " (`artifact.json` lists them)")
+        if names:
+            lines.append(f"It says nothing about the values given for {names}. {words}")
+    return lines
 
 
 def _claims_block(artifact: Artifact, *, resumes: _Sequence[str] = ()) -> list[str]:

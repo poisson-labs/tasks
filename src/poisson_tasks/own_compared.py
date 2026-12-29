@@ -4,7 +4,8 @@ A tool file often gives an id as a plain string.  The request then states the va
 and the verdict cannot hold the call to it, because nothing in the file says that the value is
 anything but words.  An attempt that pays another invoice passes.  This module says which arguments
 those are, and every command that shows a plan, a task or a result on your own tools prints what it
-says: `init`, `doctor`, `generate`, `run`, `test` and `verify`.
+says: `init`, `doctor`, `generate`, `run`, `test` and `verify`.  `card` names those of the tasks in
+a run's folder.
 
 **One rule.**  What is compared is asked of the judge and never worked out a second time.  For each
 step a task needs, the call the task asks for is put to the simulator's own comparison
@@ -254,6 +255,14 @@ def find_in_plan(plan: Any, first: int | None = None) -> Uncompared:
     found = find((bundle for spec in plan.arms for bundle in own_bundles(plan, spec, seeds)),
                  plan_toolset(plan))
     return dataclasses.replace(found, first=first)
+
+
+def _from_held(held: Iterable[Mapping[str, Any]]) -> Uncompared:
+    """`Uncompared` again from the list a document holds (`Uncompared.held`), for its `names`.  The
+    list does not say what would make each compared, so there is no advice in it."""
+    arguments = tuple(_Argument(str(one["tool"]), str(one["argument"]), str(one["why"]), None)
+                      for one in held)
+    return Uncompared(arguments, tuple(dict.fromkeys(one.tool for one in arguments)))
 
 
 def uncompared(bundles: Iterable[Any], toolset: Any = None) -> list[dict[str, str]]:

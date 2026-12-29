@@ -1070,6 +1070,10 @@ tests/test_sf_cache_writes.py::test_sw_3_nothing_else_of_the_plan_moves
 tests/test_sm_cap.py
 tests/test_sm_run_plan.py
 tests/test_sm_stopped.py
+tests/test_sn_card.py::test_sn6_1_the_card_of_a_run_holds_the_list_and_says_it[every-value-compared]
+tests/test_sn_card.py::test_sn6_1_the_card_of_a_run_holds_the_list_and_says_it[plain-text]
+tests/test_sn_card.py::test_sn6_4_the_command_gives_it_and_the_card_rebuilds[every-value-compared]
+tests/test_sn_card.py::test_sn6_4_the_command_gives_it_and_the_card_rebuilds[plain-text]
 tests/test_sn_finished_run.py
 tests/test_tg_m4_export.py
 tests/test_tg_m5_bridge.py

@@ -476,7 +476,8 @@ Every line that applies:
 - it is not comparable with the published cards or with built-in runs: the tasks differ;
 - within this card, levels compare with each other; across two cards, only when the tool file, the `[own]` settings and the seeds are the same. `card --compare` checks that, and names first a sampling setting or a cap on model calls that differs;
 - without an intent for every tool, choosing a tool was partly a word match with its description;
-- a knob that shows no effect here may still matter in your app, and the reverse.
+- a knob that shows no effect here may still matter in your app, and the reverse;
+- it says nothing about the values no verdict of the run compared, and names each: a wrong value there still passes ([own-tools-reference.md](own-tools-reference.md#what-is-not-compared)).
 
 ### Beside the published cards
 

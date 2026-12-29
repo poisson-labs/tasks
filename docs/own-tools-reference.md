@@ -121,7 +121,7 @@ Neither is an error: both come back in the tool's ordinary answer shape, with no
 
 ### What is not compared
 
-A value the tool file gives as plain text is stated in the request and not compared, because nothing in the file says that it is anything but words. An attempt that sends another value there still passes. `init`, `doctor`, `generate`, `run`, `test` and `verify` name each such argument of the tasks they are about, under two rows:
+A value the tool file gives as plain text is stated in the request and not compared, because nothing in the file says that it is anything but words. An attempt that sends another value there still passes. `init`, `doctor`, `generate`, `run`, `test` and `verify` name each such argument of the tasks they are about, under two rows, and `card` names those of the tasks a run made, under what the card does not claim:
 
 | row | the argument | what makes it compared |
 |---|---|---|

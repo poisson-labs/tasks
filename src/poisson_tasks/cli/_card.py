@@ -243,6 +243,7 @@ def _run_card(ctx: Context) -> Result:
         )
 
     assert made.artifact is not None and made.document is not None and made.claims is not None
+    uncompared = dict(made.artifact.provenance.tools or {}).get("not_compared")
     paths = [out / "episodes.jsonl", out / "artifact.json", out / "card.md",
              out / cards.TALLIES_FILE]
     refuse_overwrite(paths, args.force, ctx, "card", *([str(folder)] if args.run else []))
@@ -301,6 +302,7 @@ def _run_card(ctx: Context) -> Result:
         data={"folder": str(folder), "model": model_name, "partial": verdict.partial,
               "owed": verdict.owed, "levels": cells, "meaning": made.claims.meaning,
               "not_claimed": list(made.claims.not_claimed),
+              **({"not_compared": uncompared} if uncompared else {}),
               "experimental": calibration.experimental_knobs(made.artifact),
               "wrote": [str(p) for p in paths], "produced_by": record},
     )
