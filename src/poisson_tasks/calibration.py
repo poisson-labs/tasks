@@ -3515,7 +3515,8 @@ def read_answers(run_dir: _pathlib.Path) -> dict[str, dict[str, _Any]]:
 
 
 def records_from_run(
-    run_dir: _pathlib.Path, *, model: str, card_version: int = 1
+    run_dir: _pathlib.Path, *, model: str, card_version: int = 1,
+    _own_tasks: dict[str, dict[str, _Any]] | None = None,
 ) -> list[EpisodeRecord]:
     """The per-episode records of a finished run, from its `traces.jsonl`.
 
@@ -3532,15 +3533,10 @@ def records_from_run(
     With `card_version=2` each record also holds a version 2 card's fields (`_v2_reader`, and
     `_first_entry_code` on a spread arm), and its reasoning count is `None` where the provider
     reported none.
+
+    `_own_tasks` is for `card_from_run`: it gains each task on your own tools the episodes were at,
+    by its id, so that the file is read once.
     """
-    return _records_and_own_tasks(run_dir, model=model, card_version=card_version)[0]
-
-
-def _records_and_own_tasks(
-    run_dir: _pathlib.Path, *, model: str, card_version: int = 1
-) -> tuple[list[EpisodeRecord], dict[str, dict[str, _Any]]]:
-    """`records_from_run`, and each task on your own tools the episodes were at, by its id, from
-    one reading of the file."""
     import verifiers.v1 as _vf
     from verifiers.v1.cli.output import read_episodes
 
@@ -3549,12 +3545,12 @@ def _records_and_own_tasks(
     episodes = read_episodes(_pathlib.Path(run_dir), _vf.Trace)
     attempts: dict[str, int] = {}
     out: list[EpisodeRecord] = []
-    own_tasks: dict[str, dict[str, _Any]] = {}
     v2 = _v2_reader(_pathlib.Path(run_dir)) if card_version >= 2 else None
     for episode in episodes:
         dumped = episode.task.data.model_dump(mode="json")
         if _is_own_task(dumped):
-            own_tasks.setdefault(str(dumped["task_id"]), dumped)
+            if _own_tasks is not None:
+                _own_tasks[str(dumped["task_id"])] = dumped
             out.append(_own_record(episode, dumped, attempts, model, v2))
             continue
         data = ExportTaskData.model_validate(dumped)
@@ -3605,7 +3601,7 @@ def _records_and_own_tasks(
             **(_v1_fields(usage) if v2 is None else {
                 **v2(episode, trace), "first_entry_code": _first_entry_code(data, trace)}),
         ))
-    return out, own_tasks
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -4026,10 +4022,10 @@ def card_from_run(
         arm = _arm_id(spec)
         arm_folder = folder / _run_dir_name(spec)
         tally[arm] = read_tally(arm_folder) if arm_folder.exists() else {}
-        rows: list[EpisodeRecord] = []
-        if (arm_folder / TRACES_FILE).exists():
-            rows, at = _records_and_own_tasks(arm_folder, model=name)
-            own_tasks.update(at)
+        rows = (
+            records_from_run(arm_folder, model=name, _own_tasks=own_tasks)
+            if (arm_folder / TRACES_FILE).exists() else []
+        )
         records += rows
         if rows:
             cells[(arm, name)] = rows
