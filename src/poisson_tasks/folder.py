@@ -98,12 +98,15 @@ class Folder:
 
 def _tests(root: Path) -> tuple[TestFacts, ...]:
     """The runs of your own agent in the folder `test` writes to, newest first.  One with no
-    report was ended before it could write it, and is left out."""
+    report was ended before it could write it, and is left out; so is one that cannot be read, or
+    whose gate is said to be anything but met, not met or, as `null`, not judged."""
     found: list[tuple[tuple[int, str], TestFacts]] = []
     for report in (root / TEST_RUNS).glob("*/report.json"):
         try:
             held = json.loads(report.read_text(encoding="utf-8"))
             gate = held["gate"]
+            if gate["met"] is not None and not isinstance(gate["met"], bool):
+                continue
             facts = TestFacts(name=report.parent.name, path=report.parent, agent=str(held["agent"]),
                               passed=int(gate["passed"]), total=int(gate["total"]),
                               met=gate["met"])
