@@ -103,7 +103,11 @@ def _fetch(*, force: bool) -> tuple[pathlib.Path, bool]:
     blobpath, expected = encoding_source()
 
     if not force and ENCODING_PATH.exists():
-        if hashlib.sha256(ENCODING_PATH.read_bytes()).hexdigest() == expected:
+        try:
+            held = hashlib.sha256(ENCODING_PATH.read_bytes()).hexdigest()
+        except OSError:  # one that cannot be read is of no use to the tokenizer either
+            held = ""
+        if held == expected:
             return ENCODING_PATH, False
 
     try:

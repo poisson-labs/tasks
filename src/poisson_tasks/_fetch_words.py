@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import socket
+import ssl
 
 __all__ = ["Unfetched", "of_requests", "why"]
 
@@ -39,8 +40,6 @@ def why(failed: BaseException) -> str:
     if kinds & {"InvalidURL", "InvalidSchema"}:
         # the file's own address is a constant, so what cannot be used is a proxy's
         return UNUSABLE_PROXY
-    if "SSLError" in kinds:
-        return "the server's certificate was not accepted"
     if "Timeout" in kinds:
         return "no answer in time"
     answer = getattr(failed, "response", None)
@@ -51,6 +50,10 @@ def why(failed: BaseException) -> str:
     while link is not None and link not in causes:
         causes.append(link)
         link = link.__cause__ or link.__context__
+    if "SSLError" in kinds:
+        if any(isinstance(one, ssl.SSLCertVerificationError) for one in causes):
+            return "the server's certificate was not accepted"
+        return "no secure connection could be made"
     system = [str(one.strerror or one) for one in causes
               if isinstance(one, OSError) and not _kinds(one)]
     reason = system[-1] if system else ""

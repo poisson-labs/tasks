@@ -12,7 +12,10 @@ written.
 - **SN4.6**: a proxy setting `requests` does not refuse itself, one with no host or with an empty or
   overlong part in it, is said to be unusable like the others, in all three commands;
 - **SN4.7**: a certificate file the environment names and that is not there is a fetch that failed,
-  not a file that cannot be written.
+  not a file that cannot be written;
+- **SN4.8**: a connection cut before the server showed a certificate is not said to be one that was
+  not accepted;
+- **SN4.9**: a tokenizer file in place that cannot be read is fetched again.
 """
 
 from __future__ import annotations
@@ -21,8 +24,10 @@ import dataclasses
 import hashlib
 import os
 import socket
+import ssl
 import subprocess
 import sys
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -82,6 +87,12 @@ def _raising(error: BaseException) -> Any:
     return read
 
 
+def _over_tls(cause: Exception) -> requests.exceptions.SSLError:
+    failed = requests.exceptions.SSLError("a long text")
+    failed.__context__ = cause
+    return failed
+
+
 def _answered(status: int) -> requests.exceptions.HTTPError:
     response = requests.Response()
     response.status_code = status
@@ -89,7 +100,11 @@ def _answered(status: int) -> requests.exceptions.HTTPError:
 
 
 @pytest.mark.parametrize(("failed", "words"), [
-    (requests.exceptions.SSLError("a long text"), "the server's certificate was not accepted"),
+    (_over_tls(ssl.SSLCertVerificationError(1, "certificate verify failed")),
+     "the server's certificate was not accepted"),
+    (_over_tls(ssl.SSLEOFError(8, "EOF occurred in violation of protocol")),
+     "no secure connection could be made"),
+    (requests.exceptions.SSLError("a long text"), "no secure connection could be made"),
     (requests.exceptions.ReadTimeout("a long text"), "no answer in time"),
     (requests.exceptions.ConnectTimeout("a long text"), "no answer in time"),
     (_answered(503), "the server answered 503"),
@@ -98,7 +113,7 @@ def _answered(status: int) -> requests.exceptions.HTTPError:
      "a proxy set in this environment cannot be used"),
     (requests.exceptions.InvalidSchema("Missing dependencies for SOCKS support."),
      "a proxy set in this environment cannot be used"),
-], ids=["certificate", "read-timeout", "connect-timeout", "an-error", "cut", "proxy", "socks"])
+], ids=["certificate", "a-cut-handshake", "tls", "read-timeout", "connect-timeout", "an-error", "cut", "proxy", "socks"])
 def test_sn4_2_each_way_a_fetch_fails_is_a_few_words(
     failed: Exception, words: str, target: Path, monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -250,3 +265,37 @@ def test_sn4_7_a_missing_certificate_file_is_a_failed_fetch(
     monkeypatch.setenv("REQUESTS_CA_BUNDLE", str(missing))
     said = _said(capsys)
     assert said.startswith(WHERE) and str(missing) in said and "written" not in said, said
+
+
+def test_sn4_8_a_connection_cut_in_the_handshake_names_no_certificate(
+    target: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A proxy on this machine opens the way, reads the first message and closes."""
+    def cut(listening: socket.socket) -> None:
+        there, _ = listening.accept()
+        with there:
+            there.recv(65536)
+            there.sendall(b"HTTP/1.1 200 OK\r\n\r\n")
+            there.recv(65536)
+            there.shutdown(socket.SHUT_RDWR)
+
+    with socket.socket() as listening:
+        listening.bind(("127.0.0.1", 0))
+        listening.listen(1)
+        threading.Thread(target=cut, args=(listening,), daemon=True).start()
+        monkeypatch.setenv("HTTPS_PROXY", f"http://127.0.0.1:{listening.getsockname()[1]}")
+        said = _said(capsys)
+    assert said.startswith(WHERE) and "certificate" not in said, said
+
+
+@pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() == 0, reason="root reads any file")
+def test_sn4_9_a_file_in_place_that_cannot_be_read_is_fetched_again(
+    target: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(tiktoken.load, "read_file", lambda url: b"the file")
+    target.parent.mkdir()
+    target.write_bytes(b"the file")
+    target.chmod(0o200)
+    assert fetch_encoding.main([]) == 0, capsys.readouterr()
+    assert target.read_bytes() == b"the file"
+    assert "fetched from" in capsys.readouterr().out
