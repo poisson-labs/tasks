@@ -2663,7 +2663,9 @@ def _broken_at(data: bytes) -> str | None:
     try:
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError as wrong:
-        return f"line {data[:wrong.start].count(10) + 1} holds a byte that is not UTF-8 text"
+        # its place is counted from after a byte order mark, in what follows the mark
+        line = wrong.object[:wrong.start].count(10) + 1
+        return f"line {line} holds a byte that is not UTF-8 text"
     if text.lstrip()[:1] in ("{", "["):
         try:
             json.loads(text)
@@ -2674,7 +2676,7 @@ def _broken_at(data: bytes) -> str | None:
             return f"not JSON at line {wrong.lineno}, column {wrong.colno}: {what}"
     yaml = importlib.import_module("yaml")
     try:
-        yaml.safe_load(data)
+        yaml.safe_load(text)
     except yaml.MarkedYAMLError as wrong:
         mark = wrong.problem_mark
         if mark is not None:
