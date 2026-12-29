@@ -154,11 +154,14 @@ built wheel with `uv pip compile` and a fresh cache, on 3.11, 3.12 and 3.13.
 `scripts/release/drive.py` drives the built wheel in a real terminal, offline, against the fixture models: the
 built-in tasks and the Petstore tool file, each in the coloured look and in `--plain`.
 
-- [ ] A product venv holds the wheel with its dependencies from pypi.org; a driver venv holds the
-  same wheel with pytest and hypothesis; the tokenizer file is copied into both venvs'
-  `poisson_tasks/data/`.
+- [ ] A product venv holds the wheel with its `verifiers` extra and its dependencies from pypi.org; a
+  driver venv holds the same wheel with pytest and hypothesis; the tokenizer file is copied into
+  both venvs' `poisson_tasks/data/`.
 - [ ] All four scenes exit 0, every word is driven, and the only host the scenes name is
   `127.0.0.1`.
+- [ ] A third venv holds the wheel with no extra, and what the plain install refuses is held there by
+  `scripts/release/matrix_cell.py` and `scripts/release/bare_first_screen.py`, each with
+  `--install plain`.
 - [ ] Keep each scene's `plan.json`, `produced_by.jsonl` and cards with the evidence, not its
   traces.
 - [ ] The Prove route runs from the wheel and from PyPI alone (`scripts/release/prove_e2e.py`): a
