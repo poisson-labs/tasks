@@ -327,7 +327,7 @@ def test_the_calibrations_count_of_what_is_owed_goes_by_key(tmp_path: Path) -> N
 
     partial = BEFORE / "partial-before" / "runs" / "custom-fixture-reference"
     keys = list(dict.fromkeys(one["task"]["key"] for one in rows_of(OLD_RUNS["0.7.1"] / "depth-d3")))
-    answers = []
+    owed = {keys[0]: 1, keys[1]: 2}
     for name, edit in (("as it was", False), ("other hashes", True)):
         arm = tmp_path / name / "depth-d3"
         shutil.copytree(partial / "depth-d3", arm)
@@ -339,9 +339,8 @@ def test_the_calibrations_count_of_what_is_owed_goes_by_key(tmp_path: Path) -> N
             rewrite(arm, rows)
         again = tmp_path / f"{name} again" / "depth-d3"
         shutil.copytree(arm, again)
-        answers += [calibration.owed_after_interrupt(arm, keys, 2),
-                    dict(wheel().load_kept(again, keys, 2)[1])]
-    assert answers == [{keys[0]: 1, keys[1]: 2}] * 4
+        assert calibration.owed_after_interrupt(arm, keys, 2) == owed, name
+        assert wheel().load_kept(again, keys, 2)[1] == owed, name
 
 
 # ---------------------------------------------------------------------------

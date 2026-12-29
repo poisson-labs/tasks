@@ -25,7 +25,7 @@ import pytest
 
 from tests import c2_fake, c2_support, k9_fake, k9_support
 from tests.fd2_fakes import free_port, network_guard
-from tests.vu_support import change, files, installed, on_version, wheel
+from tests.vu_support import change, files, installed, on_version
 
 pytestmark = c2_support.needs_uv
 OTHER = "0.0.0"
@@ -178,7 +178,6 @@ def quiet_from(first: int) -> Callable[[pytest.MonkeyPatch], None]:
 
 @pytest.mark.parametrize("first", [1, 5], ids=["in-phase-1", "in-the-card"])
 def test_the_card_driver_goes_on_once_usage_is_reported_again(first: int, tmp_path: Path) -> None:
-    wheel()
     card = Card(tmp_path, tmp_path / "cache", free_port())
     stopped = card.run(quiet_from(first))
     status = c2_support.read(card.folder / "status.json")

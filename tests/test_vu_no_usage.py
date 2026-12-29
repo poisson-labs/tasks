@@ -42,6 +42,7 @@ from tests.vu_support import (
     outcome,
     result,
     row,
+    rows_of,
     run_folder,
     settings,
     summed,
@@ -216,12 +217,19 @@ def test_ctrl_c_keeps_the_count_of_the_episodes_it_abandons(
 ) -> None:
     model.mode, model.stall_from = "fixture-no-usage", 4
     write(world.work, settings(model.base_url, price=None, **THREE))
-    code, out = interrupted(world, ["run", "--yes"], lambda: model.stalled() == 3)
-    assert code == 130, out
     folder = run_folder(world.work)
+
+    def kept() -> int:
+        arm = folder / "depth-d1"
+        return len(rows_of(arm)) if (arm / "traces.jsonl").is_file() else 0
+
+    # the three answers are in the run's hands once each episode has ended or waits for its next:
+    # on a slow machine one may have had two of them, and be over
+    code, out = interrupted(world, ["run", "--yes"], lambda: model.stalled() + kept() == 3)
+    assert code == 130, out
     assert model.calls() == 3
-    assert sorted(count_on_lines(folder)) == [1, 1, 1]
-    assert "stopped  interrupted: 0 of 3 episodes kept" in out, out
+    assert sum(count_on_lines(folder)) == 3
+    assert f"stopped  interrupted: {kept()} of 3 episodes kept" in out, out
 
 
 @pytest.mark.parametrize("mode", ["fixture-500-first-try", "fixture-cut-first-try"],

@@ -107,8 +107,8 @@ def test_a_stop_says_how_many_episodes_were_kept(
         return row(command(monkeypatch, "run", "--dry-run").lines, "resume")
 
     code, lines = stop(world, model, monkeypatch, FIRST, [])
-    first = next(line for line in lines if line.startswith("stopped"))
     assert code == exit_code, lines
+    first = next(line for line in lines if line.startswith("stopped"))
     assert good_rows(folder) == [2, 0]
     assert "2 of 4 episodes" in first, lines
     assert str(said_after()).startswith("2 of 4 episodes kept")
