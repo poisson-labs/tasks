@@ -456,7 +456,7 @@ A training task can repeat a test task when values are few; `poisson-tasks holdo
 
 "Measured on your tools (acme, 5 tools from an OpenAI tools file), with responses simulated from your schemas. Your backend was never called."
 
-Then each dial's table against its first level, and beside it what the knob probe found for that dial on the built-in tasks, said plainly to be about those tasks on two models and not your tools. An experimental dial is marked so, with the reason.
+Then each dial's table against its first level, and beside it what the knob probe found for that dial on the built-in tasks, said to be about those tasks on two models, not your tools. An experimental dial is marked so, with the reason.
 
 ### The columns only a card on your tools has
 
@@ -472,12 +472,11 @@ None of the five gates the card; [reading-a-card.md](reading-a-card.md) says wha
 
 Every line that applies:
 
-- it says nothing about your real tools' outputs, errors or latency, or about your app;
+- it says nothing about your real tools' outputs, errors or latency, your app, or the [values not compared](own-tools-reference.md#what-is-not-compared), which it names;
 - it is not comparable with the published cards or with built-in runs: the tasks differ;
-- within this card, levels compare with each other; across two cards, only when the tool file, the `[own]` settings and the seeds are the same. `card --compare` checks that, and names first a sampling setting or a cap on model calls that differs;
+- within this card, levels compare with each other; across two cards, only when the tool file, the `[own]` settings and the seeds are the same. `card --compare` checks that, and names first a sampling setting or call cap that differs;
 - without an intent for every tool, choosing a tool was partly a word match with its description;
-- a knob that shows no effect here may still matter in your app, and the reverse;
-- it says nothing about the values no verdict of the run compared, and names each: a wrong value there still passes ([own-tools-reference.md](own-tools-reference.md#what-is-not-compared)).
+- a knob that shows no effect here may still matter in your app, and the reverse.
 
 ### Beside the published cards
 
