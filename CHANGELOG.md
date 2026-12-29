@@ -2,6 +2,53 @@
 
 All notable changes to Poisson Tasks.
 
+## 0.7.1 (2026-12-29)
+
+The card of a run on your own tools now names the arguments whose values it does not compare. `run` on a finished run says that it is done, with or without a key. A tokenizer file that cannot be fetched is explained in one line. No hashed file changed: every task id is 0.7.0's, and so are the hashes of both generators, the engine and the vocabulary.
+
+### What a script could notice
+
+- **`run` on a run that has every episode exits 0 where the key is not set.** It says that the run is done, with its episodes and what was spent, as it does with the key set, and so do `--dry-run` and `--json`. It was refused with exit 1. Nothing is sent. An unfinished run and `--again` still need the key.
+- **`card --json` and a card's `artifact.json` can have one more key, `not_compared`**, under `provenance` and `tools` in `artifact.json`. It is there only for a run on your own tools that left arguments uncompared, and it is the list the other documents have. No schema number changes.
+- **`test` hands your agent a sixth variable, `POISSON_TASKS_CONFIG`**, the full path of the settings file. It is there for the example agent; an agent of yours has no use for it.
+
+### Fixes
+
+- **A card on your own tools names the arguments in which a wrong value still passes**, among what it does not claim: a line for those the tool file gives as plain text, and one for those no made-up value fits. A card made again from an earlier run has the lines too. `card --compare` compares cards with the list and without it, and an earlier card still passes `card --check`.
+- **That card says which settings two cards have to share**: the tool file, the `[own]` settings and the seeds. It said all the settings, and `card --compare` takes two cards whose sampling settings or cap on model calls differ, and names what differs.
+- **`python -m poisson_tasks.fetch_encoding` says in one line why the tokenizer file could not be fetched or written (#198)**, with exit 1 as before. It ended in a traceback with no network, behind a proxy that refuses or whose setting is no address, and where the folder cannot be written. `init` and `doctor --fix` give the same reasons. None of them prints a proxy's address, which can hold a password.
+- **The example agent runs when `test` is started from another folder (#199)**, as with `--config "pay desk/tasks.toml"`. It looked for `tasks.toml` in the current folder, and every attempt was `verifier_error`.
+- **`init` and `doctor` list under `never asked` a tool that is in a declared chain and that no task reaches.** `depth` goes eight calls deep at most, so of a longer chain the first calls can be in no task.
+- **The guided session leaves out a `report.json` whose `gate.met` is not true, false or null.** It read such a value as met or not met.
+- **The line named for a byte that is not UTF-8 text in a tool file is right after a byte order mark**, and a tab in such a YAML file is said to be one.
+- **The day on PyPI can be up to two days after the date of a section here.** A release is dated when it is ready, and may be uploaded on that day or either of the next two, in UTC.
+
+### Not fixed yet
+
+These are in the hashed generator, simulator and engine files, which change only with a new generator version.
+
+- **A request that leaves out a value the read or the write needs.** On your own tools, a request on `baddata`, `arguments` or `spread` can leave out a required argument that the tool file gives as plain text, so an agent that asks for it cannot pass and one that makes it up can. `"minLength": 1` on the argument puts it in the request.
+- **Jobs done in another order (#140).** On a `shape` arm, a correct run that does two jobs in another order can be judged wrong. `docs/own-tools-reference.md`, "Two limits of the judge, for now". #140 has two more cases, on reading back a write and on `lagged`.
+- **Numbers compared as floats (#138).** On your own tools two integers are taken as equal when they round to the same float, which happens only above `2**53`, and an integer argument larger than the largest float is judged `verifier_error`. Same section.
+- **Tool sets that fail at some seeds (#142).** `init` can take a set that `generate` then refuses at some seeds, for example one whose argument has a `pattern` that few strings match. It now says so, for the first 1,000 tasks of a plan.
+- **A tool file that refers to itself, read from Python (#139).** `own.read_tools` called from Python raises `RecursionError` on such a file. The commands refuse it in one line.
+- **The own-tools readers' schemas (#143).** The readers take a set whose tools all read, which `init` then refuses, and keep or refuse the wrong schemas in the three other cases #143 lists.
+- **Misspellings in Python (#134, #141).** `ArmSpec` checks neither its strictness nor its depth and distractor levels, and `own.generator.generate` takes a misspelled strictness or split. The settings file and the command line refuse them.
+- **Arms that share an id, in Python (#135).** `knobs.check_pins` does not compare a key with its bundle's own arm id, and `tasks.generate_contrast` keeps one of two arms with the same id.
+- **A negative `seq_start`, in Python (#136).** `engine.init_state` takes one, and the next answer's sequence field cannot be read as a number. No generated task has one.
+- **A server that exits at once, read from Python (#110).** The refusal of `own.list_mcp_tools` ends in different words from one call to the next. `init --mcp-command` gives one sentence.
+
+These are in files that are not hashed.
+
+- **`replies` takes the number of a run, and no level.** In the guided session it opens the weakest level of that run's card, or the first level where the run has no card, and drops a level typed after the word without saying so.
+- **`quit` is not an answer to a yes or no question** in the guided session, though the first screen says that you can leave at any prompt with it. Ctrl-C ends the step, and `quit` works at the prompt after it.
+- **`doctor` says too much is missing where verifiers is not installed.** Its line says that `export` is not available, and `export --to prove` is. Only `export --to verifiers` needs that extra.
+
+These are in the tooling for the next cards, which no card filed in this release uses.
+
+- **The card run's `gpt-6-luna` is set to an effort OpenAI refuses.** `card_run` asks for `gpt-6-luna` at `reasoning_effort = "low"`, and OpenAI takes that model's tool calls on Chat Completions only at `"none"`.
+- **The six points 0.5.0 lists under "Not fixed yet"** for `card_void`, `card_v2`, `cards.recompute`, `calibration.card_claims`, `card_run rerun-void` and a version 2 card's files are as they were.
+
 ## 0.7.0 (2026-12-29)
 
 `poisson-tasks export --to prove` takes two runs of `poisson-tasks test`, one before and one after a change to your agent, to Poisson Prove, which says whether the agent got better, got worse, or whether the runs are too small to tell. On your own tools, every command that shows a plan or a result now names the arguments in which a wrong value still passes.
