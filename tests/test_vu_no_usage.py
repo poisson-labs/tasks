@@ -178,7 +178,7 @@ def test_a_run_with_nothing_left_to_stop_is_done(
     assert done.code == 0, done
     assert outcome(done)[0] == "done  1 of 1 episodes, at least $0.0010 spent", done
     held = result(command(monkeypatch, "run", "--yes", "--json"))
-    assert (held["verdict"], held.get("stop")) == ("done", None)
+    assert held["verdict"] == "done" and "stop" not in held
     assert (held["answers_without_usage"], held["calls_broken_off"]) == (1, 0)
 
 
@@ -197,7 +197,7 @@ def test_with_no_price_the_run_goes_on_and_says_once_that_its_cap_cannot_be_held
     assert log(folder).count(CANNOT_HOLD) == 1
     assert sum(count_on_lines(folder)) == model.calls() == 12
     held = result(command(monkeypatch, "run", "--yes", "--json"))
-    assert held.get("stop") is None
+    assert held["verdict"] == "done" and "stop" not in held
     assert (held["answers_without_usage"], held["calls_broken_off"]) == (12, 0)
 
     # its card knows no cost, and says so where it would print one
@@ -234,7 +234,7 @@ def test_a_call_that_failed_or_was_cut_is_no_answer(
     write(world.work, settings(model.base_url, attempts=1))
     done = command(monkeypatch, "run", "--yes", "--json")
     held = result(done)
-    assert (done.code, held["verdict"], held.get("stop")) == (0, "done", None), done
+    assert (done.code, held["verdict"]) == (0, "done") and "stop" not in held, done
     assert held["answers_without_usage"] == 0
     assert not any("usage" in line for line in done.err_lines)
     assert len(model.posts()) == 4, "each of the two requests was tried twice"

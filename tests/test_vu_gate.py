@@ -46,6 +46,7 @@ from tests.vu_gate_support import (
     recorder,
     relayed,
     wheel,
+    with_a_null_error,
 )
 
 __all__ = ["_served", "endpoint"]
@@ -66,6 +67,7 @@ ENDS: dict[str, tuple[Reply, list[tuple[Any, ...]]]] = {
     "a running usage on every event": (Reply(RUNNING + REPORT + DONE), ANSWERED),
     "a whole stream with no usage": (Reply(FIRST + END + DONE), NO_USAGE),
     "a whole stream with a usage of zeros": (Reply(FIRST + END + ZEROS + DONE), NO_USAGE),
+    "a stream whose events each hold a null error": (Reply(with_a_null_error(WHOLE)), ANSWERED),
     # the usage came, the end did not
     "cut after its usage": (Reply(FIRST + END + REPORT), ONLY_USED),
     "an error event after its usage": (Reply(FIRST + REPORT + FAILED), ONLY_USED),
@@ -81,6 +83,7 @@ ENDS: dict[str, tuple[Reply, list[tuple[Any, ...]]]] = {
     "a document cut whose reply ends in good order": (Reply(HALF, DOCUMENT), BROKE_OFF),
     # never taken up, or no answer in it
     "a reply with no event in it": (Reply(b": ping\n\n"), NOTHING),
+    "an error event first, and events of an answer after it": (Reply(FAILED + WHOLE), NOTHING),
     "an error event first": (Reply(FAILED), NOTHING),
     "an error body": (Reply(b'{"error": {"message": "no", "code": 7}}', DOCUMENT), NOTHING),
     "JSON that is no answer": (Reply(b'{"object": "list", "data": []}', DOCUMENT), NOTHING),

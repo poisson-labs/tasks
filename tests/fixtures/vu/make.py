@@ -21,8 +21,8 @@ plan on a tool file `tests/o2_support.py`'s.  Nothing here calls a model.
 | `context-stop-before.jsonl` | the one row of a one-episode run whose second request was refused as past the context window |
 
 The stand-ins listen on `PORT` while the files are made, below the ports any system hands out, so
-no test finds something else there.  A finished run sends nothing.  A test that goes on with one
-copies it and points the copy at its own stand-in (`tests/vu_support.py`, `rebased`).
+no test finds something else there.  Every test works on a copy (`tests/vu_support.py`,
+`copy_before`), and a finished run, or a refused one, sends nothing.
 """
 
 from __future__ import annotations

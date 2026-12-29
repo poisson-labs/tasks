@@ -17,7 +17,7 @@ import contextlib
 import dataclasses
 import json
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
@@ -57,6 +57,14 @@ RUNNING = chunk({"role": "assistant", "content": "ready"},
 BROKEN = event(b"{broken")
 FAILED = event({"error": {"message": "upstream died"}})
 DONE = event(b"[DONE]")
+
+
+def with_a_null_error(stream: bytes) -> bytes:
+    """The same events, each with `"error": null` in it, as some endpoints write every one."""
+    return b"".join(
+        one + b"\n\n" if one == DONE.strip() else event(
+            {**json.loads(one.removeprefix(b"data: ")), "error": None})
+        for one in stream.split(b"\n\n") if one)
 
 
 def answer(message: dict[str, Any] | None = None, *, finish: str = "stop",
@@ -243,5 +251,3 @@ def relayed(endpoint: Endpoint, reply: Reply, *, gates: int = 1, raises: str | N
         EvalClient.relay = real  # type: ignore[method-assign]
     return call
 
-
-Shape = Callable[[], Reply]

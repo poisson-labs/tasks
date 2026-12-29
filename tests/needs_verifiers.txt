@@ -1083,3 +1083,32 @@ tests/test_ty_own_verify.py::test_ty1_6_with_verifiers_a_traces_row_on_your_tool
 tests/test_ty_own_verify.py::test_ty1_6_with_verifiers_a_traces_row_on_your_tools_is_judged[faults:f2]
 tests/test_ty_own_verify.py::test_ty1_6_with_verifiers_a_traces_row_on_your_tools_is_judged[similarity:s2]
 tests/test_ty_own_verify.py::test_ty1_7_reply_ends_a_traces_row
+tests/test_vu_answers.py
+tests/test_vu_before.py::test_a_card_from_an_old_run_is_the_card_it_was[own-run-before]
+tests/test_vu_before.py::test_a_card_from_an_old_run_is_the_card_it_was[run-before]
+tests/test_vu_before.py::test_a_card_names_the_verifiers_its_rows_name
+tests/test_vu_before.py::test_a_card_of_an_old_run_that_was_never_told_its_usage
+tests/test_vu_before.py::test_a_card_of_rows_that_name_none_names_the_records_and_then_the_install
+tests/test_vu_before.py::test_a_card_prints_no_cost_it_does_not_know[no-usage]
+tests/test_vu_before.py::test_a_card_prints_no_cost_it_does_not_know[one-arm-alone]
+tests/test_vu_before.py::test_a_card_prints_no_cost_it_does_not_know[zeros]
+tests/test_vu_before.py::test_a_row_with_no_key_or_a_strange_one_is_owed
+tests/test_vu_before.py::test_every_reader_of_a_saved_row_reads_an_old_one[0.4.2]
+tests/test_vu_before.py::test_every_reader_of_a_saved_row_reads_an_old_one[0.4.7 on a tool file]
+tests/test_vu_before.py::test_every_reader_of_a_saved_row_reads_an_old_one[0.7.1 on a tool file]
+tests/test_vu_before.py::test_every_reader_of_a_saved_row_reads_an_old_one[0.7.1]
+tests/test_vu_before.py::test_the_calibrations_count_of_what_is_owed_goes_by_key
+tests/test_vu_drivers.py
+tests/test_vu_folders.py
+tests/test_vu_gate.py
+tests/test_vu_money.py
+tests/test_vu_no_usage.py::test_a_call_that_failed_or_was_cut_is_no_answer[cut-on-its-way]
+tests/test_vu_no_usage.py::test_a_call_that_failed_or_was_cut_is_no_answer[refused]
+tests/test_vu_no_usage.py::test_a_price_of_nothing_is_a_price
+tests/test_vu_no_usage.py::test_a_priced_run_stops_at_the_first_answer_that_reports_no_usage_and_can_go_on[no-usage]
+tests/test_vu_no_usage.py::test_a_priced_run_stops_at_the_first_answer_that_reports_no_usage_and_can_go_on[zeros]
+tests/test_vu_no_usage.py::test_a_run_with_nothing_left_to_stop_is_done
+tests/test_vu_no_usage.py::test_ctrl_c_keeps_the_count_of_the_episodes_it_abandons
+tests/test_vu_no_usage.py::test_what_was_counted_before_the_stop_is_said_as_at_least
+tests/test_vu_no_usage.py::test_with_no_price_the_run_goes_on_and_says_once_that_its_cap_cannot_be_held
+tests/test_vu_stops.py

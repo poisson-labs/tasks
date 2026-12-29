@@ -14,6 +14,7 @@ stopped in the middle of the deep episodes.
 
 from __future__ import annotations
 
+import dataclasses
 import importlib
 import json
 import os
@@ -28,7 +29,8 @@ from typing import Any
 
 import pytest
 
-from tests.fd3_support import KEY, KEY_VAR
+from tests.fd2_fakes import network_guard
+from tests.fd3_support import KEY, KEY_VAR, stub_bin
 from tests.fd5_support import NoStdin, Ran, World, base_env, invoke
 from tests.fixtures.model_server import FixtureModel
 
@@ -164,8 +166,9 @@ def files(root: Path) -> dict[str, bytes]:
 
 
 def rows_of(arm: Path) -> list[dict[str, Any]]:
-    return [json.loads(line) for line in
-            (arm / "traces.jsonl").read_text(encoding="utf-8").splitlines()]
+    """An arm's rows; a last line that a killed run left unended is not one."""
+    text = (arm / "traces.jsonl").read_text(encoding="utf-8")
+    return [json.loads(line) for line in text.splitlines(keepends=True) if line.endswith("\n")]
 
 
 def rewrite(arm: Path, rows: Sequence[Mapping[str, Any]]) -> None:
@@ -283,7 +286,8 @@ def interrupted(world: World, argv: Sequence[str], when: Callable[[], bool]) -> 
         process = subprocess.Popen([sys.executable, "-P", str(child), str(job)], cwd=world.work,
                                    env=env, stdout=stdout, stderr=stderr, start_new_session=True)
     try:
-        assert wait_until(when, 120), (world.tmp / "stderr.txt").read_text(encoding="utf-8")
+        held = wait_until(lambda: when() or process.poll() is not None, 120) and when()
+        assert held, (world.tmp / "stderr.txt").read_text(encoding="utf-8")
         os.killpg(process.pid, signal.SIGINT)
         code = process.wait(60)
     finally:
@@ -299,3 +303,77 @@ def copy_before(name: str, work: Path) -> Path:
     shutil.copytree(BEFORE / name, work, dirs_exist_ok=True)
     (found,) = [path for path in (work / "runs").iterdir() if path.is_dir()]
     return found
+
+
+# ---------------------------------------------------------------------------
+# a run of this version, finished, and copies of it
+# ---------------------------------------------------------------------------
+
+
+@dataclasses.dataclass(frozen=True)
+class Finished:
+    """A finished run: the folder that holds its settings and `runs/`, and the model it asked."""
+
+    work: Path
+    model: FixtureModel
+
+    def copy(self, work: Path) -> Path:
+        """A copy in `work`; returns the run's folder there."""
+        shutil.copytree(self.work, work, dirs_exist_ok=True)
+        return run_folder(work)
+
+    def half(self, work: Path) -> Path:
+        """A copy as a run killed part way leaves it: depth 1 whole, one good episode of depth 3,
+        and the start of the row that was being written."""
+        folder = self.copy(work)
+        traces = folder / "depth-d3" / "traces.jsonl"
+        first, second = traces.read_bytes().splitlines(keepends=True)
+        traces.write_bytes(first + second[:200])
+        spend = folder / "spend.jsonl"
+        spend.write_bytes(b"".join(spend.read_bytes().splitlines(keepends=True)[:-1]))
+        return folder
+
+
+@pytest.fixture(scope="module")
+def finished(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Finished]:
+    """Depth at 1 and 3, one task each, two attempts each: four episodes, twelve calls, made once
+    for a file's tests, whose copies ask the same model."""
+    work = tmp_path_factory.mktemp("finished")
+    runs = importlib.import_module("poisson_tasks.runs")
+    with FixtureModel() as made, pytest.MonkeyPatch.context() as patch:
+        write(work, settings(made.base_url, levels=(1, 3), attempts=2, concurrency=2))
+        stubs = stub_bin(tmp_path_factory.mktemp("stub-bin"))
+        patch.setenv("PATH", f"{stubs}{os.pathsep}{os.environ.get('PATH', '')}")
+        patch.setenv(KEY_VAR, KEY)
+        patch.setenv("NO_PROXY", "127.0.0.1,localhost")
+        patch.chdir(work)
+        plan = plan_in(work)
+        with network_guard(patch):
+            done = runs.run_plan(plan, runs.find_run(plan, "runs"),
+                                 caps={"spend_usd": 100.0, "tokens": None}, concurrency=2)
+        assert (done.verdict, made.calls()) == ("done", 12), done
+        yield Finished(work, made)
+
+
+# ---------------------------------------------------------------------------
+# a Python that cannot import verifiers
+# ---------------------------------------------------------------------------
+
+_WITHOUT = """\
+import sys
+
+class Refused:
+    def find_spec(self, name, path=None, target=None):
+        if name.split(".")[0] == "verifiers":
+            raise ImportError("verifiers is not to be imported here")
+
+sys.meta_path.insert(0, Refused())
+"""
+
+
+def without_verifiers(code: str, where: Path) -> str:
+    """What `code` prints in a fresh Python where importing verifiers raises."""
+    done = subprocess.run([sys.executable, "-c", _WITHOUT + code], cwd=where, capture_output=True,
+                          text=True, check=False)
+    assert done.returncode == 0, done.stderr
+    return done.stdout
