@@ -25,6 +25,7 @@ from typing import Any
 
 from poisson_tasks import arms, config, providers
 from poisson_tasks._extra_line import extra_line
+from poisson_tasks._fetch_words import why
 from poisson_tasks.cli import _format
 from poisson_tasks.cli._common import (
     HARNESS_LINE,
@@ -146,9 +147,7 @@ def doctor(ctx: Context) -> Result:
                                "denied); give this user write access to that folder, or install "
                                "the package where it can write")
             except (OSError, RuntimeError) as reason:
-                from poisson_tasks import fetch_encoding
-
-                fix_problem = f"the fetch failed: {fetch_encoding._why(reason)}"
+                fix_problem = f"the fetch failed: {why(reason)}"
             else:
                 tokenizer, fetched = "present", True
     if tokenizer == "present":
