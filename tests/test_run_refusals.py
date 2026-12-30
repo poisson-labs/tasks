@@ -39,6 +39,7 @@ from typing import Any
 import pytest
 
 from poisson_tasks.knobs import ArmSpec
+from tests.helpers import send_completion
 
 TASKSET_ID = "poisson-tasks"
 EVAL_MAIN = "import sys; from verifiers.v1.cli.run import main; main(sys.argv[1:])"
@@ -98,12 +99,12 @@ def endpoint() -> Iterator[tuple[str, list[str]]]:
     """A fake chat endpoint on loopback that answers every request with a plain reply, which
     ends an episode, and records the path of each request it is sent."""
     seen: list[str] = []
-    reply = json.dumps({
+    reply = {
         "id": "chatcmpl-fake", "object": "chat.completion", "created": 0, "model": "fake/model",
         "choices": [{"index": 0, "message": {"role": "assistant", "content": "Done."},
                      "finish_reason": "stop"}],
         "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
-    }).encode("utf-8")
+    }
 
     class Fake(BaseHTTPRequestHandler):
         def log_message(self, *args: Any) -> None:
@@ -116,12 +117,8 @@ def endpoint() -> Iterator[tuple[str, list[str]]]:
 
         def do_POST(self) -> None:
             seen.append(self.path)
-            self.rfile.read(int(self.headers.get("Content-Length", 0)))
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(reply)))
-            self.end_headers()
-            self.wfile.write(reply)
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+            send_completion(self, reply, body)
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Fake)
     thread = threading.Thread(target=server.serve_forever, daemon=True)

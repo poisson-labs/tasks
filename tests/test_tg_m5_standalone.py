@@ -123,7 +123,7 @@ import verifiers.v1 as vf
 
 from poisson_tasks.knobs import ArmSpec, arm_id, levels
 from poisson_tasks.tasks import FormatSpec, TaskBundle, generate, verify
-from tests.helpers import live_observations, seeded_nodes, turns_of
+from tests.helpers import live_observations, seeded_nodes, send_completion, turns_of
 
 REPO = Path(__file__).resolve().parents[1]
 THIS_FILE = Path(__file__).resolve()
@@ -388,12 +388,7 @@ def stub_endpoint(script: Script) -> Iterator[tuple[str, list[dict[str, Any]]]]:
                 "choices": [{"index": 0, "message": message, "finish_reason": kind}],
                 "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
             }
-            data = json.dumps(out).encode("utf-8")
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
+            send_completion(self, out, body)
 
     server = HTTPServer(("127.0.0.1", 0), Stub)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
