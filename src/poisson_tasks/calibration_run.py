@@ -26,7 +26,7 @@ The pieces
   branch it takes when thinking is off, so the served prompt is byte for byte what the stock
   template renders with thinking off, and the request body stays the one model A was sent.
 * **The checkpoint.**  The wheel's own `traces.jsonl` and the instrument tally are the checkpoint
-  (CAL23); they live on the runtime's local disk, where `resume.load` can rewrite them
+  (CAL23); they live on the runtime's local disk, where a resume can rewrite them
   atomically, and `Mirror` copies them to the durable folder (Google Drive on Colab) every
   few seconds and on every exit it gets to run.  A `.jsonl` is copied only up to its last
   complete line, and every copy is a temp file and a rename.  On a fresh runtime `restore`

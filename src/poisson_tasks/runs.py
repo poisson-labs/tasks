@@ -84,7 +84,7 @@ later is what a run uses when it finds it, and the plan's `harness` line says so
 
 **A plan on the user's own tools** runs the same way: its eval config
 names the taskset `poisson-tasks-own` and carries the plan's `own` whole, its `plan.json` holds
-`own`, its task hashes are the own export's, and its estimate scales the published card's
+`own`, its tasks are the own-tools generator's, and its estimate scales the published card's
 per-call figures by each task's block over the built-in block.
 """
 
@@ -488,18 +488,14 @@ def _changes(old: Mapping[str, Any], new: Mapping[str, Any]) -> tuple[str, ...]:
     return tuple(out)
 
 
-def _task_hashes(spec: ArmSpec, seeds: Sequence[int], plan: Plan | None = None) -> list[str]:
-    """Each task's wire hash, the key the wheel's trace rows and its resume use; on a plan on the
-    user's own tools, the own export's."""
-    if plan is not None and plan.own is not None:
-        from poisson_tasks.own.export import task_from_bundle as own_task_from_bundle
-
-        bundles = own_bundles(plan, spec, seeds)
-        return [str(own_task_from_bundle(bundle).hash) for bundle in bundles]
-    from poisson_tasks.export import task_from_bundle
+def _task_keys(plan: Plan, spec: ArmSpec) -> list[str]:
+    """The id of each task of an arm, which every row of the task's episodes carries as its key.
+    Read from the tasks themselves, so what a folder holds is known without verifiers."""
     from poisson_tasks.tasks import generate
 
-    return [str(task_from_bundle(generate(spec, seed)).hash) for seed in seeds]
+    if plan.own is not None:
+        return [str(bundle.task_id) for bundle in own_bundles(plan, spec, plan.seeds)]
+    return [str(generate(spec, seed).task_id) for seed in plan.seeds]
 
 
 def own_bundles(plan: Plan, spec: ArmSpec, seeds: Sequence[int]) -> list[Any]:
@@ -515,7 +511,7 @@ def own_bundles(plan: Plan, spec: ArmSpec, seeds: Sequence[int]) -> list[Any]:
 
 
 def _kept_rows(arm_folder: Path) -> Counter[str]:
-    """The episodes an arm's `traces.jsonl` keeps, per task hash: whole lines that parse and
+    """The episodes an arm's `traces.jsonl` keeps, per task id: whole lines that parse and
     ended well.  A torn or malformed line is owed again, as the wheel's resume owes it."""
     kept: Counter[str] = Counter()
     path = arm_folder / _TRACES_FILE
@@ -531,8 +527,8 @@ def _kept_rows(arm_folder: Path) -> Counter[str]:
         if not isinstance(row, dict) or not row.get("ok"):
             continue
         task = row.get("task")
-        if isinstance(task, dict) and isinstance(task.get("hash"), str):
-            kept[task["hash"]] += 1
+        if isinstance(task, dict) and isinstance(task.get("key"), str):
+            kept[task["key"]] += 1
     return kept
 
 
@@ -541,7 +537,7 @@ def _kept(plan: Plan, folder: Path) -> int:
     kept = 0
     for spec in plan.arms:
         rows = _kept_rows(folder / calibration._run_dir_name(spec))
-        for key in _task_hashes(spec, plan.seeds, plan):
+        for key in _task_keys(plan, spec):
             kept += min(rows[key], plan.attempts)
     return kept
 
@@ -1496,7 +1492,6 @@ async def _run_arm_of_plan(
     """One arm of the plan, into its own wheel run folder: the owed episodes, dispatched while
     the cap leaves room, recorded as they end."""
     import verifiers.v1 as vf
-    from verifiers.v1.cli.eval import resume as wheel_resume
 
     with _card_note_to_log(plan, spec):
         config = _arm_config(plan, spec, path, concurrency)
@@ -1504,10 +1499,10 @@ async def _run_arm_of_plan(
         tasks = list(env.taskset)
     out = Path(_wheel.output_path(config))
     out.mkdir(parents=True, exist_ok=True)
-    keys = [task.hash for task in tasks]
+    keys = [str(task.key) for task in tasks]
     if (out / _TRACES_FILE).exists():
         calibration._tally_failures_on_disk(out)
-        kept, owed = wheel_resume.load(out, keys, config.num_rollouts, env.complete)
+        kept, owed = _wheel.load_kept(out, keys, config.num_rollouts, env.complete)
         counts = _wheel.distribute(keys, owed, config.num_rollouts)
     else:
         _wheel.save_config(config, out)
@@ -1515,7 +1510,7 @@ async def _run_arm_of_plan(
     schedule = [(task, count) for task, count in zip(tasks, counts, strict=True) if count]
     attempts: dict[str, int] = {key: 0 for key in keys}
     for episode in kept:
-        attempts[episode.task.hash] = attempts.get(episode.task.hash, 0) + 1
+        attempts[episode.task.key] = attempts.get(episode.task.key, 0) + 1
     meter.reserve_for(plan, spec)
     lock = asyncio.Lock()
     ctx = vf.ModelContext(client=config.client, model=config.model, sampling=config.sampling)
@@ -1529,7 +1524,7 @@ async def _run_arm_of_plan(
         sessions = [str(trace.id) for trace in getattr(episode, "traces", []) or []]
         meter.take(sessions)
         cut = any(session in state.cut for session in sessions)
-        key = str(episode.task.hash)
+        key = str(episode.task.key)
         seed = int(episode.task.data.seed)
         attempt = attempts.get(key, 0)
         if not cut:
@@ -1587,7 +1582,7 @@ async def _run_arm_of_plan(
             sessions = [str(trace.id) for trace in slot.traces]
             usage = meter.take(sessions)
             if sum(usage.values()):
-                key = str(slot.task.hash)
+                key = str(slot.task.key)
                 ledger.append(
                     arm=name,
                     seed=int(slot.task.data.seed),

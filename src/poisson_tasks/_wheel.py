@@ -25,7 +25,8 @@ from __future__ import annotations
 import asyncio
 import importlib
 import json
-from collections.abc import Mapping, Sequence
+from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -40,6 +41,7 @@ __all__ = [
     "distribute",
     "is_context_stop",
     "load_environment",
+    "load_kept",
     "output_path",
     "read_episodes",
     "request_as_before",
@@ -167,6 +169,60 @@ def read_episodes(run_dir: Path, trace_type: Any) -> list[Any]:
             episode.traces = [traces.validate_python(trace) for trace in row["traces"]]
             episodes.append(episode)
     return episodes
+
+
+def load_kept(
+    run_dir: Path,
+    keys: Sequence[str],
+    attempts: int,
+    complete: Callable[[Any], bool] | None = None,
+) -> tuple[list[Any], dict[str, int]]:
+    """The arm's good episodes, and how many each task of `keys` still owes: up to `attempts` for
+    each time its key is listed.
+
+    A row belongs to the task whose id it carries as `task.key`.  The id is the generator's own and
+    names the same task under any verifiers; the hash verifiers also writes is of the task's data
+    in one release's shape, and moves with it.
+
+    **Not only a question**: `traces.jsonl` is written again with the kept rows alone, each as the
+    bytes it was, so the failed ones are gone afterwards and whoever needs them reads them first.
+    `complete` says whether an episode is kept, by `ok` when it is not given.  A line cut off, a row
+    of another shape and one with no id are owed again, never an error."""
+    path = Path(run_dir) / _TRACES_FILE
+    wanted = {key: count * attempts for key, count in Counter(keys).items()}
+    good: dict[str, list[tuple[bytes, Any]]] = {key: [] for key in wanted}
+    for line in path.read_bytes().splitlines(keepends=True) if path.exists() else ():
+        try:
+            row = as_written_today(json.loads(line))
+        except ValueError:
+            continue
+        key = _at(row, "task", "key")
+        if not isinstance(key, str) or len(good.get(key, ())) >= wanted.get(key, 0):
+            continue
+        episode = _good_episode(row, complete)
+        if episode is not None:
+            good[key].append((line if line.endswith(b"\n") else line + b"\n", episode))
+    kept = [pair for rows in good.values() for pair in rows]
+    # whole or not at all: a run stopped here still has every row it had
+    fresh = path.with_suffix(".jsonl.tmp")
+    fresh.write_bytes(b"".join(line for line, _ in kept))
+    fresh.replace(path)
+    owed = {key: count - len(good[key]) for key, count in wanted.items() if count > len(good[key])}
+    return [episode for _, episode in kept], owed
+
+
+def _good_episode(row: Any, complete: Callable[[Any], bool] | None) -> Any | None:
+    """The saved row as an episode, or `None` when it did not end well or cannot be read."""
+    from verifiers.v1.episode import WireEpisode
+
+    if "traces" not in row:
+        return None
+    try:
+        episode = WireEpisode.model_validate(row)
+        good = episode.ok if complete is None else complete(episode)
+    except Exception:  # noqa: BLE001 - a row of any other shape is run again
+        return None
+    return episode if good else None
 
 
 def distribute(keys: Sequence[str], owed: Mapping[str, int], attempts: int) -> list[int]:

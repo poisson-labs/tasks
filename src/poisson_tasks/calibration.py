@@ -53,7 +53,8 @@ Shapes decided here, where the tests leave them open
   `run_eval` cannot do: the budget check before each episode (CAL20) and the tally at the
   moment of failure.  Its config is `run_config_for`'s, which differs from the
   documented command in exactly the seed list, `-r` and the declared sampling (CAL21), and
-  its checkpoint is the wheel's own `traces.jsonl` plus `resume.load` (CAL23).
+  its checkpoint is the run's `traces.jsonl`, kept row by row and read back by
+  `_wheel.load_kept` (CAL23).
 * **`run_cell` is `run_arm` for any design**: the seeds, the attempts and the decoding
   are the caller's instead of the published design's, and everything else is the same
   runner, the same run folder name and the same config, so `run_arm` is `run_cell` with
@@ -325,7 +326,7 @@ FIRST_ENTRY_CODES = ("right", "joined_marker", "filler", "other", "none_sent")
 """What the first entry code a spread episode sent was (`EpisodeRecord.first_entry_code`)."""
 
 TALLY_FILE = "instrument-tally.jsonl"
-"""The append-only instrument tally.  Deliberately not `traces.jsonl`, which `resume.load`
+"""The append-only instrument tally.  Deliberately not `traces.jsonl`, which `_wheel.load_kept`
 rewrites."""
 TRACES_FILE = "traces.jsonl"
 RECORDS_FILE = "episodes.jsonl"
@@ -2628,7 +2629,7 @@ def record_instrument(
     episode_id: str | None = None,
 ) -> None:
     """Append one instrument failure at the moment it happens, to a file the resume never
-    touches.  `resume.load` rewrites `traces.jsonl` to the rows it kept and the rows it drops
+    touches.  `_wheel.load_kept` rewrites `traces.jsonl` to the rows it kept and the rows it drops
     are exactly the failed ones, so a count taken from the traces afterwards is lower than
     what happened and CAL16's gate could never fire."""
     if label not in INSTRUMENT_LABELS:
@@ -2666,16 +2667,13 @@ def read_tally(run_dir: _pathlib.Path) -> dict[str, int]:
 
 
 def owed_after_interrupt(run_dir: _pathlib.Path, keys: _Sequence[str], n: int) -> dict[str, int]:
-    """What a resume still owes per `task.hash`, by the wheel's own resume.
+    """What a resume still owes per task id, by the count the resume itself makes.
 
-    Not a query: `resume.load` rewrites `traces.jsonl` to the rows it keeps, dropping the
+    Not a query: `_wheel.load_kept` rewrites `traces.jsonl` to the rows it keeps, dropping the
     errored ones it owes again.  Anything that needs the failed rows reads them first (the
-    tally does).  The key is `task.hash`, the wire content hash, which is stable only while
-    `TaskData.idx` stays `None`."""
-    from verifiers.v1.cli.eval import resume as _resume
-
-    _, owed = _resume.load(_pathlib.Path(run_dir), list(keys), n)
-    return dict(owed)
+    tally does)."""
+    _, owed = _wheel.load_kept(_pathlib.Path(run_dir), keys, n)
+    return owed
 
 
 # ---------------------------------------------------------------------------
@@ -2878,7 +2876,7 @@ def _tally_failures_on_disk(run_dir: _pathlib.Path) -> int:
                 continue
             data = row.get("task", {}).get("data", {})
             record_instrument(
-                run_dir, task_id=str(data.get("task_id", row.get("task", {}).get("hash"))),
+                run_dir, task_id=str(data.get("task_id", row.get("task", {}).get("key"))),
                 seed=int(data.get("seed", 0)), attempt=-1, label=label, episode_id=row.get("id"),
             )
             added += 1
@@ -2901,16 +2899,15 @@ def _row_signals(row: _Mapping[str, _Any]) -> EpisodeSignals:
 
 async def _run_arm(config: _Any, budget: _Mapping[str, _Any]) -> RunOutcome:
     import verifiers.v1 as _vf
-    from verifiers.v1.cli.eval import resume as _resume
 
     env = _wheel.load_environment(config.env)
     tasks = list(env.taskset)
     out = _pathlib.Path(_wheel.output_path(config))
     out.mkdir(parents=True, exist_ok=True)
-    keys = [task.hash for task in tasks]
+    keys = [str(task.key) for task in tasks]
     if (out / TRACES_FILE).exists():
         _tally_failures_on_disk(out)
-        kept, owed = _resume.load(out, keys, config.num_rollouts, env.complete)
+        kept, owed = _wheel.load_kept(out, keys, config.num_rollouts, env.complete)
         counts = _wheel.distribute(keys, owed, config.num_rollouts)
     else:
         _wheel.save_config(config, out)
@@ -2918,7 +2915,7 @@ async def _run_arm(config: _Any, budget: _Mapping[str, _Any]) -> RunOutcome:
     plan = [(task, count) for task, count in zip(tasks, counts, strict=True) if count]
     attempts = {key: 0 for key in keys}
     for episode in kept:
-        attempts[episode.task.hash] = attempts.get(episode.task.hash, 0) + 1
+        attempts[episode.task.key] = attempts.get(episode.task.key, 0) + 1
     state: dict[str, _Any] = {
         "tokens": sum(_episode_tokens(episode) for episode in kept),
         "exhausted": False, "stop": None, "run": 0,
@@ -2932,8 +2929,8 @@ async def _run_arm(config: _Any, budget: _Mapping[str, _Any]) -> RunOutcome:
         episode.record_run(_wheel.EvalRunInfo(id=config.run.id, name=config.run.name))
         note_answers(out, episode)
         await _wheel.append_episode(out, episode, lock)
-        attempt = attempts.get(episode.task.hash, 0)
-        attempts[episode.task.hash] = attempt + 1
+        attempt = attempts.get(episode.task.key, 0)
+        attempts[episode.task.key] = attempt + 1
         state["tokens"] += _episode_tokens(episode)
         state["run"] += 1
         if _provider_exhausted(episode):
@@ -3292,8 +3289,8 @@ def _own_record(
     from poisson_tasks.own.export import OwnTaskData, _verdict, bundle_from_data
 
     data = OwnTaskData.model_validate(dict(dumped))
-    attempt = attempts.get(episode.task.hash, 0)
-    attempts[episode.task.hash] = attempt + 1
+    attempt = attempts.get(episode.task.key, 0)
+    attempts[episode.task.key] = attempt + 1
     trace = episode.traces[0] if episode.traces else None
     instrument = label_from_signals(_episode_signals(episode))
     usage = trace.usage if trace is not None else None
@@ -3549,8 +3546,8 @@ def records_from_run(
             out.append(_own_record(episode, dumped, attempts, model, v2))
             continue
         data = ExportTaskData.model_validate(dumped)
-        attempt = attempts.get(episode.task.hash, 0)
-        attempts[episode.task.hash] = attempt + 1
+        attempt = attempts.get(episode.task.key, 0)
+        attempts[episode.task.key] = attempt + 1
         trace = episode.traces[0] if episode.traces else None
         instrument = label_from_signals(_episode_signals(episode))
         usage = trace.usage if trace is not None else None
