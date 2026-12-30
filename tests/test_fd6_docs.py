@@ -493,12 +493,15 @@ def test_fd6_7_the_export_page_says_an_arm_is_given_by_its_id_or_as_one_json_obj
 
 def test_fd6_7_the_pinned_block_opens_the_first_run_block_and_the_new_material_follows() -> None:
     blocks = blocks_of((DOCS / "verifiers-export.md").read_text("utf-8"))
-    first = next(b for b in blocks if "eval poisson-tasks" in b.body.splitlines()[0]) if blocks else None
-    assert first is not None and first.language == "bash" and first.body.startswith("uv run eval poisson-tasks ")
+    first = next(b for b in blocks if "vf-run poisson-tasks" in b.body.splitlines()[0]) if blocks else None
+    assert first is not None and first.language == "bash" and first.body.startswith("uv run vf-run poisson-tasks ")
     text = export_text()
-    assert text.index("The measured harness is `null`.") > text.index("uv run eval poisson-tasks")
+    assert text.index("The measured harness is `null`.") > text.index("uv run vf-run poisson-tasks")
     assert "poisson-tasks export --to verifiers" in text
-    assert "shell builtin" in text
+    # The printed commands name the program by its path: `vf-run` is no shell builtin, as `eval`
+    # was.
+    assert "shell builtin" not in text
+    assert "in the environment `poisson-tasks` is installed in" in text
 
 
 # ---------------------------------------------------------------------------

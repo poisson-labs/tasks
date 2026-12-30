@@ -1,5 +1,5 @@
 """The model path, layer 1 -- the standalone path: a taskset id that resolves, an `Env`
-that makes `eval` run the measured harness with no flag, and a stranger's one-liner -- and its
+that makes `vf-run` run the measured harness with no flag, and a stranger's one-liner -- and its
 tests.
 
 The invariants this file is built against are MP1 to MP9 (layer 1), the wire round-trip
@@ -14,7 +14,7 @@ and no test here may.  Layer 2 (the pinned GPU stack) is not tested here.
 is made through the wheel's own lifecycle (`load_environment`, `serving`, `run_episode`)
 against a stub OpenAI-compatible endpoint on loopback that answers with the reference calls.
 Those tests need `uv` on `PATH`, because the `null` harness launches its program through
-`uv`; the program's four dependencies come from uv's cache after the first run.
+`uv`; the program's six dependencies come from uv's cache after the first run.
 
 Every test reaches the package through the wheel's own loader, by the id: `import_taskset`,
 `taskset_class`, `environment_class`, `resolve_env_config`, `load_environment`.  So the file
@@ -26,7 +26,7 @@ Shapes decided here
 -------------------
 
 **1. The id `poisson-tasks` resolves to the package root, and the root exports two names
-lazily.**  The id is the distribution's name.  At 0.3.1 the wheel maps an id to a
+lazily.**  The id is the distribution's name.  The wheel maps an id to a
 top-level module by its own transformation (`owner/` and `@version` stripped, `-` to `_`,
 lower-cased; `utils/loaders.py`, `_import_plugin`), so `poisson-tasks` can only ever mean
 `poisson_tasks`, and of the three candidate shapes only "the renamed root is the id" is
@@ -56,7 +56,7 @@ test asks that the documented command resolves to a non-empty arm and seed list.
 **4. `turn_limit_hit` is `Trace.stop_condition == "max_turns"`.**  This closes a question
 the verifiers export's tests leave to this file, and is pinned here on the only reader
 layer 1 has: the export's `leaky_pass` metric.  A trace the wheel stopped for a token
-limit or a context length is truncated but not turn-limited, and with no reply it is
+limit is truncated but not turn-limited, and with no reply it is
 `verifier_error` -- an episode that ended for a reason the verdict's five arguments cannot
 see.  Measured in a live run: the wheel stamps `max_turns` at the turn cap and
 `agent_completed` on a normal end.  The export reads `stop_condition`, and `test_tl1` to
@@ -64,9 +64,9 @@ see.  Measured in a live run: the wheel stamps `max_turns` at the turn cap and
 
 **5. The one-liner is read from the document and dry-run.**  MP9's byte-for-byte clause
 needs a live run against a real model and cannot be closed here; what can be is that the fenced
-`eval poisson-tasks` command in `docs/verifiers-export.md` resolves under the wheel's own CLI
+`vf-run poisson-tasks` command in `docs/verifiers-export.md` resolves under the wheel's own CLI
 with `--dry-run`, and that the config it resolves to loads by the id, runs `null` in a
-subprocess with no harness named, pushes nothing, and declares an arm and seeds.
+subprocess with no harness named, holds no `push`, and declares an arm and seeds.
 *Escape hatch:* the fenced block's first line; `one_liner()` moves.
 
 **6. A run's egress is measured in the test process.**  The interception server and its
@@ -138,7 +138,7 @@ ROOT_MODULE = "poisson_tasks"  # what the wheel's own transformation makes of it
 OLD_ID = "task-generator"
 MEASURED_HARNESS = "null"  # X9, the export's `export.MEASURED_HARNESS`
 TURN_LIMIT_STOP = "max_turns"  # `turn_limit_hit` is this stop reason (shape 4)
-TOKEN_STOPS = ("max_input_tokens", "max_output_tokens", "max_total_tokens", "context_length")
+TOKEN_STOPS = ("max_input_tokens", "max_output_tokens", "max_total_tokens")
 GEN_VERSION = "0"
 KEY_VAR = "POISSON_TASKS_TEST_KEY"
 STUB_SECRET = "stub-secret"
@@ -304,25 +304,25 @@ def export_doc() -> str:
 
 
 def one_liner() -> str:
-    """The fenced `eval poisson-tasks` command in the export document, as one line."""
+    """The fenced `vf-run poisson-tasks` command in the export document, as one line."""
     for block in re.findall(r"```[^\n]*\n(.*?)```", export_doc(), re.S):
         lines = block.strip().splitlines()
-        if lines and f"eval {TASKSET_ID}" in lines[0]:
+        if lines and f"vf-run {TASKSET_ID}" in lines[0]:
             return " ".join(line.rstrip("\\").strip() for line in lines)
-    raise AssertionError(f"docs/verifiers-export.md has no fenced `eval {TASKSET_ID}` command")
+    raise AssertionError(f"docs/verifiers-export.md has no fenced `vf-run {TASKSET_ID}` command")
 
 
 DUMMY_ENV = {"MODEL": STUB_MODEL, "MODEL_BASE_URL": "http://127.0.0.1:9/v1", "MODEL_API_KEY": "k"}
 
 
 def one_liner_args() -> tuple[list[str], dict[str, str]]:
-    """The command's arguments after `uv run eval`, with every `$VAR` it names bound to a
+    """The command's arguments after `uv run vf-run`, with every `$VAR` it names bound to a
     dummy, and the environment those dummies make."""
     command = one_liner()
     names = set(re.findall(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?", command))
     env = {name: DUMMY_ENV.get(name, f"dummy-{name}") for name in names}
     words = shlex.split(os.path.expandvars(command) if not names else _expand(command, env))
-    assert words[:3] == ["uv", "run", "eval"], words[:3]
+    assert words[:3] == ["uv", "run", "vf-run"], words[:3]
     return words[3:], env
 
 
@@ -940,7 +940,7 @@ def test_mp9_1_the_documented_one_liner_resolves_and_pins_the_run():
     assert config["env"]["id"] == ""
     assert config["env"]["agent"]["harness"]["id"] == MEASURED_HARNESS
     assert config["env"]["agent"]["runtime"]["type"] == "subprocess"
-    assert config["push"] is False
+    assert "push" not in config
     assert config["env"]["taskset"]["arm"], "the one-liner resolves to no arm"
     assert config["env"]["taskset"]["seeds"], "the one-liner resolves to no seeds"
     assert config["client"]["base_url"] == env.get("MODEL_BASE_URL", config["client"]["base_url"])
@@ -1037,7 +1037,7 @@ def test_tl1_a_max_turns_stop_without_a_reply_is_a_turn_limit(spec):
 
 
 @pytest.mark.parametrize("stop", TOKEN_STOPS)
-def test_tl2_a_token_or_context_stop_is_truncated_but_not_a_turn_limit(stop):
+def test_tl2_a_token_stop_is_truncated_but_not_a_turn_limit(stop):
     """The discriminating row: the same nodes, stopped for a token limit.  `is_truncated` is
     true for both; only `stop_condition` tells them apart, and the turn-limit read uses it."""
     bundle = generate(SPEC_D3, SEEDS[0])
