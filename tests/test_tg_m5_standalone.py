@@ -75,14 +75,13 @@ only holds for the whole run; the harness program and the tool server are child 
 loopback and are outside the guard, which is recorded and not claimed.
 
 **7. The resolved env config survives its own wire format.**  The first live run against a
-real model found this one: `resolve_env_config(env_config_data(cfg))` validates and is a
-fixed point.  It is the only place the config crosses a process boundary,
-and `--dry-run` -- which every other config test here goes through -- exits before the serve
-pool starts, so nothing else in this file reaches it.  The control, `test_w2`, is the same
-round trip on a config with no arm: its `task` is the export's own task config at its
-defaults, and on a tree whose taskset config does not re-declare `task` it is the base
-`TaskConfig`, so there `test_w2` passes while `test_w1` fails.
-*Escape hatch:* `env_config_data`'s name; `wire()` moves.
+real model found this one: `resolve_env_config` over the config's own JSON dump validates and is a
+fixed point.  The config a run saves is read back that way, and `--dry-run`, which every other
+config test here goes through, never reads one back, so nothing else in this file reaches it.  The
+control, `test_w2`, is the same round trip on a config with no arm: its `task` is the export's own
+task config at its defaults, and on a tree whose taskset config does not re-declare `task` it is
+the base `TaskConfig`, so there `test_w2` passes while `test_w1` fails. *Escape hatch:* how the
+config is dumped; `wire()` moves.
 
 Open, and not settled here
 --------------------------
@@ -283,19 +282,19 @@ def fresh(code: str) -> str:
 # helpers: the wheel's own CLI, in dry-run
 # --------------------------------------------------------------------------
 
-EVAL_MAIN = "import sys; from verifiers.v1.cli.eval.main import main; main(sys.argv[1:])"
+EVAL_MAIN = "import sys; from verifiers.v1.cli.run import main; main(sys.argv[1:])"
 
 
 def dry_run(*args: str, env: dict[str, str] | None = None) -> dict[str, Any]:
-    """`eval <args> --dry-run`: the CLI resolves and validates the whole run config, writes
-    it and exits without a model call or a push.  Gives the resolved config."""
+    """`vf-run <args> --dry-run`: the CLI resolves and validates the whole run config, writes
+    it and exits without a model call.  Gives the resolved config."""
     with tempfile.TemporaryDirectory() as tmp:
         done = subprocess.run(
             [sys.executable, "-c", EVAL_MAIN, *args, "--dry-run", "-o", tmp],
             cwd=tmp, env={**os.environ, **(env or {})}, capture_output=True, text=True, timeout=300,
         )
         assert done.returncode == 0, (done.stdout + done.stderr)[-3000:]
-        files = list(Path(tmp).glob("*/configs/resolved/eval.json"))
+        files = list(Path(tmp).glob("*/configs/resolved/run.json"))
         assert len(files) == 1, files
         return json.loads(files[0].read_text(encoding="utf-8"))
 
@@ -827,7 +826,7 @@ def test_mp4_3_the_pins_show_in_the_saved_config():
     """Why MP4 matters: a pin is in the saved run config, not only in source.  The same
     dry run, with nothing named but the id, resolves the taskset's own env and runs `null`
     in a subprocess (MP3 at the CLI)."""
-    env = dry_run(TASKSET_ID, "--no-push")["env"]
+    env = dry_run(TASKSET_ID)["env"]
     for path, (value, _reason) in declared_pins().items():
         assert str(dig(env, path)) == value, path
     assert env["taskset"]["id"] == TASKSET_ID
@@ -855,8 +854,8 @@ def test_mp5_2_a_named_runtime_wins_over_the_pin_and_the_other_pin_stays():
 
 
 def test_mp5_3_at_the_cli_the_pin_is_a_default_and_not_a_lock():
-    """Measured, not assumed: 0.3.1 deep-merges a role's flags over the declared instance."""
-    env = dry_run(TASKSET_ID, "--env.agent.harness.id", "bash", "--no-push")["env"]
+    """Measured, not assumed: verifiers deep-merges a role's flags over the declared instance."""
+    env = dry_run(TASKSET_ID, "--env.agent.harness.id", "bash")["env"]
     assert env["agent"]["harness"]["id"] == "bash"
 
 
@@ -980,7 +979,7 @@ def wire(config: Any) -> dict[str, Any]:
     the far side rebuilds it with `resolve_env_config`.  That round trip happens in exactly
     one place, and `--dry-run` -- which every other config test here uses -- writes the
     resolved config and exits before the serve pool starts, so nothing else reaches it."""
-    return dict(importlib.import_module("verifiers.v1.serve.pool").env_config_data(config))
+    return dict(config.model_dump(mode="json"))
 
 
 def test_w1_the_resolved_env_config_survives_its_own_wire_format():

@@ -12,9 +12,9 @@ The invariants:
 
 **The config `run_plan` resolves** is the one the wheel's own `save_config` writes into each arm's
 folder, `configs/resolved/eval.json` (each arm's folder is the wheel's run folder).
-**Verifiers' own loader** is the one `eval` uses for `eval @ FILE`: `pydantic_config.cli` over
-`narrow_config(EvalConfig, ["@", FILE])`, which fills every default and applies the taskset's pins.
-Both sides go through it, so a field that only one side writes, or writes differently, shows.
+**Verifiers' own loader** is the one `vf-run` uses for `vf-run @ FILE`: `pydantic_config.cli` over
+`narrow_config(RunnerConfig, ["@", FILE])`, which fills every default and applies the taskset's
+pins. Both sides go through it, so a field that only one side writes, or writes differently, shows.
 
 The arms: the published design's fourteen, which hold every arm the first-look, card and custom
 presets can resolve to under `strict`; plus a leaky custom plan and one at another generator
@@ -77,14 +77,14 @@ def through_verifiers(mapping: Any, where: Path) -> dict[str, Any]:
     """`mapping` read the way `eval @ FILE` reads a config file, as JSON."""
     from pydantic_config import cli  # type: ignore[import-untyped]
     from verifiers.v1.cli.resolve import narrow_config
-    from verifiers.v1.configs.cli.eval import EvalConfig
+    from verifiers.v1.configs.cli.run import RunnerConfig
 
     where.write_text(json.dumps(mapping), encoding="utf-8")
     argv = ["@", str(where)]
     saved = sys.argv
     sys.argv = ["eval", *argv]
     try:
-        loaded = cli(narrow_config(EvalConfig, argv))
+        loaded = cli(narrow_config(RunnerConfig, argv))
     finally:
         sys.argv = saved
     value = json.loads(loaded.model_dump_json())

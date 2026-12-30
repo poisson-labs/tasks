@@ -59,13 +59,13 @@ def through_verifiers(path: Path) -> dict[str, Any]:
     reader)."""
     from pydantic_config import cli  # type: ignore[import-untyped]
     from verifiers.v1.cli.resolve import narrow_config
-    from verifiers.v1.configs.cli.eval import EvalConfig
+    from verifiers.v1.configs.cli.run import RunnerConfig
 
     argv = ["@", str(path)]
     saved = sys.argv
-    sys.argv = ["eval", *argv]
+    sys.argv = ["vf-run", *argv]
     try:
-        loaded = cli(narrow_config(EvalConfig, argv))
+        loaded = cli(narrow_config(RunnerConfig, argv))
     finally:
         sys.argv = saved
     value = json.loads(loaded.model_dump_json())
