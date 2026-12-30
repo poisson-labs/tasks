@@ -20,10 +20,10 @@ from poisson_tasks.engine import EngineSpec, apply, init_state
 from poisson_tasks.tasks import FormatSpec, TaskBundle, Turn, generate, scenario_for, verify
 from tests.helpers import seeded_nodes
 
-# verifiers, mcp 1's server and the export are imported inside the functions that use them,
+# verifiers, mcp's server and the export are imported inside the functions that use them,
 # so the module imports on an install without the verifiers extra (retrofitted for 0.4.3).
 if TYPE_CHECKING:
-    from mcp.server.fastmcp import FastMCP
+    from mcp.server.mcpserver import MCPServer
 
 SPEC = EngineSpec.load()
 LEVELS = (0, 1, 2, 4)
@@ -117,14 +117,14 @@ def run(coroutine: Any) -> Any:
     return asyncio.run(coroutine)
 
 
-def started(bundle: Any) -> FastMCP:
+def started(bundle: Any) -> MCPServer:
     """The export's tool server for one task, set up as a launched one is."""
-    from mcp.server.fastmcp import FastMCP
+    from mcp.server.mcpserver import MCPServer
     from poisson_tasks import export
 
     task = export.task_from_bundle(bundle)
     (toolset,) = type(task).toolsets(task.config)
-    mcp = FastMCP(toolset.server_name)
+    mcp = MCPServer(toolset.server_name)
 
     async def start() -> None:
         await toolset.setup()
@@ -135,11 +135,9 @@ def started(bundle: Any) -> FastMCP:
     return mcp
 
 
-def call(mcp: FastMCP, name: str, args: Any) -> str:
+def call(mcp: MCPServer, name: str, args: Any) -> str:
     result = run(mcp.call_tool(name, args))
-    if isinstance(result, tuple):
-        result = result[0]
-    (block,) = list(result)
+    (block,) = result.content
     return str(block.text)
 
 

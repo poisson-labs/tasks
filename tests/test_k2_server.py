@@ -43,7 +43,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from poisson_tasks import calibration as cal
 from poisson_tasks import export
@@ -59,10 +59,10 @@ def run(coroutine: Any) -> Any:
     return asyncio.run(coroutine)
 
 
-def started(bundle: Any) -> FastMCP:
+def started(bundle: Any) -> MCPServer:
     task = export.task_from_bundle(bundle)
     (toolset,) = type(task).toolsets(task.config)
-    mcp = FastMCP(toolset.server_name)
+    mcp = MCPServer(toolset.server_name)
 
     async def start() -> None:
         await toolset.setup()
@@ -73,11 +73,9 @@ def started(bundle: Any) -> FastMCP:
     return mcp
 
 
-def call(mcp: FastMCP, name: str, args: Any) -> str:
+def call(mcp: MCPServer, name: str, args: Any) -> str:
     result = run(mcp.call_tool(name, args))
-    if isinstance(result, tuple):
-        result = result[0]
-    (block,) = list(result)
+    (block,) = result.content
     return str(block.text)
 
 
@@ -109,7 +107,7 @@ def test_the_server_advertises_the_shown_block_and_applies_each_name_to_its_engi
     listed = run(mcp.list_tools())
     assert [t.name for t in listed] == list(names(bundle))
     assert [t.description for t in listed] == [t["description"] for t in bundle.tools]
-    assert [t.inputSchema for t in listed] == [t["parameters"] for t in bundle.tools]
+    assert [t.input_schema for t in listed] == [t["parameters"] for t in bundle.tools]
     ref = list(bundle.reference_calls)
     assert [call(mcp, name, args) for name, args in ref] == list(bundle.reference_observations)
     shown, _engine = first_lookalikes(bundle)[0]

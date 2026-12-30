@@ -87,13 +87,13 @@ built from a bundle that fails G4 (generation already refuses one; `validate` is
 export says so).  *Escape hatch:* `test_val2`, `test_val3`.
 
 **10. "Launching the toolset" is tested twice.**  In process, over every arm: construct,
-`setup_task`, `register` on a `FastMCP`, `list_tools` -- which is 0.3.1's own start order.
+`setup_task`, `register` on an `MCPServer`, `list_tools` -- which is verifiers' own start order.
 And once for real: `verifiers.v1.mcp.serve` starts the toolset's module as a child process,
 which fetches its task over the `/task` channel the way a rollout's server does, and the
 tools are listed over MCP (`test_x3_5`).  That needs the module to run as `__main__`.
 
 **11. The tool bodies are total.**  A tool body calls `apply`, and the engine's `apply`
-is total and advances `seq` on every call (E5).  FastMCP validates arguments against the
+is total and advances `seq` on every call (E5).  MCPServer validates arguments against the
 function's signature before the body runs unless the module prevents it, and a call refused
 there never reaches `apply`: the live counter then trails the task layer's replay by one and
 every later observation differs, which the adapter's replay check (A8) would label
@@ -157,8 +157,8 @@ from typing import Any
 import pytest
 import verifiers.v1 as vf
 from mcp import ClientSession
-from mcp.client.streamable_http import streamablehttp_client
-from mcp.server.fastmcp import FastMCP
+from mcp.client.streamable_http import streamable_http_client
+from mcp.server.mcpserver import MCPServer
 
 from poisson_tasks.engine import replay
 from poisson_tasks.knobs import ArmSpec, arm_id, levels
@@ -362,10 +362,10 @@ def metric_of(trace: Any, name: str) -> float:
     return float(value)
 
 
-def started_toolset(task: Any) -> tuple[Any, FastMCP]:
-    """0.3.1's start order, in process: construct, `setup_task`, then `register`."""
+def started_toolset(task: Any) -> tuple[Any, MCPServer]:
+    """verifiers' start order, in process: construct, `setup_task`, then `register`."""
     (toolset,) = type(task).toolsets(task.config)
-    mcp = FastMCP(toolset.server_name)
+    mcp = MCPServer(toolset.server_name)
 
     async def start() -> None:
         await toolset.setup()
@@ -377,15 +377,13 @@ def started_toolset(task: Any) -> tuple[Any, FastMCP]:
 
 
 def text_of(result: Any) -> str:
-    """The text of a `FastMCP.call_tool` result, whichever of its shapes came back."""
-    if isinstance(result, tuple):
-        result = result[0]
-    blocks = list(result)
+    """The text of a `MCPServer.call_tool` result."""
+    blocks = list(result.content)
     assert len(blocks) == 1, blocks
     return str(blocks[0].text)
 
 
-def call_live(mcp: FastMCP, calls: Iterable[tuple[str, Any]]) -> list[str]:
+def call_live(mcp: MCPServer, calls: Iterable[tuple[str, Any]]) -> list[str]:
     async def go() -> list[str]:
         return [text_of(await mcp.call_tool(name, args)) for name, args in calls]
 
@@ -647,7 +645,7 @@ def test_x2_6_a_seeded_prompt_is_verifiers_messages(spec):
 # --------------------------------------------------------------------------
 
 
-def listed(mcp: FastMCP) -> list[Any]:
+def listed(mcp: MCPServer) -> list[Any]:
     return list(run(mcp.list_tools()))
 
 
@@ -674,12 +672,12 @@ def test_x3_2_the_descriptions_are_the_bundles(spec):
 
 @pytest.mark.parametrize("spec", ALL_SPECS, ids=spec_ids(ALL_SPECS))
 def test_x3_3_the_parameter_schemas_are_the_bundles_exactly(spec):
-    """"Exactly": FastMCP derives a schema of its own from a function's signature, with a
+    """"Exactly": MCPServer derives a schema of its own from a function's signature, with a
     `title` on every property and no `additionalProperties`, and that is not the bundle's."""
     for seed in SEEDS[:3]:
         bundle = generate(spec, seed)
         _toolset, mcp = started_toolset(task_of(bundle))
-        assert [t.inputSchema for t in listed(mcp)] == [t["parameters"] for t in bundle.tools]
+        assert [t.input_schema for t in listed(mcp)] == [t["parameters"] for t in bundle.tools]
 
 
 def test_x3_4_the_toolset_advertises_bare_names():
@@ -727,7 +725,7 @@ def test_x3_5_a_real_launch_advertises_the_block_and_runs_the_reference(spec):
 
     async def go() -> tuple[list[Any], list[str]]:
         async with serve(toolset, state_secret="secret", state_base=base) as url:
-            async with streamablehttp_client(url) as (reader, writer, _):
+            async with streamable_http_client(url) as (reader, writer, *_):
                 async with ClientSession(reader, writer) as session:
                     await session.initialize()
                     tools = list((await session.list_tools()).tools)
@@ -744,7 +742,7 @@ def test_x3_5_a_real_launch_advertises_the_block_and_runs_the_reference(spec):
         httpd.server_close()
     assert [t.name for t in tools] == [t["name"] for t in bundle.tools]
     assert [t.description for t in tools] == [t["description"] for t in bundle.tools]
-    assert [t.inputSchema for t in tools] == [t["parameters"] for t in bundle.tools]
+    assert [t.input_schema for t in tools] == [t["parameters"] for t in bundle.tools]
     assert observations == list(bundle.reference_observations)
 
 

@@ -14,11 +14,11 @@ The invariants.
   satisfy it.
 - **LR.7** every third-party module imported anywhere under `src/` is declared: the plain list's
   modules anywhere; `poisson_prove` only in the Prove route's adapter and in what writes
-  finished runs for Prove (`prove_export`); `verifiers` (and mcp 1's
-  `mcp.server.fastmcp`) only in the modules only the extra's commands import (`export`,
-  `own.export`, `taskset`, `calibration_run`, `knob_probe`, `poisson_tasks_own`) and inside the
-  functions that only those commands reach.  And no other module imports one of those modules at
-  its top, directly or through another module's top.
+  finished runs for Prove (`prove_export`); `verifiers` (and mcp's
+  server class, `mcp.server.mcpserver`) only in the modules only the extra's commands import
+  (`export`, `own.export`, `taskset`, `calibration_run`, `knob_probe`, `poisson_tasks_own`) and
+  inside the functions that only those commands reach.  And no other module imports one of those
+  modules at its top, directly or through another module's top.
 - **LR.24** `constraints-plain.txt` pins one version of every package the plain lane installs, each
   inside what the package (and the lab, for `mcp`, `openai` and `anthropic`) asks for, and neither
   Tasks nor Prove.
@@ -232,7 +232,7 @@ def test_lr_7_verifiers_and_mcp_1s_server_only_where_the_extra_runs() -> None:
     misplaced = []
     for module, name, line, function in third_party_imports():
         if not (name == "verifiers" or name.startswith("verifiers.")
-                or name.startswith("mcp.server.fastmcp")):
+                or name.startswith(("mcp.server.fastmcp", "mcp.server.mcpserver"))):
             continue
         if module in EXTRA_ONLY or module.startswith("poisson_tasks_own"):
             continue
