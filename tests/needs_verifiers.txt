@@ -4,7 +4,7 @@
 #
 # Made by running the whole suite on an install without the extra and keeping the tests that fail
 # there and pass with it. Most run a model or export (the `null` harness, verifiers' traces and
-# task types), list an MCP server's tools with mcp 1's API, or build a card from a run's traces.
+# task types), or build a card from a run's traces.
 tests/test_bd_arms.py::test_an_arm_has_six_fields_and_neither_knob_plans_an_answer
 tests/test_bd_arms.py::test_measure_knob_takes_one_word_and_refuses_a_list
 tests/test_bd_arms.py::test_the_export_refuses_a_composed_arm_and_takes_each_built_in_arm
@@ -887,12 +887,9 @@ tests/test_nofile.py::test_without_room_the_run_is_refused_in_one_line_and_nothi
 tests/test_nofile.py::test_without_room_the_run_is_refused_in_one_line_and_nothing_starts[command]
 tests/test_nofile.py::test_without_room_the_run_is_refused_in_one_line_and_nothing_starts[library]
 tests/test_nofile.py::test_without_room_the_run_is_refused_in_one_line_and_nothing_starts[probe]
-tests/test_o1_mcp_command.py::test_a_command_that_is_not_an_mcp_server_is_refused_in_one_line
-tests/test_o1_mcp_command.py::test_the_command_lists_the_servers_tools_across_pages_stops_it_and_calls_nothing
 tests/test_o2_card.py::test_for_plan_writes_the_kind_and_the_own_generators_hash
 tests/test_o2_config.py::test_the_eval_config_of_an_own_tools_arm_names_the_own_taskset_and_carries_the_settings
 tests/test_o2_determinism.py::test_the_built_in_generator_is_untouched_by_the_own_tools_generator
-tests/test_o2_pending_mcp_consent.py
 tests/test_o2_pending_no_seq.py
 tests/test_o2_pending_taskset_id.py
 tests/test_o2_run.py
