@@ -214,7 +214,7 @@ To keep the settings out of it, leave the same two out of the OpenAI run as well
 | `max_model_calls` | model calls allowed per episode | 1 or more | `32` |
 | `concurrency` | episodes at once | 1 or more | `8` |
 
-A run has to have a finite cap: a price and `spend_usd`, or `tokens`, or both. The cap is not part of what identifies a run, so raising it resumes the same run.
+A run has to have a finite cap: a price and `spend_usd`, or `tokens`, or both. A cap is held by what the endpoint reports: where answers report no usage, a run with a price stops, and one with only tokens goes on and says that its cap cannot be held. The cap is not part of what identifies a run, so raising it resumes the same run.
 
 ### `[output]`
 

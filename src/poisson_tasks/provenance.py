@@ -328,8 +328,9 @@ _CHECKED = (
 def check_resume(folder: Path, record: Mapping[str, Any], *, name: str | None = None) -> None:
     """Refuse (`ValueError`, one line) a resume of a folder whose `started` line names another
     generator or tool contract than `record`, the one this install would write now.  A folder
-    with no `started` line cannot be checked and is not refused; nor is one where only a version
-    differs.  `name` is the folder as the message shows it."""
+    with no `started` line cannot be checked and is not refused; nor is one where only the
+    package's version differs.  Another verifiers is `check_harness_version`'s to refuse, by the
+    episodes the folder keeps.  `name` is the folder as the message shows it."""
     there = _started(Path(folder))
     if there is None:
         return
