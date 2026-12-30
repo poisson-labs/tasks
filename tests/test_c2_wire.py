@@ -15,8 +15,9 @@ fake server that received it.  The two hosted models are driven here; the same c
 notebook's path to vLLM is in `tests/test_c2_notebook.py`, which holds the fake as its server.
 
 Readings made here: the limit travels as `max_completion_tokens`, as every card's has since the
-first run (`tests/test_cal_decoding_wire.py`), on all three paths; and a body carries nothing
-else that decides sampling, so thinking is whatever the model's default is.
+first run (`tests/test_cal_decoding_wire.py`), on all three paths; every call asks for a stream
+with its usage at the end, which decides how the answer travels and nothing of what it says; and a
+body carries nothing else that decides sampling, so thinking is whatever the model's default is.
 """
 
 from __future__ import annotations
@@ -48,14 +49,18 @@ from tests.c2_support import (
     sampling,
 )
 
+STREAMED: dict[str, Any] = {"stream": True, "stream_options": {"include_usage": True}}
+"""How every call asks for its answer: as a stream that ends with what the call used."""
+
 OPENAI_BODY = {
     "model": LUNA,
     "temperature": 1.0,
     "top_p": 1.0,
     "reasoning_effort": "low",
     "max_completion_tokens": MAX_TOKENS,
+    **STREAMED,
 }
-CLAUDE_BODY = {"model": HAIKU, "temperature": 1.0, "max_completion_tokens": MAX_TOKENS}
+CLAUDE_BODY = {"model": HAIKU, "temperature": 1.0, "max_completion_tokens": MAX_TOKENS, **STREAMED}
 
 
 def test_the_typed_decodings_are_the_designs_rows() -> None:
