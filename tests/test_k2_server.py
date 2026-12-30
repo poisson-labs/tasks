@@ -164,7 +164,7 @@ def scripted_endpoint() -> Iterator[str]:
 
 def tool_messages(run_dir: Path) -> list[str]:
     import verifiers.v1 as vf
-    from verifiers.v1.cli.output import read_episodes
+    from poisson_tasks._wheel import read_episodes
 
     (episode,) = read_episodes(run_dir, vf.Trace)
     return [str(node.message.content) for node in episode.traces[0].nodes

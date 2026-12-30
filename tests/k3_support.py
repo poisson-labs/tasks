@@ -201,7 +201,7 @@ def trace_of(
 
 def run_dir_of(tmp_path: Path, *traces: Any) -> Path:
     """Each trace as one episode of a run directory, written by the wheel's own writer."""
-    from verifiers.v1.cli.output import append_trace
+    from verifiers.v1.utils.trace_store import append_trace
 
     out = tmp_path / f"run{len(list(tmp_path.glob('run*')))}"
     out.mkdir()
