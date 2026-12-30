@@ -632,8 +632,7 @@ class _Progress:
             if score == 1:
                 self.passed[arm] += 1
 
-    def _summarise(self, done: int, spend: float | None = None) -> None:
-        spent = f" · {_format.dollars(spend)} spent" if spend is not None else ""
+    def _summarise(self, done: int, spent: str = "") -> None:
         self.summary.plain = (f"  {done}/{self.total} episodes{spent} · "
                               f"{_format.duration(time.monotonic() - self.started)}")
         self.summary.stylize("dim")
@@ -646,9 +645,7 @@ class _Progress:
             passed = self.passed[arm]
             self.bars.update(self.tasks[arm], completed=self.done[arm],
                              passed=f"{passed} passed" if passed else "")
-        spend = event.get("spend")
-        self._summarise(int(event.get("episodes_done", 0)),
-                        float(spend) if spend is not None else None)
+        self._summarise(int(event.get("episodes_done", 0)), _format.used_so_far(event))
 
     def __exit__(self, *exc: object) -> None:
         self.live.stop()

@@ -805,14 +805,17 @@ class RunResult:
     """How a run ended.
 
     `verdict` is `"done"` or `"stopped"`; `stop_reason` is `None` when done, else one of
-    `"spend_cap"`, `"token_cap"`, `"provider_exhausted"`, `"failure_streak"`, `"watchdog"` and
-    `"interrupted"`.  `episodes_kept` were kept from earlier runs of the folder when this one
-    started; `episodes_run` this call ran to their end and recorded; `episodes_owed` a resume
-    would still run.  `spend` and `tokens` are the run folder's totals from its ledger (`spend`
-    is `None` without a price).  `first_error` carries the first failed episode's status and the
-    provider's own words; `log_tail` the lines of `run.log` the watchdog quotes.  `produced_by`
-    is the record this call wrote to `produced_by.jsonl`, less `at` and `segment`, or `None` when
-    it wrote none (nothing was owed)."""
+    `"spend_cap"`, `"token_cap"`, `"no_usage"` (with a price, an answer reported no usage),
+    `"provider_exhausted"`, `"failure_streak"`, `"watchdog"` and `"interrupted"`.
+    `episodes_kept` were kept from earlier runs of the folder when this one started;
+    `episodes_run` this call ran to their end and recorded; `episodes_owed` a resume would still
+    run.  `spend` and `tokens` are the run folder's totals from its ledger (`spend` is `None`
+    without a price), and `answers_without_usage` and `calls_broken_off` are how many of the
+    folder's calls those totals leave out, because the endpoint did not say what they used.
+    `first_error` carries the first failed episode's status and the provider's own words;
+    `log_tail` the lines of `run.log` the watchdog quotes.  `produced_by` is the record this call
+    wrote to `produced_by.jsonl`, less `at` and `segment`, or `None` when it wrote none (nothing
+    was owed)."""
 
     verdict: str
     stop_reason: str | None
@@ -824,6 +827,8 @@ class RunResult:
     first_error: str | None = None
     log_tail: str | None = None
     produced_by: Mapping[str, Any] | None = None
+    answers_without_usage: int = 0
+    calls_broken_off: int = 0
 
 
 def _secret_forms(key: str) -> list[str]:
@@ -1016,7 +1021,11 @@ class _Counted:
 
 class _Meter:
     """The cap, checked against measured spend: the ledger's total plus every call the
-    episodes in flight have made, call by call."""
+    episodes in flight have made, call by call.
+
+    An answer that does not say what it used leaves the cap with nothing to go by.  With a price in
+    the settings the meter then admits no more calls and no more episodes (`no_usage`), for this
+    run alone: the next run in the folder asks the endpoint again."""
 
     def __init__(
         self,
@@ -1031,6 +1040,7 @@ class _Meter:
         self.spend_cap = spend_cap if rates is not None else None
         self.token_cap = token_cap
         self.in_flight: dict[str, _Counted] = {}
+        self.unreported = False
         self.episodes_in_flight = 0
         self.largest_dollars, self.largest_tokens = ledger.largest
         self.seen = bool(ledger.lines())
@@ -1056,9 +1066,16 @@ class _Meter:
                 dollars += calibration.dollars(counted.usage, self.rates) or 0.0
         return dollars, tokens
 
+    @property
+    def blind(self) -> bool:
+        """Whether a run that counts money can no longer count it.  A price of 0 is a price."""
+        return self.unreported and self.rates is not None
+
     def blocks_dispatch(self) -> str | None:
         """The cap that leaves no room for one more episode beside the ones in flight, or
         `None`."""
+        if self.blind:
+            return "no_usage"
         dollars, tokens = self._spent()
         episodes = self.episodes_in_flight + 1
         if self.spend_cap is not None:
@@ -1071,6 +1088,8 @@ class _Meter:
 
     def refuses_call(self) -> str | None:
         """The cap the measured spend has reached, or `None` when one more call is admitted."""
+        if self.blind:
+            return "no_usage"
         dollars, tokens = self._spent()
         if self.spend_cap is not None and dollars + _EPS >= float(self.spend_cap):
             return "spend_cap"
@@ -1088,6 +1107,7 @@ class _Meter:
         """Count an answer that did not say what it used; one that did is counted by `add_call`."""
         if not _wheel.reports_usage(response.usage):
             self._of(session_id).answers_without_usage += 1
+            self.unreported = True
 
     def add_broken_off(self, session_id: str) -> None:
         self._of(session_id).calls_broken_off += 1
@@ -1130,6 +1150,15 @@ class _State:
             task.cancel()
 
 
+def _without_usage(meter: _Meter) -> str:
+    """What follows for the run from an answer that did not say what it used."""
+    if meter.blind:
+        return "the run sends no more"
+    if meter.token_cap is None:
+        return "what the run uses is not known; Ctrl-C stops the run"
+    return f"the token cap of {meter.token_cap:,} cannot be held; Ctrl-C stops the run"
+
+
 @contextlib.contextmanager
 def _metered_client(meter: _Meter, state: _State) -> Iterator[None]:
     """For the run's length, every model call passes the cap's check before it is sent, and what
@@ -1137,15 +1166,25 @@ def _metered_client(meter: _Meter, state: _State) -> Iterator[None]:
 
     def before(session_id: str) -> None:
         if session_id in state.cut:
-            raise _wheel.ProviderError("this episode was cut by the run's cap", status_code=400)
+            raise _wheel.ProviderError("this episode was cut when the run stopped", status_code=400)
         reason = meter.refuses_call()
         if reason is not None:
             state.cut.add(session_id)
             state.stop(reason)
-            raise _wheel.ProviderError(f"the run's {reason} is reached", status_code=400)
+            raise _wheel.ProviderError(
+                "the endpoint reports no usage, so the run sends no more" if reason == "no_usage"
+                else f"the run's {reason} is reached", status_code=400)
         state.calls_made += 1
 
-    with _wheel.model_calls(before=before, used=meter.add_call, after=meter.add_answer,
+    def after(session_id: str, response: Any) -> None:
+        said = meter.unreported
+        meter.add_answer(session_id, response)
+        if meter.unreported and not said:
+            _logger.warning("an answer reported no usage, so %s", _without_usage(meter))
+        if meter.blind:
+            state.stop("no_usage")
+
+    with _wheel.model_calls(before=before, used=meter.add_call, after=after,
                             broke_off=meter.add_broken_off):
         yield
 
@@ -1357,7 +1396,10 @@ def run_plan(
 
     `caps` holds `spend_usd` and `tokens` (either may be `None`), over the run folder's total.
     `events` is called once for each episode that finishes, with `arm`, `episodes_done`,
-    `episodes_total` and `spend`.  After the first SIGINT it returns the interrupted result;
+    `episodes_total` and the folder's `spend`, `tokens` and `calls_not_counted` (the answers that
+    reported no usage and the calls that broke off before they did).
+
+    After the first SIGINT it returns the interrupted result;
     after a second it raises `KeyboardInterrupt`.  An exception that is not the run's own is
     written to `run.log` with its traceback and raised.  A plan with no arm or no seeds is a
     `ValueError`, before anything is written.  A run that needs more open files than this process
@@ -1428,6 +1470,8 @@ async def _run(
             episodes_owed=0,
             spend=ledger.total_dollars,
             tokens=ledger.total_tokens,
+            answers_without_usage=ledger.answers_without_usage,
+            calls_broken_off=ledger.calls_broken_off,
         )
     # what produced the run, before the segment's first request
     provenance.write_segment(path, record[0], record[1])
@@ -1505,6 +1549,9 @@ async def _run(
         handler.flush()
         raise KeyboardInterrupt
     owed = total - kept_before - state.kept_this_run
+    if state.stop_reason == "no_usage" and not owed:
+        # the answer came at the end of the last episode, and there was nothing left to stop
+        state.stop_reason = None
     if state.stop_reason is None and owed and state.run and state.scored == 0:
         state.stop("failure_streak")
     if state.stop_reason is None:
@@ -1523,6 +1570,8 @@ async def _run(
         first_error=state.first_error,
         log_tail=_tail(path / _LOG_FILE) if state.stop_reason == "watchdog" else None,
         produced_by=dict(record[0]),
+        answers_without_usage=ledger.answers_without_usage,
+        calls_broken_off=ledger.calls_broken_off,
     )
 
 
@@ -1592,7 +1641,7 @@ async def _run_arm_of_plan(
         meter.saw_episode(line)
         state.finished += 1
         if cut:
-            _logger.info("an episode of %s cut by the %s", name, state.stop_reason)
+            _logger.info("an episode of %s was cut: %s", name, state.stop_reason)
             return
         calibration.note_answers(out, episode)
         await _append_trace(out, episode, lock, scrub)
@@ -1629,6 +1678,8 @@ async def _run_arm_of_plan(
                     "episodes_done": done,
                     "episodes_total": total,
                     "spend": ledger.total_dollars,
+                    "tokens": ledger.total_tokens,
+                    "calls_not_counted": ledger.answers_without_usage + ledger.calls_broken_off,
                 }
             )
 

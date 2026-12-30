@@ -101,8 +101,7 @@ class _Progress:
 
     def advance(self, event: Mapping[str, Any]) -> None:
         done = int(event.get("episodes_done", 0))
-        spend = event.get("spend")
-        spent = f" · {_format.dollars(float(spend))} spent" if spend is not None else ""
+        spent = _format.used_so_far(event)
         line = (f"  {done}/{self.total} episodes · {event.get('arm', '')}{spent} · "
                 f"{_format.duration(time.monotonic() - self.started)}")
         line = self.ui.text(line, sys.stderr)

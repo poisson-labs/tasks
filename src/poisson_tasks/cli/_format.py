@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from math import floor, log10
+from typing import Any
 
 
 def rate(value: float) -> str:
@@ -33,6 +34,26 @@ def dollars(value: float) -> str:
         return f"${value:.2f}"
     kept = _significant(value, 2)
     return f"${kept:.{max(2, 1 - floor(log10(kept)))}f}"
+
+
+def used(spent: float | None, tokens: int, without: int = 0) -> str:
+    """What a run spent, as every sentence that says it words it: `$0.24 spent`, or with no price
+    `8,800 tokens used`.  `without` is how many of its calls never said what they used: then it is
+    `at least` that much, or not known when no call said."""
+    if without and not tokens:
+        return "the tokens used are not known" if spent is None else "what was spent is not known"
+    words = f"{count(tokens)} tokens used" if spent is None else f"{dollars(spent)} spent"
+    return f"at least {words}" if without else words
+
+
+def used_so_far(event: Mapping[str, Any]) -> str:
+    """What the progress line says a run has spent, from one of the run's events: nothing without
+    a price."""
+    spend = event.get("spend")
+    if spend is None:
+        return ""
+    return " · " + used(float(spend), int(event.get("tokens") or 0),
+                        int(event.get("calls_not_counted") or 0))
 
 
 def about(value: float) -> str:
