@@ -28,8 +28,9 @@ Shapes decided here
 taskset id `poisson-tasks`, the arm as its six-field mapping, the plan's seeds,
 `num_rollouts` = attempts, the model, `client.base_url` and `client.api_key_var` (the variable's
 name, never a key), the declared decoding with "not sent" fields left out, `env.agent.max_turns` =
-the plan's turn cap, and `push = false`.  The token limit goes out as `max_completion_tokens`, as
-`run_config_for` sends it (frozen CAL tests pin why).
+the plan's turn cap, and no `push`: verifiers' program uploads nothing, and refuses the name.  The
+token limit goes out as `max_completion_tokens`, as `run_config_for` sends it (frozen CAL tests pin
+why).
 
 **2. `calibration.run_cell(spec, *, seeds, attempts, decoding, output_dir, model, client, budget,
 …)`** runs one arm's cell for any design and returns `RunOutcome`; its run folder under
@@ -168,7 +169,7 @@ def test_fd3_11_the_export_config_holds_the_plan(
     assert loaded["model"] == "fixture-reference"
     assert loaded["client"]["base_url"] == plan.model.base_url
     assert loaded["client"]["api_key_var"] == KEY_VAR
-    assert loaded["push"] is False
+    assert "push" not in mapping and "push" not in loaded
     assert loaded["env"]["agent"]["max_turns"] == 17
     assert loaded["env"]["agent"]["harness"]["id"] == "null"
     assert loaded["env"]["agent"]["runtime"]["type"] == "subprocess"
