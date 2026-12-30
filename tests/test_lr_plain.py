@@ -12,6 +12,9 @@ The invariants.
   and writes the same files byte for byte, in the plain lane as in the extra's lane (but
   `--version`'s parenthetical, LR.21); and `export.ExportTaskData`'s JSON equals the plain task
   line's for every task of every published arm, on the cards' seeds, and of an own-tools set.
+  Retrofitted for verifiers 0.5.2, whose task data has fields the line does not: the line keeps
+  every key it had, each side reads the other's and says what its own maker says, and the task
+  rebuilt from either is the task.
 - **LR.10** `generate`'s files are 0.4.2's byte for byte and every task id is 0.4.2's: the files of
   four plans equal the digests 0.4.2 wrote; both generator hashes are unmoved; the digest gate's
   438 tests are collected in this lane and none is on the plain lane's list.  Retrofitted on main
@@ -338,7 +341,45 @@ def dumped(value: Any) -> Any:
     return value.model_dump(mode="json") if isinstance(value, BaseModel) else value
 
 
-def test_lr_9_the_plain_task_line_is_export_task_datas_json_for_every_published_task() -> None:
+THE_LINES_OWN = ["network_allow", "network_block"]
+"""What a task line has under names of its own: verifiers 0.5.2 holds the two in one, `network`."""
+
+
+def shared_fields(line: Any, export: Any) -> list[str]:
+    """The fields of a task line's model, less `THE_LINES_OWN`: every one is a field of the
+    export's task data too, in the same order."""
+    ours = [field for field in line.model_fields if field not in THE_LINES_OWN]
+    assert [field for field in line.model_fields if field in THE_LINES_OWN] == THE_LINES_OWN
+    assert [field for field in export.model_fields if field in ours] == ours
+    return ours
+
+
+def without_namespace(prompt: Any) -> Any:
+    """The prompt less the `namespace` verifiers 0.5.2 writes on each tool call, always null here:
+    the line's tool calls have none."""
+    if not isinstance(prompt, list):
+        return prompt
+    kept = json.loads(json.dumps(prompt))
+    for call in (call for message in kept for call in message.get("tool_calls") or []):
+        assert call.pop("namespace") is None
+    return kept
+
+
+def each_reads_the_others(line: Any, text: str, theirs: Any) -> Any:
+    """A task's line `text` and the export's data of the same task hold the same values, and each
+    side's model reads the other's text and writes what its own maker writes.  Gives the export's
+    data as read from the line."""
+    mine, other = json.loads(text), json.loads(theirs.model_dump_json())
+    other["prompt"] = without_namespace(other["prompt"])
+    assert {key: mine[key] for key in mine if key not in THE_LINES_OWN} == {
+        key: other[key] for key in other if key in mine}
+    read = type(theirs).model_validate_json(text)
+    assert read.model_dump_json() == theirs.model_dump_json()
+    assert line.model_validate_json(theirs.model_dump_json()).model_dump_json() == text
+    return read
+
+
+def test_lr_9_the_plain_task_line_and_the_export_read_each_other_for_every_published_task() -> None:
     import verifiers.v1 as vf
 
     from poisson_tasks import calibration, export, task_lines, tasks
@@ -346,9 +387,8 @@ def test_lr_9_the_plain_task_line_is_export_task_datas_json_for_every_published_
     assert issubclass(export.ExportTaskData, vf.TaskData)
     first = task_lines._data_from_bundle(tasks.generate(calibration.arm_specs()[0],
                                                         calibration.seed_list()[0]))
-    assert list(type(first).model_fields) == list(export.ExportTaskData.model_fields)
-    for field, info in export.ExportTaskData.model_fields.items():
-        plain = type(first).model_fields[field]
+    for field in shared_fields(type(first), export.ExportTaskData):
+        info, plain = export.ExportTaskData.model_fields[field], type(first).model_fields[field]
         assert dumped(plain.get_default(call_default_factory=True)) == dumped(
             info.get_default(call_default_factory=True)), field
     for spec in calibration.arm_specs():
@@ -357,11 +397,13 @@ def test_lr_9_the_plain_task_line_is_export_task_datas_json_for_every_published_
             theirs = export.task_from_bundle(bundle).data
             assert isinstance(theirs, export.ExportTaskData)
             line = task_lines._data_from_bundle(bundle).model_dump_json()
-            assert line == theirs.model_dump_json(), (spec, seed)
             assert type(first).model_validate_json(line).model_dump_json() == line
+            read = each_reads_the_others(type(first), line, theirs)
+            assert export.bundle_from_data(read) == bundle, (spec, seed)
+            assert export.bundle_from_data(theirs) == bundle, (spec, seed)
 
 
-def test_lr_9_the_plain_own_task_line_is_own_task_datas_json(tmp_path: Path) -> None:
+def test_lr_9_the_plain_own_task_line_and_the_own_export_read_each_other(tmp_path: Path) -> None:
     from poisson_tasks import runs, task_lines
     from poisson_tasks.own import export as own_export
 
@@ -375,8 +417,10 @@ def test_lr_9_the_plain_own_task_line_is_own_task_datas_json(tmp_path: Path) -> 
         for bundle in runs.own_bundles(plan, spec, plan.seeds):
             theirs = own_export.task_from_bundle(bundle).data
             plain = task_lines._own_data_from_bundle(bundle)
-            assert list(type(plain).model_fields) == list(own_export.OwnTaskData.model_fields)
-            assert plain.model_dump_json() == theirs.model_dump_json(), (spec, bundle.seed)
+            assert shared_fields(type(plain), own_export.OwnTaskData)
+            read = each_reads_the_others(type(plain), plain.model_dump_json(), theirs)
+            assert own_export.bundle_from_data(read) == bundle, (spec, bundle.seed)
+            assert own_export.bundle_from_data(theirs) == bundle, (spec, bundle.seed)
             count += 1
     assert count >= 6, count
 
