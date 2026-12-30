@@ -1195,9 +1195,11 @@ def _answers(row: str) -> dict[str, list[Any]]:
     in the order the calls were made; a call the harness refused has none."""
     try:
         import verifiers.v1 as vf
-        from pydantic import TypeAdapter
 
-        trace = TypeAdapter(vf.Trace).validate_python(json.loads(row)["traces"][0])
+        from poisson_tasks._wheel import as_written_today, type_adapter
+
+        trace = type_adapter(vf.Trace).validate_python(
+            as_written_today(json.loads(row)["traces"][0]))
     except (ValueError, KeyError, IndexError, TypeError, ImportError):
         return {}
     open_calls: list[tuple[str, str]] = []

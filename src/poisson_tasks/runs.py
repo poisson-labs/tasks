@@ -106,7 +106,7 @@ from collections.abc import AsyncIterator, Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from poisson_tasks import calibration, cards
+from poisson_tasks import _wheel, calibration, cards
 from poisson_tasks.arms import split_prefix
 from poisson_tasks.config import Plan, PriceConfig, plan_hash
 from poisson_tasks.knobs import ArmSpec, arm_id
@@ -767,14 +767,12 @@ def _card_note_to_log(plan: Plan, spec: ArmSpec) -> Iterator[None]:
 def _arm_config(plan: Plan, arm: ArmSpec, folder: Path, concurrency: int) -> Any:
     """The config `run_plan` runs an arm with: `verifiers_config`'s, in the run folder, named
     as `run_arm` names an arm's folder, at the run's concurrency."""
-    from verifiers.v1.configs.cli.eval import EvalConfig
-
     mapping = verifiers_config(plan, arm)
     name = calibration._run_dir_name(arm)
     mapping["output_dir"] = str(folder)
     mapping["run"] = {"name": name, "dir": name}
     mapping["max_concurrent"] = int(concurrency)
-    return EvalConfig.model_validate(mapping)
+    return _wheel.EvalConfig.model_validate(mapping)
 
 
 # ---------------------------------------------------------------------------
@@ -1204,8 +1202,7 @@ def _harness_environment() -> Iterator[None]:
     os.environ["UV_NO_MODIFY_PATH"] = "1"
     if not saved[_EXCLUDE_NEWER_VAR]:
         os.environ[_EXCLUDE_NEWER_VAR] = HARNESS_EXCLUDE_NEWER
-    from verifiers.v1.runtimes import base
-
+    base = _wheel.runtimes_base
     bootstrap = getattr(base, "_ENSURE_UV", None)
     if isinstance(bootstrap, str):
         base._ENSURE_UV = guard_uv_bootstrap(bootstrap)
@@ -1232,10 +1229,9 @@ def _errors_masked(value: Any, scrub: _Scrub) -> Any:
     """`value` with every provider error in it masked, its message and its traceback, and every
     other field the same object; `value` itself when no error in it holds part of the key."""
     from pydantic import BaseModel
-    from verifiers.v1.trace import Error
 
     changed: dict[str, Any] = {}
-    if isinstance(value, Error):
+    if isinstance(value, _wheel.TraceError):
         for name in ("message", "traceback"):
             text = getattr(value, name)
             if text is not None and (masked := scrub.text(text)) != text:
@@ -1280,11 +1276,8 @@ async def _append_trace(out: Path, episode: Any, lock: asyncio.Lock, scrub: _Scr
     """One finished episode as one line of the arm's `traces.jsonl`, as the wheel writes it,
     with the key masked in its provider errors, and anywhere else it is whole; written whole
     even under cancellation."""
-    from verifiers.v1.cli.output import type_adapter
-    from verifiers.v1.utils.aio import run_shielded
-
     shown = _errors_masked(episode, scrub)
-    text = type_adapter(type(shown)).dump_json(shown, exclude_none=True).decode("utf-8")
+    text = _wheel.type_adapter(type(shown)).dump_json(shown, exclude_none=True).decode("utf-8")
     if scrub.holds_key(text):
         text = _key_masked(text, scrub)
 
@@ -1296,7 +1289,7 @@ async def _append_trace(out: Path, episode: Any, lock: asyncio.Lock, scrub: _Scr
         async with lock:
             await asyncio.to_thread(write)
 
-    await run_shielded(persist())
+    await _wheel.run_shielded(persist())
 
 
 def _secrets(plan: Plan) -> list[str]:
@@ -1504,24 +1497,20 @@ async def _run_arm_of_plan(
     the cap leaves room, recorded as they end."""
     import verifiers.v1 as vf
     from verifiers.v1.cli.eval import resume as wheel_resume
-    from verifiers.v1.cli.output import output_path, save_config
-    from verifiers.v1.cli.resume import distribute
-    from verifiers.v1.episode import EvalRunInfo
-    from verifiers.v1.utils.loaders import load_environment
 
     with _card_note_to_log(plan, spec):
         config = _arm_config(plan, spec, path, concurrency)
-        env = load_environment(config.env)
+        env = _wheel.load_environment(config.env)
         tasks = list(env.taskset)
-    out = Path(output_path(config))
+    out = Path(_wheel.output_path(config))
     out.mkdir(parents=True, exist_ok=True)
     keys = [task.hash for task in tasks]
     if (out / _TRACES_FILE).exists():
         calibration._tally_failures_on_disk(out)
         kept, owed = wheel_resume.load(out, keys, config.num_rollouts, env.complete)
-        counts = distribute(keys, owed, config.num_rollouts)
+        counts = _wheel.distribute(keys, owed, config.num_rollouts)
     else:
-        save_config(config, out)
+        _wheel.save_config(config, out)
         kept, counts = [], [config.num_rollouts] * len(tasks)
     schedule = [(task, count) for task, count in zip(tasks, counts, strict=True) if count]
     attempts: dict[str, int] = {key: 0 for key in keys}
@@ -1536,7 +1525,7 @@ async def _run_arm_of_plan(
         return
 
     async def on_complete(episode: Any) -> None:
-        episode.record_run(EvalRunInfo(id=config.run.id, name=config.run.name))
+        episode.record_run(_wheel.EvalRunInfo(id=config.run.id, name=config.run.name))
         sessions = [str(trace.id) for trace in getattr(episode, "traces", []) or []]
         meter.take(sessions)
         cut = any(session in state.cut for session in sessions)

@@ -115,6 +115,7 @@ if __name__ == "__main__":
     early()
     refuse_without_verifiers("python -m poisson_tasks.calibration_run")
 
+from poisson_tasks import _wheel  # noqa: E402
 from poisson_tasks import calibration as _cal  # noqa: E402
 from poisson_tasks import card_models as _models  # noqa: E402
 from poisson_tasks.knobs import ArmSpec as _ArmSpec  # noqa: E402
@@ -602,7 +603,7 @@ def check_thinking_off(pin: ServePin, base_url: str) -> dict[str, _Any]:
     body: dict[str, _Any] = {
         "model": pin.served_name,
         "messages": [{"role": "user", "content": "Reply with the single word: ready"}],
-        **config.sampling.wire_args(),
+        **_wheel.wire_args(config.sampling),
     }
     status, reply = _http("POST", base_url + "/chat/completions", body, timeout=300.0)
     if status != 200 or not isinstance(reply, dict):

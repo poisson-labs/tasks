@@ -125,6 +125,7 @@ from collections.abc import Sequence as _Sequence
 from typing import Any as _Any
 from typing import cast as _cast
 
+from poisson_tasks import _wheel
 from poisson_tasks import provenance as _provenance
 from poisson_tasks.arms import DEFAULT_GENERATOR_VERSION as _DEFAULT_GENERATOR_VERSION
 from poisson_tasks.arms import EXPERIMENTAL_KNOBS as _EXPERIMENTAL_KNOBS
@@ -286,8 +287,8 @@ _PASSED = "passed"
 _OVERSHOOT = "overshoot"
 _VERIFIER_ERROR = "verifier_error"
 
-# The wheel's four SamplingConfig fields.  Each defaults to `None` in the wheel and `wire_args`
-# drops it, so an unset field is absent from the request and the provider's default applies.
+# The wheel's four SamplingConfig fields.  Each defaults to `None` in the wheel, which leaves such a
+# field out of the request, so the provider's default applies to a field that is not set.
 SAMPLING_FIELDS = ("temperature", "top_p", "reasoning_effort", "max_tokens")
 # The settings file's word for a decoding field the run leaves out (`config.py`): the field is
 # then not in the config and not in any request, and the provider's own default applies.
@@ -2734,23 +2735,23 @@ def run_config_for(
     """The documented command's config and the calibration run's, so the difference is
     enumerable: exactly the seed list, `-r` and the declared sampling fields."""
     import verifiers.v1 as _vf
-    from verifiers.v1.configs.cli.eval import EvalConfig
 
     shared: dict[str, _Any] = {"model": model, "push": False}
     if client is not None:
         shared["client"] = client
     if output_dir is not None:
         shared["output_dir"] = _pathlib.Path(output_dir)
-    documented = EvalConfig(env=_env_config(spec, DOCUMENTED_SEEDS), **shared)
+    documented = _wheel.EvalConfig(env=_env_config(spec, DOCUMENTED_SEEDS), **shared)
     if run_dir is not None:
         shared["run"] = {"name": run_dir, "dir": run_dir}
     check_decoding(DECODING)
     # The token limit goes out as `max_completion_tokens`: OpenAI's reasoning models refuse
     # `max_tokens` with a 400, and vLLM's chat endpoint takes either, reading this one first.
     # `SamplingConfig.max_tokens` serialises as `max_tokens` whichever alias fills it, so the
-    # limit rides `extra_body`, which `wire_args` flattens into the request unchanged.
+    # limit rides `extra_body`, which is lifted into the request; the request is sent with the
+    # limit under this name whatever the wheel makes of it (`_wheel.request_as_before`).
     declared = {name: value for name, value in DECODING.items() if name != "max_tokens"}
-    calibration = EvalConfig(
+    calibration = _wheel.EvalConfig(
         env=_env_config(spec, seed_list(spec)),
         num_rollouts=N,
         sampling=_vf.SamplingConfig(
@@ -2901,22 +2902,18 @@ def _row_signals(row: _Mapping[str, _Any]) -> EpisodeSignals:
 async def _run_arm(config: _Any, budget: _Mapping[str, _Any]) -> RunOutcome:
     import verifiers.v1 as _vf
     from verifiers.v1.cli.eval import resume as _resume
-    from verifiers.v1.cli.output import append_episode, output_path, save_config
-    from verifiers.v1.cli.resume import distribute
-    from verifiers.v1.episode import EvalRunInfo
-    from verifiers.v1.utils.loaders import load_environment
 
-    env = load_environment(config.env)
+    env = _wheel.load_environment(config.env)
     tasks = list(env.taskset)
-    out = _pathlib.Path(output_path(config))
+    out = _pathlib.Path(_wheel.output_path(config))
     out.mkdir(parents=True, exist_ok=True)
     keys = [task.hash for task in tasks]
     if (out / TRACES_FILE).exists():
         _tally_failures_on_disk(out)
         kept, owed = _resume.load(out, keys, config.num_rollouts, env.complete)
-        counts = distribute(keys, owed, config.num_rollouts)
+        counts = _wheel.distribute(keys, owed, config.num_rollouts)
     else:
-        save_config(config, out)
+        _wheel.save_config(config, out)
         kept, owed, counts = [], {}, [config.num_rollouts] * len(tasks)
     plan = [(task, count) for task, count in zip(tasks, counts, strict=True) if count]
     attempts = {key: 0 for key in keys}
@@ -2932,9 +2929,9 @@ async def _run_arm(config: _Any, budget: _Mapping[str, _Any]) -> RunOutcome:
     semaphore = _asyncio.Semaphore(config.max_concurrent or 128)
 
     async def on_complete(episode: _Any) -> None:
-        episode.record_run(EvalRunInfo(id=config.run.id, name=config.run.name))
+        episode.record_run(_wheel.EvalRunInfo(id=config.run.id, name=config.run.name))
         note_answers(out, episode)
-        await append_episode(out, episode, lock)
+        await _wheel.append_episode(out, episode, lock)
         attempt = attempts.get(episode.task.hash, 0)
         attempts[episode.task.hash] = attempt + 1
         state["tokens"] += _episode_tokens(episode)
@@ -3029,7 +3026,6 @@ def _cell_config(
     config with the design's seeds, attempts and decoding in place of the published ones, and
     the same run folder name.  With `own`, the arm's tasks are made on that tool file."""
     import verifiers.v1 as _vf
-    from verifiers.v1.configs.cli.eval import EvalConfig
 
     run_dir = _run_dir_name(spec)
     shared: dict[str, _Any] = {
@@ -3040,7 +3036,7 @@ def _cell_config(
     }
     if client is not None:
         shared["client"] = client
-    return EvalConfig(
+    return _wheel.EvalConfig(
         env=_env_config(spec, seeds, own),
         num_rollouts=int(attempts),
         sampling=_vf.SamplingConfig(**_sampling_fields(decoding)),
@@ -3538,11 +3534,10 @@ def records_from_run(
     by its id, so that the file is read once.
     """
     import verifiers.v1 as _vf
-    from verifiers.v1.cli.output import read_episodes
 
     from poisson_tasks.export import ExportTaskData, _verdict, bundle_from_data
 
-    episodes = read_episodes(_pathlib.Path(run_dir), _vf.Trace)
+    episodes = _wheel.read_episodes(_pathlib.Path(run_dir), _vf.Trace)
     attempts: dict[str, int] = {}
     out: list[EpisodeRecord] = []
     v2 = _v2_reader(_pathlib.Path(run_dir)) if card_version >= 2 else None
