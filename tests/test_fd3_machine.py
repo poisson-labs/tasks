@@ -59,6 +59,7 @@ import json
 import logging
 import os
 import re
+import shutil
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -96,6 +97,8 @@ pytestmark = needs_uv
 
 RECORDING_PIP = """#!/bin/sh
 env > "{record}"
+mkdir -p "$HOME/.local/bin"
+ln -sf "{uv}" "$HOME/.local/bin/uv"
 exit 0
 """
 
@@ -134,7 +137,8 @@ def machine_run(tmp_path_factory: pytest.TempPathFactory) -> Iterator[dict[str, 
         folder.mkdir()
     record = base / "bootstrap-env.txt"
     # a uv too old for the harness first, so that the bootstrap runs and its `pip` records (0.4.1)
-    stubs = stub_bin(base / "bin", pip=RECORDING_PIP.format(record=record), old_uv=True)
+    stubs = stub_bin(base / "bin", pip=RECORDING_PIP.format(record=record, uv=shutil.which("uv")),
+                     old_uv=True)
     writes = base / "writes.txt"
     mark = new_mark()
     model = FixtureModel()
