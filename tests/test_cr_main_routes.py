@@ -94,8 +94,8 @@ def verdicts_of(row: dict[str, Any]) -> tuple[str, str]:
     """The strict label of the row's calls judged in the order made, one per turn as the harness
     sent them, and the one its calls ordered by the numbers their answers open with get."""
     import verifiers.v1 as vf
-    from pydantic import TypeAdapter
 
+    from poisson_tasks import _wheel
     from poisson_tasks.export import _ordered_turns
     from poisson_tasks.own.export import _EXPORT_FORMAT, OwnTaskData, bundle_from_data
     from poisson_tasks.own.verdict import verify
@@ -109,7 +109,8 @@ def verdicts_of(row: dict[str, Any]) -> tuple[str, str]:
     if reply is not None:
         turns.append(Turn(content=reply, calls=(), finish_reason="stop"))
     made = verify(bundle, tuple(turns), reply is not None, limit, _EXPORT_FORMAT)
-    trace = TypeAdapter(vf.Trace).validate_python(json.loads(json.dumps(written)))
+    trace = _wheel.type_adapter(vf.Trace).validate_python(
+        _wheel.as_written_today(json.loads(json.dumps(written))))
     by_number_turns, ended = _ordered_turns(trace)
     by_number = verify(bundle, by_number_turns, ended, limit, _EXPORT_FORMAT)
     return made.strict_label, by_number.strict_label
