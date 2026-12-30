@@ -42,7 +42,7 @@ import os
 from collections.abc import Iterator, Mapping, Sequence
 from typing import Any
 
-from poisson_tasks import surface
+from poisson_tasks import _wheel, surface
 from poisson_tasks.engine import init_state
 from poisson_tasks.replies import reply_of
 from poisson_tasks.tasks import FormatSpec, Turn, Verdict, scenario_for, verify
@@ -577,12 +577,12 @@ def _from_traces_row(row: Mapping[str, Any]) -> Transcript:
             "the traces.jsonl row records no trace, so there is no attempt to judge"
         )
     import verifiers.v1 as vf
-    from pydantic import TypeAdapter
 
     from poisson_tasks.calibration import _is_own_task
 
     try:
-        trace = TypeAdapter(vf.Trace).validate_python(traces[0])
+        trace = _wheel.type_adapter(vf.Trace).validate_python(
+            _wheel.as_written_today(traces[0]))
     except ValueError as reason:
         first = str(reason).splitlines()[0]
         raise ValueError(f"the traces.jsonl row's first trace cannot be read ({first})") from None

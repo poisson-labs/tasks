@@ -23,6 +23,7 @@ from __future__ import annotations
 import json
 import tempfile
 import zipfile
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -269,7 +270,8 @@ def _run_card(ctx: Context) -> Result:
     else:
         sentence = f"card for {model_name}: {plan_text}"
     made_with = provenance.made_with(record, resumes=provenance.unrecorded_resumes(folder))
-    rows: list[Any] = [Row("run", _run_words(folder)), Row("made with", made_with), Levels(cells)]
+    rows: list[Any] = [Row("run", _run_words(folder, made.records)), Row("made with", made_with),
+                       Levels(cells)]
     note = _depth_note(made.document, cells)
     if note is not None:
         rows.append(Row("about depth", note))
@@ -343,8 +345,10 @@ def _beside_words(folder: Path, artifact: Any) -> tuple[str, str] | None:
         "beside it")
 
 
-def _run_words(folder: Path) -> str:
-    """The run folder's name, the dollars it spent and the episodes kept of total (G17)."""
+def _run_words(folder: Path, records: Iterable[Any]) -> str:
+    """The run folder's name, the dollars it spent and the episodes kept of total (G17).  Answers
+    that did not say what they used are counted by the run's ledger, and in a run made before it
+    did, by the saved rows."""
     from poisson_tasks import config, runs
     from poisson_tasks.knobs import ArmSpec
 
@@ -358,8 +362,9 @@ def _run_words(folder: Path) -> str:
                                  and json.loads(row).get("ok")))
     price = plan["model"].get("price")
     spent = runs.SpendLedger(folder, price=config.PriceConfig(**price) if price else None)
-    dollars = (f" · {_format.dollars(spent.total_dollars)} spent"
-               if spent.total_dollars is not None else "")
+    without = spent.answers_without_usage or sum(row.answers_without_usage or 0 for row in records)
+    dollars = ("" if spent.total_dollars is None else " · " + _format.used(
+        spent.total_dollars, spent.total_tokens, without + spent.calls_broken_off))
     return f"{folder.name}{dollars} · {kept} of {len(plan['arms']) * per_arm}"
 
 

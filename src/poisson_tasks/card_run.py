@@ -1079,6 +1079,10 @@ class _Phase:
     owed: int = 0
 
 
+_PlanFor = _Callable[[_Sequence[str], _Sequence[int], int, bool], _Any]
+"""A plan of the design: its arms, seeds and attempts, and whether the arms are on a tool file."""
+
+
 def _run_phase(
     folder: _pathlib.Path,
     subs: _Sequence[str],
@@ -1089,7 +1093,7 @@ def _run_phase(
     phase: str,
     cap: float,
     concurrency: int,
-    plan_for: _Callable[[_Sequence[str], _Sequence[int], int, bool], _Any],
+    plan_for: _PlanFor,
 ) -> _Phase:
     """A phase through the run engine: the built-in arms' plan, then the own-tools arms', each
     in its own folder, under what the cap leaves once every other folder's spend is counted.
@@ -1120,10 +1124,35 @@ def _run_phase(
     return out
 
 
-_RESUMABLE = ("spend_cap", "token_cap", "provider_exhausted", "interrupted", "watchdog")
-"""The stops a run goes on from when it is called again: a cap, the provider out of credit, an
-interrupt, a start that hung.  A streak of failed episodes is none of them: it is phase 1's
-first stop, or an arm the run leaves void."""
+_RESUMABLE = ("spend_cap", "token_cap", "no_usage", "provider_exhausted", "interrupted",
+              "watchdog")
+"""The stops a run goes on from when it is called again: a cap, an answer that reported no usage
+and so left the cap with nothing to go by, the provider out of credit, an interrupt, a start that
+hung.  A streak of failed episodes is none of them: it is phase 1's first stop, or an arm the run
+leaves void."""
+
+
+def _owes(folder: _pathlib.Path, design: Design, plan_for: _PlanFor) -> bool:
+    """Whether a run called on this folder now would run an episode: not one phase 1 stopped, nor
+    one that finished, and phase 1's own folders only until it has been judged."""
+    from poisson_tasks import runs as _runs
+
+    phase1, status = _read_json(folder / "phase1.json"), _read_json(folder / "status.json")
+    judged = isinstance(phase1, dict)
+    if judged and not phase1.get("passed"):
+        return False
+    if (isinstance(status, dict) and status.get("phase") == "card"
+            and status.get("verdict") == "done"):
+        return False
+    phases = [(_CARD_DIRS, design.seeds, design.attempts)]
+    if not judged:
+        phases.append((_PHASE1_DIRS, design.phase1_seeds, design.phase1_attempts))
+    return any(
+        _runs._status(plan_for(arms, seeds, attempts, own), folder / sub) == "resume"
+        for subs, seeds, attempts in phases
+        for sub, arms, own in zip(subs, (design.built_in, design.own), (False, True), strict=True)
+        if arms
+    )
 
 
 def run_card(
@@ -1149,6 +1178,7 @@ def run_card(
     Returns 0 when every arm is complete, 2 when phase 1 stopped the run, 4 when a stop left
     episodes owed, and 1, with one `error:` line, when it refused before anything was spent."""
     from poisson_tasks import _open_files
+    from poisson_tasks import provenance as _provenance
     from poisson_tasks import providers as _providers
 
     chosen = MODELS.get(model) if row is None else row
@@ -1172,6 +1202,22 @@ def run_card(
         return _refuse(str(error))
     url = chosen.base_url if base_url is None else base_url
     variable = key_var or _config.PRESETS[chosen.provider].api_key_env or _probe.KEY_VAR
+    folder = _pathlib.Path(folder)
+
+    def plan_for(arms: _Sequence[str], seeds: _Sequence[int], attempts: int, own: bool) -> _Any:
+        return _plan(
+            design, arms, seeds, attempts, model=model, row=chosen, base_url=url,
+            key_var=variable, own=own_tools() if own else None,
+        )
+
+    try:
+        # one card is made from all four, so one of them alone cannot be of another version
+        _provenance.check_harness_versions(
+            [folder / sub for sub in (*_PHASE1_DIRS, *_CARD_DIRS)],
+            lambda: _owes(folder, design, plan_for),
+        )
+    except ValueError as error:
+        return _refuse(str(error))
     try:
         key = _probe.load_key(env_file, variable)
     except _probe.KeyMissing as error:
@@ -1187,7 +1233,6 @@ def run_card(
         return _refuse(
             f"{check.detail} (the key was read from {_pathlib.Path(env_file).resolve()})"
         )
-    folder = _pathlib.Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     record_path = folder / "record.json"
     price = chosen.price
@@ -1234,12 +1279,6 @@ def run_card(
         f"after phase 1's {len(design.arms) * design.phase1_episodes_per_arm}; cap ${cap:.2f} "
         f"(registered ${chosen.cap:.2f}), {concurrency} at once"
     )
-
-    def plan_for(arms: _Sequence[str], seeds: _Sequence[int], attempts: int, own: bool) -> _Any:
-        return _plan(
-            design, arms, seeds, attempts, model=model, row=chosen, base_url=url,
-            key_var=variable, own=own_tools() if own else None,
-        )
 
     def stopped(phase: str, ended: _Phase, spent: float, ran: int) -> int:
         _write_json(

@@ -1,0 +1,56 @@
+version = 1
+
+[model]
+provider = "openai-compatible"
+name = "scripted"
+base_url = "http://127.0.0.1:21571/v1"
+api_key_env = "FIXTURE_API_KEY"
+
+[model.price]
+input = 10.0
+cached_input = 5.0
+output = 20.0
+read_on = "2026-09-25"
+
+[measure]
+preset = "custom"
+knob = "shape"
+levels = [1, 2]
+
+[tasks]
+per_level = 2
+attempts = 2
+
+[decoding]
+temperature = 1.0
+top_p = 1.0
+reasoning_effort = "low"
+max_tokens = 2048
+
+[limits]
+spend_usd = 100.0
+max_model_calls = 32
+concurrency = 1
+
+[output]
+runs = "runs"
+tasks = "tasks"
+
+[own]
+file = "tools.json"
+format = "auto"
+name = "acme"
+read = []
+write = []
+
+[[own.flow]]
+from = "search_orders"
+field = "orders[].order_id"
+to = "get_order"
+param = "order_id"
+
+[[own.flow]]
+from = "get_order"
+field = "order_id"
+to = "refund_order"
+param = "order_id"

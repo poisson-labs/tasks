@@ -201,6 +201,8 @@ A per-episode record (`calibration.EpisodeRecord`) carries two fields for the `b
 
 A record's `ended_without_text` is `True` when the episode is `verifier_error` only because its last message held no text, and is left out of every other record's line. Such an episode is scored, as a failed attempt; every other `verifier_error` leaves the denominator.
 
+A record's `answers_without_usage` is how many of the episode's answers did not say what they used, and is left out of the line where every answer said. With it the record's token counts are less than the episode used.
+
 ## Your own tools
 
 `own.read_tools` reads an OpenAI tools file, an MCP tool list or an OpenAPI document (as bytes) into one form, refusing in one line each what it cannot use. [own-tools.md](own-tools.md) describes what to do with the result.
@@ -439,9 +441,9 @@ Each cell:
 | `episodes_scored` | how many episodes were scored |
 | `instrument_count` | how many episodes failed for a reason that is not the model's; one that ended with no reply is not among them |
 | `model_calls_median` | the median model calls per episode |
-| `tokens_median` | the median tokens per episode |
+| `tokens_median` | the median tokens per episode, or null where an answer reported no usage |
 | `episode_seconds_median` | the median seconds per episode, or null where it was not recorded |
-| `dollars` | what the cell cost, or null without a price |
+| `dollars` | what the cell cost, or null without a price or where an answer reported no usage |
 | `outcome_mix` | how many episodes ended in each outcome |
 
 ### The probe's knob_status.json

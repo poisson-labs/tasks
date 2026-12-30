@@ -523,8 +523,6 @@ def test_the_runs_tasks_carry_the_intents_and_the_folder_keys_match_them(tmp_pat
     text = own_text('preset = "first-look"',
                     '\n[own.intents]\nrefund_order = "refund a customer\'s order"\n')
     plan = config.resolve_plan(config.loads_config(text), root=tmp_path)
-    from poisson_tasks.own.export import task_from_bundle
-
     for spec in plan.arms:
         bundles = runs.own_bundles(plan, spec, plan.seeds)
         expected = [generator.generate(toolset, spec, seed, flows=flows,
@@ -532,8 +530,8 @@ def test_the_runs_tasks_carry_the_intents_and_the_folder_keys_match_them(tmp_pat
                     for seed in plan.seeds]
         assert bundles == expected
         assert any("refund a customer's order" in bundle.request.lower() for bundle in bundles)
-        assert runs._task_hashes(spec, plan.seeds, plan) == [
-            str(task_from_bundle(bundle).hash) for bundle in expected]
+        assert runs._task_keys(spec, plan.seeds, plan) == [
+            str(bundle.task_id) for bundle in expected]
 
 
 def test_doctors_last_run_is_of_the_same_set_not_only_the_same_file_name(

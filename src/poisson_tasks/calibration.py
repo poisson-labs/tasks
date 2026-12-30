@@ -53,7 +53,8 @@ Shapes decided here, where the tests leave them open
   `run_eval` cannot do: the budget check before each episode (CAL20) and the tally at the
   moment of failure.  Its config is `run_config_for`'s, which differs from the
   documented command in exactly the seed list, `-r` and the declared sampling (CAL21), and
-  its checkpoint is the wheel's own `traces.jsonl` plus `resume.load` (CAL23).
+  its checkpoint is the run's `traces.jsonl`, kept row by row and read back by
+  `_wheel.load_kept` (CAL23).
 * **`run_cell` is `run_arm` for any design**: the seeds, the attempts and the decoding
   are the caller's instead of the published design's, and everything else is the same
   runner, the same run folder name and the same config, so `run_arm` is `run_cell` with
@@ -125,6 +126,7 @@ from collections.abc import Sequence as _Sequence
 from typing import Any as _Any
 from typing import cast as _cast
 
+from poisson_tasks import _wheel
 from poisson_tasks import provenance as _provenance
 from poisson_tasks.arms import DEFAULT_GENERATOR_VERSION as _DEFAULT_GENERATOR_VERSION
 from poisson_tasks.arms import EXPERIMENTAL_KNOBS as _EXPERIMENTAL_KNOBS
@@ -286,8 +288,8 @@ _PASSED = "passed"
 _OVERSHOOT = "overshoot"
 _VERIFIER_ERROR = "verifier_error"
 
-# The wheel's four SamplingConfig fields.  Each defaults to `None` in the wheel and `wire_args`
-# drops it, so an unset field is absent from the request and the provider's default applies.
+# The wheel's four SamplingConfig fields.  Each defaults to `None` in the wheel, which leaves such a
+# field out of the request, so the provider's default applies to a field that is not set.
 SAMPLING_FIELDS = ("temperature", "top_p", "reasoning_effort", "max_tokens")
 # The settings file's word for a decoding field the run leaves out (`config.py`): the field is
 # then not in the config and not in any request, and the provider's own default applies.
@@ -324,7 +326,7 @@ FIRST_ENTRY_CODES = ("right", "joined_marker", "filler", "other", "none_sent")
 """What the first entry code a spread episode sent was (`EpisodeRecord.first_entry_code`)."""
 
 TALLY_FILE = "instrument-tally.jsonl"
-"""The append-only instrument tally.  Deliberately not `traces.jsonl`, which `resume.load`
+"""The append-only instrument tally.  Deliberately not `traces.jsonl`, which `_wheel.load_kept`
 rewrites."""
 TRACES_FILE = "traces.jsonl"
 RECORDS_FILE = "episodes.jsonl"
@@ -428,6 +430,10 @@ class EpisodeRecord:
     message called no tool and held no text, which is no reply.  The model ran and did not finish,
     so the episode is scored, as a failed attempt; every other `verifier_error` leaves the
     denominator.  It is `None`, and left out of the written line, on every other record.
+
+    `answers_without_usage` is how many of the episode's answers did not say what they used.  With
+    any, its token counts are less than it used and are no measurement.  It is `None`, and left out
+    of the written line, where every answer said.
     """
 
     task_id: str
@@ -459,6 +465,7 @@ class EpisodeRecord:
     answer_models: tuple[str, ...] | None = None
     first_entry_code: str | None = None
     ended_without_text: bool | None = None
+    answers_without_usage: int | None = None
 
     def __post_init__(self) -> None:
         if self.label not in OUTCOME_LABELS:
@@ -501,6 +508,8 @@ class EpisodeRecord:
                 "ended_without_text is True on a `verifier_error` record or left out, not "
                 f"{self.ended_without_text!r} on a {self.label!r} one"
             )
+        if self.answers_without_usage is not None and self.answers_without_usage < 1:
+            raise ValueError("answers_without_usage is a count of one or more, or left out")
         for name in _OPTIONAL_FIELDS:
             value = getattr(self, name)
             if value is not None and value < 0:
@@ -534,10 +543,12 @@ _FIGURE_FIELDS = ("gave_up_after_fault", "retried_after_landed", "duplicate_writ
 where it does not apply."""
 _V2_FIELDS = ("length_stops", "answer_models", "first_entry_code")
 """The fields a version 2 card's records gained (0.5.0), `None` on every record before them."""
-_LEFT_OUT_WHEN_NONE = (*_OPTIONAL_FIELDS, *_FIGURE_FIELDS, *_V2_FIELDS, "ended_without_text")
+_LEFT_OUT_WHEN_NONE = (*_OPTIONAL_FIELDS, *_FIGURE_FIELDS, *_V2_FIELDS, "ended_without_text",
+                       "answers_without_usage")
 """Every field a written line leaves out when it is `None`: the unmeasured ones, the five
-figures where they do not apply, a version 2 card's three on a record made before them, and
-`ended_without_text` on every episode but one that ended so."""
+figures where they do not apply, a version 2 card's three on a record made before them,
+`ended_without_text` on every episode but one that ended so, and `answers_without_usage` where
+every answer said what it used."""
 
 Cell = _Sequence[EpisodeRecord]
 
@@ -1129,11 +1140,14 @@ class Provenance:
         rate_read_date: str,
         budget: _Mapping[str, _Any] | None = None,
         concurrency: int | None = None,
+        verifiers_version: str | None = None,
     ) -> Provenance:
         """The block for a run of `plan` (a `config.Plan`), under the plan's own design: its
         seeds and their hash, `S` = its tasks per level, `n` = its attempts, `k_values` those of
         1, 2 and 5 that are at most `n`, its decoding as declared, its turn cap, its model and
-        prices, and `serving`.  Every hash and version is read from the package and the wheel.
+        prices, and `serving`.  Every hash and version is read from the package and the wheel,
+        but for `verifiers_version` where it is given: the one the run was made on, which need not
+        be the one installed when its card is made.
 
         The generator hash is the plan's own arms', so a plan at another generator version is
         measured under it and is stale against the package.  The model entry's `endpoint_host`
@@ -1186,7 +1200,7 @@ class Provenance:
             engine_hash=_engine_hash(_EngineSpec.load()),
             generator_hash=generator_hash,
             vocabulary_hash=_vocabulary_hash(),
-            verifiers_version=_metadata.version("verifiers"),
+            verifiers_version=verifiers_version or _metadata.version("verifiers"),
             harness_id=_MEASURED_HARNESS,
             models=[entry],
             decoding=dict(plan.decoding),
@@ -1442,6 +1456,21 @@ def _cost_and_time(kept: Cell, strict_1: float) -> dict[str, _Any]:
     return out
 
 
+_FROM_USAGE = (
+    "prompt_tokens", "cached_input_tokens", "completion_tokens", "reasoning_tokens",
+    "tokens_mean", "tokens_median", "tokens_p90", "tokens_per_strict_pass",
+    "cached_input_share", "reasoning_share", "dollars",
+)
+"""The cell figures made from what the answers said they used, each `None` in a cell with an answer
+that did not say (`cost_is_known`)."""
+
+
+def cost_is_known(rows: _Iterable[EpisodeRecord]) -> bool:
+    """Whether every answer of these episodes said what it used, so that their tokens and dollars
+    are what they cost and not less."""
+    return not any(row.answers_without_usage for row in rows)
+
+
 def _cell_figures(
     key: CellKey,
     cell: Cell,
@@ -1539,6 +1568,8 @@ def _cell_figures(
     }
     figures["dollars"] = dollars(figures, provenance.rates_for(model))
     figures.update(_cost_and_time(kept, strict_1))
+    if not cost_is_known(kept):
+        figures.update(dict.fromkeys(_FROM_USAGE))
     # The faults knob's figure, on a cell whose scored episodes carry a verdict: how many
     # received an `unavailable` and never called that tool again, and their share of the
     # episodes judged.  Printed by a card with a faults section and never gated; a cell whose
@@ -1877,6 +1908,17 @@ def _extra_values(cell: _Mapping[str, _Any], extra: _Columns) -> str:
     return "".join(f" {_fmt(cell.get(key))} |" for _title, key in extra)
 
 
+def _cost_not_known(artifact: Artifact) -> list[str]:
+    """The page's words for the arms whose cost is not known, when there are any."""
+    if all(cell["tokens_mean"] is not None for cell in artifact.cells):
+        return []
+    return [
+        "Some answers in this run reported no usage. The tokens and dollars of an arm that has "
+        "one are not known, and print n/a.",
+        "",
+    ]
+
+
 def _level_header(k_values: _Sequence[int], extra: _Columns = ()) -> tuple[str, str]:
     columns = ["arm", "model", "strict pass@1", "95% interval", "leaky pass@1",
                "leaky 95% interval", "overshoot"]
@@ -2064,6 +2106,7 @@ def render_document(
         f"{prov.rate_read_date}; a model with no rate declared has no dollar figure, and a "
         "provider-reported cost is printed beside the computed one and never reconciled.",
         "",
+        *_cost_not_known(artifact),
         "### Calls and tokens per episode",
         "",
         "Over each arm's scored episodes. Tokens are prompt, cached input and completion "
@@ -2125,8 +2168,8 @@ def render_document(
     ]
     for cell in artifact.cells:
         lines.append(
-            f"| `{cell['arm_id']}` | {cell['model']} | {cell['prompt_tokens']} | "
-            f"{cell['cached_input_tokens']} | {cell['completion_tokens']} | "
+            f"| `{cell['arm_id']}` | {cell['model']} | {_fmt(cell['prompt_tokens'])} | "
+            f"{_fmt(cell['cached_input_tokens'])} | {_fmt(cell['completion_tokens'])} | "
             f"{_fmt(cell['reasoning_share'])} | {_fmt(cell['dollars'])} | "
             f"{_fmt(cell['reported_cost'])} |" + _extra_values(cell, extra)
         )
@@ -2627,7 +2670,7 @@ def record_instrument(
     episode_id: str | None = None,
 ) -> None:
     """Append one instrument failure at the moment it happens, to a file the resume never
-    touches.  `resume.load` rewrites `traces.jsonl` to the rows it kept and the rows it drops
+    touches.  `_wheel.load_kept` rewrites `traces.jsonl` to the rows it kept and the rows it drops
     are exactly the failed ones, so a count taken from the traces afterwards is lower than
     what happened and CAL16's gate could never fire."""
     if label not in INSTRUMENT_LABELS:
@@ -2665,16 +2708,13 @@ def read_tally(run_dir: _pathlib.Path) -> dict[str, int]:
 
 
 def owed_after_interrupt(run_dir: _pathlib.Path, keys: _Sequence[str], n: int) -> dict[str, int]:
-    """What a resume still owes per `task.hash`, by the wheel's own resume.
+    """What a resume still owes per task id, by the count the resume itself makes.
 
-    Not a query: `resume.load` rewrites `traces.jsonl` to the rows it keeps, dropping the
+    Not a query: `_wheel.load_kept` rewrites `traces.jsonl` to the rows it keeps, dropping the
     errored ones it owes again.  Anything that needs the failed rows reads them first (the
-    tally does).  The key is `task.hash`, the wire content hash, which is stable only while
-    `TaskData.idx` stays `None`."""
-    from verifiers.v1.cli.eval import resume as _resume
-
-    _, owed = _resume.load(_pathlib.Path(run_dir), list(keys), n)
-    return dict(owed)
+    tally does)."""
+    _, owed = _wheel.load_kept(_pathlib.Path(run_dir), keys, n)
+    return owed
 
 
 # ---------------------------------------------------------------------------
@@ -2734,23 +2774,23 @@ def run_config_for(
     """The documented command's config and the calibration run's, so the difference is
     enumerable: exactly the seed list, `-r` and the declared sampling fields."""
     import verifiers.v1 as _vf
-    from verifiers.v1.configs.cli.eval import EvalConfig
 
     shared: dict[str, _Any] = {"model": model, "push": False}
     if client is not None:
         shared["client"] = client
     if output_dir is not None:
         shared["output_dir"] = _pathlib.Path(output_dir)
-    documented = EvalConfig(env=_env_config(spec, DOCUMENTED_SEEDS), **shared)
+    documented = _wheel.EvalConfig(env=_env_config(spec, DOCUMENTED_SEEDS), **shared)
     if run_dir is not None:
         shared["run"] = {"name": run_dir, "dir": run_dir}
     check_decoding(DECODING)
     # The token limit goes out as `max_completion_tokens`: OpenAI's reasoning models refuse
     # `max_tokens` with a 400, and vLLM's chat endpoint takes either, reading this one first.
     # `SamplingConfig.max_tokens` serialises as `max_tokens` whichever alias fills it, so the
-    # limit rides `extra_body`, which `wire_args` flattens into the request unchanged.
+    # limit rides `extra_body`, which is lifted into the request; the request is sent with the
+    # limit under this name whatever the wheel makes of it (`_wheel.request_as_before`).
     declared = {name: value for name, value in DECODING.items() if name != "max_tokens"}
-    calibration = EvalConfig(
+    calibration = _wheel.EvalConfig(
         env=_env_config(spec, seed_list(spec)),
         num_rollouts=N,
         sampling=_vf.SamplingConfig(
@@ -2877,7 +2917,7 @@ def _tally_failures_on_disk(run_dir: _pathlib.Path) -> int:
                 continue
             data = row.get("task", {}).get("data", {})
             record_instrument(
-                run_dir, task_id=str(data.get("task_id", row.get("task", {}).get("hash"))),
+                run_dir, task_id=str(data.get("task_id", row.get("task", {}).get("key"))),
                 seed=int(data.get("seed", 0)), attempt=-1, label=label, episode_id=row.get("id"),
             )
             added += 1
@@ -2900,28 +2940,29 @@ def _row_signals(row: _Mapping[str, _Any]) -> EpisodeSignals:
 
 async def _run_arm(config: _Any, budget: _Mapping[str, _Any]) -> RunOutcome:
     import verifiers.v1 as _vf
-    from verifiers.v1.cli.eval import resume as _resume
-    from verifiers.v1.cli.output import append_episode, output_path, save_config
-    from verifiers.v1.cli.resume import distribute
-    from verifiers.v1.episode import EvalRunInfo
-    from verifiers.v1.utils.loaders import load_environment
 
-    env = load_environment(config.env)
+    from poisson_tasks.runs import _kept_rows
+
+    env = _wheel.load_environment(config.env)
     tasks = list(env.taskset)
-    out = _pathlib.Path(output_path(config))
+    out = _pathlib.Path(_wheel.output_path(config))
+    keys = [str(task.key) for task in tasks]
+    held = _kept_rows(out)
+    if any(held[key] < config.num_rollouts for key in keys):
+        # of the whole run and not of this arm, so a new arm of an old run is refused too
+        _provenance.check_harness_version(out.parent)
     out.mkdir(parents=True, exist_ok=True)
-    keys = [task.hash for task in tasks]
     if (out / TRACES_FILE).exists():
         _tally_failures_on_disk(out)
-        kept, owed = _resume.load(out, keys, config.num_rollouts, env.complete)
-        counts = distribute(keys, owed, config.num_rollouts)
+        kept, owed = _wheel.load_kept(out, keys, config.num_rollouts, env.complete)
+        counts = _wheel.distribute(keys, owed, config.num_rollouts)
     else:
-        save_config(config, out)
+        _wheel.save_config(config, out)
         kept, owed, counts = [], {}, [config.num_rollouts] * len(tasks)
     plan = [(task, count) for task, count in zip(tasks, counts, strict=True) if count]
     attempts = {key: 0 for key in keys}
     for episode in kept:
-        attempts[episode.task.hash] = attempts.get(episode.task.hash, 0) + 1
+        attempts[episode.task.key] = attempts.get(episode.task.key, 0) + 1
     state: dict[str, _Any] = {
         "tokens": sum(_episode_tokens(episode) for episode in kept),
         "exhausted": False, "stop": None, "run": 0,
@@ -2932,11 +2973,11 @@ async def _run_arm(config: _Any, budget: _Mapping[str, _Any]) -> RunOutcome:
     semaphore = _asyncio.Semaphore(config.max_concurrent or 128)
 
     async def on_complete(episode: _Any) -> None:
-        episode.record_run(EvalRunInfo(id=config.run.id, name=config.run.name))
+        episode.record_run(_wheel.EvalRunInfo(id=config.run.id, name=config.run.name))
         note_answers(out, episode)
-        await append_episode(out, episode, lock)
-        attempt = attempts.get(episode.task.hash, 0)
-        attempts[episode.task.hash] = attempt + 1
+        await _wheel.append_episode(out, episode, lock)
+        attempt = attempts.get(episode.task.key, 0)
+        attempts[episode.task.key] = attempt + 1
         state["tokens"] += _episode_tokens(episode)
         state["run"] += 1
         if _provider_exhausted(episode):
@@ -2963,7 +3004,9 @@ async def _run_arm(config: _Any, budget: _Mapping[str, _Any]) -> RunOutcome:
 
     async with env.serving():
         planned = [slot for task, count in plan for slot in env.slots(task, count)]
-        await _asyncio.gather(*(guarded(slot) for slot in planned))
+        # so that these calls go out, and their answers come back, as a run's do (`runs.run_plan`)
+        with _wheel.model_calls():
+            await _asyncio.gather(*(guarded(slot) for slot in planned))
     return RunOutcome(
         run_dir=out,
         episodes_kept=len(kept),
@@ -3029,7 +3072,6 @@ def _cell_config(
     config with the design's seeds, attempts and decoding in place of the published ones, and
     the same run folder name.  With `own`, the arm's tasks are made on that tool file."""
     import verifiers.v1 as _vf
-    from verifiers.v1.configs.cli.eval import EvalConfig
 
     run_dir = _run_dir_name(spec)
     shared: dict[str, _Any] = {
@@ -3040,7 +3082,7 @@ def _cell_config(
     }
     if client is not None:
         shared["client"] = client
-    return EvalConfig(
+    return _wheel.EvalConfig(
         env=_env_config(spec, seeds, own),
         num_rollouts=int(attempts),
         sampling=_vf.SamplingConfig(**_sampling_fields(decoding)),
@@ -3103,7 +3145,8 @@ def _time_from_trace(trace: _Any) -> dict[str, _Any]:
 
     The first request is the first entry of `calls` alone: its prompt tokens with its cache
     reads added back, what the model was sent before its first move.  When that call carries
-    no usage the figure was not recorded, and a later call's does not stand in for it.
+    no usage, or one of zeros, the figure was not recorded, and a later call's does not stand in
+    for it.
     """
     timing = trace.timing
     calls = list(trace.calls)
@@ -3117,10 +3160,18 @@ def _time_from_trace(trace: _Any) -> dict[str, _Any]:
     if not calls:
         seconds = {name: value or None for name, value in seconds.items()}
     usage = calls[0].usage if calls else None
-    first = None if usage is None else (
+    first = (
         int(usage.prompt_tokens) + int(usage.cached_input_tokens or 0)
+        if usage is not None and _wheel.reports_usage(usage) else None
     )
     return {**seconds, "first_request_prompt_tokens": first}
+
+
+def _answers_without_usage(trace: _Any) -> int | None:
+    """How many of the trace's answered calls did not say what they used; `None` for none.  Read
+    from the calls themselves, so a run made before anything counted them is told too."""
+    return sum(1 for call in trace.calls
+               if call.error is None and not _wheel.reports_usage(call.usage)) or None
 
 
 def _gave_up_after_fault(data: _Any, trace: _Any) -> bool | None:
@@ -3296,8 +3347,8 @@ def _own_record(
     from poisson_tasks.own.export import OwnTaskData, _verdict, bundle_from_data
 
     data = OwnTaskData.model_validate(dict(dumped))
-    attempt = attempts.get(episode.task.hash, 0)
-    attempts[episode.task.hash] = attempt + 1
+    attempt = attempts.get(episode.task.key, 0)
+    attempts[episode.task.key] = attempt + 1
     trace = episode.traces[0] if episode.traces else None
     instrument = label_from_signals(_episode_signals(episode))
     usage = trace.usage if trace is not None else None
@@ -3353,6 +3404,7 @@ def _own_record(
         acted_on_bad_data=figures.get("acted_on_bad_data"),
         read_again_after_bad=figures.get("read_again_after_bad"),
         ended_without_text=unanswered or None,
+        answers_without_usage=_answers_without_usage(trace) if trace is not None else None,
         **(_v1_fields(usage) if v2 is None else v2(episode, trace)),
     )
 
@@ -3453,28 +3505,22 @@ def answers_recorded() -> _Iterator[None]:
     as its episodes finish (`note_answers`).  A trace keeps the model a call asked for; a
     provider that answers as another model, or under a dated alias, shows only here."""
     global _answers
-    from verifiers.v1.clients import eval as _eval_client
-
-    real = _eval_client.EvalClient.get_response
     held: dict[str, list[tuple[str, str]]] = {}
 
-    async def noting(self: _Any, *args: _Any, **kwargs: _Any) -> _Any:
-        response = await real(self, *args, **kwargs)
+    def noting(session_id: str, response: _Any) -> None:
         raw = getattr(response, "raw", None)
         name = (raw.get("model") if isinstance(raw, dict) else None) or getattr(
             response, "model", None
         )
         when = _datetime.datetime.now(_datetime.UTC).isoformat(timespec="milliseconds")
-        held.setdefault(str(kwargs.get("session_id") or ""), []).append((str(name), when))
-        return response
+        held.setdefault(session_id, []).append((str(name), when))
 
     previous = _answers
     _answers = held
-    _eval_client.EvalClient.get_response = noting
     try:
-        yield
+        with _wheel.model_calls(after=noting):
+            yield
     finally:
-        _eval_client.EvalClient.get_response = real
         _answers = previous
 
 
@@ -3538,11 +3584,10 @@ def records_from_run(
     by its id, so that the file is read once.
     """
     import verifiers.v1 as _vf
-    from verifiers.v1.cli.output import read_episodes
 
     from poisson_tasks.export import ExportTaskData, _verdict, bundle_from_data
 
-    episodes = read_episodes(_pathlib.Path(run_dir), _vf.Trace)
+    episodes = _wheel.read_episodes(_pathlib.Path(run_dir), _vf.Trace)
     attempts: dict[str, int] = {}
     out: list[EpisodeRecord] = []
     v2 = _v2_reader(_pathlib.Path(run_dir)) if card_version >= 2 else None
@@ -3554,8 +3599,8 @@ def records_from_run(
             out.append(_own_record(episode, dumped, attempts, model, v2))
             continue
         data = ExportTaskData.model_validate(dumped)
-        attempt = attempts.get(episode.task.hash, 0)
-        attempts[episode.task.hash] = attempt + 1
+        attempt = attempts.get(episode.task.key, 0)
+        attempts[episode.task.key] = attempt + 1
         trace = episode.traces[0] if episode.traces else None
         instrument = label_from_signals(_episode_signals(episode))
         usage = trace.usage if trace is not None else None
@@ -3598,6 +3643,7 @@ def records_from_run(
             acted_on_bad_data=acted,
             read_again_after_bad=read_again,
             ended_without_text=unanswered or None,
+            answers_without_usage=_answers_without_usage(trace) if trace is not None else None,
             **(_v1_fields(usage) if v2 is None else {
                 **v2(episode, trace), "first_entry_code": _first_entry_code(data, trace)}),
         ))
@@ -4045,7 +4091,10 @@ def card_from_run(
     entry = _serving_entry(plan, serving)
     price = plan.model.price
     read_on = str(price.read_on) if price is not None else _run_date(folder)
-    prov = Provenance.for_plan(plan, serving={name: entry}, rate_read_date=read_on)
+    prov = Provenance.for_plan(
+        plan, serving={name: entry}, rate_read_date=read_on,
+        verifiers_version=" and ".join(_provenance.harness_versions(folder)) or None,
+    )
     if _resumed(folder, plan):
         prov = _dc.replace(prov, resumed=True)
     record = _provenance.read_run(folder)

@@ -36,7 +36,7 @@ registry: slack 4, horizon 8
     ... 5 more
 
 --- poisson-prove diff: depth:d1 against depth:d3 (head) ---
-  no significant change  every condition that did not count could have shown a change of 0.990: the largest limit it read is 0.801 (the paired test (McNemar), Holm q 0.05 over 1 tests, 4 times in 5); passed: 0 lower, 0 higher (paired test on shared seeds)
+  no significant change  every condition that did not count could have shown a change of 0.990: the largest limit it read is 0.801 (the paired test (McNemar), Holm q 0.05 over 1 test, 4 times in 5); passed: 0 lower, 0 higher (paired test on shared seeds)
   truncated 0  (episodes the horizon cut short)
   ... (run the command yourself, without --json, for the report)
 

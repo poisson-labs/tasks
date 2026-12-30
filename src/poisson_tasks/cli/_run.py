@@ -12,6 +12,7 @@ stops.
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import json
 import math
 import os
@@ -116,13 +117,60 @@ def _kept_and_total(plan: Any, folder: Any) -> tuple[int, int]:
     return min(kept, total), total
 
 
-def _spent(folder: Any, settings: Any) -> tuple[float | None, int]:
-    from poisson_tasks import runs
+@dataclasses.dataclass(frozen=True)
+class _Spent:
+    """What a run folder's calls used, and how many of them never said (`runs.SpendLedger`)."""
 
-    if not Path(folder.path).is_dir():
-        return (0.0 if settings.model.price is not None else None), 0
-    ledger = runs.SpendLedger(folder.path, price=settings.model.price)
-    return ledger.total_dollars, ledger.total_tokens
+    dollars: float | None
+    tokens: int
+    answers_without_usage: int = 0
+    calls_broken_off: int = 0
+
+    @classmethod
+    def of(cls, folder: Any, settings: Any) -> _Spent:
+        from poisson_tasks import runs
+
+        priced = settings.model.price is not None
+        if not Path(folder.path).is_dir():
+            return cls(0.0 if priced else None, 0)
+        ledger = runs.SpendLedger(folder.path, price=settings.model.price)
+        return cls(ledger.total_dollars, ledger.total_tokens, ledger.answers_without_usage,
+                   ledger.calls_broken_off)
+
+    @property
+    def not_counted(self) -> int:
+        return self.answers_without_usage + self.calls_broken_off
+
+    @property
+    def words(self) -> str:
+        return _format.used(self.dollars, self.tokens, self.not_counted)
+
+    @property
+    def token_words(self) -> str:
+        """The tokens alone, for a sentence about the token cap."""
+        return _format.used(None, self.tokens, self.not_counted)
+
+    @property
+    def after(self) -> str:
+        """The words as the end of a sentence about something else, which says nothing of a run
+        that has no price and whose tokens are all counted."""
+        return f", {self.words}" if self.dollars is not None or self.not_counted else ""
+
+    @property
+    def rows(self) -> list[Row]:
+        """The row for the calls that broke off, on every ending of a run that had some."""
+        count = self.calls_broken_off
+        if not count:
+            return []
+        return [Row("not counted", f"{_format.count(count)} " + (
+            "call broke off before it said what it used" if count == 1
+            else "calls broke off before they said what they used"))]
+
+    @property
+    def data(self) -> dict[str, Any]:
+        return {"spend": self.dollars, "tokens": self.tokens,
+                "answers_without_usage": self.answers_without_usage,
+                "calls_broken_off": self.calls_broken_off}
 
 
 def run(ctx: Context) -> Result:
@@ -180,10 +228,10 @@ def run(ctx: Context) -> Result:
                       if refused is takes_none else ()) from None
 
     _refuse_held(Path(folder.path))
-    spent_dollars, spent_tokens = _spent(folder, settings)
+    spent = _Spent.of(folder, settings)
     if folder.status == "complete":  # nothing is left to send, so no key is asked for
         kept, total = _kept_and_total(plan, folder)
-        return _done(ctx, plan, folder, kept, total, 0, spent_dollars, spent_tokens)
+        return _done(ctx, folder, kept, total, 0, spent)
 
     # the free key check
     key_words = "not checked (--offline)"
@@ -230,12 +278,14 @@ def run(ctx: Context) -> Result:
                 raise Refusal(arms.describe_pins(report))
 
     # a folder started with another generator or tool contract than this install's holds
-    # other tasks, so it is not resumed
+    # other tasks, and one made on another verifiers asked its model another way, so neither is
+    # resumed; a folder that owes nothing was answered above
     from poisson_tasks import provenance
 
     try:
         provenance.check_resume(Path(folder.path), provenance.produced_by(plan),
                                 name=shown(folder.path))
+        provenance.check_harness_version(Path(folder.path), name=shown(folder.path))
     except ValueError as refused:
         raise Refusal(str(refused)) from None
 
@@ -272,10 +322,8 @@ def run(ctx: Context) -> Result:
         rows += not_compared_rows(ctx, uncompared, str(plan.own["file"]), None if (
             own_compared.read_of_each(plan) is None) else " (--dry-run --json lists them)")
     if folder.status == "resume":
-        spent_words = (f"{_format.dollars(spent_dollars)} spent" if spent_dollars is not None
-                       else f"{_format.count(spent_tokens)} tokens used")
         rows.append(Row("resume", f"{_format.count(kept)} of {_format.count(total)} episodes "
-                                  f"kept, {spent_words}"))
+                                  f"kept, {spent.words}"))
     key_part = (f"key in {model.api_key_env}: {key_words}" if model.api_key_env
                 else key_words)
     rows.append(Row("model", f"{model_words(model)} · {key_part}"))
@@ -314,18 +362,18 @@ def run(ctx: Context) -> Result:
     # the cap against the estimate, before the question (`docs/cli-look.md`, rule 7)
     over: str | None = None
     if caps["spend_usd"] is not None and expected_dollars is not None:
-        if (spent_dollars or 0.0) + expected_dollars > float(caps["spend_usd"]):
+        if (spent.dollars or 0.0) + expected_dollars > float(caps["spend_usd"]):
             over = (f"this plan is expected to cost about "
-                    f"{_format.about((spent_dollars or 0.0) + expected_dollars)} and the cap is "
+                    f"{_format.about((spent.dollars or 0.0) + expected_dollars)} and the cap is "
                     f"{_format.dollars(float(caps['spend_usd']))}, so it would stop partway; "
                     "nothing was spent")
             suggestion = ctx.command("run", "--spend-cap", _suggested_cap(
-                (spent_dollars or 0.0) + expected_dollars))
+                (spent.dollars or 0.0) + expected_dollars))
     elif caps["tokens"] is not None and expected_tokens is not None and caps["spend_usd"] is None:
-        if spent_tokens + expected_tokens > int(caps["tokens"]):
-            needed = int(math.ceil(2 * (spent_tokens + expected_tokens)))
+        if spent.tokens + expected_tokens > int(caps["tokens"]):
+            needed = int(math.ceil(2 * (spent.tokens + expected_tokens)))
             over = (f"this plan is expected to use about "
-                    f"{_format.count(spent_tokens + expected_tokens)} tokens and the cap is "
+                    f"{_format.count(spent.tokens + expected_tokens)} tokens and the cap is "
                     f"{_format.count(int(caps['tokens']))} tokens, so it would stop partway; "
                     "nothing was spent")
             suggestion = ctx.command("run", "--token-cap", str(needed))
@@ -379,12 +427,15 @@ def run(ctx: Context) -> Result:
                                    events=progress.advance)
     except KeyboardInterrupt:
         kept_now, _ = _kept_and_total(plan, folder)
-        spent_now, _ = _spent(folder, settings)
+        spent_now = _Spent.of(folder, settings)
         raise Stopped(Result(
             schema=SCHEMA, verdict="stopped", tone="warn",
             sentence=f"interrupted: {_format.count(kept_now)} of {_format.count(total)} episodes "
-                     f"kept{_spent_words(spent_now)}; nothing was lost",
+                     f"kept{spent_now.after}; nothing was lost",
+            rows=[Row("folder", shown(folder.path)), *spent_now.rows],
             next=[_resume_command(ctx, folder)], exit=130,
+            data={"folder": folder.name, "stop": "interrupted", "episodes_kept": kept_now,
+                  "episodes_total": total, "episodes_owed": total - kept_now, **spent_now.data},
         )) from None
     return _ended(ctx, settings, plan, folder, result, total)
 
@@ -498,35 +549,38 @@ def _stdin_closed() -> Iterator[None]:
         os.close(kept)
 
 
-def _spent_words(dollars: float | None) -> str:
-    return f", {_format.dollars(dollars)} spent" if dollars is not None else ""
-
-
-def _resume_command(ctx: Context, folder: Any) -> str:
+def _resume_command(ctx: Context, folder: Any, *options: str) -> str:
     """`run` again, naming the folder when the user named one or asked for another."""
     if ctx.args.again or ctx.args.run is not None:
-        return ctx.command("run", "--run", folder.name)
-    return ctx.command("run")
+        options = ("--run", folder.name, *options)
+    return ctx.command("run", *options)
 
 
-def _done(ctx: Context, plan: Any, folder: Any, kept: int, total: int, owed: int,
-          dollars: float | None, tokens: int, produced_by: Any = None) -> Result:
-    spent = _spent_words(dollars) if dollars is not None else f", {_format.count(tokens)} tokens"
+def _same_options(ctx: Context) -> list[str]:
+    """The caps and the concurrency this `run` was given on its command line, to give again."""
+    args = ctx.args
+    given = [("--spend-cap", args.spend_cap), ("--token-cap", args.token_cap),
+             ("--concurrency", args.concurrency)]
+    return [word for flag, value in given if value is not None for word in (flag, str(value))]
+
+
+def _done(ctx: Context, folder: Any, kept: int, total: int, owed: int, spent: _Spent,
+          produced_by: Any = None) -> Result:
+    words = spent.after or f", {_format.count(spent.tokens)} tokens"
     if owed:
         owed_words = _format.plural(owed, "failed and is owed again",
                                     "failed and are owed again")
         sentence = (f"{_format.count(kept)} of {_format.count(total)} episodes kept; "
-                    f"{owed_words}{spent}")
+                    f"{owed_words}{words}")
         nexts = [_resume_command(ctx, folder), ctx.command("card")]
     else:
-        sentence = f"{_format.count(kept)} of {_format.count(total)} episodes{spent}"
+        sentence = f"{_format.count(kept)} of {_format.count(total)} episodes{words}"
         nexts = [ctx.command("card")]
     return Result(
         schema=SCHEMA, verdict="done", sentence=sentence,
-        rows=[Row("folder", shown(folder.path))], next=nexts,
+        rows=[Row("folder", shown(folder.path)), *spent.rows], next=nexts,
         data={"folder": folder.name, "episodes_kept": kept, "episodes_total": total,
-              "episodes_owed": owed, "spend": dollars, "tokens": tokens,
-              "produced_by": produced_by},
+              "episodes_owed": owed, **spent.data, "produced_by": produced_by},
     )
 
 
@@ -543,18 +597,17 @@ def _effort_to_try(error: str, effort: str) -> str | None:
 
 def _ended(ctx: Context, settings: Any, plan: Any, folder: Any, result: Any,
            total: int) -> Result:
-    kept = result.episodes_kept + result.episodes_run - result.episodes_owed
-    kept = min(max(kept, 0), total)
-    spent = result.spend
-    tokens = result.tokens
+    # what a stop left is owed whether or not this call reached it, so what it ran does not count
+    kept = min(max(total - result.episodes_owed, 0), total)
+    spent = _Spent(result.spend, result.tokens, result.answers_without_usage,
+                   result.calls_broken_off)
     if result.verdict == "done":
-        return _done(ctx, plan, folder, kept, total, result.episodes_owed, spent, tokens,
-                 result.produced_by)
+        return _done(ctx, folder, kept, total, result.episodes_owed, spent, result.produced_by)
     reason = result.stop_reason
     data = {"folder": folder.name, "stop": reason, "episodes_kept": kept,
-            "episodes_total": total, "episodes_owed": result.episodes_owed, "spend": spent,
-            "tokens": tokens, "produced_by": result.produced_by}
-    rows: list[Any] = [Row("folder", shown(folder.path))]
+            "episodes_total": total, "episodes_owed": result.episodes_owed, **spent.data,
+            "produced_by": result.produced_by}
+    rows: list[Any] = [Row("folder", shown(folder.path)), *spent.rows]
     document = []
     nexts = []
     exit_code = 3
@@ -562,21 +615,29 @@ def _ended(ctx: Context, settings: Any, plan: Any, folder: Any, result: Any,
         if reason == "spend_cap":
             cap = _format.dollars(float(ctx.args.spend_cap)) if ctx.args.spend_cap is not None \
                 else "the cap"
-            raised = config.default_spend_cap(2 * (spent or 0.0) + 0.0)
-            if spent is not None:
-                raised = max(1.0, float(math.ceil(2 * spent + 1e-9)))
+            raised = max(1.0, float(math.ceil(2 * (spent.dollars or 0.0) + 1e-9)))
             nexts.append(ctx.command("run", "--spend-cap", f"{raised:.2f}"))
+            # an amount can be "of" the cap, and "not known" cannot
+            of_cap = f" of {cap}" if spent.tokens or not spent.not_counted else ""
             sentence = (f"the spend cap: {_format.count(kept)} of {_format.count(total)} "
-                        f"episodes, {_format.dollars(spent or 0.0)} spent of {cap}; the rest "
-                        "are owed")
+                        f"episodes, {spent.words}{of_cap}; the rest are owed")
         else:
-            raised_tokens = int(math.ceil(2 * tokens)) if tokens else 2_000_000
+            raised_tokens = 2 * spent.tokens or 2_000_000
             nexts.append(ctx.command("run", "--token-cap", str(raised_tokens)))
             sentence = (f"the token cap: {_format.count(kept)} of {_format.count(total)} "
-                        f"episodes, {_format.count(tokens)} tokens used; the rest are owed")
+                        f"episodes, {spent.token_words}; the rest are owed")
+    elif reason == "no_usage":
+        sentence = (f"the endpoint reports no usage, so no spend cap can be held: "
+                    f"{_format.count(kept)} of {_format.count(total)} episodes kept, "
+                    f"{spent.words}; the rest are owed")
+        rows.append(Row("to go on", "have the endpoint report usage; or, with nothing counting "
+                                    "what it spends, take [model.price] out of "
+                                    f"{Path(ctx.config_path).name} and set tokens under [limits] "
+                                    "in place of spend_usd"))
+        nexts.append(_resume_command(ctx, folder, *_same_options(ctx)))
     elif reason == "provider_exhausted":
         sentence = (f"the provider says the account is out of credit after "
-                    f"{_format.count(kept)} episodes{_spent_words(spent)}")
+                    f"{_format.count(kept)} episodes{spent.after}")
     elif reason == "failure_streak":
         first = result.first_error or "no error was recorded"
         sentence = (f"the first {_format.count(result.episodes_run)} episodes all failed before "
@@ -592,12 +653,12 @@ def _ended(ctx: Context, settings: Any, plan: Any, folder: Any, result: Any,
         nexts.append(_resume_command(ctx, folder))
     elif reason == "interrupted":
         sentence = (f"interrupted: {_format.count(kept)} of {_format.count(total)} episodes "
-                    f"kept{_spent_words(spent)}; nothing was lost")
+                    f"kept{spent.after}; nothing was lost")
         nexts.append(_resume_command(ctx, folder))
         exit_code = 130
     else:
         sentence = (f"the run stopped ({reason}): {_format.count(kept)} of "
-                    f"{_format.count(total)} episodes kept{_spent_words(spent)}")
+                    f"{_format.count(total)} episodes kept{spent.after}")
         nexts.append(_resume_command(ctx, folder))
     return Result(schema=SCHEMA, verdict="stopped", tone="warn", sentence=sentence, rows=rows,
                   document=document, next=nexts, exit=exit_code, data=data)

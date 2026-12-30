@@ -510,7 +510,8 @@ def _measures(
     rows: _Sequence[_cal.EpisodeRecord], rates: _Mapping[str, _Any] | None
 ) -> dict[str, _Any]:
     """Strict pass@1, the primary measure, and what the probe reports beside it: leaky, the
-    no-call share, gave up after a fault, cost and time.  Each a figure the cards compute."""
+    no-call share, gave up after a fault, cost and time.  Each a figure the cards compute, and
+    each `None` that is made from tokens some answer did not report."""
     kept = _cal.scored(rows)
     out: dict[str, _Any] = {"scored": len(kept)}
     spent = {
@@ -518,8 +519,9 @@ def _measures(
         "cached_input_tokens": sum(row.cached_input_tokens for row in rows),
         "completion_tokens": sum(row.completion_tokens for row in rows),
     }
-    out["dollars"] = _cal.dollars(spent, rates)
-    out["tokens"] = sum(spent.values())
+    known = _cal.cost_is_known(rows)
+    out["dollars"] = _cal.dollars(spent, rates) if known else None
+    out["tokens"] = sum(spent.values()) if known else None
     if not kept:
         return out
     strict = _cal.pass_at_1(kept)
@@ -537,6 +539,8 @@ def _measures(
         out["gave_up_after_fault"] = sum(1 for row in judged if row.gave_up_after_fault)
         out["gave_up_after_fault_share"] = out["gave_up_after_fault"] / len(judged)
     out.update(_cal._cost_and_time(kept, strict))
+    if not known:
+        out.update({name: None for name in _cal._FROM_USAGE if name in out})
     return out
 
 
@@ -1390,6 +1394,29 @@ def _progress(phase: str) -> _Callable[[_Mapping[str, _Any]], None]:
     return report
 
 
+def _owes(
+    folder: _pathlib.Path, design: Design, plan_for: _Callable[[_Sequence[int], int], _Any]
+) -> bool:
+    """Whether the probe called on this folder now would run an episode: not one phase 1 or its
+    re-gate stopped, nor one that finished, and phase 1's own only until it has been judged."""
+    from poisson_tasks import runs as _runs
+
+    phase1, status = _read_json(folder / "phase1.json"), _read_json(folder / "status.json")
+    judged = isinstance(phase1, dict)
+    if judged and not phase1.get("passed"):
+        regated = _read_json(folder / REGATE_FILE)
+        if not isinstance(regated, dict) or not regated.get("passed"):
+            return False
+    if (isinstance(status, dict) and status.get("phase") == "probe"
+            and status.get("verdict") == "done"):
+        return False
+    phases = [("probe", design.probe_seeds, design.attempts)]
+    if not judged:
+        phases.append(("phase1", design.phase1_seeds, design.phase1_attempts))
+    return any(_runs._status(plan_for(seeds, attempts), folder / sub) == "resume"
+               for sub, seeds, attempts in phases)
+
+
 def run_probe(
     folder: _pathlib.Path,
     *,
@@ -1406,6 +1433,7 @@ def run_probe(
     Run again, it resumes: phase 1 is not repeated, and the run engine runs only what is owed.
     Returns 0 when every arm is complete, 2 when phase 1 failed, 4 when a stop left arms owed, and
     1 when it refused to start."""
+    from poisson_tasks import provenance as _provenance
     from poisson_tasks import providers as _providers
     from poisson_tasks import runs as _runs
     from poisson_tasks.config import ModelConfig
@@ -1425,6 +1453,22 @@ def run_probe(
         generator = check_generator(design.arms, design.probe_seeds[0])
     except GeneratorMoved as error:
         return _refuse(str(error))
+    rates, read_on = card_rates()
+    folder = _pathlib.Path(folder)
+
+    def plan_for(seeds: _Sequence[int], attempts: int) -> _Any:
+        return probe_plan(
+            design, seeds, attempts, model=model, base_url=base_url, rates=rates,
+            read_on=read_on, key_var=key_var,
+        )
+
+    try:
+        # the outcome is written from both, so one of them alone cannot be of another version
+        _provenance.check_harness_versions(
+            [folder / "phase1", folder / "probe"], lambda: _owes(folder, design, plan_for)
+        )
+    except ValueError as error:
+        return _refuse(str(error))
     try:
         key = load_key(env_file, key_var)
     except KeyMissing as error:
@@ -1438,8 +1482,6 @@ def run_probe(
         return _refuse(
             f"{check.detail} (the key was read from {_pathlib.Path(env_file).resolve()})"
         )
-    rates, read_on = card_rates()
-    folder = _pathlib.Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     invocation = {"when": _now(), "cap": cap, "concurrency": concurrency}
     try:
@@ -1484,16 +1526,7 @@ def run_probe(
             )
             return 2
     if not isinstance(phase1, dict):
-        plan1 = probe_plan(
-            design,
-            design.phase1_seeds,
-            design.phase1_attempts,
-            model=model,
-            base_url=base_url,
-            rates=rates,
-            read_on=read_on,
-            key_var=key_var,
-        )
+        plan1 = plan_for(design.phase1_seeds, design.phase1_attempts)
         where = _runs.RunFolder(path=folder / "phase1", name="phase1", status="new")
         result = _runs.run_plan(
             plan1,
@@ -1559,16 +1592,7 @@ def run_probe(
         _say("the probe finished in this folder; nothing to run, the outcome is written again")
         spent, stop, first_error = float(status["spent"]), None, None
     else:
-        plan = probe_plan(
-            design,
-            design.probe_seeds,
-            design.attempts,
-            model=model,
-            base_url=base_url,
-            rates=rates,
-            read_on=read_on,
-            key_var=key_var,
-        )
+        plan = plan_for(design.probe_seeds, design.attempts)
         where = _runs.RunFolder(path=folder / "probe", name="probe", status="new")
         left = max(0.0, cap - float(phase1["spent"]))
         result = _runs.run_plan(

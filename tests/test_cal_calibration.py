@@ -2041,14 +2041,16 @@ def wheel_resume() -> Any:
 
 def traces_file(path: Path, rows: Sequence[tuple[str, bool]]) -> Path:
     """A `traces.jsonl` in the shape `resume.load` reads: one episode per line, each carrying
-    `task.hash` and an `ok` flag.  `rows` is `(task hash, ok)` in the order they were written,
-    so truncating the list is exactly an interrupt at that point."""
+    `task.hash`, `task.key` and an `ok` flag.  `rows` is `(task hash, ok)` in the order they were
+    written, so truncating the list is exactly an interrupt at that point.  The hash stands for
+    the key too: `resume.load` goes by the first and this package's own count by the second."""
     out = path / "traces.jsonl"
     with out.open("w", encoding="utf-8") as handle:
         for task_hash, ok in rows:
             handle.write(json.dumps({
                 "id": f"ep-{task_hash}-{ok}",
-                "task": {"type": "ExportTask", "hash": task_hash, "data": {"task_id": task_hash}},
+                "task": {"type": "ExportTask", "hash": task_hash, "key": task_hash,
+                         "data": {"task_id": task_hash}},
                 "ok": ok,
                 "errors": [],
                 "traces": [],

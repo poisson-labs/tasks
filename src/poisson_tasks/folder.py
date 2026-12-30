@@ -189,6 +189,8 @@ def _card_is_current(card_dir: Path, kept: int) -> bool:
 
 
 def _spent(folder: Path, priced: bool) -> float | None:
+    """The dollars the run's ledger adds up to, or `None` where they are not known: with no price,
+    and where a call never said what it used, so that the sum is less than was spent."""
     if not priced:
         return None
     total = 0.0
@@ -198,6 +200,8 @@ def _spent(folder: Path, priced: bool) -> float | None:
         except ValueError:
             break
         if isinstance(row, dict):
+            if row.get("answers_without_usage") or row.get("calls_broken_off"):
+                return None
             total += float(row.get("dollars") or 0.0)
     return total
 
