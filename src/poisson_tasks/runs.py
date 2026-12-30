@@ -620,7 +620,12 @@ def find_run(
 class SpendLedger:
     """A run folder's `spend.jsonl`: one JSON line per episode that ended, with `arm`, `seed`,
     `attempt`, `tokens` (prompt, cached input and completion tokens) and `dollars` (`null`
-    without a price).  A torn last line is dropped when the ledger is opened."""
+    without a price).  A torn last line is dropped when the ledger is opened.
+
+    Tokens and dollars are only ever what the endpoint reported.  Where it did not say what a call
+    used, the line says how many such calls there were: `answers_without_usage`, the answers that
+    came with none, and `calls_broken_off`, the calls that ended before they said.  A line with
+    none has neither key.  With either, the totals are the least that was spent."""
 
     def __init__(self, folder: str | os.PathLike[str], *, price: PriceConfig | None) -> None:
         self.path = Path(folder) / _LEDGER_FILE
@@ -659,6 +664,14 @@ class SpendLedger:
         return sum(int(line.get("tokens") or 0) for line in self._lines)
 
     @property
+    def answers_without_usage(self) -> int:
+        return sum(int(line.get("answers_without_usage") or 0) for line in self._lines)
+
+    @property
+    def calls_broken_off(self) -> int:
+        return sum(int(line.get("calls_broken_off") or 0) for line in self._lines)
+
+    @property
     def largest(self) -> tuple[float, int]:
         """The costliest episode this folder has seen, in dollars and in tokens."""
         dollars = max((float(line.get("dollars") or 0.0) for line in self._lines), default=0.0)
@@ -666,7 +679,14 @@ class SpendLedger:
         return dollars, tokens
 
     def append(
-        self, *, arm: str, seed: int, attempt: int, usage: Mapping[str, int]
+        self,
+        *,
+        arm: str,
+        seed: int,
+        attempt: int,
+        usage: Mapping[str, int],
+        answers_without_usage: int = 0,
+        calls_broken_off: int = 0,
     ) -> dict[str, Any]:
         """One line for an episode, `usage` in the card's names (`prompt_tokens`,
         `cached_input_tokens`, `completion_tokens`), priced at the ledger's price."""
@@ -682,6 +702,10 @@ class SpendLedger:
             "tokens": sum(figures.values()),
             "dollars": calibration.dollars(figures, self._rates),
         }
+        if answers_without_usage:
+            line["answers_without_usage"] = int(answers_without_usage)
+        if calls_broken_off:
+            line["calls_broken_off"] = int(calls_broken_off)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(line) + "\n")
@@ -962,6 +986,34 @@ def _add(into: dict[str, int], figures: Mapping[str, int]) -> None:
         into[name] = into.get(name, 0) + int(value)
 
 
+@dataclasses.dataclass
+class _Counted:
+    """What was counted of an episode's calls as they were made: the usage they reported, how many
+    answers reported none, and how many calls broke off before they said."""
+
+    usage: dict[str, int] = dataclasses.field(default_factory=dict)
+    answers_without_usage: int = 0
+    calls_broken_off: int = 0
+
+    def add(self, other: _Counted) -> None:
+        _add(self.usage, other.usage)
+        self.answers_without_usage += other.answers_without_usage
+        self.calls_broken_off += other.calls_broken_off
+
+    @property
+    def tokens(self) -> int:
+        return sum(self.usage.values())
+
+    @property
+    def anything(self) -> bool:
+        return bool(self.tokens or self.answers_without_usage or self.calls_broken_off)
+
+    def or_more(self, usage: Mapping[str, int]) -> dict[str, int]:
+        """This usage, or `usage` where a figure of it is larger.  An episode's saved row holds the
+        calls that were answered, and not one that broke off after it had said what it used."""
+        return {name: max(value, self.usage.get(name, 0)) for name, value in usage.items()}
+
+
 class _Meter:
     """The cap, checked against measured spend: the ledger's total plus every call the
     episodes in flight have made, call by call."""
@@ -978,7 +1030,7 @@ class _Meter:
         self.rates = rates
         self.spend_cap = spend_cap if rates is not None else None
         self.token_cap = token_cap
-        self.in_flight: dict[str, dict[str, int]] = {}
+        self.in_flight: dict[str, _Counted] = {}
         self.episodes_in_flight = 0
         self.largest_dollars, self.largest_tokens = ledger.largest
         self.seen = bool(ledger.lines())
@@ -998,10 +1050,10 @@ class _Meter:
     def _spent(self) -> tuple[float, int]:
         dollars = self.ledger.total_dollars or 0.0
         tokens = self.ledger.total_tokens
-        for figures in self.in_flight.values():
-            tokens += sum(figures.values())
-            if self.rates is not None:
-                dollars += calibration.dollars(figures, self.rates) or 0.0
+        for counted in self.in_flight.values():
+            tokens += counted.tokens
+            if self.rates is not None and counted.usage:
+                dollars += calibration.dollars(counted.usage, self.rates) or 0.0
         return dollars, tokens
 
     def blocks_dispatch(self) -> str | None:
@@ -1026,14 +1078,25 @@ class _Meter:
             return "token_cap"
         return None
 
-    def add_call(self, session_id: str, usage: Any) -> None:
-        _add(self.in_flight.setdefault(session_id, {}), _usage_figures(usage))
+    def _of(self, session_id: str) -> _Counted:
+        return self.in_flight.setdefault(session_id, _Counted())
 
-    def take(self, session_ids: Sequence[str]) -> dict[str, int]:
-        """The usage the calls of these sessions made, taken out of the in-flight account."""
-        out: dict[str, int] = {}
+    def add_call(self, session_id: str, usage: Any) -> None:
+        _add(self._of(session_id).usage, _usage_figures(usage))
+
+    def add_answer(self, session_id: str, response: Any) -> None:
+        """Count an answer that did not say what it used; one that did is counted by `add_call`."""
+        if not _wheel.reports_usage(response.usage):
+            self._of(session_id).answers_without_usage += 1
+
+    def add_broken_off(self, session_id: str) -> None:
+        self._of(session_id).calls_broken_off += 1
+
+    def take(self, session_ids: Sequence[str]) -> _Counted:
+        """What was counted of these sessions' calls, taken out of the in-flight account."""
+        out = _Counted()
         for session_id in session_ids:
-            _add(out, self.in_flight.pop(session_id, {}))
+            out.add(self.in_flight.pop(session_id, _Counted()))
         return out
 
     def saw_episode(self, line: Mapping[str, Any]) -> None:
@@ -1069,34 +1132,22 @@ class _State:
 
 @contextlib.contextmanager
 def _metered_client(meter: _Meter, state: _State) -> Iterator[None]:
-    """For the run's length, every model call passes the cap's check before it is relayed, and
-    what it cost is counted the moment it returns."""
-    from verifiers.v1.clients import eval as eval_client
-    from verifiers.v1.errors import ProviderError
+    """For the run's length, every model call passes the cap's check before it is sent, and what
+    it cost is counted as soon as the endpoint has said it."""
 
-    real = eval_client.EvalClient.get_response
-
-    async def metered(self: Any, *args: Any, **kwargs: Any) -> Any:
-        session_id = str(kwargs.get("session_id") or "")
+    def before(session_id: str) -> None:
         if session_id in state.cut:
-            raise ProviderError("this episode was cut by the run's cap", status_code=400)
+            raise _wheel.ProviderError("this episode was cut by the run's cap", status_code=400)
         reason = meter.refuses_call()
         if reason is not None:
             state.cut.add(session_id)
             state.stop(reason)
-            raise ProviderError(f"the run's {reason} is reached", status_code=400)
+            raise _wheel.ProviderError(f"the run's {reason} is reached", status_code=400)
         state.calls_made += 1
-        response = await real(self, *args, **kwargs)
-        usage = getattr(response, "usage", None)
-        if usage is not None:
-            meter.add_call(session_id, usage)
-        return response
 
-    eval_client.EvalClient.get_response = metered
-    try:
+    with _wheel.model_calls(before=before, used=meter.add_call, after=meter.add_answer,
+                            broke_off=meter.add_broken_off):
         yield
-    finally:
-        eval_client.EvalClient.get_response = real
 
 
 _BOOTSTRAP_HEAD = 'export PATH="$HOME/.local/bin:$PATH" UV_INSTALL_DIR="$HOME/.local/bin"; '
@@ -1522,7 +1573,7 @@ async def _run_arm_of_plan(
     async def on_complete(episode: Any) -> None:
         episode.record_run(_wheel.EvalRunInfo(id=config.run.id, name=config.run.name))
         sessions = [str(trace.id) for trace in getattr(episode, "traces", []) or []]
-        meter.take(sessions)
+        counted = meter.take(sessions)
         cut = any(session in state.cut for session in sessions)
         key = str(episode.task.key)
         seed = int(episode.task.data.seed)
@@ -1530,7 +1581,14 @@ async def _run_arm_of_plan(
         if not cut:
             # Taken before the first await: two attempts at one task can end together.
             attempts[key] = attempt + 1
-        line = ledger.append(arm=name, seed=seed, attempt=attempt, usage=_usage_of(episode))
+        line = ledger.append(
+            arm=name,
+            seed=seed,
+            attempt=attempt,
+            usage=counted.or_more(_usage_of(episode)),
+            answers_without_usage=counted.answers_without_usage,
+            calls_broken_off=counted.calls_broken_off,
+        )
         meter.saw_episode(line)
         state.finished += 1
         if cut:
@@ -1580,17 +1638,19 @@ async def _run_arm_of_plan(
             await env.run_slot(slot, ctx, None, on_complete)
         except asyncio.CancelledError:
             sessions = [str(trace.id) for trace in slot.traces]
-            usage = meter.take(sessions)
-            if sum(usage.values()):
+            counted = meter.take(sessions)
+            if counted.anything:
                 key = str(slot.task.key)
                 ledger.append(
                     arm=name,
                     seed=int(slot.task.data.seed),
                     attempt=attempts.get(key, 0),
-                    usage=usage,
+                    usage=counted.usage,
+                    answers_without_usage=counted.answers_without_usage,
+                    calls_broken_off=counted.calls_broken_off,
                 )
                 _logger.info(
-                    "an episode of %s abandoned after %d tokens", name, sum(usage.values())
+                    "an episode of %s abandoned after %d tokens", name, counted.tokens
                 )
             raise
         except Exception as error:  # noqa: BLE001 - a failure that is not the run's own

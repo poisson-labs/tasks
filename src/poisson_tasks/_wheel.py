@@ -23,10 +23,12 @@ time (`_wheel.load_environment(...)`), so what a test puts in a name's place is 
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import dataclasses
 import importlib
 import json
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -39,16 +41,20 @@ __all__ = [
     "append_episode",
     "as_written_today",
     "distribute",
+    "has_sse_data",
     "is_context_stop",
     "load_environment",
     "load_kept",
+    "model_calls",
     "output_path",
     "read_episodes",
+    "reports_usage",
     "request_as_before",
     "run_shielded",
     "runtimes_base",
     "save_config",
     "type_adapter",
+    "whole_answer_as_stream",
     "wire_args",
 ]
 
@@ -305,3 +311,265 @@ def wire_args(sampling: Any) -> dict[str, Any]:
         # one limit: the setting's own wins over one written by hand
         extra.pop("max_completion_tokens", None)
     return request_as_before({**extra, **args})
+
+
+# ---------------------------------------------------------------------------
+# an answer
+# ---------------------------------------------------------------------------
+
+
+def reports_usage(usage: Any) -> bool:
+    """Whether an answer's usage says anything.  One whose tokens are all zero does not: an
+    answered call has read something and written something."""
+    return usage is not None and any(
+        (usage.prompt_tokens, usage.cached_input_tokens, usage.completion_tokens))
+
+
+def has_sse_data(chunk: bytes) -> bool:
+    """Whether a chunk of a stream carries an event's data, and not a comment alone."""
+    return any(line.startswith(b"data:") for line in chunk.splitlines())
+
+
+def _is_error_event(chunk: bytes) -> bool:
+    """Whether an event is the endpoint reporting a failure: its JSON has `error` and no
+    `choices`.  Some endpoints write `"error": null` beside the choices of every event."""
+    if b'"error"' not in chunk:
+        return False
+    data = b"\n".join(line.removeprefix(b"data:") for line in chunk.splitlines()
+                      if line.startswith(b"data:"))
+    try:
+        event = json.loads(data)
+    except ValueError:
+        return False
+    return isinstance(event, dict) and "error" in event and "choices" not in event
+
+
+def whole_answer_as_stream(
+    reply: Any, dialect: Any, cut: Callable[[], None] | None = None
+) -> Any:
+    """The relayed reply, its answer given as the events of a stream when the endpoint sent it as
+    one JSON document; any other reply as it came.  `cut` is called when a document ends before it
+    is whole.
+
+    A proxy or a small server may answer whole though it was asked to stream, and then the harness,
+    which reads events, would fail every call.  The events are the ones verifiers itself makes of
+    an answer it holds whole.  What was sent is told by its first byte and never by the content
+    type, which such servers often leave out or get wrong."""
+    return dataclasses.replace(reply, chunks=_as_events(reply.chunks, dialect, cut))
+
+
+async def _as_events(
+    chunks: AsyncIterator[bytes], dialect: Any, cut: Callable[[], None] | None
+) -> AsyncIterator[bytes]:
+    held: list[bytes] = []
+    async for chunk in chunks:
+        held.append(chunk)
+        if chunk.strip():
+            break
+    # no event of a stream can begin with a brace
+    whole = bool(held) and held[-1].lstrip().startswith(b"{")
+    if whole:
+        held += [chunk async for chunk in chunks]
+        held = _events_of(b"".join(held), dialect, cut) or held
+    for chunk in held:
+        yield chunk
+    if not whole:
+        async for chunk in chunks:
+            yield chunk
+
+
+def _events_of(
+    document: bytes, dialect: Any, cut: Callable[[], None] | None
+) -> list[bytes] | None:
+    """The events that say what a whole answer says, or `None` for a document that is not one: cut
+    off, an error, or JSON of some other kind."""
+    try:
+        answer = json.loads(document)
+    except ValueError:
+        if cut is not None:
+            cut()
+        return None
+    try:
+        dialect.validate_response(answer)
+        _number_tool_calls(answer)
+        return list(dialect.stream_events(answer))
+    except Exception:  # noqa: BLE001 - not an answer, and verifiers says so of what was sent
+        return None
+
+
+def _number_tool_calls(answer: dict[str, Any]) -> None:
+    """Give each tool call its place, which a stream's reader tells two calls apart by and a whole
+    answer need not carry; verifiers 0.3.1 does not add it."""
+    for choice in answer.get("choices") or []:
+        for place, call in enumerate(_at(choice, "message", "tool_calls") or []):
+            call.setdefault("index", place)
+
+
+# ---------------------------------------------------------------------------
+# the gate every model call passes
+# ---------------------------------------------------------------------------
+
+
+def _nothing(*_: Any) -> None:
+    pass
+
+
+@dataclasses.dataclass(frozen=True)
+class _Listener:
+    """Who is told of each call while a gate is open."""
+
+    before: Callable[[str], None]
+    used: Callable[[str, Any], None]
+    after: Callable[[str, Any], None]
+    broke_off: Callable[[str], None]
+
+
+class _Following:
+    """One relayed call, followed as its reply passes and told of once, when nothing more of it
+    can come."""
+
+    def __init__(self, session_id: str, dialect: Any, listener: _Listener) -> None:
+        self._session_id = session_id
+        self._dialect = dialect
+        self._parser = dialect.stream_parser()
+        self._listener = listener
+        self._taken_up = False
+        self._over = False
+
+    def take_up(self) -> None:
+        """The endpoint began on the call, so it may bill it whether or not an answer comes."""
+        self._taken_up = True
+
+    def read(self, chunk: bytes) -> None:
+        """Take in one chunk, before the harness has it."""
+        if self._over or not has_sse_data(chunk):
+            return
+        try:
+            last = self._feed(chunk)
+        except Exception:  # noqa: BLE001 - verifiers' own reader meets it too, and fails the call
+            readable, last = False, False
+        else:
+            readable = True
+        if last or not readable:
+            self.end(answered=last)
+
+    def _feed(self, chunk: bytes) -> bool:
+        """Give the parser one event the way verifiers does; whether it was the stream's last."""
+        from verifiers.v1.dialects.base import is_sse_done_event
+
+        if _is_error_event(chunk):
+            # verifiers 0.3.1's parser would take it for an event with nothing in it
+            raise ValueError("the endpoint reported a failure")
+        last = bool(self._dialect.is_terminal_event(chunk))
+        if self._parser.on_done is not None and is_sse_done_event(chunk):
+            self._parser.on_done()
+        self._parser.feed(chunk)
+        self._taken_up = True
+        return last
+
+    def end(self, *, answered: bool) -> None:
+        """Nothing more of the call can come: tell what it was.  Only the first end counts."""
+        if self._over:
+            return
+        self._over = True
+        try:
+            response = self._parser.finish()
+        except Exception:  # noqa: BLE001 - what had come is no answer, whole or in part
+            response = None
+        reported = response is not None and reports_usage(response.usage)
+        if response is not None and reported:
+            self._listener.used(self._session_id, response.usage)
+        if response is not None and answered:
+            self._listener.after(self._session_id, response)
+        elif self._taken_up and not reported:
+            self._listener.broke_off(self._session_id)
+
+
+async def _passed_on(
+    chunks: AsyncIterator[bytes], following: _Following
+) -> AsyncIterator[bytes]:
+    """The reply's chunks as they come, each one followed before it is passed on."""
+    try:
+        while True:
+            try:
+                chunk = await anext(chunks)
+            except StopAsyncIteration:
+                break
+            except BaseException:
+                # The reply was there and reading it failed or was cancelled.  The client holds an
+                # event back until it is whole, so nothing of a broken one reaches this gate, and
+                # the endpoint may have done all of its work.  A reader that merely stops asking
+                # does so at the `yield` below, and is not one of these.
+                following.take_up()
+                raise
+            following.read(chunk)
+            yield chunk
+    finally:
+        following.end(answered=False)
+
+
+@contextlib.contextmanager
+def model_calls(
+    before: Callable[[str], None] = _nothing,
+    after: Callable[[str, Any], None] = _nothing,
+    used: Callable[[str, Any], None] = _nothing,
+    broke_off: Callable[[str], None] = _nothing,
+) -> Iterator[None]:
+    """While it is open, every model call verifiers' eval client makes passes this gate, by
+    whichever of the client's two methods.  A request goes out as `request_as_before` gives it, an
+    answer sent whole comes back as `whole_answer_as_stream` gives it, and each call is told of,
+    with the session (the trace) that made it:
+
+    - `before(session_id)`, before it is sent.  If this raises, the call is not sent.
+    - `used(session_id, usage)`, once, as soon as nothing more of the call can come, when the
+      endpoint said what it used.  A provider that has said so has billed the call, answered or not.
+    - `after(session_id, response)`, once the answer is whole and before the harness has it, with
+      verifiers' own response; when it reported a usage, `used` came just before.
+    - `broke_off(session_id)`, once, for a call the endpoint took up and that ended with neither.
+
+    A call that was refused, or whose reply holds no answer at all, is told of by `before` alone.
+    An exception from any of the four reaches the caller.  Gates nest, and each is told of every
+    call once."""
+    from verifiers.v1.clients.eval import EvalClient
+
+    listener = _Listener(before, used, after, broke_off)
+    real_get_response, real_relay = EvalClient.get_response, EvalClient.relay
+
+    async def get_response(
+        self: Any, dialect: Any, body: Any, sampling: Any, session_id: str | None = None,
+        *args: Any, **kwargs: Any,
+    ) -> Any:
+        session = str(session_id or "")
+        listener.before(session)
+        response = await real_get_response(
+            self, dialect, body, sampling, session_id, *args, **kwargs)
+        if reports_usage(response.usage):
+            listener.used(session, response.usage)
+        listener.after(session, response)
+        return response
+
+    async def relay(
+        self: Any, dialect: Any, body: Any, session_id: str | None = None,
+        *args: Any, **kwargs: Any,
+    ) -> Any:
+        session = str(session_id or "")
+        listener.before(session)
+        reply = await real_relay(
+            self, dialect, request_as_before(body), session_id, *args, **kwargs)
+        following = _Following(session, dialect, listener)
+        reply = whole_answer_as_stream(reply, dialect, cut=following.take_up)
+
+        async def close() -> None:
+            try:
+                following.end(answered=False)
+            finally:
+                await reply.close()
+
+        return dataclasses.replace(
+            reply, chunks=_passed_on(reply.chunks, following), close=close)
+
+    EvalClient.get_response, EvalClient.relay = get_response, relay
+    try:
+        yield
+    finally:
+        EvalClient.get_response, EvalClient.relay = real_get_response, real_relay

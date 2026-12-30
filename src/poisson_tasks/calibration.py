@@ -2957,7 +2957,9 @@ async def _run_arm(config: _Any, budget: _Mapping[str, _Any]) -> RunOutcome:
 
     async with env.serving():
         planned = [slot for task, count in plan for slot in env.slots(task, count)]
-        await _asyncio.gather(*(guarded(slot) for slot in planned))
+        # so that these calls go out, and their answers come back, as a run's do (`runs.run_plan`)
+        with _wheel.model_calls():
+            await _asyncio.gather(*(guarded(slot) for slot in planned))
     return RunOutcome(
         run_dir=out,
         episodes_kept=len(kept),
@@ -3446,28 +3448,22 @@ def answers_recorded() -> _Iterator[None]:
     as its episodes finish (`note_answers`).  A trace keeps the model a call asked for; a
     provider that answers as another model, or under a dated alias, shows only here."""
     global _answers
-    from verifiers.v1.clients import eval as _eval_client
-
-    real = _eval_client.EvalClient.get_response
     held: dict[str, list[tuple[str, str]]] = {}
 
-    async def noting(self: _Any, *args: _Any, **kwargs: _Any) -> _Any:
-        response = await real(self, *args, **kwargs)
+    def noting(session_id: str, response: _Any) -> None:
         raw = getattr(response, "raw", None)
         name = (raw.get("model") if isinstance(raw, dict) else None) or getattr(
             response, "model", None
         )
         when = _datetime.datetime.now(_datetime.UTC).isoformat(timespec="milliseconds")
-        held.setdefault(str(kwargs.get("session_id") or ""), []).append((str(name), when))
-        return response
+        held.setdefault(session_id, []).append((str(name), when))
 
     previous = _answers
     _answers = held
-    _eval_client.EvalClient.get_response = noting
     try:
-        yield
+        with _wheel.model_calls(after=noting):
+            yield
     finally:
-        _eval_client.EvalClient.get_response = real
         _answers = previous
 
 
