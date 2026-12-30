@@ -488,14 +488,14 @@ def _changes(old: Mapping[str, Any], new: Mapping[str, Any]) -> tuple[str, ...]:
     return tuple(out)
 
 
-def _task_keys(plan: Plan, spec: ArmSpec) -> list[str]:
+def _task_keys(spec: ArmSpec, seeds: Sequence[int], plan: Plan) -> list[str]:
     """The id of each task of an arm, which every row of the task's episodes carries as its key.
     Read from the tasks themselves, so what a folder holds is known without verifiers."""
     from poisson_tasks.tasks import generate
 
     if plan.own is not None:
-        return [str(bundle.task_id) for bundle in own_bundles(plan, spec, plan.seeds)]
-    return [str(generate(spec, seed).task_id) for seed in plan.seeds]
+        return [str(bundle.task_id) for bundle in own_bundles(plan, spec, seeds)]
+    return [str(generate(spec, seed).task_id) for seed in seeds]
 
 
 def own_bundles(plan: Plan, spec: ArmSpec, seeds: Sequence[int]) -> list[Any]:
@@ -537,7 +537,7 @@ def _kept(plan: Plan, folder: Path) -> int:
     kept = 0
     for spec in plan.arms:
         rows = _kept_rows(folder / calibration._run_dir_name(spec))
-        for key in _task_keys(plan, spec):
+        for key in _task_keys(spec, plan.seeds, plan):
             kept += min(rows[key], plan.attempts)
     return kept
 
