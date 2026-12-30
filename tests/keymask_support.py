@@ -124,7 +124,7 @@ def without_error_texts(row: Any) -> Any:
         if (
             "type" in row
             and "message" in row
-            and set(row) <= {"type", "message", "status_code", "traceback"}
+            and set(row) <= {"type", "message", "status_code", "traceback", "attempt", "stage"}
         ):
             return {key: value for key, value in row.items() if key not in ("message", "traceback")}
         return {key: without_error_texts(value) for key, value in row.items()}

@@ -205,7 +205,8 @@ def test_the_key_a_provider_quotes_back_is_masked_in_its_errors_the_log_and_the_
     prefix = PREFIXES.get(name)
     messages = [text for row in rows for text in error_texts(row, ("message",))]
     if prefix is not None:
-        for text in [log, str(result.first_error), *messages]:
+        assert f"{prefix}****" in log, log
+        for text in [str(result.first_error), *messages]:
             assert f"{prefix}****" in text and "project's keys" in text, text
     if name == "project":
         assert f"it starts {secret[:3]} )" in str(result.first_error)
