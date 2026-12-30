@@ -157,10 +157,10 @@ if os.environ.get("MCP_PORT_FILE"):
 
 
 def short_poll(launch: Any) -> Any:
-    """verifiers' own `_read_back_port`, polling six times half a second apart instead of 180
-    times a second apart, and failing the same way."""
+    """verifiers' own `_read_back_port`, polling six times half a second apart instead of
+    until its deadline, and failing the same way."""
 
-    async def read_back_port(runtime: Any, path: str) -> int:
+    async def read_back_port(runtime: Any, path: str, deadline: float) -> int:
         import asyncio
         import contextlib
 
