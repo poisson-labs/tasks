@@ -2941,11 +2941,17 @@ def _row_signals(row: _Mapping[str, _Any]) -> EpisodeSignals:
 async def _run_arm(config: _Any, budget: _Mapping[str, _Any]) -> RunOutcome:
     import verifiers.v1 as _vf
 
+    from poisson_tasks.runs import _kept_rows
+
     env = _wheel.load_environment(config.env)
     tasks = list(env.taskset)
     out = _pathlib.Path(_wheel.output_path(config))
-    out.mkdir(parents=True, exist_ok=True)
     keys = [str(task.key) for task in tasks]
+    held = _kept_rows(out)
+    if any(held[key] < config.num_rollouts for key in keys):
+        # of the whole run and not of this arm, so a new arm of an old run is refused too
+        _provenance.check_harness_version(out.parent)
+    out.mkdir(parents=True, exist_ok=True)
     if (out / TRACES_FILE).exists():
         _tally_failures_on_disk(out)
         kept, owed = _wheel.load_kept(out, keys, config.num_rollouts, env.complete)

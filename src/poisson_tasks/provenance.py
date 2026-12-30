@@ -16,7 +16,9 @@ first after `schema`, appended and flushed before the segment's first request.  
 left by a process that died writing it, is dropped when the file is read, as the ledger's is.
 `plan.json` is not touched, so every folder is found and resumed as before.  A resume of a folder
 whose `started` line names another generator or tool contract than this install and the file give
-now is refused before anything is spent.
+now is refused before anything is spent.  So is a resume of a run whose episodes were made on
+another verifiers than this install's (`check_harness_version`): the version decides how a model
+is asked, and one run is asked one way.
 
 **The tool file's contract hash** (`tool_spec_hash`) is the SHA-256 of the file as canonical
 JSON: parsed as the own-tools reader parses it (JSON first, YAML second), a YAML date or datetime
@@ -37,7 +39,7 @@ import datetime
 import hashlib
 import json
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from importlib import metadata
 from pathlib import Path
 from typing import Any
@@ -47,6 +49,8 @@ __all__ = [
     "RECORD_FILE",
     "SCHEMA",
     "Compared",
+    "check_harness_version",
+    "check_harness_versions",
     "check_resume",
     "compare",
     "harness_versions",
@@ -378,6 +382,46 @@ def harness_versions(folder: Path) -> tuple[str, ...]:
     or copied; where no row names one, the one its record's `started` line names; else none."""
     folder = Path(folder)
     return _kept_versions(folder)[1] or _recorded_version(folder)
+
+
+def check_harness_version(folder: Path, *, name: str | None = None) -> None:
+    """Refuse (`ValueError`, one line) to go on with a run whose kept episodes were made on another
+    verifiers than this install's, or on two.  A folder that keeps no episode has nothing to mix
+    and is not refused, nor is one where nothing names a version.  `name` is the folder as the
+    message shows it.  Whether anything is owed is the caller's to ask: a finished run is only
+    read, and any version reads it."""
+    folder = Path(folder)
+    kept, named = _kept_versions(folder)
+    there, here = named or _recorded_version(folder), _verifiers_version()
+    if not kept or here is None or there in ((), (here,)):
+        return
+    shown = name if name is not None else folder
+    if len(there) > 1:
+        raise ValueError(
+            f"{shown} holds episodes made on verifiers {' and '.join(there)}, so no version can "
+            "finish it as it was started; move the folder aside to run the plan from the start"
+        )
+    # the record knows which Tasks that was only where it is of the same run as the rows
+    started_with = "the poisson-tasks that started it"
+    if _recorded_version(folder) == there:
+        started_with = f"poisson-tasks {(_started(folder) or {}).get('poisson_tasks_version')}"
+    raise ValueError(
+        f"{shown} was started on verifiers {there[0]} and this install runs verifiers {here}, so "
+        "the rest of its episodes would not be sent the way its first ones were; finish it with "
+        f"{started_with}, or move the folder aside to run the plan from the start"
+    )
+
+
+def check_harness_versions(folders: Iterable[Path], owes: Callable[[], bool]) -> None:
+    """`check_harness_version` for one card made from several run folders: each that is there is
+    asked, a finished one too, since the rest would be run beside it.  `owes` says whether any of
+    them still has an episode to run, and is called only when one would be refused."""
+    try:
+        for folder in folders:
+            check_harness_version(folder)
+    except ValueError:
+        if owes():
+            raise
 
 
 def write_segment(folder: Path, record: Mapping[str, Any], word: str) -> None:

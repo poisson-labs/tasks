@@ -1399,16 +1399,17 @@ def run_plan(
     `episodes_total` and the folder's `spend`, `tokens` and `calls_not_counted` (the answers that
     reported no usage and the calls that broke off before they did).
 
-    After the first SIGINT it returns the interrupted result;
-    after a second it raises `KeyboardInterrupt`.  An exception that is not the run's own is
+    After the first SIGINT it returns the interrupted result; after a second it raises
+    `KeyboardInterrupt`.  An exception that is not the run's own is
     written to `run.log` with its traceback and raised.  A plan with no arm or no seeds is a
     `ValueError`, before anything is written.  A run that needs more open files than this process
     can have is refused before anything is written too, with an `OSError` of one line naming the
     number and how to raise the limit; otherwise the soft limit is raised for the run's length.
     A resume of a folder started with another generator or tool contract than this install's is
-    a `ValueError` of one line before anything is written (`provenance.check_resume`); else the
-    segment's line goes to `produced_by.jsonl` before its first request, and a segment with
-    nothing owed writes none.
+    a `ValueError` of one line before anything is written (`provenance.check_resume`), and so is
+    one of a folder whose kept episodes were made on another verifiers, while it owes any
+    (`provenance.check_harness_version`); else the segment's line goes to `produced_by.jsonl`
+    before its first request, and a segment with nothing owed writes none.
     """
     if not plan.arms or not plan.seeds:
         raise ValueError("a run needs at least one arm and one seed")
@@ -1422,6 +1423,8 @@ def run_plan(
 
     record = provenance.produced_by(plan)
     provenance.check_resume(path, record)
+    if _status(plan, path) == "resume":
+        provenance.check_harness_version(path)
     segment = provenance.segment(path)
     path.mkdir(parents=True, exist_ok=True)
     if _read_plan(path) is None:

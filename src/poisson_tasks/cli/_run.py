@@ -278,12 +278,14 @@ def run(ctx: Context) -> Result:
                 raise Refusal(arms.describe_pins(report))
 
     # a folder started with another generator or tool contract than this install's holds
-    # other tasks, so it is not resumed
+    # other tasks, and one made on another verifiers asked its model another way, so neither is
+    # resumed; a folder that owes nothing was answered above
     from poisson_tasks import provenance
 
     try:
         provenance.check_resume(Path(folder.path), provenance.produced_by(plan),
                                 name=shown(folder.path))
+        provenance.check_harness_version(Path(folder.path), name=shown(folder.path))
     except ValueError as refused:
         raise Refusal(str(refused)) from None
 
