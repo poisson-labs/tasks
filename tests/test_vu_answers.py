@@ -63,10 +63,11 @@ def test_a_relayed_request_goes_out_in_that_shape(
     assert body["stream"] is True and body["stream_options"] == {"include_usage": True}
 
 
-def wire_args_so_far(sampling: Any) -> dict[str, Any]:
+def wire_args_so_far(settings: dict[str, Any]) -> dict[str, Any]:
     """What verifiers 0.3.1's own `SamplingConfig.wire_args()` gave for settings with no
-    `max_tokens` of their own, which is how a run holds them: its limit is under `extra_body`."""
-    args = sampling.model_dump(exclude_none=True)
+    `max_tokens` of their own, which is how a run holds them: its limit is under `extra_body`.
+    It reads the settings as written: the type of later releases renames the limit."""
+    args = {key: value for key, value in settings.items() if value is not None}
     extra = {key: value for key, value in args.pop("extra_body", {}).items() if value is not None}
     return {**extra, **args}
 
@@ -88,7 +89,7 @@ def test_the_request_built_by_hand_carries_what_the_harness_sends(
 
     assert wheel().wire_args(vf.SamplingConfig(**settings)) == sent
     if "max_tokens" not in settings:
-        assert wire_args_so_far(vf.SamplingConfig(**settings)) == sent
+        assert wire_args_so_far(settings) == sent
 
 
 # ---------------------------------------------------------------------------
