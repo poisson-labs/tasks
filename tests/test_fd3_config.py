@@ -176,7 +176,9 @@ def test_fd3_11_the_export_config_holds_the_plan(
     sampling = loaded["sampling"]
     assert sampling.get("top_p") is None
     assert sampling["temperature"] == 1.0 and sampling["reasoning_effort"] == "low"
-    assert (sampling.get("extra_body") or {}).get("max_completion_tokens") == 2048
+    # verifiers keeps the limit under one name of its own, whichever the file gives it
+    assert mapping["sampling"]["extra_body"] == {"max_completion_tokens": 2048}
+    assert sampling["max_tokens"] == 2048 and "extra_body" not in sampling
 
 
 # ---------------------------------------------------------------------------
