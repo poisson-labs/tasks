@@ -14,7 +14,7 @@ open point is listed under *Open, and not settled here*.
 optional extra, so this file imports neither `proofload` nor `poisson_tasks.adapter`
 (`test_pv2`), and the module it tests may import neither (`test_mp6_1` in
 `tests/test_tg_m5_standalone.py`, whose walk covers the export module).
-`verifiers==0.3.1` is a plain dependency and the tests drive the installed wheel.
+`verifiers==0.5.2` is the extra's one requirement and the tests drive the installed wheel.
 
 Every test reaches the module through `importlib`, inside `export()`, so the file collects
 on a tree that has no `poisson_tasks.export` and its tests fail there for that one reason.
@@ -50,22 +50,22 @@ the data only through `bundle_from_data`, `model_dump_json` and four fields the 
 equality, the strongest statement and the one a consumer needs: a rebuilt bundle whose
 state rows came back as lists is refused by `verify` as a defective bundle); the same after
 the data has crossed the JSON wire, because `model_dump_json` then `model_validate_json` is
-how 0.3.1 hands a launched toolset its task; and equality of a canonical hash, the
+how verifiers hands a launched toolset its task; and equality of a canonical hash, the
 requirement's own word, under the task layer's canonical form restated in this file.
 *Escape hatch:* if "hashes equal" is read as the ceiling, `test_x2_1` and `test_x2_2` relax
 to `test_x2_3`'s form.
 
 **5. A D control's seeded prompt is converted, because the wheel refuses it as written.**
 The task layer froze the seeded history in the OpenAI chat shape (`tool_calls[i].function.name`),
-and `verifiers==0.3.1`'s `vf.ToolCall` is flat (`name`, `arguments`), so
+and verifiers' `vf.ToolCall` is flat (`name`, `arguments`), so
 `vf.TaskData(prompt=bundle.prompt)` raises a validation error (measured).  The task data's
 `prompt` is therefore `vf.Messages`, and `bundle_from_data` restores the OpenAI shape
 exactly.  X2 is what pins both halves; every X2 test runs over both D controls.
 
 **6. A synthetic trace is built as the `null` harness would have left it.**  One sampled
 assistant message per call, then its tool message.  A call whose arguments are not a JSON
-object, or whose name is outside the block, never reaches the tool server under `null` at
-0.3.1: the harness answers it with an `error: ...` string that carries no `seq`, and the
+object, or whose name is outside the block, never reaches the tool server under
+`null`: the harness answers it with an `error: ...` string that carries no `seq`, and the
 engine's counter does not move.  Every other call gets the live engine's observation.  The
 helper `live_observations` reproduces that.  The trace's seeded (prompt-supplied) messages
 are nodes with `sampled=False`, which is the wheel's own provenance signal.
@@ -174,7 +174,7 @@ EXPORT_DOC = REPO / "docs" / "verifiers-export.md"
 # --------------------------------------------------------------------------
 
 GEN_VERSION = "0"
-PINNED_VERIFIERS = "0.3.1"  # the one verifiers release the export is pinned to
+PINNED_VERIFIERS = "0.5.2"  # the one verifiers release the export is pinned to
 
 PUBLIC = (
     "ExportTasksetConfig",
@@ -485,7 +485,7 @@ def test_sf3_each_class_is_the_verifiers_type_2_4_names():
 def test_sf4_the_generic_parameters_resolve_to_the_modules_own_types():
     """The wheel reads a task's data and config types, and a taskset's task type, off the
     generic parameters; a subclass that leaves them bare gets the base types back, and then
-    0.3.1 rebuilds a task's data as a plain `vf.TaskData` and drops every bundle field."""
+    verifiers rebuilds a task's data as a plain `vf.TaskData` and drops every bundle field."""
     m = export()
     assert m.ExportTask.data_type() is m.ExportTaskData
     assert m.ExportTask.config_type() is m.ExportTaskConfig
@@ -493,7 +493,7 @@ def test_sf4_the_generic_parameters_resolve_to_the_modules_own_types():
 
 
 def test_sf5_a_task_config_needs_no_argument():
-    """0.3.1: "every field needs a default because constructing a task without a config
+    """verifiers: "every field needs a default because constructing a task without a config
     builds the declared config type"."""
     config = export().ExportTaskConfig()
     assert config.strictness in {"strict", "leaky"}
@@ -542,7 +542,7 @@ def test_pv3_the_walker_sees_each_shape_of_import():
 
 
 def test_x1_1_the_installed_wheel_is_the_pinned_one():
-    """The pinned release, and X1's "a CI test imports each one from the pinned 0.3.1
+    """The pinned release, and X1's "a CI test imports each one from the pinned
     wheel": every verified name is an attribute of `verifiers.v1` and is in its `__all__`.
     It reads the environment, not the module."""
     assert importlib.metadata.version("verifiers") == PINNED_VERIFIERS
@@ -588,7 +588,7 @@ def test_x2_1_task_data_rebuilds_the_generated_bundle(spec):
 
 @pytest.mark.parametrize("spec", ALL_SPECS, ids=spec_ids(ALL_SPECS))
 def test_x2_2_the_round_trip_survives_the_json_wire(spec):
-    """0.3.1 hands a launched tool server its task as `model_dump_json`, rebuilt with
+    """verifiers hands a launched tool server its task as `model_dump_json`, rebuilt with
     `model_validate_json` on the data's own class.  JSON has no tuple."""
     for seed in SEEDS:
         bundle = generate(spec, seed)
@@ -1150,7 +1150,7 @@ def test_x8_7_a_long_seed_list_loads_in_the_order_declared():
 
 @pytest.mark.parametrize("spec", ALL_SPECS, ids=spec_ids(ALL_SPECS))
 def test_val1_a_generated_task_validates(spec):
-    """0.3.1's signature: a coroutine, `-> bool`.  `runtime` is unused, so `None` will do."""
+    """verifiers' signature: a coroutine, `-> bool`.  `runtime` is unused, so `None` will do."""
     assert inspect.iscoroutinefunction(export().ExportTask.validate)
     for arm in (spec, leaky(spec)):
         assert run(task_of(generate(arm, 404)).validate(None)) is True

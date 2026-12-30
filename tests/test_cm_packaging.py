@@ -1,16 +1,16 @@
 """No Python ceiling on the package, the marker on the verifiers extra, and anyio's measured
 floor, frozen as tests of `pyproject.toml` and the built wheel's `METADATA`.
 
-verifiers 0.3.1 declares Python below 3.14.  The package carried that bound as its own, so on
+verifiers 0.3.1 declared Python below 3.14.  The package carried that bound as its own, so on
 3.14 `pip install poisson-tasks` found nothing.  The bound moves to the extra, as a marker: the
 plain install installs on any Python from 3.11, and on 3.14 the extra installs no verifiers.  The
 classifiers claim the Pythons the suite runs on, 3.11 to 3.13.
 
 anyio's declared floor was 4.5, which no install reaches: `sse-starlette`, which `mcp` brings,
-requires 4.7, the lowest the floors job installs without the extra.  With the extra, verifiers
-0.3.1's own requirements hold anyio at 4.10; the extra declares no anyio line of its own.
+requires 4.7, the lowest the floors job installs without the extra.  With the extra, `mcp` 2.2.0,
+which verifiers pins, holds anyio at 4.9 or later; the extra declares no anyio line of its own.
 
-- I7.1: the wheel's `METADATA` has `Requires-Python: >=3.11`, verifiers 0.3.1 under the
+- I7.1: the wheel's `METADATA` has `Requires-Python: >=3.11`, verifiers 0.5.2 under the
   `verifiers` extra and Python below 3.14 alone, and the classifiers 3.11, 3.12 and 3.13;
 - I7.2: `requires-python` has no upper bound and the classifiers are a run of minors from 3.11
   with no gap;
@@ -77,7 +77,7 @@ def test_cm_i7_1_the_verifiers_extra_asks_for_verifiers_below_python_3_14_only(
     found = [r for r in _requirements(built_wheel) if r.name == "verifiers"]
     assert len(found) == 1, [str(r) for r in found]
     verifiers = found[0]
-    assert str(verifiers.specifier) == "==0.3.1"
+    assert str(verifiers.specifier) == "==0.5.2"
     assert verifiers.marker is not None
     marker = str(verifiers.marker).replace("'", '"')
     assert 'python_version < "3.14"' in marker and 'extra == "verifiers"' in marker, marker

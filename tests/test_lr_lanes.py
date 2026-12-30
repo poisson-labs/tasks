@@ -11,7 +11,8 @@ The invariants.
   `openai>=3.59`, `anthropic>=2.14`, `poisson-prove>=0.4.0`), B (the same with
   `poisson-prove>=0.5.0`), C (the `prove` extra at its floor, `poisson-prove==0.7.5`, beside the
   lab) and D (the `verifiers` extra), and fails E (the `verifiers` extra beside the lab) and F
-  (0.4.2 from PyPI beside the lab), each failure naming `verifiers==0.3.1` and `mcp`.
+  (0.4.2 from PyPI beside the lab), each failure naming the verifiers it pins and what stands in
+  its way.
 - **LR.15** (lane W) the Prove route passes: `scripts/release/prove_e2e.py` on the built wheel,
   against every final Prove release from the `prove` extra's floor on, pinned, and unpinned.
 - **LR.21, LR.22** (lane W) `--version`'s exact line, and no connection as the lab's doctor runs
@@ -249,10 +250,14 @@ def test_lr_14_the_resolves_from_the_built_wheel(name: str, python: str, tmp_pat
             assert pins["mcp"].startswith("2."), pins.get("mcp")
             assert "verifiers" not in pins
         if name == "D":
-            assert pins["verifiers"] == "0.3.1" and pins["mcp"].startswith("1."), pins
+            assert (pins["verifiers"], pins["mcp"]) == ("0.5.2", "2.2.0"), pins
+            assert int(pins["openai"].split(".")[0]) < 3, pins
     else:
         assert done.returncode != 0, done.stdout
-        assert "verifiers==0.3.1" in done.stderr and "mcp" in done.stderr, done.stderr
+        # the lab's openai clashes with verifiers' as its mcp does, and the resolver names one
+        pin, clash = {"E": ("verifiers==0.5.2", ("mcp", "openai")),
+                      "F": ("verifiers==0.3.1", ("mcp",))}[name]
+        assert pin in done.stderr and any(f"{word}>=" in done.stderr for word in clash), done.stderr
 
 
 # ---------------------------------------------------------------------------

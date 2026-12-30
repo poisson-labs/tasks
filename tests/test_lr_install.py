@@ -6,12 +6,12 @@ The invariants.
   (`tiktoken`, `pyyaml`, `rich`, `questionary`, `prompt-toolkit`, `mcp`, `pydantic`, `anyio`,
   `starlette`, `uvicorn`), each
   a floor with no ceiling but `tiktoken`'s exact pin; `verifiers` appears only under
-  `extra == "verifiers"`, as `==0.3.1`, alone in that extra; the `prove` extra is
+  `extra == "verifiers"`, as `==0.5.2`, alone in that extra; the `prove` extra is
   `poisson-prove>=0.7.5` alone, the first that compares what `export --to prove` stores; the only
   exact pins are `tiktoken` and `verifiers`; `Requires-Python`
   is `>=3.11`, with no upper bound, and the classifiers name 3.11, 3.12 and 3.13.  `mcp` is
-  admitted on both majors: its floor is on 1.x, so the extra's mcp 1.30.0 and the lab's 2.3 both
-  satisfy it.
+  admitted on both majors: its floor is on 1.x, so a plain install's mcp 1.30.0, the extra's
+  2.2.0 and the lab's 2.3 all satisfy it.
 - **LR.7** every third-party module imported anywhere under `src/` is declared: the plain list's
   modules anywhere; `poisson_prove` only in the Prove route's adapter and in what writes
   finished runs for Prove (`prove_export`); `verifiers` (and mcp's
@@ -154,14 +154,14 @@ def test_lr_6_mcps_floor_admits_both_majors(built_wheel: Path) -> None:
               if extra_of(r) is None and canonicalize_name(r.name) == "mcp"]
     floor = Version(next(iter(mcp.specifier)).version)
     assert floor.major == 1 and floor <= Version("1.30.0"), mcp
-    for version in ("1.30.0", "2.3.0", "2.99.0"):
+    for version in ("1.30.0", "2.2.0", "2.3.0", "2.99.0"):
         assert mcp.specifier.contains(version), (mcp, version)
 
 
 def test_lr_6_verifiers_is_only_in_its_extra_and_alone_there(built_wheel: Path) -> None:
     found = [(extra_of(r), str(r.specifier)) for r in requirements(built_wheel)
              if canonicalize_name(r.name) == "verifiers"]
-    assert found == [("verifiers", "==0.3.1")], found
+    assert found == [("verifiers", "==0.5.2")], found
     in_extra = [canonicalize_name(r.name) for r in requirements(built_wheel)
                 if extra_of(r) == "verifiers"]
     assert in_extra == ["verifiers"], in_extra
@@ -185,8 +185,8 @@ def test_lr_6_the_only_exact_pins_are_tiktoken_and_verifiers(built_wheel: Path) 
 
 
 def test_lr_6_python_stays_3_11_to_3_13(built_wheel: Path) -> None:
-    """The classifiers name 3.11 to 3.13; `Requires-Python` has no upper bound, since verifiers
-    0.3.1's bound sits on the extra as a marker."""
+    """The classifiers name 3.11 to 3.13; `Requires-Python` has no upper bound, since the
+    extra's own bound sits on it as a marker."""
     meta = metadata(built_wheel)
     assert SpecifierSet(meta["Requires-Python"]) == SpecifierSet(">=3.11")
     versions = sorted(c.rsplit(" :: ", 1)[1] for c in meta.get_all("Classifier") or []

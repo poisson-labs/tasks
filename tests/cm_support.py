@@ -6,12 +6,13 @@ verifiers extra gives the line that works where it is printed:
 
 - `pip install "poisson-tasks[verifiers]"` (`PIP_LINE`) in a plain environment, where nothing but
   Tasks (and verifiers) asks for `mcp`;
-- `uv tool install "poisson-tasks[verifiers]"` (`OWN_ENVIRONMENT_LINE`) where `mcp` 2 or later is
-  installed and another installed distribution requires `mcp` (the lab's environment): there,
-  verifiers, which needs `mcp` below 2, cannot be installed beside it, and the sentence says it
-  goes in an environment of its own (`OWN_ENVIRONMENT_WORDS`);
+- `uv tool install "poisson-tasks[verifiers]"` (`OWN_ENVIRONMENT_LINE`) where another installed
+  distribution requires `mcp` and the installed `mcp` is not 2.2.0, or requires `openai` and the
+  installed `openai` is 3 or later (the lab's environment): there, verifiers, which needs `mcp`
+  2.2.0 and `openai` below 3, cannot be installed beside it, and the sentence says it goes in an
+  environment of its own (`OWN_ENVIRONMENT_WORDS`);
 - `uv tool install --python 3.13 "poisson-tasks[verifiers]"` (`PYTHON_313_LINE`) on Python 3.14
-  and later, where verifiers 0.3.1 does not install at all, and the sentence says so
+  and later, where the extra brings no verifiers, and the sentence says so
   (`does_not_install`).  This case comes first.
 
 **How a test makes each environment in this process, on either install.**  `no_verifiers()`
@@ -21,10 +22,10 @@ counts as not installed; its distribution is hidden from `importlib.metadata` to
 `distributions_view()` decides which distributions `importlib.metadata` sees: stub
 distributions written into a folder put first on `sys.path` (an `mcp` of a chosen version, a
 distribution that requires `mcp>=2.3`), the real ones they replace hidden, and, for the plain
-environment, every real distribution other than Tasks that requires `mcp` hidden.  Everything
-that reads installed distributions through `importlib.metadata` sees the view.  `python_314()`
-fakes `sys.version_info` as 3.14 while a call runs; the package reads it when it decides, not
-when it is imported.
+environment, every real distribution other than Tasks that requires `mcp` or `openai` hidden.
+Everything that reads installed distributions through `importlib.metadata` sees the view.
+`python_314()` fakes `sys.version_info` as 3.14 while a call runs; the package reads it when it
+decides, not when it is imported.
 
 **What every expectation is computed from**: the three lines and the sentences' words above,
 written out; never the code under test.
@@ -51,13 +52,13 @@ DOCS = REPO / "docs"
 PIP_LINE = 'pip install "poisson-tasks[verifiers]"'
 OWN_ENVIRONMENT_LINE = 'uv tool install "poisson-tasks[verifiers]"'
 PYTHON_313_LINE = 'uv tool install --python 3.13 "poisson-tasks[verifiers]"'
-OWN_ENVIRONMENT_WORDS = ("in an environment of its own: verifiers needs mcp below 2, and this "
-                         "environment needs mcp 2")
+OWN_ENVIRONMENT_WORDS = ("in an environment of its own: verifiers needs mcp 2.2.0 and openai "
+                         "below 3, and this environment needs another")
 NOT_HERE = "which this install does not have"
 
 
 def does_not_install(minor: str = "3.14") -> str:
-    """The words a refusal says on a Python verifiers 0.3.1 does not install on."""
+    """The words a refusal says on a Python the extra brings no verifiers on."""
     return f"which does not install on Python {minor}"
 
 
@@ -162,6 +163,7 @@ def fresh_modules(*names: str) -> Iterator[None]:
 # ---------------------------------------------------------------------------
 
 _MCP = re.compile(r"^\s*mcp\s*(?:[<>=!~;\[(]|$)")
+_OPENAI = re.compile(r"^\s*openai\s*(?:[<>=!~;\[(]|$)")
 
 
 def _normal(name: str) -> str:
@@ -171,6 +173,11 @@ def _normal(name: str) -> str:
 def requires_mcp(distribution: importlib.metadata.Distribution) -> bool:
     """Whether `distribution` names `mcp` among its requirements, under any marker."""
     return any(_MCP.match(line) for line in distribution.requires or ())
+
+
+def requires_openai(distribution: importlib.metadata.Distribution) -> bool:
+    """Whether `distribution` requires `openai` wherever it is installed, under no extra."""
+    return any(_OPENAI.match(line) and "extra" not in line for line in distribution.requires or ())
 
 
 def _write_stub(site: Path, name: str, version: str, requires: Iterable[str]) -> None:
@@ -195,8 +202,8 @@ def distributions_view(
     """What `importlib.metadata` sees while active: an `mcp` distribution of version `mcp`, the
     stub distributions `stubs` (name, version, requirement lines), and the real distributions,
     less the real `mcp`, less `verifiers` unless `verifiers`, and, when `alone`, less every real
-    distribution other than Tasks that requires `mcp`.  The stubs are written into `site`, which
-    is put first on `sys.path`."""
+    distribution other than Tasks that requires `mcp` or `openai`.  The stubs are written into
+    `site`, which is put first on `sys.path`."""
     site.mkdir(parents=True, exist_ok=True)
     _write_stub(site, "mcp", mcp, ())
     for name, version, requires in stubs:
@@ -216,7 +223,7 @@ def distributions_view(
                 continue
             if name == "verifiers" and not verifiers:
                 continue
-            if alone and name not in keep and requires_mcp(found):
+            if alone and name not in keep and (requires_mcp(found) or requires_openai(found)):
                 continue
             yield found
 
@@ -317,6 +324,7 @@ __all__ = [
     "python_314",
     "refused",
     "requires_mcp",
+    "requires_openai",
     "section",
     "sentences",
 ]
