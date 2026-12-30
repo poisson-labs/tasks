@@ -13,7 +13,7 @@ the export's note on the published cards, and the MCP lister inside a running ev
   `examples/prove_sweep/run.py` prints what it prints now (`tests/fixtures/cr/prove-sweep-run.txt`,
   the store's path and Prove's run ids aside).
 - **Export's commands.**  Each command `export --to verifiers` prints, and each `commands` entry
-  under `--json`, splits by POSIX shell rules into the program (verifiers' `eval` by its absolute
+  under `--json`, splits by POSIX shell rules into the program (verifiers' `vf-run` by its absolute
   path), `@` and the config's path, also when the `--out` folder or the program's folder holds a
   space.  Guard: paths with nothing to quote print as they do now, `<program> @ <path>`.
 - **The export's note.**  The note on an arm no published card covers, and the refusal of a
@@ -259,10 +259,10 @@ def written_configs(folder: Path) -> list[Path]:
 
 
 def spaced_scripts(world: World, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A scripts folder whose path holds a space, with an `eval` in it, as this Python's."""
+    """A scripts folder whose path holds a space, with a `vf-run` in it, as this Python's."""
     scripts = world.tmp / "my scripts"
     scripts.mkdir()
-    program = scripts / "eval"
+    program = scripts / "vf-run"
     program.write_text("#!/bin/sh\n", encoding="utf-8")
     program.chmod(0o755)
     real = sysconfig.get_path
@@ -298,7 +298,7 @@ def test_each_printed_export_command_splits_into_program_at_and_path(
     if spaced_program:
         program = spaced_scripts(world, monkeypatch)
     else:
-        program = Path(sysconfig.get_path("scripts")) / "eval"
+        program = Path(sysconfig.get_path("scripts")) / "vf-run"
     ran = exported(world, monkeypatch, out)
     assert_splits(printed_commands(ran.out), program, world.work / out)
 
@@ -312,7 +312,7 @@ def test_each_json_export_command_splits_into_program_at_and_path(
     if spaced_program:
         program = spaced_scripts(world, monkeypatch)
     else:
-        program = Path(sysconfig.get_path("scripts")) / "eval"
+        program = Path(sysconfig.get_path("scripts")) / "vf-run"
     ran = exported(world, monkeypatch, out, json_out=True)
     document = strict_json(ran.out)
     assert_splits(list(document["commands"]), program, world.work / out)
@@ -322,9 +322,9 @@ def test_each_json_export_command_splits_into_program_at_and_path(
 def test_export_commands_with_nothing_to_quote_print_as_they_do_now(
     world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Guard: with no space in either path, each command is `<eval's path> @ <relative path>`,
+    """Guard: with no space in either path, each command is `<vf-run's path> @ <relative path>`,
     printed and under `--json`, as at 0.4.7."""
-    program = Path(sysconfig.get_path("scripts")) / "eval"
+    program = Path(sysconfig.get_path("scripts")) / "vf-run"
     ran = exported(world, monkeypatch, "elsewhere")
     expected = [f"{program} @ elsewhere/{path.name}"
                 for path in written_configs(world.work / "elsewhere")]
