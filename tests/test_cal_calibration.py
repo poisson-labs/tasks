@@ -76,11 +76,10 @@ relies on the difference.
 inheritance from the task layer's tests, which built knob R's contrast at `r0` against `r8` and left
 four N7 rules unreachable.  `ARM_IDS` is the fourteen, and no test in this file names a pair.
 
-**6. CAL23 is tested against the wheel's own resume, and at the record level.**  Measured: the
-wheel already has `--resume` (`cli/eval/resume.py`), it keys saved rollouts on
-`episode.task.hash` -- **not** `task.key`, which is the field the export overrides -- and it
-owes back what is missing or errored.  Using it is what keeps CAL21 reachable, so the interrupt
-tests drive the wheel's `resume.load` and `distribute` over a `traces.jsonl` truncated at every
+**6. CAL23 is tested against the package's one resume, and at the record level.**
+`_wheel.load_kept` keys saved rollouts on `task.key`, which the export sets to the task's id, and
+owes back what is missing or errored; the wheel, whose own resume did this until it was taken out,
+is not asked.  The interrupt tests drive `load_kept` over a `traces.jsonl` truncated at every
 interrupt point, including **mid-task between attempts**, and one end-to-end test interrupts
 the calibration runner itself against a stub endpoint and resumes it.  What is pinned is the
 **multiset** of `(task_id, arm_id, seed)` with exactly `n` rows each -- not byte identity,
@@ -135,6 +134,7 @@ import math
 import random
 import socket
 import threading
+from collections import Counter
 from collections.abc import Iterator, Sequence
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -725,17 +725,19 @@ def test_cal5_3_a_deterministic_decoding_is_refused() -> None:
 
 def test_cal5_4_the_wheel_sends_nothing_for_an_unset_field() -> None:
     """**The measurement CAL5 rests on, and it is stronger than first assumed.**
-    `SamplingConfig`'s four fields all default to `None`, and `wire_args` dumps with
+    `SamplingConfig`'s four fields all default to `None`, and `_wheel.wire_args` dumps with
     `exclude_none=True` -- so an unset field is not sent as a null, it is **absent from the
     request** and the provider's own default applies.  "Undeclared" is exact, not likely."""
     import verifiers.v1 as vf
 
+    from poisson_tasks import _wheel
+
     empty = vf.SamplingConfig()
     for field in SAMPLING_FIELDS:
         assert getattr(empty, field) is None, field
-    assert empty.wire_args() == {}
+    assert _wheel.wire_args(empty) == {}
     declared = vf.SamplingConfig(temperature=0.7, top_p=1.0, reasoning_effort="low", max_tokens=16)
-    wired = declared.wire_args()
+    wired = _wheel.wire_args(declared)
     for field in SAMPLING_FIELDS:
         assert field in wired or field == "max_tokens", field
 
@@ -1528,7 +1530,7 @@ def test_cal16_13_the_tally_is_written_at_the_moment_of_failure(tmp_path: Path) 
 
 
 def test_cal16_14_a_resume_does_not_touch_the_tally(tmp_path: Path) -> None:
-    """**The tally's whole point.**  `resume.load` rewrites `traces.jsonl` to the rows it kept, and
+    """**The tally's whole point.**  `load_kept` rewrites `traces.jsonl` to the rows it kept, and
     the rows it drops are exactly the failed ones — so a count taken from the trace file after
     a resume is lower than what happened, and CAL16's refusal to publish above a threshold
     could never fire.
@@ -1543,7 +1545,7 @@ def test_cal16_14_a_resume_does_not_touch_the_tally(tmp_path: Path) -> None:
         cal().record_instrument(run, task_id="h0", seed=1, attempt=1, label="api_error")
     before = cal().read_tally(run)
     assert before["api_error"] == 1
-    wheel_resume().load(run, ["h0"], PLAN_N)
+    resume().load_kept(run, ["h0"], PLAN_N)
     after = cal().read_tally(run)
     assert after == before, "the resume pruned the tally as well as the traces"
 
@@ -1959,11 +1961,12 @@ def test_cal21_1b_the_difference_is_measured_on_the_configs_not_reported_by_the_
 
 def test_cal21_2_the_run_resolves_the_taskset_by_its_id_and_the_null_harness() -> None:
     """"the taskset resolved by its id `poisson-tasks`, the `null` harness by the model path's
-    default, `--no-push`" -- the documented one-liner and not a private code path."""
+    default" -- the documented one-liner and not a private code path.  verifiers' run settings hold
+    no upload to turn off."""
     _, calibration = cal().run_config_for(spec_of("depth", 3))
     assert calibration.env.taskset.id == "poisson-tasks"
     assert calibration.env.agent_harnesses()["agent"].id == "null"
-    assert calibration.push is False
+    assert "push" not in type(calibration).model_fields
 
 
 def test_cal21_3_num_rollouts_is_n() -> None:
@@ -2026,31 +2029,31 @@ def test_cal22_3_no_name_in_this_file_reaches_proofload() -> None:
 # CAL23 - checkpoint and resume
 #
 # Colab runtimes drop, so an interrupt is expected and this module's run is 4,200 episodes
-# long.  Decision 6: the checkpoint is the wheel's own -- `traces.jsonl` plus `--resume` --
-# because using it is what keeps CAL21 reachable, and a private checkpoint would be a private
-# code path.  What is pinned is the multiset of `(task_id, arm_id, seed)` with exactly `n`
-# rows each, not byte identity, which CAL5 makes unattainable.
+# long.  Decision 6: the checkpoint is the wheel's own file, `traces.jsonl`, read back by
+# `_wheel.load_kept`, the one count every run of this package goes by.  What is pinned is the
+# multiset of `(task_id, arm_id, seed)` with exactly `n` rows each, not byte identity, which CAL5
+# makes unattainable.
 # ---------------------------------------------------------------------------
 
 
-def wheel_resume() -> Any:
-    """The wheel's own resume.  Named here because the calibration runner uses it rather than
-    checkpointing privately."""
-    return importlib.import_module("verifiers.v1.cli.eval.resume")
+def resume() -> Any:
+    """What a resume goes by: `_wheel.load_kept(folder, keys, attempts)`, the one count of what an
+    arm has kept and still owes, which the calibration runner and `run` both take."""
+    return importlib.import_module("poisson_tasks._wheel")
 
 
 def traces_file(path: Path, rows: Sequence[tuple[str, bool]]) -> Path:
-    """A `traces.jsonl` in the shape `resume.load` reads: one episode per line, each carrying
-    `task.hash`, `task.key` and an `ok` flag.  `rows` is `(task hash, ok)` in the order they were
-    written, so truncating the list is exactly an interrupt at that point.  The hash stands for
-    the key too: `resume.load` goes by the first and this package's own count by the second."""
+    """A `traces.jsonl` in the shape `load_kept` reads: one episode per line, each carrying
+    `task.key`, `task.hash` and an `ok` flag.  `rows` is `(task key, ok)` in the order they were
+    written, so truncating the list is exactly an interrupt at that point.  The hash is another
+    value on every row, as in a run's own file, so a count that went by it would keep nothing."""
     out = path / "traces.jsonl"
     with out.open("w", encoding="utf-8") as handle:
-        for task_hash, ok in rows:
+        for key, ok in rows:
             handle.write(json.dumps({
-                "id": f"ep-{task_hash}-{ok}",
-                "task": {"type": "ExportTask", "hash": task_hash, "key": task_hash,
-                         "data": {"task_id": task_hash}},
+                "id": f"ep-{key}-{ok}",
+                "task": {"type": "ExportTask", "hash": f"the hash of {key}", "key": key,
+                         "data": {"task_id": key}},
                 "ok": ok,
                 "errors": [],
                 "traces": [],
@@ -2082,7 +2085,7 @@ def test_cal23_1_a_resume_owes_exactly_what_the_interrupt_left(cut: int, tmp_pat
     rows = full_rows()[:cut]
     traces_file(directory, rows)
     keys = list(PLAN_TASKS)
-    kept, owed = wheel_resume().load(directory, keys, PLAN_N)
+    kept, owed = resume().load_kept(directory, keys, PLAN_N)
     assert len(kept) == cut, (cut, len(kept))
     assert sum(owed.values()) == len(PLAN_TASKS) * PLAN_N - cut
     for task in PLAN_TASKS:
@@ -2098,38 +2101,38 @@ def test_cal23_4_a_torn_final_line_is_owed_again_and_never_a_crash(tmp_path: Pat
     directory.mkdir()
     path = traces_file(directory, [("h0", True), ("h0", True)])
     with path.open("a", encoding="utf-8") as handle:
-        handle.write('{"task": {"hash": "h0"}, "ok": tr')
-    kept, owed = wheel_resume().load(directory, ["h0"], PLAN_N)
+        handle.write('{"task": {"key": "h0"}, "ok": tr')
+    kept, owed = resume().load_kept(directory, ["h0"], PLAN_N)
     assert len(kept) == 2
     assert owed.get("h0") == 1
 
 
-def test_cal23_5b_resume_load_rewrites_the_trace_file(tmp_path: Path) -> None:
+def test_cal23_5b_load_kept_rewrites_the_trace_file(tmp_path: Path) -> None:
     """**Measured, and it is a hazard for anything that reads the checkpoint.**
-    `resume.load` is **not read-only**: it rewrites `traces.jsonl` to the rows it kept, via a
+    `load_kept` is **not read-only**: it rewrites `traces.jsonl` to the rows it kept, via a
     temp file and an atomic rename. So the file a second reader sees is not the file the run
     wrote, and two implementations compared over one directory will agree no matter what they
     do -- which hides exactly the bugs a comparison is for.
 
-    A build that treats `load` as a query, or that reads the trace file after calling it and
+    A build that treats `load_kept` as a query, or that reads the trace file after calling it and
     expects the run's own rows, is reading a pruned file.
 
-    What it prunes is the errored rows: `load` keeps a saved rollout only if the keep-verdict
+    What it prunes is the errored rows: `load_kept` keeps a saved rollout only if the keep-verdict
     accepts it, and the default verdict is `episode.ok`, so a failed attempt is dropped and
     owed again, not kept."""
     directory = tmp_path / "rewrite"
     directory.mkdir()
     path = traces_file(directory, [("h0", True), ("h0", False), ("h0", True)])
     assert len(path.read_text(encoding="utf-8").splitlines()) == 3
-    kept, owed = wheel_resume().load(directory, ["h0"], PLAN_N)
+    kept, owed = resume().load_kept(directory, ["h0"], PLAN_N)
     assert len(kept) == 2
     after = len(path.read_text(encoding="utf-8").splitlines())
-    assert after == 2, f"load kept {after} rows; the errored one is dropped and owed again"
+    assert after == 2, f"load_kept kept {after} rows; the errored one is dropped and owed again"
     assert owed == {"h0": 1}
 
 
 # Rows with a failure in them.  **A fixture of all-ok rows cannot catch it**: an
-# implementation that counts written lines instead of kept ones agrees with the wheel exactly
+# implementation that counts written lines instead of kept ones is right exactly
 # as long as nothing errored, and a Colab run that drops mid-episode is precisely where
 # something errors.  Two of these nine are `ok: False`.
 MIXED_ROWS: list[tuple[str, bool]] = [
@@ -2140,16 +2143,17 @@ MIXED_ROWS: list[tuple[str, bool]] = [
 
 
 @pytest.mark.parametrize("rows_name", ["all_ok", "with_errors"])
-def test_cal23_6_owed_after_interrupt_agrees_with_the_wheel(
+def test_cal23_6_owed_after_interrupt_agrees_with_the_rows(
     rows_name: str, tmp_path: Path
 ) -> None:
-    """The calibration runner's own bookkeeping must agree with the mechanism it runs on, at
-    every interrupt point **and when episodes have failed**.
+    """The calibration runner's own bookkeeping must agree with the rows on disk and with the
+    resume it runs on, at every interrupt point **and when episodes have failed**.  What is owed is
+    counted here from the rows themselves: `n` a task, less its rows that ended well.
 
     `owed_after_interrupt` is the escape hatch of decision 6: a build that checkpoints its own
     way implements this one function and every test above is unchanged.
 
-    **Each side gets its own directory.**  `resume.load` rewrites the trace file it reads
+    **Each side gets its own directory.**  `load_kept` rewrites the trace file it reads
     (`test_cal23_5b`), so running the two over one directory would have the second read the
     first's pruned output and agree unconditionally."""
     rows = full_rows() if rows_name == "all_ok" else MIXED_ROWS
@@ -2162,35 +2166,38 @@ def test_cal23_6_owed_after_interrupt_agrees_with_the_wheel(
         ours.mkdir()
         traces_file(theirs, rows[:cut])
         traces_file(ours, rows[:cut])
-        _, wheel_owed = wheel_resume().load(theirs, list(PLAN_TASKS), PLAN_N)
+        good = Counter(task for task, ok in rows[:cut] if ok)
+        by_hand = {task: PLAN_N - good[task] for task in PLAN_TASKS if good[task] < PLAN_N}
+        _, owed = resume().load_kept(theirs, list(PLAN_TASKS), PLAN_N)
         mine = cal().owed_after_interrupt(ours, list(PLAN_TASKS), PLAN_N)
-        assert dict(mine) == dict(wheel_owed), (rows_name, cut, mine, wheel_owed)
+        assert dict(mine) == dict(owed) == by_hand, (rows_name, cut, mine, owed)
 
 
-def test_cal23_7_resume_keys_on_task_hash_and_the_export_leaves_it_stable() -> None:
-    """**The silent failure this invariant is really about.**  Measured: the wheel matches a
-    saved rollout by `episode.task.hash` -- the wire content hash -- and **not** by
-    `task.key`, which is the field the export overrides to `task_id` (X7).  Two identities,
-    and resume uses the one the export does not control.
+def test_cal23_7_resume_keys_on_the_task_id_and_the_hash_beside_it_is_stable_too() -> None:
+    """**The silent failure this invariant is really about**: a resume that cannot tell the rows it
+    has, and silently runs the whole cell again.  A saved rollout is matched by `task.key`, which
+    the export sets to `task_id` (X7), the generator's own name for the task under any verifiers.
+    The other identity on the row, `task.hash`, is the wheel's hash of the task's data.
 
-    It is stable here only because `TaskData.idx` is `None` and drops out of the dump under
-    `exclude_none=True`.  **A build that ever populates `idx` moves every hash, and a resumed
-    run silently re-runs the whole cell.**  This test is the tripwire."""
+    Within one release the hash is stable too, only because `TaskData.idx` is `None` and drops out
+    of the dump under `exclude_none=True`.  This test holds both."""
     from poisson_tasks.export import task_from_bundle
 
     spec = spec_of("depth", 3)
     first = task_from_bundle(generate(spec, 404))
     second = task_from_bundle(generate(spec, 404))
-    assert first.data.idx is None, "idx is populated: every resume key has moved"
+    assert first.data.idx is None, "idx is populated: every hash has moved"
     assert first.hash == second.hash
-    assert first.key != first.hash, "key and hash are two identities; resume uses hash"
-    hashes = {task_from_bundle(generate(spec, seed)).hash for seed in range(500, 512)}
-    assert len(hashes) == 12, "two distinct seeds share a resume key"
+    assert first.key == second.key == generate(spec, 404).task_id
+    assert first.key != first.hash, "key and hash are two identities; resume uses key"
+    others = [task_from_bundle(generate(spec, seed)) for seed in range(500, 512)]
+    assert len({task.hash for task in others}) == 12, "two distinct seeds share a hash"
+    assert len({task.key for task in others}) == 12, "two distinct seeds share a resume key"
 
 
 def test_cal23_8_the_seed_set_is_injective_in_the_resume_key() -> None:
-    """The consequence of CAL23_7 over the whole level axis: `resume.load` aggregates its
-    target by key (`Counter(selected_keys)`), so two tasks in one cell that shared a hash
+    """The consequence of CAL23_7 over the whole level axis: `load_kept` aggregates its
+    target by key (`Counter(keys)`), so two tasks in one cell that shared one
     would be interchangeable -- one seed could take 2n attempts and another none, and the
     records would attribute them to the wrong seed.  G14 makes instances injective; this
     checks the property survives into the field resume actually reads."""
@@ -2198,8 +2205,9 @@ def test_cal23_8_the_seed_set_is_injective_in_the_resume_key() -> None:
 
     seeds = tuple(range(700, 712))
     for spec in PLAN_SPECS_FOR_HASHES:
-        hashes = [task_from_bundle(generate(spec, seed)).hash for seed in seeds]
-        assert len(set(hashes)) == len(seeds), arm_id(spec)
+        tasks = [task_from_bundle(generate(spec, seed)) for seed in seeds]
+        assert len({task.key for task in tasks}) == len(seeds), arm_id(spec)
+        assert len({task.hash for task in tasks}) == len(seeds), arm_id(spec)
 
 
 # One plain arm per level of each knob (decision 5), kept small: each entry generates
@@ -2212,7 +2220,7 @@ PLAN_SPECS_FOR_HASHES = tuple(spec_of("depth", lvl) for lvl in levels("depth")) 
 # ---------------------------------------------------------------------------
 # CAL23, end to end: the runner itself, against a stub endpoint, interrupted and resumed
 #
-# The tests above drive `resume.load` over a `traces.jsonl` written by hand, which is exact
+# The tests above drive `load_kept` over a `traces.jsonl` written by hand, which is exact
 # and exhaustive and fast.  This one is the other half: `run_arm`, the calibration runner,
 # through the wheel's own lifecycle against a stub OpenAI-compatible endpoint on loopback --
 # interrupted mid-task between attempts, and resumed by a second `run_arm` on the same run
