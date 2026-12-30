@@ -510,7 +510,8 @@ def _measures(
     rows: _Sequence[_cal.EpisodeRecord], rates: _Mapping[str, _Any] | None
 ) -> dict[str, _Any]:
     """Strict pass@1, the primary measure, and what the probe reports beside it: leaky, the
-    no-call share, gave up after a fault, cost and time.  Each a figure the cards compute."""
+    no-call share, gave up after a fault, cost and time.  Each a figure the cards compute, and
+    each `None` that is made from tokens some answer did not report."""
     kept = _cal.scored(rows)
     out: dict[str, _Any] = {"scored": len(kept)}
     spent = {
@@ -518,8 +519,9 @@ def _measures(
         "cached_input_tokens": sum(row.cached_input_tokens for row in rows),
         "completion_tokens": sum(row.completion_tokens for row in rows),
     }
-    out["dollars"] = _cal.dollars(spent, rates)
-    out["tokens"] = sum(spent.values())
+    known = _cal.cost_is_known(rows)
+    out["dollars"] = _cal.dollars(spent, rates) if known else None
+    out["tokens"] = sum(spent.values()) if known else None
     if not kept:
         return out
     strict = _cal.pass_at_1(kept)
@@ -537,6 +539,8 @@ def _measures(
         out["gave_up_after_fault"] = sum(1 for row in judged if row.gave_up_after_fault)
         out["gave_up_after_fault_share"] = out["gave_up_after_fault"] / len(judged)
     out.update(_cal._cost_and_time(kept, strict))
+    if not known:
+        out.update({name: None for name in _cal._FROM_USAGE if name in out})
     return out
 
 

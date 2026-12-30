@@ -216,7 +216,9 @@ def _row(
                 sum(row.length_stops or 0 for row in kept) / calls if calls else 0.0),
             "model_calls": cell["model_calls_mean"],
             "tokens": cell["tokens_mean"],
-            "reasoning_tokens": sum(reported) / len(reported) if reported else None,
+            "reasoning_tokens": (
+                sum(reported) / len(reported)
+                if reported and cell["reasoning_tokens"] is not None else None),
             "dollars": None if cell["dollars"] is None else cell["dollars"] / len(kept),
             "seconds": cell["episode_seconds_median"],
         })

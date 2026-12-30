@@ -49,6 +49,7 @@ __all__ = [
     "Compared",
     "check_resume",
     "compare",
+    "harness_versions",
     "install_hashes",
     "made_with",
     "produced_by",
@@ -338,6 +339,45 @@ def check_resume(folder: Path, record: Mapping[str, Any], *, name: str | None = 
                 f"finish it with poisson-tasks {there.get('poisson_tasks_version')}, or move the "
                 "folder aside to run the plan from the start"
             )
+
+
+def _kept_versions(folder: Path) -> tuple[int, tuple[str, ...]]:
+    """How many episodes the run in `folder` keeps, and the verifiers versions their rows name, in
+    the order they are read: its own `traces.jsonl` and each arm's.  A row that failed and a torn
+    last one are dropped by the next resume, so neither counts."""
+    kept = 0
+    versions: dict[str, None] = {}
+    for path in (folder / "traces.jsonl", *sorted(folder.glob("*/traces.jsonl"))):
+        if not path.is_file():
+            continue
+        with path.open("rb") as lines:
+            for line in lines:
+                try:
+                    row = json.loads(line) if line.endswith(b"\n") else None
+                except ValueError:
+                    continue
+                if not isinstance(row, dict) or not row.get("ok"):
+                    continue
+                kept += 1
+                for trace in row.get("traces") or ():
+                    version = (trace.get("verifiers") or {}).get("version")
+                    if version:
+                        versions[str(version)] = None
+    return kept, tuple(versions)
+
+
+def _recorded_version(folder: Path) -> tuple[str, ...]:
+    """The verifiers version the folder's `started` line names, or nothing."""
+    version = (_started(folder) or {}).get("verifiers_version")
+    return (str(version),) if version else ()
+
+
+def harness_versions(folder: Path) -> tuple[str, ...]:
+    """The verifiers versions the run in `folder` was made on, in the order they are read.  They
+    are those its kept rows name, because the rows are what was measured and a record can be lost
+    or copied; where no row names one, the one its record's `started` line names; else none."""
+    folder = Path(folder)
+    return _kept_versions(folder)[1] or _recorded_version(folder)
 
 
 def write_segment(folder: Path, record: Mapping[str, Any], word: str) -> None:

@@ -430,6 +430,10 @@ class EpisodeRecord:
     message called no tool and held no text, which is no reply.  The model ran and did not finish,
     so the episode is scored, as a failed attempt; every other `verifier_error` leaves the
     denominator.  It is `None`, and left out of the written line, on every other record.
+
+    `answers_without_usage` is how many of the episode's answers did not say what they used.  With
+    any, its token counts are less than it used and are no measurement.  It is `None`, and left out
+    of the written line, where every answer said.
     """
 
     task_id: str
@@ -461,6 +465,7 @@ class EpisodeRecord:
     answer_models: tuple[str, ...] | None = None
     first_entry_code: str | None = None
     ended_without_text: bool | None = None
+    answers_without_usage: int | None = None
 
     def __post_init__(self) -> None:
         if self.label not in OUTCOME_LABELS:
@@ -503,6 +508,8 @@ class EpisodeRecord:
                 "ended_without_text is True on a `verifier_error` record or left out, not "
                 f"{self.ended_without_text!r} on a {self.label!r} one"
             )
+        if self.answers_without_usage is not None and self.answers_without_usage < 1:
+            raise ValueError("answers_without_usage is a count of one or more, or left out")
         for name in _OPTIONAL_FIELDS:
             value = getattr(self, name)
             if value is not None and value < 0:
@@ -536,10 +543,12 @@ _FIGURE_FIELDS = ("gave_up_after_fault", "retried_after_landed", "duplicate_writ
 where it does not apply."""
 _V2_FIELDS = ("length_stops", "answer_models", "first_entry_code")
 """The fields a version 2 card's records gained (0.5.0), `None` on every record before them."""
-_LEFT_OUT_WHEN_NONE = (*_OPTIONAL_FIELDS, *_FIGURE_FIELDS, *_V2_FIELDS, "ended_without_text")
+_LEFT_OUT_WHEN_NONE = (*_OPTIONAL_FIELDS, *_FIGURE_FIELDS, *_V2_FIELDS, "ended_without_text",
+                       "answers_without_usage")
 """Every field a written line leaves out when it is `None`: the unmeasured ones, the five
-figures where they do not apply, a version 2 card's three on a record made before them, and
-`ended_without_text` on every episode but one that ended so."""
+figures where they do not apply, a version 2 card's three on a record made before them,
+`ended_without_text` on every episode but one that ended so, and `answers_without_usage` where
+every answer said what it used."""
 
 Cell = _Sequence[EpisodeRecord]
 
@@ -1131,11 +1140,14 @@ class Provenance:
         rate_read_date: str,
         budget: _Mapping[str, _Any] | None = None,
         concurrency: int | None = None,
+        verifiers_version: str | None = None,
     ) -> Provenance:
         """The block for a run of `plan` (a `config.Plan`), under the plan's own design: its
         seeds and their hash, `S` = its tasks per level, `n` = its attempts, `k_values` those of
         1, 2 and 5 that are at most `n`, its decoding as declared, its turn cap, its model and
-        prices, and `serving`.  Every hash and version is read from the package and the wheel.
+        prices, and `serving`.  Every hash and version is read from the package and the wheel,
+        but for `verifiers_version` where it is given: the one the run was made on, which need not
+        be the one installed when its card is made.
 
         The generator hash is the plan's own arms', so a plan at another generator version is
         measured under it and is stale against the package.  The model entry's `endpoint_host`
@@ -1188,7 +1200,7 @@ class Provenance:
             engine_hash=_engine_hash(_EngineSpec.load()),
             generator_hash=generator_hash,
             vocabulary_hash=_vocabulary_hash(),
-            verifiers_version=_metadata.version("verifiers"),
+            verifiers_version=verifiers_version or _metadata.version("verifiers"),
             harness_id=_MEASURED_HARNESS,
             models=[entry],
             decoding=dict(plan.decoding),
@@ -1444,6 +1456,21 @@ def _cost_and_time(kept: Cell, strict_1: float) -> dict[str, _Any]:
     return out
 
 
+_FROM_USAGE = (
+    "prompt_tokens", "cached_input_tokens", "completion_tokens", "reasoning_tokens",
+    "tokens_mean", "tokens_median", "tokens_p90", "tokens_per_strict_pass",
+    "cached_input_share", "reasoning_share", "dollars",
+)
+"""The cell figures made from what the answers said they used, each `None` in a cell with an answer
+that did not say (`cost_is_known`)."""
+
+
+def cost_is_known(rows: _Iterable[EpisodeRecord]) -> bool:
+    """Whether every answer of these episodes said what it used, so that their tokens and dollars
+    are what they cost and not less."""
+    return not any(row.answers_without_usage for row in rows)
+
+
 def _cell_figures(
     key: CellKey,
     cell: Cell,
@@ -1541,6 +1568,8 @@ def _cell_figures(
     }
     figures["dollars"] = dollars(figures, provenance.rates_for(model))
     figures.update(_cost_and_time(kept, strict_1))
+    if not cost_is_known(kept):
+        figures.update(dict.fromkeys(_FROM_USAGE))
     # The faults knob's figure, on a cell whose scored episodes carry a verdict: how many
     # received an `unavailable` and never called that tool again, and their share of the
     # episodes judged.  Printed by a card with a faults section and never gated; a cell whose
@@ -1879,6 +1908,17 @@ def _extra_values(cell: _Mapping[str, _Any], extra: _Columns) -> str:
     return "".join(f" {_fmt(cell.get(key))} |" for _title, key in extra)
 
 
+def _cost_not_known(artifact: Artifact) -> list[str]:
+    """The page's words for the arms whose cost is not known, when there are any."""
+    if all(cell["tokens_mean"] is not None for cell in artifact.cells):
+        return []
+    return [
+        "Some answers in this run reported no usage. The tokens and dollars of an arm that has "
+        "one are not known, and print n/a.",
+        "",
+    ]
+
+
 def _level_header(k_values: _Sequence[int], extra: _Columns = ()) -> tuple[str, str]:
     columns = ["arm", "model", "strict pass@1", "95% interval", "leaky pass@1",
                "leaky 95% interval", "overshoot"]
@@ -2066,6 +2106,7 @@ def render_document(
         f"{prov.rate_read_date}; a model with no rate declared has no dollar figure, and a "
         "provider-reported cost is printed beside the computed one and never reconciled.",
         "",
+        *_cost_not_known(artifact),
         "### Calls and tokens per episode",
         "",
         "Over each arm's scored episodes. Tokens are prompt, cached input and completion "
@@ -2127,8 +2168,8 @@ def render_document(
     ]
     for cell in artifact.cells:
         lines.append(
-            f"| `{cell['arm_id']}` | {cell['model']} | {cell['prompt_tokens']} | "
-            f"{cell['cached_input_tokens']} | {cell['completion_tokens']} | "
+            f"| `{cell['arm_id']}` | {cell['model']} | {_fmt(cell['prompt_tokens'])} | "
+            f"{_fmt(cell['cached_input_tokens'])} | {_fmt(cell['completion_tokens'])} | "
             f"{_fmt(cell['reasoning_share'])} | {_fmt(cell['dollars'])} | "
             f"{_fmt(cell['reported_cost'])} |" + _extra_values(cell, extra)
         )
@@ -3098,7 +3139,8 @@ def _time_from_trace(trace: _Any) -> dict[str, _Any]:
 
     The first request is the first entry of `calls` alone: its prompt tokens with its cache
     reads added back, what the model was sent before its first move.  When that call carries
-    no usage the figure was not recorded, and a later call's does not stand in for it.
+    no usage, or one of zeros, the figure was not recorded, and a later call's does not stand in
+    for it.
     """
     timing = trace.timing
     calls = list(trace.calls)
@@ -3112,10 +3154,18 @@ def _time_from_trace(trace: _Any) -> dict[str, _Any]:
     if not calls:
         seconds = {name: value or None for name, value in seconds.items()}
     usage = calls[0].usage if calls else None
-    first = None if usage is None else (
+    first = (
         int(usage.prompt_tokens) + int(usage.cached_input_tokens or 0)
+        if usage is not None and _wheel.reports_usage(usage) else None
     )
     return {**seconds, "first_request_prompt_tokens": first}
+
+
+def _answers_without_usage(trace: _Any) -> int | None:
+    """How many of the trace's answered calls did not say what they used; `None` for none.  Read
+    from the calls themselves, so a run made before anything counted them is told too."""
+    return sum(1 for call in trace.calls
+               if call.error is None and not _wheel.reports_usage(call.usage)) or None
 
 
 def _gave_up_after_fault(data: _Any, trace: _Any) -> bool | None:
@@ -3348,6 +3398,7 @@ def _own_record(
         acted_on_bad_data=figures.get("acted_on_bad_data"),
         read_again_after_bad=figures.get("read_again_after_bad"),
         ended_without_text=unanswered or None,
+        answers_without_usage=_answers_without_usage(trace) if trace is not None else None,
         **(_v1_fields(usage) if v2 is None else v2(episode, trace)),
     )
 
@@ -3586,6 +3637,7 @@ def records_from_run(
             acted_on_bad_data=acted,
             read_again_after_bad=read_again,
             ended_without_text=unanswered or None,
+            answers_without_usage=_answers_without_usage(trace) if trace is not None else None,
             **(_v1_fields(usage) if v2 is None else {
                 **v2(episode, trace), "first_entry_code": _first_entry_code(data, trace)}),
         ))
@@ -4033,7 +4085,10 @@ def card_from_run(
     entry = _serving_entry(plan, serving)
     price = plan.model.price
     read_on = str(price.read_on) if price is not None else _run_date(folder)
-    prov = Provenance.for_plan(plan, serving={name: entry}, rate_read_date=read_on)
+    prov = Provenance.for_plan(
+        plan, serving={name: entry}, rate_read_date=read_on,
+        verifiers_version=" and ".join(_provenance.harness_versions(folder)) or None,
+    )
     if _resumed(folder, plan):
         prov = _dc.replace(prov, resumed=True)
     record = _provenance.read_run(folder)
