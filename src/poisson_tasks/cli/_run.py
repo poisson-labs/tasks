@@ -597,8 +597,8 @@ def _effort_to_try(error: str, effort: str) -> str | None:
 
 def _ended(ctx: Context, settings: Any, plan: Any, folder: Any, result: Any,
            total: int) -> Result:
-    kept = result.episodes_kept + result.episodes_run - result.episodes_owed
-    kept = min(max(kept, 0), total)
+    # what a stop left is owed whether or not this call reached it, so what it ran does not count
+    kept = min(max(total - result.episodes_owed, 0), total)
     spent = _Spent(result.spend, result.tokens, result.answers_without_usage,
                    result.calls_broken_off)
     if result.verdict == "done":
