@@ -2273,11 +2273,25 @@ class Plan:
     mappings), `file_digest`, `source_format` and `tools` (the usable count); `None` otherwise."""
 
 
+def _shortened(path: str) -> str:
+    """A full path without its `.` and `..`, each `..` read as the system reads it: above a link,
+    it is the folder above what the link names.  `os.path.abspath` takes the folder above the link
+    itself.  Without a `..` after a link the two are the same."""
+    drive, rest = os.path.splitdrive(path)
+    done = drive + os.sep
+    for part in rest.replace(os.altsep or os.sep, os.sep).split(os.sep):
+        if part == os.pardir:
+            done = os.path.dirname(os.path.realpath(done) if os.path.islink(done) else done)
+        elif part not in ("", os.curdir):
+            done = os.path.join(done, part)
+    return done
+
+
 def own_file_path(own: OwnConfig, root: str | os.PathLike[str] | None = None) -> str:
     """Where the tool file is: `[own] file` beside the settings file (`root`, the working folder
     when not given), absolute."""
-    base = os.path.abspath(os.fspath(root)) if root is not None else os.getcwd()
-    return os.path.abspath(os.path.join(base, own.file))
+    base = os.fspath(root) if root is not None else os.curdir
+    return _shortened(os.path.join(os.getcwd(), base, own.file))
 
 
 def _own_plan(config: ProjectConfig, root: str | os.PathLike[str] | None) -> tuple[Any, Any, Any]:

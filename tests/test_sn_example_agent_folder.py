@@ -118,11 +118,11 @@ def _by_the_folder_above(beside: World, world: World) -> tuple[World, list[str],
 
 
 def _above_a_linked_folder(beside: World, world: World) -> tuple[World, list[str], Path]:
-    # the settings file is the one above what the link names; its tool file is looked for above the
-    # link itself, by `test` and by the agent alike
+    # the settings file is the one above what the link names, and so is its tool file, for `test`
+    # and for the agent alike.  Retrofitted 2026-12-31: the tool file was looked for above the link
+    # itself, where another was put for this test
     (beside.work / "inside").mkdir()
     (world.work / "desk").symlink_to(beside.work / "inside", target_is_directory=True)
-    (world.work / "tools.json").write_bytes((beside.work / "tools.json").read_bytes())
     return (world, ["--config", "desk/../tasks.toml"],
             world.work / "desk" / ".." / "tasks.toml")
 
