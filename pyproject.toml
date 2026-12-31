@@ -105,7 +105,8 @@ prove = ["poisson-prove>=0.7.5"]
 #
 # renderers is verifiers' requirement, not Tasks', and has the one ceiling here: verifiers 0.3.1
 # imports a name that renderers 0.5.0 took out, and asks for any version from 0.1.10. The floor is
-# the version in constraints.txt. The line goes when this extra moves to a later verifiers.
+# the version in constraints.txt. The line stays until verifiers works with a later renderers;
+# verifiers 0.5.2 does not, since it uses another name that 0.5.0 took out.
 verifiers = [
     "verifiers==0.3.1; python_version < '3.14'",
     "renderers>=0.2.0,<0.5; python_version < '3.14'",
