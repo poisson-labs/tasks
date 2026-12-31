@@ -11,7 +11,7 @@ nothing about how the model does on this task.  Frozen as tests:
   the call, what the transcript holds and what the tool answers are said; so is an attempt whose
   every answer is an error;
 - **JA3**: a transcript that holds no tool answer (this tool's own turns, chat messages without
-  their tool messages) is judged on its calls, and one line says the answers were not compared;
+  their tool messages) is judged on its calls, and one line says the file holds none;
 - **JA4**: a call left without an answer where the attempt went on is a difference; calls left
   without one at the attempt's end, cut off before the tool answered, are not;
 - **JA5**: a call that never reaches the tools (a name the task does not show, arguments that are
@@ -29,8 +29,8 @@ nothing about how the model does on this task.  Frozen as tests:
   verdict and nothing more: it is `verifier_error`, exit 4, in each form and from a session.  The
   answers before that call are still compared, and the row names the call.
 
-The two tests that read the printed row were retrofitted when it became `tool answers`; its words on
-a difference and on a count are the ones it had.
+The three tests that read the printed row were retrofitted when it became `tool answers`; its words
+on a difference and on a count are the ones it had.
 
 What each answer should be comes from the engine and the own simulator, not from the code that
 compares.
@@ -242,7 +242,8 @@ def test_ja3_a_transcript_with_no_tool_answers_is_judged_on_its_calls_and_says_s
           else messages(bundle.reference_calls, [None] * len(bundle.reference_calls), "Done."))
     ran = call([*argv, "--transcript", "attempt.json"], monkeypatch)
     assert (ran.code, ran.word, ran.err) == (0, "passed", ""), ran
-    assert ran.out.count("not compared") == 1, ran
+    assert ran.out.count("the file holds none; the calls are judged by the answers the tools give "
+                         "them") == 1, ran
 
 
 # ---------------------------------------------------------------------------
