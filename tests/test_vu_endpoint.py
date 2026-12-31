@@ -190,3 +190,13 @@ def test_so_is_one_whose_row_tasks_0_7_1_wrote(tmp_path: Path) -> None:
     assert row["traces"][0]["stop_condition"] == "context_length"
     assert counted(tmp_path) == 1
     assert labels(tmp_path) == ["verifier_error"]
+
+
+@pytest.mark.parametrize("ok", [True, False])
+def test_that_older_stop_is_the_models_and_not_the_instruments(ok: bool) -> None:
+    """verifiers 0.5.2 gives no episode this stop, and older rows have it.  Only an episode that is
+    not `ok` is asked for its stop."""
+    from poisson_tasks import calibration
+
+    assert calibration.label_from_signals(calibration.EpisodeSignals(
+        ok=ok, errors=(), has_error=False, stop_condition="context_length")) is None
