@@ -126,7 +126,7 @@ A value the tool file gives as plain text is stated in the request and not compa
 | row | the argument | what makes it compared |
 |---|---|---|
 | `not compared` | plain text: a string, or an argument with no type, that has no format, list of values or length | `"minLength": 1` on it, which says that it is never empty. Beside some patterns Tasks can then make up no value; there it takes the pattern's place, and the row says so |
-| `not stated` | one with a `pattern`, or another limit, that no value Tasks can make up fits. No request states it, and any value the tool file allows there passes | a limit that a made-up value can fit: for an id with a `pattern`, `"minLength": 1` in the pattern's place |
+| `not stated` | one with a `pattern`, or another limit, that no value Tasks can make up fits. No request states it, and the value an attempt gives there is not compared | a limit that a made-up value can fit: for an id with a `pattern`, `"minLength": 1` in the pattern's place |
 
 - A row names six arguments at most, required ones first, and says where the rest are listed. The documents hold them all, as [`not_compared`](commands.md#machine-outputs).
 - A tool that changes something is in no task when all its arguments are plain text, when it has none, or when it needs one that no value fits, unless tasks call it on the way along a flow you declared: `depth` goes eight calls deep at most, so of a longer chain it calls the last eight. `init` and `doctor` name each in a `never asked` row, with the reason, and what makes tasks ask for it where something does.
