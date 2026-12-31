@@ -25,6 +25,13 @@ endpoint serving a model that calls tools, then:
 uv run vf-run poisson-tasks --model "$MODEL" --client.base-url "$MODEL_BASE_URL" --client.api-key-var MODEL_API_KEY --env.taskset.arm '{"knob": "depth", "level": 3, "control": null, "strictness": "strict", "split": "eval", "generator_version": "1"}' --env.taskset.seeds 404 55 2121
 ```
 
+It closes with one line, here from a stand-in model that solves every task:
+
+<!-- docs-check: output -->
+```
+3/3 episodes ok, mean reward 1.000: outputs/poisson-tasks--fixture-reference--null--…
+```
+
 Give the arm by its id, as in `--env.taskset.arm depth:d3`, or, for a leaky arm, as its six
 fields in one JSON object, as above with `"strictness": "leaky"`. An arm given by id is always
 strict, on the eval split, at the generator version the package uses; a leaky arm is given as
@@ -49,16 +56,9 @@ knob 'lagged' (levels 0, 1) sets whether the first read after a write still show
 since the generator makes no lagged task on the built-in ledger; on your own tools,
 `poisson-tasks export --to verifiers` writes a config for each lagged arm of your plan (below).
 
-It closes with one line, here from a stand-in model that solves every task:
-
-<!-- docs-check: output -->
-```
-3/3 episodes ok, mean reward 1.000: outputs/poisson-tasks--fixture-reference--null--…
-```
-
-The same tasks, run against OpenAI on 2026-09-22 with `MODEL=gpt-5-nano` on a machine with no
-environment prepared, printed this. It was verifiers 0.3.1, whose program was called `eval` and drew
-a table:
+The command above, run against OpenAI on 2026-09-22 with `MODEL=gpt-5-nano` on a machine with no
+environment prepared, printed this. It ran on verifiers 0.3.1, whose program was called `eval` and
+drew a table:
 
 ```
 Using CPython 3.12.13

@@ -15,7 +15,7 @@ Each task asks a model to move one record of a small mock ledger up a ladder of 
 pip install "poisson-tasks[verifiers]"
 ```
 
-The `verifiers` extra is what runs a model; `pip install poisson-tasks` alone makes tasks, checks them and reads cards. That needs a 3.6 MB file, fetched once by `init` or by `poisson-tasks doctor --fix --yes`. verifiers needs exactly `mcp` 2.2.0 and `openai` below 3: where another package needs another, give the extra an environment of its own (`uv tool install "poisson-tasks[verifiers]"`).
+The `verifiers` extra is what runs a model; `pip install poisson-tasks` alone makes tasks, checks them and reads cards. That needs a 3.6 MB file, fetched once by `init` or by `poisson-tasks doctor --fix --yes`. verifiers needs `mcp` 2.2.0 and `openai` below 3: where another package conflicts, give the extra an environment of its own (`uv tool install "poisson-tasks[verifiers]"`).
 
 **2. Open it.** `poisson-tasks` with no command opens a guided session in your terminal. Nothing calls a model until you say yes to a run's cost.
 
