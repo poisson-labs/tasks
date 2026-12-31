@@ -221,6 +221,13 @@ def test_sp8_init_says_that_setup_goes_on(
         assert f"{VARIABLE} is not set" in said, ran
         assert f"set it before poisson-tasks run (export {VARIABLE}=…)" in said, ran
         assert ("Setup goes on without it" in said) is (stdin is not None), ran
+
+
+def test_sp8_a_run_keeps_its_own_words(
+    server: FakeServer, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv(VARIABLE, raising=False)
+    assert _call(_init(server, "--yes", *SMALL), monkeypatch).code == 0
     ran = _call(["run"], monkeypatch)
     assert ran.err_lines[-1] == (f"error: {VARIABLE} is not set; set it in this shell (export "
                                  f"{VARIABLE}=…) and run again; nothing was spent"), ran
@@ -262,9 +269,7 @@ def test_sp9_init_says_it_was_refused_and_why(
     assert "is not a tool of" not in ran.err
 
 
-def test_sp9_so_does_everything_that_reads_the_settings(
-    world: World, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def _settings_that_name_it(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     _with_a_refused_tool(world)
     assert _call(OWN, monkeypatch).code == 0
     path = world.work / "tasks.toml"
@@ -272,12 +277,26 @@ def test_sp9_so_does_everything_that_reads_the_settings(
     assert 'read = ["get_order"]' in text, text
     path.write_text(text.replace('read = ["get_order"]', 'read = ["get_order", "get_ledger"]'),
                     encoding="utf-8")
-    for argv, code in ((["run", "--dry-run", "--offline"], 1), (["generate"], 1),
-                       (["doctor", "--offline"], 4)):
-        ran = _call(argv, monkeypatch)
-        said = " ".join((ran.out + ran.err).split())
-        assert ran.code == code and f"[own] read names get_ledger, {WHY}" in said, ran
-        assert "is not a tool of" not in said, ran
+
+
+def _says_it_was_refused(ran: Ran, code: int) -> None:
+    said = " ".join((ran.out + ran.err).split())
+    assert ran.code == code and f"[own] read names get_ledger, {WHY}" in said, ran
+    assert "is not a tool of" not in said, ran
+
+
+@pytest.mark.parametrize(("argv", "code"), [(["generate"], 1), (["doctor", "--offline"], 4)],
+                         ids=["generate", "doctor"])
+def test_sp9_so_does_what_reads_the_settings(
+    argv: list[str], code: int, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _settings_that_name_it(world, monkeypatch)
+    _says_it_was_refused(_call(argv, monkeypatch), code)
+
+
+def test_sp9_so_does_a_run(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    _settings_that_name_it(world, monkeypatch)
+    _says_it_was_refused(_call(["run", "--dry-run", "--offline"], monkeypatch), 1)
 
 
 def test_sp9_a_name_the_file_does_not_have_keeps_its_words(

@@ -57,7 +57,8 @@ def _set_up(server: FakeServer, monkeypatch: pytest.MonkeyPatch, *more: str) -> 
 
 
 @pytest.mark.parametrize("more", [[], ["--dry-run"], ["--yes"], ["--offline", "--dry-run"],
-                                  ["--token-cap", "9000"]], ids=" ".join)
+                                  ["--token-cap", "9000"]],
+                         ids=lambda more: " ".join(more) or "run")
 def test_sp1_a_cap_in_dollars_needs_a_price(
     more: list[str], server: FakeServer, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
