@@ -30,7 +30,10 @@ and the tests of the function hand it the same calls.
 
 **The files recorded before the change**, at commit e27854c, from the package as 0.5.0 has it
 (`python -m tests.fr_support record`), are not written again: a difference is a change in what a
-user sees.  `card-figures.json` holds a card's five figures for each attempt `card_attempts` makes;
+user sees.  One word of `runs.json` was changed by hand (retrofitted): an outcome's sentence says
+"The agent" and no longer "The model", 369 times in the JUnit files.
+
+`card-figures.json` holds a card's five figures for each attempt `card_attempts` makes;
 `runs.json` holds what `test` gave for each run of `ROWS` and `MIXES`, and `documents.json` what `test --json`
 printed for each of `DOCUMENTS`.  `card-changes.json` is written by hand from the rules: the kinds
 of attempt whose card figures change, and each figure's value before and after.

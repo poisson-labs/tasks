@@ -3,7 +3,8 @@
 - A version 1 settings file gives the plan, the plan hash, the task ids, the names of files and
   folders, the printed lines and the documents it gave before there was a train split.
   `tests/fixtures/ts/kept.json` holds them for both kinds of tools, recorded before the feature
-  was written; `tests/ts_support.py` says how.
+  was written; `tests/ts_support.py` says how.  One difference is allowed (retrofitted): an
+  outcome's sentence says "The agent" where it said "The model" (`SAID_OF_THE_AGENT`).
 - In a version 2 file no `split` and `split = "eval"` are the same settings, and nothing printed or
   written says a word about the split: no mark means eval, in every document there is.
 - A card of test tasks has the page it had, byte for byte.
@@ -13,6 +14,7 @@
 
 from __future__ import annotations
 
+import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -24,12 +26,35 @@ from tests import ts_support as ts
 from tests.test_pb_kept import imports_of
 
 
+SAID_OF_THE_AGENT = {
+    "The model stopped with the record in a state that is not the goal.":
+        "The agent stopped with the record in a state that is not the goal.",
+    "The model used every model call it was allowed before it finished.":
+        "The agent used every call it was allowed before it finished.",
+    "The model reached the goal but also changed something the task did not ask for.":
+        "The agent reached the goal but also changed something the task did not ask for.",
+    "The model reached the goal and then kept changing the record past it.":
+        "The agent reached the goal and then kept changing the record past it.",
+    "The model wrote a tool call the harness could not read.":
+        "The agent wrote a tool call the harness could not read."}
+"""The sentences of the recorded output that name the agent now."""
+
+
+def recorded_with_the_agents_sentences(case: str) -> dict[str, Any]:
+    text = json.dumps(ts.recorded("kept.json")[case], ensure_ascii=False)
+    for before, now in SAID_OF_THE_AGENT.items():
+        text = text.replace(before, now)
+    held: dict[str, Any] = json.loads(text)
+    return held
+
+
 @pytest.mark.parametrize("case", list(ts.KEPT))
 def test_ts_02_a_version_1_file_gives_every_line_name_and_id_it_gave(
     case: str, tmp_path: Path
 ) -> None:
     """(guard)"""
-    now, before = ts.kept_facts(case, tmp_path / "at", False), ts.recorded("kept.json")[case]
+    now = ts.kept_facts(case, tmp_path / "at", False)
+    before = recorded_with_the_agents_sentences(case)
     assert list(now) == list(before)
     for what, held in before.items():
         assert now[what] == held, what
