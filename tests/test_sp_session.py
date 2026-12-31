@@ -1,5 +1,7 @@
 """What the guided session draws and where it leads.
 
+- **SP10**: a card's section shows every figure of its tables whole at 80, 110 and 160 columns, in
+  the plain look and the pretty one: where the columns do not fit, the table goes on below itself;
 - **SP11**: the first step fetches the tokenizer file and then sets up by itself, so the check it
   prints does not say to run `init`; typed by a person, the check says it still;
 - **SP11**: the question for a price names the page of a provider that Tasks knows, and of no other.
@@ -22,12 +24,71 @@ __all__ = ["world"]
 
 PROG = "poisson-tasks"
 REPO = Path(__file__).resolve().parents[1]
+CARDS = sorted((REPO / "tests" / "fixtures").glob("**/card/card.md"))
+"""A card of a run on the built-in tasks, one on a tool file, and one an earlier release wrote."""
+
+
+def _sections(path: Path) -> dict[str, str]:
+    text = path.read_text(encoding="utf-8")
+    parts = re.split(r"(?m)^## (.+)$", text)
+    return dict(zip(parts[1::2], parts[2::2], strict=True))
+
+
+def _tables(body: str) -> list[list[list[str]]]:
+    """Every table of a section as its cells, read here and not by the code under test."""
+    found: list[list[list[str]]] = []
+    for block in re.findall(r"(?m)(?:^\|.*\n?)+", body):
+        rows = [[re.sub(r"[`*]", "", cell).strip() for cell in line.strip().strip("|").split("|")]
+                for line in block.splitlines()]
+        if len(rows) > 1 and all(set(cell) <= set("-:") for cell in rows[1]):
+            found.append([rows[0], *rows[2:]])
+    return found
 
 
 def _session(words: tuple[str, ...] = ("--plain",)) -> Any:
     from poisson_tasks.cli import _session as module
 
     return module.Session(PROG, argparse.Namespace(config=None, debug=False), list(words))
+
+
+def _drawn(body: str, width: int, pretty: bool) -> str:
+    """What `more` puts on the screen for a section, `width` columns wide."""
+    from rich.console import Console
+
+    session = _session()
+    session.width = lambda: width
+    session.height = lambda: 10_000  # no pager
+    session.pretty = pretty
+    session._console = Console(file=io.StringIO(), width=min(width, 104))
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        session.draw("Levels", body)
+    return out.getvalue()
+
+
+@pytest.mark.parametrize("pretty", [False, True], ids=["plain", "pretty"])
+@pytest.mark.parametrize("width", [80, 110, 160])
+@pytest.mark.parametrize("card", CARDS, ids=lambda path: str(path.relative_to(REPO)))
+def test_sp10_every_figure_of_every_table_is_whole(
+    card: Path, width: int, pretty: bool, world: World
+) -> None:
+    seen = 0
+    for title, body in _sections(card).items():
+        tables = [table for table in _tables(body) if len(table) > 1]
+        if not tables:
+            continue
+        text = _drawn(body, width, pretty)
+        assert "…" not in text or "…" in body, f"{title}\n{text}"
+        for header, *rows in tables:
+            for row in rows:
+                lines = [line for line in text.splitlines() if line.strip().startswith(row[0])]
+                for cell in row:
+                    assert any(cell in line for line in lines), f"{title}: {cell!r}\n{text}"
+                    seen += 1
+            for word in " ".join(header).split():
+                assert word in text, f"{title}: {word!r}\n{text}"
+        assert max(map(len, text.splitlines())) <= width, f"{title}\n{text}"
+    assert seen > 20, seen
 
 
 def test_sp11_the_first_steps_check_does_not_lead_to_what_comes_next(

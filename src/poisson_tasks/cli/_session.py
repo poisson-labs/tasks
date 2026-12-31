@@ -967,16 +967,22 @@ class Session:
         from rich.markdown import Markdown
         from rich.text import Text
 
+        from poisson_tasks.cli import _table
+
         if not self.pretty:
             console = Console(file=sys.stdout, color_system=None, highlight=False, emoji=False,
                               width=self.width(), force_terminal=False)
             console.print(title)
-            console.print(Markdown(body))
+            for part in _table.parts(body):
+                console.print(Markdown(part) if isinstance(part, str)
+                              else Text("\n".join([*_table.drawn(part, console.width), ""])))
             return
         console = self.console
         with console.capture() as captured:
             console.print(Text(title, style="bold"))
-            console.print(Markdown(body))
+            for part in _table.parts(body):
+                console.print(Markdown(part) if isinstance(part, str)
+                              else Text("\n".join([*_table.drawn(part, console.width), ""])))
         drawn = captured.get()
         pager = shutil.which("less")
         if pager is not None and drawn.count("\n") + 2 > self.height():
