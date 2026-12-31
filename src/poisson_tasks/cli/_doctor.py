@@ -65,10 +65,10 @@ def _without_verifiers() -> str:
     works in this environment, with where it installs when that is not here."""
     found = extra_line()
     if found.reason.startswith("which does not install"):
-        return (f"run and export need verifiers, {found.reason}; {found.line} adds them in an "
-                "environment of its own")
-    text = ("verifiers is not installed, so run and export are not available here; "
-            f"{found.line} adds them")
+        return (f"run and export --to verifiers need verifiers, {found.reason}; {found.line} adds "
+                "them in an environment of its own")
+    text = ("verifiers is not installed, so run and export --to verifiers are not available "
+            f"here; {found.line} adds them")
     return f"{text} {found.where}" if found.where else text
 
 

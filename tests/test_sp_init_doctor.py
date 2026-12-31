@@ -1,5 +1,7 @@
 """What `init` and `doctor` say to a person who sets up, and what each leads to.
 
+- **SP7**: where the `verifiers` extra is not there, `doctor` says that `run` and
+  `export --to verifiers` need it, and not every export;
 - **SP9**: a tool that Tasks refused, named as one that reads or writes, is said to be refused, and
   why, by `init`, `doctor`, `run` and `generate`.
 """
@@ -29,6 +31,19 @@ PROG = "poisson-tasks"
 
 def _call(argv: Sequence[str], monkeypatch: pytest.MonkeyPatch, stdin: Any = None) -> Ran:
     return invoke(list(argv), prog=PROG, monkeypatch=monkeypatch, stdin=stdin or NoStdin())
+
+
+# ---------------------------------------------------------------------------
+# what the extra is for
+# ---------------------------------------------------------------------------
+
+
+def test_sp7_only_one_export_needs_verifiers(monkeypatch: pytest.MonkeyPatch) -> None:
+    from poisson_tasks.cli import _doctor
+
+    said = _doctor._without_verifiers()
+    assert "run and export --to verifiers" in said and "run and export " + "need" not in said, said
+    assert said.count("export") == 1, said
 
 
 # ---------------------------------------------------------------------------
