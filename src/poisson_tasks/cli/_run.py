@@ -185,6 +185,10 @@ def run(ctx: Context) -> Result:
                     "that would send something checks the key first")
     settings = load_settings(ctx)
     plan = resolve(settings, settings_root(ctx))
+    if args.spend_cap is not None and settings.model.price is None:
+        raise Refusal(f"--spend-cap is given, and {ctx.config_path} has no price for "
+                      f"{settings.model.name}, so dollars cannot be counted; add its price under "
+                      "[model.price], or cap the run with --token-cap")
     caps = _caps(ctx, settings)
     if caps["spend_usd"] is None and caps["tokens"] is None:
         raise Refusal("the plan has no cap: set spend_usd or tokens under [limits], or pass "
