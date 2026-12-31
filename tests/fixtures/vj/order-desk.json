@@ -1,0 +1,169 @@
+[
+ {
+  "type": "function",
+  "function": {
+   "name": "get_order",
+   "description": "Look up an order.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "order_id": {
+      "type": "string",
+      "minLength": 6,
+      "maxLength": 6,
+      "description": "Order number, 6 characters."
+     }
+    },
+    "required": [
+     "order_id"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "list_shipments",
+   "description": "List the shipments of an order.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "order_id": {
+      "type": "string",
+      "minLength": 6,
+      "maxLength": 6,
+      "description": "Order number, 6 characters."
+     }
+    },
+    "required": [
+     "order_id"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "refund_order",
+   "description": "Refund part of an order.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "order_id": {
+      "type": "string",
+      "minLength": 6,
+      "maxLength": 6,
+      "description": "Order number, 6 characters."
+     },
+     "amount": {
+      "type": "number",
+      "description": "Amount."
+     },
+     "reason": {
+      "type": "string",
+      "enum": [
+       "late",
+       "damaged",
+       "other"
+      ]
+     },
+     "method": {
+      "type": "string",
+      "enum": [
+       "card",
+       "voucher"
+      ]
+     },
+     "notify": {
+      "type": "boolean",
+      "description": "Tell the customer."
+     },
+     "currency": {
+      "type": "string",
+      "enum": [
+       "EUR",
+       "USD",
+       "GBP"
+      ]
+     },
+     "note": {
+      "type": "string",
+      "description": "Any words."
+     }
+    },
+    "required": [
+     "order_id",
+     "amount"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "hold_order",
+   "description": "Hold an order.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "order_id": {
+      "type": "string",
+      "minLength": 6,
+      "maxLength": 6,
+      "description": "Order number, 6 characters."
+     },
+     "days": {
+      "type": "integer",
+      "description": "Days."
+     },
+     "cause": {
+      "type": "string",
+      "enum": [
+       "fraud",
+       "stock"
+      ]
+     },
+     "priority": {
+      "type": "integer",
+      "enum": [
+       1,
+       2,
+       3
+      ],
+      "description": "How soon."
+     }
+    },
+    "required": [
+     "order_id",
+     "days"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "close_order",
+   "description": "Close an order.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "order_id": {
+      "type": "string",
+      "minLength": 6,
+      "maxLength": 6,
+      "description": "Order number, 6 characters."
+     }
+    },
+    "required": [
+     "order_id"
+    ],
+    "additionalProperties": false
+   }
+  }
+ }
+]
