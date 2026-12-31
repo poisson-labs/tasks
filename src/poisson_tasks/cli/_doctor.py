@@ -273,6 +273,8 @@ def doctor(ctx: Context) -> Result:
         # what keeps a test back keeps a run back too, so it is the line to read first
         first = (for_test or failing)[0]
         sentence = f"this environment cannot run {target} yet: the {first.label} line says why"
+        if settings is not None and all(row.label in ONLY_A_RUN_NEEDS for row in failing):
+            sentence += "; generate, verify, serve and holdout work now"
     return Result(
         schema=SCHEMA, verdict="ok" if ready else "not ready", tone="good" if ready else "bad",
         sentence=sentence, rows=list(rows), next=nexts, exit=0 if ready else 4,

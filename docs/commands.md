@@ -1250,7 +1250,7 @@ The `config` line is `not ok` when the settings file asks for something your too
 
 On a tasks file made on your own tools, `doctor` reads the tool file again and reports its summary, each refusal, the file's digest, which knobs the set reaches with what the knob probe found on each, and the newest run on the same file ([own-tools.md](own-tools.md)). Two note rows, `not compared` and `not stated`, name the arguments no verdict on the plan's tasks compares; with `--json` they are the list [`not_compared`](#machine-outputs), under `tools`. A third, `never asked`, names the tools that change something and that no task asks for ([`never_asked`](#machine-outputs)). Without the tokenizer file it leaves the knobs and these rows out, and says that the knobs come later.
 
-Here `OPENAI_API_KEY` is set in the shell. When it is not, the `key` line is `not ok`, and `doctor` says `not ready` and exits 4, with `--offline` too.
+Here `OPENAI_API_KEY` is set in the shell. When it is not, the `key` line is `not ok`, and `doctor` says `not ready` and exits 4, with `--offline` too; its first line then names the commands that work without a key.
 
 <!-- docs-check: run fixture -->
 ```bash

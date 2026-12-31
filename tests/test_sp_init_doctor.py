@@ -3,6 +3,8 @@
 - **SP5**: on your own tools `init` ends on both ways on, `test` first, and `doctor` has a line for
   `test` and one for `run`, each ready or not by itself; what only a run needs does not make it say
   "not ready", and what a test needs does;
+- **SP6**: on the built-in tasks, which `test` does not run on, `doctor` keeps its verdict and its
+  exit code, and names the commands that work with no key and no extra;
 - **SP7**: where the `verifiers` extra is not there, `doctor` says that `run` and
   `export --to verifiers` need it, and not every export;
 - **SP9**: a tool that Tasks refused, named as one that reads or writes, is said to be refused, and
@@ -32,6 +34,7 @@ from tests.fd5_support import (
 __all__ = ["world"]
 
 PROG = "poisson-tasks"
+MADE_UP = "not-a-key"
 AGENT = "poisson-tasks test --agent 'python my_agent.py'"
 
 
@@ -86,6 +89,25 @@ def test_sp5_what_a_test_needs_still_makes_it_not_ready(
     (world.work / "tools.json").write_text("{", encoding="utf-8")
     ran = _call(["doctor", "--offline"], monkeypatch)
     assert (ran.code, ran.word) == (4, "not ready"), ran
+
+
+def test_sp6_on_the_built_in_tasks_it_names_what_works(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    made = _call(["init", *nc.QUIET], monkeypatch)
+    assert made.code == 0 and next_commands(made.out) == ["poisson-tasks run"], made
+    ran = _call(["doctor", "--offline"], monkeypatch)
+    assert (ran.code, ran.word) == (4, "not ready"), ran
+    assert ran.first == ("not ready  this environment cannot run tasks.toml yet: the key line says "
+                         "why; generate, verify, serve and holdout work now"), ran
+    assert "runs your own agent" not in ran.out, ran
+    monkeypatch.setenv("OPENAI_API_KEY", MADE_UP)
+    ready = _call(["doctor", "--offline"], monkeypatch)
+    assert ("work now" in ready.out) is (ready.code == 4), ready
+    monkeypatch.delenv("OPENAI_API_KEY")
+    held = strict_json(_call(["doctor", "--offline", "--json"], monkeypatch).out)
+    assert held["ready"] is False and "ready_to" not in held
 
 
 # ---------------------------------------------------------------------------
