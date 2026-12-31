@@ -14,11 +14,11 @@ The invariants are X1 to X9 (the `test_x*` cases in `tests/test_tg_m4_export.py`
 | `task_from_bundle`, `bundle_from_data` | the two directions of X2 |
 | `MEASURED_HARNESS` | `"null"` (X9) |
 
-Four things about `verifiers==0.3.1` shape this file and are not obvious from its
+Four things about verifiers shape this file and are not obvious from its
 documentation.  Each was measured against the installed wheel.
 
 **The bundle's seeded history is not `vf.Messages`.**  `tasks.py` writes a D control's prompt in
-the OpenAI chat shape (`tool_calls[i].function.name`), and 0.3.1's `vf.ToolCall` is flat
+the OpenAI chat shape (`tool_calls[i].function.name`), and its `vf.ToolCall` is flat
 (`name`, `arguments`), so the wheel refuses the prompt as written.  The task data therefore
 carries the wheel's shape and `bundle_from_data` restores the OpenAI one; X2 is what holds
 both halves honest.
@@ -28,7 +28,7 @@ both halves honest.
 `module:qualname` -- so every field has to survive JSON, and JSON has no tuple.  The
 restoring is in `bundle_from_data` and `_deep_tuple`, not in the field types alone.
 
-**A tool body has to be total.**  FastMCP validates a call's arguments against the
+**A tool body has to be total.**  The server validates a call's arguments against the
 function's signature before the body runs, and a call refused there never reaches `apply`;
 the live counter would then trail the engine's `replay` by one and every later observation
 would differ.  `_EngineTool` hands the raw argument dict to the engine instead, so a bad
@@ -66,8 +66,8 @@ except ModuleNotFoundError as _missing:
     from poisson_tasks._extra_line import missing_verifiers as _missing_verifiers
 
     raise _missing_verifiers(__name__) from None
-from mcp.server.fastmcp import FastMCP as _FastMCP
-from mcp.server.fastmcp.tools import Tool as _Tool
+from mcp.server.mcpserver import MCPServer as _MCPServer
+from mcp.server.mcpserver.tools import Tool as _Tool
 from pydantic import Field as _Field
 from pydantic import model_validator as _model_validator
 
@@ -130,7 +130,7 @@ __all__ = [
 class ExportTaskConfig(_vf.TaskConfig):
     """The task's config: the strictness and the arm id.
 
-    Every field is defaulted because 0.3.1 builds the declared config type with no
+    Every field is defaulted because verifiers builds the declared config type with no
     arguments when a task is constructed without one.
     """
 
@@ -502,7 +502,7 @@ def _data_from_bundle(bundle: _TaskBundle) -> ExportTaskData:
 class ExportTask(_vf.Task[ExportTaskData, _vf.State, ExportTaskConfig]):
     """The task: one reward, four metrics, the domain toolset and G4.
 
-    The generic parameters are not decoration.  0.3.1 reads a task's data and config
+    The generic parameters are not decoration.  verifiers reads a task's data and config
     types off them, and a subclass that leaves them bare gets `vf.TaskData` back -- and
     then rebuilds a launched server's task as a plain `vf.TaskData`, silently dropping
     every bundle field.
@@ -570,7 +570,7 @@ class ExportTask(_vf.Task[ExportTaskData, _vf.State, ExportTaskConfig]):
         collateral damage is labelled `passed` and still fails G4, because strict does
         not pass it -- and a leaky arm's tasks are compared with a strict arm's.
 
-        `runtime` is unused, so this scores offline with `None`; 0.3.1's signature is a
+        `runtime` is unused, so this scores offline with `None`; verifiers' signature is a
         coroutine returning `bool`.
         """
         bundle = bundle_from_data(self.data)
@@ -664,12 +664,12 @@ class DomainToolsetConfig(_vf.ToolsetConfig):
 
 
 class _EngineTool(_Tool):
-    """A FastMCP tool that advertises the bundle's schema and is total over any call.
+    """A server tool that advertises the bundle's schema and is total over any call.
 
     `Tool.run` validates the arguments against the function's signature first, and a
     call refused there never reaches the body.  The engine's `apply` is total and advances
     `seq` on every call, errors included (E5), so a call that fails its own schema has
-    to come back as the engine's numbered line and not as a FastMCP error: otherwise the
+    to come back as the engine's numbered line and not as the server's error: otherwise the
     live counter trails `replay` by one and every later observation differs, which
     the adapter's replay check would read as an instrument failure.
     """
@@ -750,7 +750,7 @@ class DomainToolset(_vf.Toolset[DomainToolsetConfig, _vf.State]):
         )
         self._counts = {}
 
-    def register(self, mcp: _FastMCP) -> None:
+    def register(self, mcp: _MCPServer) -> None:
         """The task's block, in slot order; the block is known because `setup_task` runs first.
 
         Not the base implementation: that discovers `@vf.tool`-decorated methods, and
@@ -806,6 +806,6 @@ class DomainToolset(_vf.Toolset[DomainToolsetConfig, _vf.State]):
 
 
 if __name__ == "__main__":
-    # 0.3.1 launches a task-scoped tool server as `python -m <the toolset's module>`; the
+    # verifiers launches a task-scoped tool server as `python -m <the toolset's module>`; the
     # child then fetches its task over the `/task` channel and registers the block.
     DomainToolset.run()

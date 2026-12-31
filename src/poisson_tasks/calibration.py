@@ -2775,12 +2775,12 @@ def run_config_for(
     enumerable: exactly the seed list, `-r` and the declared sampling fields."""
     import verifiers.v1 as _vf
 
-    shared: dict[str, _Any] = {"model": model, "push": False}
+    shared: dict[str, _Any] = {"model": model}
     if client is not None:
         shared["client"] = client
     if output_dir is not None:
         shared["output_dir"] = _pathlib.Path(output_dir)
-    documented = _wheel.EvalConfig(env=_env_config(spec, DOCUMENTED_SEEDS), **shared)
+    documented = _wheel.run_config({"env": _env_config(spec, DOCUMENTED_SEEDS), **shared})
     if run_dir is not None:
         shared["run"] = {"name": run_dir, "dir": run_dir}
     check_decoding(DECODING)
@@ -2790,14 +2790,14 @@ def run_config_for(
     # limit rides `extra_body`, which is lifted into the request; the request is sent with the
     # limit under this name whatever the wheel makes of it (`_wheel.request_as_before`).
     declared = {name: value for name, value in DECODING.items() if name != "max_tokens"}
-    calibration = _wheel.EvalConfig(
-        env=_env_config(spec, seed_list(spec)),
-        num_rollouts=N,
-        sampling=_vf.SamplingConfig(
+    calibration = _wheel.run_config({
+        "env": _env_config(spec, seed_list(spec)),
+        "num_rollouts": N,
+        "sampling": _vf.SamplingConfig(
             **declared, extra_body={"max_completion_tokens": DECODING["max_tokens"]}
         ),
         **shared,
-    )
+    })
     return documented, calibration
 
 
@@ -3076,18 +3076,17 @@ def _cell_config(
     run_dir = _run_dir_name(spec)
     shared: dict[str, _Any] = {
         "model": model,
-        "push": False,
         "output_dir": _pathlib.Path(output_dir),
         "run": {"name": run_dir, "dir": run_dir},
     }
     if client is not None:
         shared["client"] = client
-    return _wheel.EvalConfig(
-        env=_env_config(spec, seeds, own),
-        num_rollouts=int(attempts),
-        sampling=_vf.SamplingConfig(**_sampling_fields(decoding)),
+    return _wheel.run_config({
+        "env": _env_config(spec, seeds, own),
+        "num_rollouts": int(attempts),
+        "sampling": _vf.SamplingConfig(**_sampling_fields(decoding)),
         **shared,
-    )
+    })
 
 
 def run_cell(
@@ -3122,7 +3121,7 @@ def run_cell(
 
 
 def _span_seconds(span: _Any) -> float | None:
-    """A phase's `end - start`, or `None` when the phase never ended.  verifiers 0.3.1 leaves
+    """A phase's `end - start`, or `None` when the phase never ended.  verifiers leaves
     `end` at its `0.0` default until the phase ends; a phase that reads as ending before it
     started was not measured either."""
     if not span.end:
@@ -3134,7 +3133,7 @@ def _span_seconds(span: _Any) -> float | None:
 def _time_from_trace(trace: _Any) -> dict[str, _Any]:
     """The record's five optional fields, from one trace's `timing` and its first model call.
 
-    verifiers 0.3.1 defaults every timing field to `0.0` rather than leaving it out, so a
+    verifiers defaults every timing field to `0.0` rather than leaving it out, so a
     default has to be told from a measurement:
 
     * a phase whose `end` is `0.0` never ended, and none of its figures was recorded.  Model

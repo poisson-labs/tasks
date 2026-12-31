@@ -5,7 +5,7 @@ The built-in export's task data mirrors the built-in bundle's fields and has now
 tool file, its toolset builds its state from the engine, and its reward goes through
 `tasks.verify`; so own tools have a task data class, a task, a taskset and a toolset of their
 own.  The taskset's id is `poisson-tasks-own`, the second top-level module of the wheel
-(`poisson_tasks_own`): verifiers 0.3.1 finds a taskset by a top-level
+(`poisson_tasks_own`): verifiers finds a taskset by a top-level
 module only.  Its config carries `own`, the tool file's settings as a resolved plan carries them
 (`file`, `format`, `name`, `read`, `write`, `intents`, `flows`, `file_digest`), the arm and the
 seeds; it loads one task per seed in the declared order, and refuses a file whose bytes no longer
@@ -14,7 +14,7 @@ have the digest the plan was made with.
 The wire is JSON: `bundle_from_data(task_from_bundle(bundle).data)` is the bundle, field for
 field, after `model_dump_json` and `model_validate_json`, the tuples restored here.  The tool
 server advertises the task's block byte for byte and answers with the simulator: each answer a
-`CallToolResult` with its text, its `structuredContent` and its `isError`, which FastMCP passes
+`CallToolResult` with its text, its `structuredContent` and its `isError`, which the server passes
 through unchanged; the body is total, the raw arguments handed to the simulator, so a call that
 breaks the schema is answered `invalid_arguments` and counted as the replay counts it.  The
 answer is the object alone, no sequence number.  `tests/test_o2_server.py` and
@@ -41,8 +41,8 @@ except ModuleNotFoundError as _missing:
     from poisson_tasks._extra_line import missing_verifiers as _missing_verifiers
 
     raise _missing_verifiers(__name__) from None
-from mcp.server.fastmcp import FastMCP as _FastMCP
-from mcp.server.fastmcp.tools import Tool as _Tool
+from mcp.server.mcpserver import MCPServer as _MCPServer
+from mcp.server.mcpserver.tools import Tool as _Tool
 from mcp.types import CallToolResult as _CallToolResult
 from mcp.types import TextContent as _TextContent
 from pydantic import Field as _Field
@@ -437,7 +437,7 @@ class OwnToolsetConfig(_vf.ToolsetConfig):
 
 
 class _OwnTool(_Tool):
-    """A FastMCP tool that advertises the bundle's schema and is total over any call."""
+    """A server tool that advertises the bundle's schema and is total over any call."""
 
     async def run(
         self,
@@ -466,7 +466,7 @@ class OwnToolset(_vf.Toolset[OwnToolsetConfig, _vf.State]):
         self._bundle = bundle_from_data(task)
         self._state = _sim.start(self._bundle)
 
-    def register(self, mcp: _FastMCP) -> None:
+    def register(self, mcp: _MCPServer) -> None:
         for spec in self._bundle.tools:
             mcp._tool_manager._tools[str(spec["name"])] = self._tool(dict(spec))
 
@@ -478,7 +478,8 @@ class OwnToolset(_vf.Toolset[OwnToolsetConfig, _vf.State]):
             async with self._lock:
                 assert self._state is not None
                 self._state, answer = _sim.step(self._bundle, self._state, (name, arguments))
-            return _CallToolResult(
+            # mcp 2 renamed two of these fields and still takes the names they are sent under
+            return _CallToolResult(  # type: ignore[call-arg,unused-ignore]
                 content=[_TextContent(type="text", text=answer.text)],
                 structuredContent=None if answer.structured is None else dict(answer.structured),
                 isError=answer.is_error,
@@ -499,6 +500,6 @@ class OwnToolset(_vf.Toolset[OwnToolsetConfig, _vf.State]):
 
 
 if __name__ == "__main__":
-    # 0.3.1 launches a task-scoped tool server as `python -m <the toolset's module>`.
+    # verifiers launches a task-scoped tool server as `python -m <the toolset's module>`.
     OwnToolset.run()
 

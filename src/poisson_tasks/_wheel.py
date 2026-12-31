@@ -34,7 +34,6 @@ from typing import TYPE_CHECKING, Any
 
 __all__ = [
     "CONTEXT_OVERFLOW_MARKERS",
-    "EvalConfig",
     "EvalRunInfo",
     "ProviderError",
     "TraceError",
@@ -50,8 +49,8 @@ __all__ = [
     "read_episodes",
     "reports_usage",
     "request_as_before",
+    "run_config",
     "run_shielded",
-    "runtimes_base",
     "save_config",
     "type_adapter",
     "whole_answer_as_stream",
@@ -66,29 +65,25 @@ _TRACES_FILE = "traces.jsonl"
 # ---------------------------------------------------------------------------
 
 _PLACES = {
-    "EvalConfig": ("verifiers.v1.configs.cli.eval", "EvalConfig"),
-    "EvalRunInfo": ("verifiers.v1.episode", "EvalRunInfo"),
+    "EvalRunInfo": ("verifiers.v1.trace", "EvalRunInfo"),
     "ProviderError": ("verifiers.v1.errors", "ProviderError"),
     "TraceError": ("verifiers.v1.trace", "Error"),
     "load_environment": ("verifiers.v1.utils.loaders", "load_environment"),
     "output_path": ("verifiers.v1.cli.output", "output_path"),
     "run_shielded": ("verifiers.v1.utils.aio", "run_shielded"),
-    "runtimes_base": ("verifiers.v1.runtimes.base", None),
     "save_config": ("verifiers.v1.cli.output", "save_config"),
 }
-"""Each name this module gives, and where verifiers 0.3.1 keeps it: a module and what to take from
-it, or `None` for the module itself."""
+"""Each name this module gives, and where verifiers 0.5.2 keeps it: a module and what to take from
+it."""
 
 if TYPE_CHECKING:
     # `__getattr__` would make every attribute of this module one that exists, a misspelt one too
-    EvalConfig: Any
     EvalRunInfo: Any
     ProviderError: Any
     TraceError: Any
     load_environment: Any
     output_path: Any
     run_shielded: Any
-    runtimes_base: Any
     save_config: Any
 else:
 
@@ -97,8 +92,14 @@ else:
         if name not in _PLACES:
             raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
         place, attribute = _PLACES[name]
-        module = importlib.import_module(place)
-        return module if attribute is None else getattr(module, attribute)
+        return getattr(importlib.import_module(place), attribute)
+
+
+def run_config(mapping: Mapping[str, Any]) -> Any:
+    """A run's settings as verifiers' own type, which refuses a name it does not know."""
+    from verifiers.v1.configs.cli.run import RunnerConfig
+
+    return RunnerConfig.model_validate(dict(mapping))
 
 
 # ---------------------------------------------------------------------------
@@ -142,7 +143,7 @@ def as_written_today(row: Any) -> Any:
     file on disk is never touched.
 
     verifiers 0.3.1 wrote two filters on an agent's retries, `include` and `exclude`, both empty.
-    A later release has neither and refuses a row that names one, so the two go when both are
+    0.5.2 has neither and refuses a row that names one, so the two go when both are
     empty.  A filter that holds something is left where it is: Tasks never wrote one, and dropping
     it would change what the row says."""
     traces = _at(row, "traces")
@@ -458,7 +459,7 @@ class _Following:
         from verifiers.v1.dialects.base import is_sse_done_event
 
         if _is_error_event(chunk):
-            # verifiers 0.3.1's parser would take it for an event with nothing in it
+            # known here and not left to the dialect's parser, which may read it as an empty event
             raise ValueError("the endpoint reported a failure")
         last = bool(self._dialect.is_terminal_event(chunk))
         if self._parser.on_done is not None and is_sse_done_event(chunk):
