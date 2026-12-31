@@ -584,10 +584,13 @@ def _dialogue(
             price_default = "published"
         else:
             price_default = None
+        page = (f"{preset.label}'s prices: {preset.price_page}\n"
+                if preset.price_page is not None and endpoint == preset.endpoint else "")
         answer = ui.ask(
             asked(), "Its price, in dollars per million tokens, from your provider's price page.",
             price_default,
-            hint="It is used for the cost estimate and the spend cap. Input, cached input, output"
+            hint=page
+                 + "It is used for the cost estimate and the spend cap. Input, cached input, output"
                  + ("" if price_default is not None else "; leave it blank for no price, and "
                     "the cap is then in tokens"),
             shown=(price_shown(prefilled) if prefilled is not None

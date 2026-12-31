@@ -304,6 +304,8 @@ class Preset:
     key_check_path: str
     asks_endpoint: bool
     asks_price: bool
+    price_page: str | None = None
+    """Where the provider lists its prices, for a provider known by name."""
 
 
 _PRESET_ROWS = (
@@ -316,6 +318,7 @@ _PRESET_ROWS = (
         key_check_path="/models/{model}",
         asks_endpoint=False,
         asks_price=True,
+        price_page="https://developers.openai.com/api/docs/pricing",
     ),
     Preset(
         name="anthropic",
@@ -326,6 +329,7 @@ _PRESET_ROWS = (
         key_check_path="/models/{model}",
         asks_endpoint=False,
         asks_price=True,
+        price_page="https://platform.claude.com/docs/en/about-claude/pricing",
     ),
     Preset(
         name="ollama",
