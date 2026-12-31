@@ -1,23 +1,28 @@
 """What `run` says before it sends anything, and what its progress line does while it waits.
 
 - **SP1**: `--spend-cap` where the settings hold no price is refused before a key is read or a
-  request sent, and the line names the two ways on; with a price, or with `--token-cap`, it is not.
+  request sent, and the line names the two ways on; with a price, or with `--token-cap`, it is not;
+- **SP2**: a key the provider refuses, a model it does not have and an endpoint out of reach show
+  the plan and its cost first, as a key that is not set does, with the words and the exit code they
+  had, and `--json` has the plan's figures.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 
 from tests.fd2_fakes import FakeServer
-from tests.fd5_support import NoStdin, Ran, World, invoke, world
+from tests.fd5_support import NoStdin, Ran, World, invoke, strict_json, world
 
 __all__ = ["world"]
 
 PROG = "poisson-tasks"
 VARIABLE = "STANDIN_API_KEY"
 MADE_UP = "not-a-key"
+PRICE = ("--price", "1,0.1,6", "--price-read-on", "2026-12-01")
 
 
 @pytest.fixture
@@ -74,3 +79,64 @@ def test_sp1_either_way_on_is_taken(
                     'read_on = 2026-12-01\n', encoding="utf-8")
     ran = _call(["run", "--dry-run", "--offline", "--spend-cap", "0.50"], monkeypatch)
     assert ran.code == 0 and "$0.50" in ran.out, ran
+
+
+# ---------------------------------------------------------------------------
+# a key, a model or an endpoint that will not do
+# ---------------------------------------------------------------------------
+
+LIST = "/v1/models"
+
+
+def _refuses(server: FakeServer) -> tuple[str, str]:
+    server.route(LIST, 401, {"error": {"code": "invalid_api_key", "message": "no"}})
+    return "refused", "invalid_api_key"
+
+
+def _has_no_such_model(server: FakeServer) -> tuple[str, str]:
+    server.route(LIST, 200, {"data": [{"id": "another"}]})
+    return "model missing", "has no model named desk-1"
+
+
+def _is_gone(server: FakeServer) -> tuple[str, str]:
+    server.close()
+    return "unreachable", "cannot reach"
+
+
+@pytest.mark.parametrize("more", [[], ["--yes"], ["--dry-run"], ["--spend-cap", "0.50"]],
+                         ids=lambda more: " ".join(more) or "run")
+@pytest.mark.parametrize("answers", [_refuses, _has_no_such_model, _is_gone],
+                         ids=lambda one: one.__name__.strip("_"))
+def test_sp2_the_plan_and_its_cost_come_first(
+    answers: Any, more: list[str], world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    server = FakeServer()
+    _set_up(server, monkeypatch, *PRICE)
+    status, why = answers(server)
+    before = sorted(path.name for path in world.work.iterdir())
+    ran = _call(["run", *more], monkeypatch)
+    if answers is not _is_gone:
+        server.close()
+    assert ran.code == 1 and ran.word == "plan", ran
+    (line,) = ran.err_lines
+    assert line.startswith("error: ") and why in line and line.endswith("; nothing was spent"), ran
+    asked = [word for word in more if word not in ("--dry-run", "--yes")]
+    offline = _call(["run", "--dry-run", "--offline", *asked], monkeypatch)
+    assert "expected" in ran.out and ran.out == offline.out.replace(
+        "not checked (--offline)", status), ran
+    assert [request.path for request in server.requests] == [LIST] * (answers is not _is_gone)
+    assert sorted(path.name for path in world.work.iterdir()) == before
+
+
+def test_sp2_the_document_has_the_plans_figures(
+    server: FakeServer, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _set_up(server, monkeypatch, *PRICE)
+    _refuses(server)
+    ran = _call(["run", "--yes", "--json"], monkeypatch)
+    held = strict_json(ran.out)
+    assert (ran.code, held["verdict"]) == (1, "refused"), ran
+    assert "invalid_api_key" in held["sentence"]
+    plan = strict_json(_call(["run", "--dry-run", "--offline", "--json"], monkeypatch).out)
+    for key in ("episodes", "left", "model", "estimate", "cap"):
+        assert held[key] == plan[key], key

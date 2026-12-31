@@ -206,11 +206,12 @@ def run(ctx: Context) -> Result:
 
     # a run its provider would refuse is refused as that, whether or not the key is set
     takes_none = config.tool_calls_refused(settings)
-    # the key's presence, with no network: what a run refuses for, once its plan is shown
-    unset: str | None = None
+    # what the key, the model or the endpoint is refused for, once the plan is shown: first the
+    # key's presence, with no network
+    held_back: str | None = None
     if (takes_none is None and model.api_key_env and not args.offline
             and not providers.key_is_set(model.api_key_env)):
-        unset = f"{providers.check_key(model).detail}; nothing was spent"
+        held_back = f"{providers.check_key(model).detail}; nothing was spent"
 
     from poisson_tasks import runs
 
@@ -242,7 +243,7 @@ def run(ctx: Context) -> Result:
     if args.offline:
         key_words = ("not checked (--offline)" if model.api_key_env
                      else f"none needed for {model_words(model)}")
-    elif unset is not None:
+    elif held_back is not None:
         key_words = "not set"
     else:
         try:
@@ -250,10 +251,10 @@ def run(ctx: Context) -> Result:
         except config.ConfigError as refused:
             raise Refusal(str(refused)) from None
         if check.status in (providers.REFUSED, providers.MODEL_MISSING, providers.UNREACHABLE):
-            raise Refusal(f"{check.detail}; nothing was spent")
+            held_back = f"{check.detail}; nothing was spent"
         if check.status == providers.NOT_CHECKABLE:
             key_words = f"{providers.NOT_CHECKABLE} ({check.detail})"
-        elif model.api_key_env:
+        elif model.api_key_env or held_back is not None:
             key_words = check.status
         else:
             key_words = f"none needed; {check.detail}"
@@ -384,11 +385,11 @@ def run(ctx: Context) -> Result:
     if args.dry_run:
         if over is not None:
             ui.note(over)
-        if unset is None:
+        if held_back is None:
             return plan_result
     ctx.show(plan_result)
-    if unset is not None:
-        raise Refusal(unset)
+    if held_back is not None:
+        raise Refusal(held_back)
     if over is not None:
         raise Refusal(over, [suggestion])
 
