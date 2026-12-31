@@ -100,7 +100,7 @@ next: poisson-tasks run
 
 Without `--yes`, `init` asks questions, one of them a name for your tools, which every request and the card use.
 
-**To test your own agent, go straight to [Test your own agent](#test-your-own-agent)**: that needs no key. The steps between run a model, with its key and the `verifiers` extra. `doctor` says which of the two is ready.
+**To test your own agent, go straight to [Test your own agent](#test-your-own-agent)**: that needs no key. The steps between need a model's key and the `verifiers` extra. `doctor` says what works.
 
 What `init` wrote for your tools is the `[own]` table of `tasks.toml`, with the flow as an `[[own.flow]]` table:
 
@@ -149,6 +149,8 @@ ok  this environment is ready to run tasks.toml
   knobs       ok      faults, history, depth, shape, similarity, arguments, spread, timeouts, ratelimits, landed, baddata and lagged reach a level on this set; faults, history, depth and shape shipped and lead the recipes
   harness     ok      …
   platform    ok      …
+  agent       ok      …
+  model       ok      …
 ```
 
 ### Make the tasks and look at the plan
