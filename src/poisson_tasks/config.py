@@ -104,6 +104,7 @@ __all__ = [
     "plan_tool_bytes",
     "plan_flows",
     "own_file_path",
+    "names_a_refused_tool",
     "OWN_LIST_FILE",
     "equivalent_init_command",
     "seeds_as_text",
@@ -2294,6 +2295,22 @@ def own_file_path(own: OwnConfig, root: str | os.PathLike[str] | None = None) ->
     return _shortened(os.path.join(os.getcwd(), base, own.file))
 
 
+def names_a_refused_tool(own: OwnConfig, reading: Any) -> tuple[str, str] | None:
+    """The setting of `[own]` that names a tool of the file which Tasks refused, and the words for
+    it with the reason, or `None`.  Such a tool is in the file and not in the set."""
+    refused = {each.name: " ".join(each.reason.splitlines()) for each in reading.refused}
+    for key, named in (
+        ("own.read", own.read),
+        ("own.write", own.write),
+        ("own.intents", [tool for tool, _text in own.intents]),
+        ("own.flow", [tool for flow in own.flows for tool in (flow[0], flow[2])]),
+    ):
+        for tool in named:
+            if tool in refused:
+                return key, f"names {tool}, a tool Tasks refused: {refused[tool]}"
+    return None
+
+
 def _own_plan(config: ProjectConfig, root: str | os.PathLike[str] | None) -> tuple[Any, Any, Any]:
     """The tool set `[own]` names, read from its file with the declared effects, the declared
     flows and the intents; each refusal under the key of the setting it refuses."""
@@ -2316,6 +2333,10 @@ def _own_plan(config: ProjectConfig, root: str | os.PathLike[str] | None) -> tup
         key = "own.format" if refused.kind == "format" else "own.file"
         raise fail(key, f"{_name_in_file(key)}: {own.file}: {refused}") from None
     toolset = reading.toolset
+    refused_tool = names_a_refused_tool(own, reading)
+    if refused_tool is not None:
+        key, words = refused_tool
+        raise fail(key, f"{_name_in_file(key)} {words}")
     names = {tool.name: tool for tool in toolset.tools}
     for key, declared in (("own.read", own.read), ("own.write", own.write)):
         for tool in declared:

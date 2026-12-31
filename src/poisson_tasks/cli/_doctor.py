@@ -290,7 +290,9 @@ def _own_rows(ctx: Context, settings: Any, *,
         toolset = own.apply_effects(reading.toolset, read=settings.own.read,
                                     write=settings.own.write)
     except own.OwnToolsError as refused:
-        rows.append(Row("tools", f"{where}: {refused}", "bad"))
+        found = config.names_a_refused_tool(settings.own, reading)
+        said = str(refused) if found is None else f"[own] {found[0].partition('.')[2]} {found[1]}"
+        rows.append(Row("tools", f"{where}: {said}", "bad"))
         return rows, {"file": path, "readable": True, "refused": str(refused)}
     summary = own_summary(reading, toolset)
     rows.append(Row("tools", f"{summary[0]} in {where}", "ok"))

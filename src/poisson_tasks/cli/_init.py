@@ -694,6 +694,10 @@ def _provisional_own(settings: list[tuple[str, str | None]]) -> Any:
     return made.own
 
 
+_OWN_FLAGS = {"own.read": "--own-read", "own.write": "--own-write",
+              "own.intents": "--own-intent", "own.flow": "--own-flow"}
+
+
 def _read_own(ctx: Context, settings: list[tuple[str, str | None]]) -> _OwnSetup:
     """Read the tool file the flags name, with the declared effects and flows; a file that
     cannot be read, or that the readers refuse as a whole, is a refusal in one line."""
@@ -712,6 +716,10 @@ def _read_own(ctx: Context, settings: list[tuple[str, str | None]]) -> _OwnSetup
     name = table.name if table.name is not None else Path(table.file).stem
     try:
         reading = config.read_own_tools(data, format=table.format, name=name)
+        refused_tool = config.names_a_refused_tool(table, reading)
+        if refused_tool is not None:
+            key, words = refused_tool
+            raise Refusal(f"{table.file}: {_OWN_FLAGS[key]} {words}")
         toolset = own.apply_effects(reading.toolset, read=table.read, write=table.write)
     except own.OwnToolsError as refused:
         lines = [str(refused)] + [each.line for each in getattr(refused, "refused", ()) or ()]
