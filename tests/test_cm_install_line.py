@@ -1,21 +1,21 @@
 """The verifiers extra's install line, as every place that offers it prints it, frozen as tests.
 
-`pip install "poisson-tasks[verifiers]"` cannot work where `mcp` 2 is installed and another
-package requires it (the lab's environment): verifiers needs `mcp` below 2, so pip either fails
-to resolve or downgrades `mcp` under the other package.  And on Python 3.14 verifiers 0.3.1 does
-not install at all, so the extra installs nothing and the command refuses again with the same
-line.  One function gives the line every place prints, from a module of its own outside `cli`
-that imports only the standard library: the plain `pip` line where it works; otherwise
-`uv tool install "poisson-tasks[verifiers]"`, with the sentence saying it goes in an environment of
-its own; on Python 3.14 and later, first, the sentence that verifiers does not install on this
-Python and `uv tool install --python 3.13 "poisson-tasks[verifiers]"`.
+`pip install "poisson-tasks[verifiers]"` cannot work where another package requires an `mcp` other
+than 2.2.0 or an `openai` of 3 or later (the lab's environment): verifiers needs `mcp` 2.2.0 and
+`openai` below 3, so pip either fails to resolve or puts another version under the other package.
+And on Python 3.14 the extra brings no verifiers, so it installs nothing and the command refuses
+again with the same line.  One function gives the line every place prints, from a module of its own
+outside `cli` that imports only the standard library: the plain `pip` line where it works;
+otherwise `uv tool install "poisson-tasks[verifiers]"`, with the sentence saying it goes in an
+environment of its own; on Python 3.14 and later, first, the sentence that verifiers does not
+install on this Python and `uv tool install --python 3.13 "poisson-tasks[verifiers]"`.
 
 The places: `run` and `export --to verifiers` (and every verb's refusal of that kind), the
 document `--json` prints for that refusal, `doctor`'s harness row, the calibration driver and the
 knob probe, the three modules that need verifiers (`tests/test_cm_task_lines.py`, I3.1), and the
 guided session's `replies` view.
 
-- I8.1: beside `mcp` 2 and a distribution that requires `mcp>=2.3`, without verifiers, each place
+- I8.1: beside `mcp` 2.3 and a distribution that requires `mcp>=2.3`, without verifiers, each place
   prints the own-environment line and never the `pip` line; exit codes as before (1, 1, 0 or 4,
   1; `replies` stays in the session);
 - I8.2: in a plain environment, where only Tasks requires `mcp`, each prints the `pip` line, as

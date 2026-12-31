@@ -42,7 +42,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from poisson_tasks import export, surface
 from poisson_tasks import tasks as tasks_module
@@ -178,10 +178,10 @@ def test_without_the_map_the_shown_name_reaches_no_engine_tool() -> None:
     assert got.strict_label == "wrong_state" and got.mutations == ()
 
 
-def started(bundle: Any) -> FastMCP:
+def started(bundle: Any) -> MCPServer:
     task = export.task_from_bundle(bundle)
     (toolset,) = type(task).toolsets(task.config)
-    mcp = FastMCP(toolset.server_name)
+    mcp = MCPServer(toolset.server_name)
 
     async def start() -> None:
         await toolset.setup()
@@ -192,11 +192,9 @@ def started(bundle: Any) -> FastMCP:
     return mcp
 
 
-def call(mcp: FastMCP, name: str, args: Any) -> str:
+def call(mcp: MCPServer, name: str, args: Any) -> str:
     result = run(mcp.call_tool(name, args))
-    if isinstance(result, tuple):
-        result = result[0]
-    (block,) = list(result)
+    (block,) = result.content
     return str(block.text)
 
 

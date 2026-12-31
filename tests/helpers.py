@@ -114,6 +114,25 @@ def seeded_nodes(task: Any) -> list[Any]:
 # ---------------------------------------------------------------------------
 
 
+def send_completion(handler: Any, out: dict[str, Any], body: dict[str, Any]) -> None:
+    """One chat completion from a stand-in endpoint: whole, or as server-sent events when the
+    request asks with `"stream": true`, as verifiers' own harness always does."""
+    from tests.fixtures.model_server import _events
+
+    if body.get("stream"):
+        kind = "text/event-stream"
+        usage = bool((body.get("stream_options") or {}).get("include_usage"))
+        data = b"".join(b"data: " + event + b"\n\n" for event in _events(out, usage=usage))
+    else:
+        kind = "application/json"
+        data = json.dumps(out).encode("utf-8")
+    handler.send_response(200)
+    handler.send_header("Content-Type", kind)
+    handler.send_header("Content-Length", str(len(data)))
+    handler.end_headers()
+    handler.wfile.write(data)
+
+
 @contextlib.contextmanager
 def recording_endpoint() -> Iterator[tuple[str, list[dict[str, Any]]]]:
     """An OpenAI-compatible chat endpoint on loopback that ends every episode on its first

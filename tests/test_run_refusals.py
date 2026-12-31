@@ -1,10 +1,10 @@
 """A real run with no arm, or with an empty seed list, stops before any model call and says what
 to pass.
 
-`eval poisson-tasks` lists the taskset before it starts anything that could call a model, and
+`vf-run poisson-tasks` lists the taskset before it starts anything that could call a model, and
 that listing is the taskset's own iteration. The refusal sits there, and in neither of the two
 places that must keep accepting both:
-- the config: `eval --dry-run` validates it and stops, and four tests in
+- the config: `vf-run --dry-run` validates it and stops, and four tests in
   `tests/test_tg_m5_standalone.py` dry-run the id with no arm and no seeds;
 - `load`, which `test_x8_2` calls directly and which yields nothing for an empty seed list.
 
@@ -17,7 +17,7 @@ control runs an episode through the `null` harness, which launches its program t
 the run tests skip without uv, as every test that runs an episode does.
 
 The messages are pinned for what they tell a command-line user, not for their wording: the
-option to pass and, for the arm, an example that the option accepts. How `eval` prints them is
+option to pass and, for the arm, an example that the option accepts. How `vf-run` prints them is
 the wheel's business.
 """
 
@@ -39,9 +39,10 @@ from typing import Any
 import pytest
 
 from poisson_tasks.knobs import ArmSpec
+from tests.helpers import send_completion
 
 TASKSET_ID = "poisson-tasks"
-EVAL_MAIN = "import sys; from verifiers.v1.cli.eval.main import main; main(sys.argv[1:])"
+EVAL_MAIN = "import sys; from verifiers.v1.cli.run import main; main(sys.argv[1:])"
 KEY_VAR = "POISSON_TASKS_FAKE_KEY"
 ARM = {"knob": "depth", "level": 1, "control": None, "strictness": "strict",
        "split": "eval", "generator_version": "0"}
@@ -53,7 +54,7 @@ needs_uv = pytest.mark.skipif(
 
 
 def taskset(arm: dict[str, Any], seeds: list[int]) -> Any:
-    """The taskset a run lists, built the way `eval` builds it: its config type and its class
+    """The taskset a run lists, built the way `vf-run` builds it: its config type and its class
     found by the id, through the wheel's own loader."""
     loaders = importlib.import_module("verifiers.v1.utils.loaders")
     config = loaders.taskset_config_type(TASKSET_ID)(id=TASKSET_ID, arm=arm, seeds=seeds)
@@ -98,12 +99,12 @@ def endpoint() -> Iterator[tuple[str, list[str]]]:
     """A fake chat endpoint on loopback that answers every request with a plain reply, which
     ends an episode, and records the path of each request it is sent."""
     seen: list[str] = []
-    reply = json.dumps({
+    reply = {
         "id": "chatcmpl-fake", "object": "chat.completion", "created": 0, "model": "fake/model",
         "choices": [{"index": 0, "message": {"role": "assistant", "content": "Done."},
                      "finish_reason": "stop"}],
         "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
-    }).encode("utf-8")
+    }
 
     class Fake(BaseHTTPRequestHandler):
         def log_message(self, *args: Any) -> None:
@@ -116,12 +117,8 @@ def endpoint() -> Iterator[tuple[str, list[str]]]:
 
         def do_POST(self) -> None:
             seen.append(self.path)
-            self.rfile.read(int(self.headers.get("Content-Length", 0)))
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(reply)))
-            self.end_headers()
-            self.wfile.write(reply)
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+            send_completion(self, reply, body)
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Fake)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -134,11 +131,11 @@ def endpoint() -> Iterator[tuple[str, list[str]]]:
 
 
 def run(url: str, out: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    """`eval poisson-tasks` against the fake endpoint, writing under `out`."""
+    """`vf-run poisson-tasks` against the fake endpoint, writing under `out`."""
     out.mkdir(parents=True, exist_ok=True)
     return subprocess.run(
         [sys.executable, "-c", EVAL_MAIN, TASKSET_ID, "--model", "fake/model",
-         "--client.base-url", url, "--client.api-key-var", KEY_VAR, "--no-push",
+         "--client.base-url", url, "--client.api-key-var", KEY_VAR,
          "-o", str(out), *args],
         cwd=out, env={**os.environ, KEY_VAR: "fake-secret"},
         capture_output=True, text=True, timeout=600,

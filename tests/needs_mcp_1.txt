@@ -1,0 +1,10 @@
+# The tests that need mcp 1: where the installed mcp is not 1.x, each is reported as skipped, "needs
+# mcp 1", and one that passes there fails the run (tests/lr_lanes.py). A line is a test's node id, or
+# a test file for every test in it.
+#
+# They call poisson_tasks.own.list_mcp_tools, which is written for mcp 1 and stays as it is: init
+# lists a server's tools with poisson_tasks.mcp_list, on either major. verifiers brings mcp 2, so the
+# one job that runs them installs the plain package at its lowest versions.
+tests/test_o1_mcp_command.py::test_a_command_that_is_not_an_mcp_server_is_refused_in_one_line
+tests/test_o1_mcp_command.py::test_the_command_lists_the_servers_tools_across_pages_stops_it_and_calls_nothing
+tests/test_o2_pending_mcp_consent.py::test_init_yes_lists_the_servers_tools_without_asking

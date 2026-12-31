@@ -97,7 +97,8 @@ def test_its_requests_are_the_openai_rows_but_for_the_token_limit(bridge: dict[s
         sent = sampling(body)
         limit = sent.pop("max_completion_tokens")
         assert sent == {"model": NANO, "temperature": 1.0, "top_p": 1.0,
-                        "reasoning_effort": "low"}, sent
+                        "reasoning_effort": "low", "stream": True,
+                        "stream_options": {"include_usage": True}}, sent
         assert limit in (2048, 8192)
 
 

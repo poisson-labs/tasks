@@ -237,14 +237,17 @@ def leave_no_harness(folder: Path, home: Path) -> None:
     user's `home`.  It takes its cache folder from the home of the test that imports it first, and
     remembers the harness programs it wrote there; once that test's folder is removed, no later
     test in the process could start the harness."""
-    module = sys.modules.get("verifiers.v1.runtimes.subprocess")
+    module = sys.modules.get(HARNESS_MEMORY)
     if module is None or not Path(module.CACHE_DIR).is_relative_to(folder):
         return
     module.CACHE_DIR = home / ".cache" / "verifiers"
-    runtime = module.SubprocessRuntime
-    runtime.scripts_dir = str(module.CACHE_DIR / "runtimes" / "scripts")
-    runtime._interpreters.clear()
-    runtime._locks.clear()
+    module.SubprocessBackend.scripts_dir = str(module.CACHE_DIR / "runtimes" / "scripts")
+    for kept in (module._UV_INTERPRETERS, module._UV_LOCKS, module._UV_READY,
+                 module._UV_BOOTSTRAP_LOCKS):
+        kept.clear()
+
+
+HARNESS_MEMORY = "verifiers.v1.runtimes.backends.subprocess"
 
 
 _UV_CACHE: list[str | None] = []

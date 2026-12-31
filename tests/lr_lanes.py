@@ -1,5 +1,5 @@
-"""The plain install's lane: which tests need the `verifiers` extra, and the hook that holds the
-list exact.
+"""The lanes: which tests need the `verifiers` extra and which need `mcp` 1, and the hook that holds
+each list exact.
 
 `pip install poisson-tasks` installs no `verifiers`; `pip install "poisson-tasks[verifiers]"` does.
 The suite runs on both.  On the plain install (no `verifiers` importable) the tests that need the
@@ -24,23 +24,32 @@ Every test the list does not name runs as it always does.  With `verifiers` inst
 does nothing, and every test runs exactly as it would without it.  It adds no assertion to any test
 and changes none, so no frozen test file is edited for the lane.
 
-`conftest.py` registers it as a plugin.  `plain_install` and `LIST` are read through this module's
-attributes, so a test of the hook can set them (`tests/test_lr_lanes.py`).
+`tests/needs_mcp_1.txt` is a second list, held the same way: the tests that need `mcp` 1, because
+they call `poisson_tasks.own.list_mcp_tools`, which is written for it.  It applies wherever the
+installed `mcp` is not 1.x, with the reason `needs mcp 1`.  verifiers brings `mcp` 2, so these run
+where the plain install is at its lowest versions, and nowhere else.
+
+`conftest.py` registers it as a plugin.  `plain_install`, `without_mcp_1`, `LIST` and `MCP_1_LIST`
+are read through this module's attributes, so a test of the hook can set them
+(`tests/test_lr_lanes.py`).
 """
 
 from __future__ import annotations
 
+import importlib.metadata
 import importlib.util
 import signal
 import threading
 from collections.abc import Iterable
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import pytest
 
 LIST = Path(__file__).with_name("needs_verifiers.txt")
 REASON = "needs the verifiers extra"
+MCP_1_LIST = Path(__file__).with_name("needs_mcp_1.txt")
+MCP_1_REASON = "needs mcp 1"
 LISTED_SECONDS = 120
 """How long a listed test may run on the plain install before it is stopped."""
 
@@ -49,7 +58,16 @@ class Overran(BaseException):
     """Raised in a listed test that has run past `LISTED_SECONDS`.  A `BaseException`, so a
     command's own `except Exception` does not swallow it."""
 
-_LISTED = pytest.StashKey[str]()
+
+
+class Listed(NamedTuple):
+    """The line of a list that names a test here, and what the tests of that list need."""
+
+    entry: str
+    reason: str
+
+
+_LISTED = pytest.StashKey[Listed]()
 _SEEN_FILES: set[str] = set()
 _SKIPPED_FILES: set[str] = set()
 
@@ -59,6 +77,14 @@ def plain_install() -> bool:
     try:
         return importlib.util.find_spec("verifiers") is None
     except (ImportError, ValueError):
+        return True
+
+
+def without_mcp_1() -> bool:
+    """Whether the installed `mcp` is not 1.x."""
+    try:
+        return importlib.metadata.version("mcp").split(".", 1)[0] != "1"
+    except importlib.metadata.PackageNotFoundError:
         return True
 
 
@@ -87,10 +113,12 @@ def entry_for(nodeid: str, entries: Iterable[str]) -> str | None:
     return None
 
 
-def _active() -> bool:
+def _lists() -> list[tuple[Path, str]]:
+    """The lists that apply on this install, each with the reason its tests are skipped for."""
     import tests.lr_lanes as here
 
-    return bool(here.plain_install())
+    return [*([(here.LIST, REASON)] if here.plain_install() else []),
+            *([(here.MCP_1_LIST, MCP_1_REASON)] if here.without_mcp_1() else [])]
 
 
 def pytest_sessionstart(session: Any) -> None:
@@ -105,14 +133,15 @@ def pytest_make_collect_report(collector: Any) -> Any:
         return
     report = outcome.get_result()
     _SEEN_FILES.add(report.nodeid)
-    if not _active() or not report.failed:
+    if not report.failed:
         return
-    entries = read_list()
-    if report.nodeid in entries:
-        report.sections.append((f"{REASON}: how it failed here", str(report.longrepr)[-4000:]))
-        report.outcome = "skipped"
-        report.longrepr = (report.nodeid, 0, f"Skipped: {REASON}")
-        _SKIPPED_FILES.add(report.nodeid)
+    for path, reason in _lists():
+        if report.nodeid in read_list(path):
+            report.sections.append((f"{reason}: how it failed here", str(report.longrepr)[-4000:]))
+            report.outcome = "skipped"
+            report.longrepr = (report.nodeid, 0, f"Skipped: {reason}")
+            _SKIPPED_FILES.add(report.nodeid)
+            return
 
 
 def _whole_suite(config: Any) -> bool:
@@ -126,22 +155,18 @@ def _whole_suite(config: Any) -> bool:
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_collection_modifyitems(config: Any, items: list[Any]) -> None:
-    if not _active():
-        return
-    import tests.lr_lanes as here
-
-    entries = read_list()
-    used: set[str] = set(_SKIPPED_FILES)
-    for item in items:
-        entry = entry_for(item.nodeid, entries)
-        if entry is not None:
-            item.stash[_LISTED] = entry
-            used.add(entry)
-    if _whole_suite(config):
+    for path, reason in _lists():
+        entries = read_list(path)
+        used: set[str] = set(_SKIPPED_FILES)
+        for item in items:
+            entry = entry_for(item.nodeid, entries)
+            if entry is not None:
+                item.stash[_LISTED] = Listed(entry, reason)
+                used.add(entry)
         stale = [entry for entry in entries if entry not in used]
-        if stale:
+        if stale and _whole_suite(config):
             raise pytest.UsageError(
-                f"{here.LIST.name} names tests that were not collected: {', '.join(stale)}; "
+                f"{path.name} names tests that were not collected: {', '.join(stale)}; "
                 "take each off the list or name it as it is now"
             )
 
@@ -172,19 +197,22 @@ def pytest_runtest_call(item: Any) -> Any:
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item: Any, call: Any) -> Any:
     outcome = yield
-    entry = item.stash.get(_LISTED, None)
-    if entry is None:
+    listed = item.stash.get(_LISTED, None)
+    if listed is None:
         return
     report = outcome.get_result()
     if report.failed:
-        report.sections.append((f"{REASON}: how it failed here", str(report.longrepr)[-4000:]))
+        report.sections.append(
+            (f"{listed.reason}: how it failed here", str(report.longrepr)[-4000:]))
         report.outcome = "skipped"
         path, line = item.location[0], (item.location[1] or 0) + 1
-        report.longrepr = (path, line, f"Skipped: {REASON}")
+        report.longrepr = (path, line, f"Skipped: {listed.reason}")
     elif report.when == "call" and report.passed:
         report.outcome = "failed"
+        without, need = (("verifiers", "the extra") if listed.reason == REASON
+                         else ("mcp 1", "mcp 1"))
         report.longrepr = (
-            f"{item.nodeid} passes without verifiers, yet the list of tests that need it names "
-            f"it (as {entry}): take it off the list, which holds only the tests that need the "
-            "extra"
+            f"{item.nodeid} passes without {without}, yet the list of tests that need it names "
+            f"it (as {listed.entry}): take it off the list, which holds only the tests that need "
+            f"{need}"
         )

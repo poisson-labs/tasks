@@ -3,7 +3,7 @@
 Both calibrated models show that, as built, the distractor dial does not make tasks harder:
 gpt-5-nano stays between 0.90 and 0.96 strict pass@1 from r0 to r14, and Qwen3-8B is at 0.98
 or more at every level. So it ships documented as not a difficulty setting for current models.
-A user chooses an arm on the `eval` command line (`--env.taskset.arm`), so the label goes
+A user chooses an arm on the `vf-run` command line (`--env.taskset.arm`), so the label goes
 where that option is described: the command's own `--help`.
 """
 
@@ -30,7 +30,7 @@ def _option_help(text: str, option: str) -> str:
 def test_eval_help_labels_the_distractor_dial_experimental(tmp_path: Path) -> None:
     done = subprocess.run(
         [sys.executable, "-c",
-         "import sys; from verifiers.v1.cli.eval.main import main; main(sys.argv[1:])",
+         "import sys; from verifiers.v1.cli.run import main; main(sys.argv[1:])",
          "poisson-tasks", "--help"],
         cwd=tmp_path, capture_output=True, text=True, timeout=300,
         env={"COLUMNS": "200", "PATH": "/usr/bin:/bin"},

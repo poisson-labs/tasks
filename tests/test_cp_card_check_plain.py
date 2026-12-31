@@ -22,9 +22,10 @@ What each test holds:
   `card_v2.build`, finds it identical and tries to import nothing from `verifiers`, and loads none
   of the modules only the extra's commands may load (LR.7's extra-only list);
 - C4: the stored card is what the helpers make today, byte for byte but for its
-  `package_version`, which is the installed package's (main's version moves at each release it
-  takes in), and the generator hashes the card driver expects are the frozen ones (the hashes
-  themselves are recomputed by `tests/test_frozen_generator.py` and `tests/test_g4_hash.py`).
+  `package_version` and its `verifiers_version`, which are the installed ones (main's version moves
+  at each release it takes in, and the verifiers pin with some), and the generator hashes the card
+  driver expects are the frozen ones (the hashes themselves are recomputed by
+  `tests/test_frozen_generator.py` and `tests/test_g4_hash.py`).
 
 C3, the tests taken off `tests/needs_verifiers.txt`, is held by that list's own hook
 (`tests/lr_lanes.py`): on the plain install a listed test that passes fails the run.
@@ -183,24 +184,27 @@ def _make_card(where: Path) -> Path:
 
 
 def _stored_at_this_version() -> dict[str, bytes]:
-    """The stored card's files, with its one `package_version` the installed package's.
+    """The stored card's files, with its one `package_version` and its one `verifiers_version` the
+    installed ones.
 
-    A card records the release that made it, and main's version moves at every release it takes
-    in, so the stored card's version is read from the package and every other byte is held."""
+    A card records the release that made it and the verifiers its runs went through, and both move
+    with this tree, so the two are read from the install and every other byte is held."""
     from importlib.metadata import version
 
     files = _files(FIXTURE / CARD)
-    field = re.compile(rb'"package_version": "[^"]*"')
-    assert len(field.findall(files["artifact.json"])) == 1
-    assert not any(field.search(files[name]) for name in files if name != "artifact.json")
-    files["artifact.json"] = field.sub(
-        b'"package_version": "' + version("poisson-tasks").encode() + b'"', files["artifact.json"])
+    for name, package in ((b"package_version", "poisson-tasks"),
+                          (b"verifiers_version", "verifiers")):
+        field = re.compile(rb'"' + name + rb'": "[^"]*"')
+        assert len(field.findall(files["artifact.json"])) == 1
+        assert not any(field.search(files[other]) for other in files if other != "artifact.json")
+        files["artifact.json"] = field.sub(
+            b'"' + name + b'": "' + version(package).encode() + b'"', files["artifact.json"])
     return files
 
 
 def test_cp_c4_the_stored_card_is_what_the_helpers_make(tmp_path: Path) -> None:
     """Needs the extra (the helpers build the card's block through `card_run`).  Holds before
-    the change and guards it: the card's bytes do not move, but for the release it names."""
+    the change and guards it: the card's bytes do not move, but for the two releases it names."""
     made = _make_card(tmp_path)
     assert _files(made) == _stored_at_this_version()
 

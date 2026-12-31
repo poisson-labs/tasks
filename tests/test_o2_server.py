@@ -66,16 +66,16 @@ def run(coroutine: Any) -> Any:
 
 
 async def _session_calls(bundle: Any, calls: list[tuple[str, Any]]) -> tuple[list[Any], list[Any]]:
-    from mcp.server.fastmcp import FastMCP
-    from mcp.shared.memory import create_connected_server_and_client_session
+    from mcp.server.mcpserver import MCPServer
+    from mcp.client import Client
 
     task = export().task_from_bundle(bundle)
     (toolset,) = type(task).toolsets(task.config)
-    mcp = FastMCP(toolset.server_name)
+    mcp = MCPServer(toolset.server_name)
     await toolset.setup()
     await toolset.setup_task(task.data)
     toolset.register(mcp)
-    async with create_connected_server_and_client_session(mcp._mcp_server) as client:
+    async with Client(mcp) as client:
         listed = (await client.list_tools()).tools
         results = [await client.call_tool(name, args) for name, args in calls]
     return listed, results
@@ -102,7 +102,7 @@ def test_the_server_advertises_the_block_byte_for_byte(label: str) -> None:
     for spec in every_arm(toolset, flows)[::3]:
         bundle = generator().generate(toolset, spec, 4, flows=flows)
         listed, _results = served(bundle, [])
-        assert [(t.name, t.description, t.inputSchema) for t in listed] == [
+        assert [(t.name, t.description, t.input_schema) for t in listed] == [
             (str(t["name"]), str(t["description"]), dict(t["parameters"])) for t in bundle.tools], spec
 
 
@@ -124,10 +124,10 @@ def test_an_mcp_tool_answers_with_structured_content_and_an_mcp_error_with_is_er
     expected = answers(bundle, list(bundle.reference_calls))
     _listed, results = served(bundle, list(bundle.reference_calls))
     for result, answer in zip(results, expected, strict=True):
-        assert bool(result.isError) == answer.is_error
-        assert result.structuredContent == (None if answer.structured is None else dict(answer.structured))
-    assert results[0].isError is True and results[-1].isError is not True
-    assert results[-1].structuredContent == json.loads(text_of(results[-1]))
+        assert bool(result.is_error) == answer.is_error
+        assert result.structured_content == (None if answer.structured is None else dict(answer.structured))
+    assert results[0].is_error is True and results[-1].is_error is not True
+    assert results[-1].structured_content == json.loads(text_of(results[-1]))
 
 
 def test_a_call_whose_arguments_break_the_schema_is_answered_by_the_simulator_not_refused() -> None:

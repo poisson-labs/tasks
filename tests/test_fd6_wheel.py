@@ -7,7 +7,7 @@ package:
   checkout keeps in `calibration/`; it carries no `*.tiktoken`, no `examples/`, no `tests/` and, since
   0.6.0 (which adds the folder), no `sets/`;
 - it claims Python 3.11 to 3.13 in its classifiers, with `Requires-Python` `>=3.11` and no
-  upper bound (verifiers 0.3.1's bound sits on the extra as a marker), on macOS and Linux, and
+  upper bound (the verifiers extra's bound sits on it as a marker), on macOS and Linux, and
   no other version or system;
 - **a shared name**: the module `poisson_tasks/cards.py` and the data folder `poisson_tasks/cards/`
   share a name.  The module wins an import while the folder holds no `__init__.py`, and the wheel
@@ -129,30 +129,47 @@ def test_fd6_1_the_wheel_carries_no_tokenizer_file_no_examples_no_tests(
 # the range
 # ---------------------------------------------------------------------------
 
+PYTHONS = ("3.11", "3.12", "3.13")
+"""The Pythons the package claims."""
+
 
 def test_fd6_2_the_wheel_claims_python_3_11_to_3_13_on_macos_and_linux_only(
     built_wheel: Path
 ) -> None:
     """The classifiers claim 3.11 to 3.13, the Pythons the suite runs on.  `Requires-Python` has
-    no upper bound: the plain install installs on a newer Python, and the verifiers extra carries
-    verifiers 0.3.1's own bound as a marker."""
+    no upper bound: the plain install installs on a newer Python, and the verifiers extra
+    carries its own bound as a marker."""
     head = metadata(built_wheel)
     assert set(head["Requires-Python"].replace(" ", "").split(",")) == {">=3.11"}
     classifiers = set(head.get_all("Classifier") or [])
     versions = {c.rsplit(" :: ", 1)[1] for c in classifiers if c.startswith("Programming Language :: Python :: 3.")}
-    assert versions == {"3.11", "3.12", "3.13"}
+    assert versions == set(PYTHONS)
     assert {"Operating System :: MacOS", "Operating System :: POSIX :: Linux",
             "Typing :: Typed"} <= classifiers
     assert [c for c in classifiers if c.startswith("Operating System ::")
             and c not in ("Operating System :: MacOS", "Operating System :: POSIX :: Linux")] == []
 
 
-def test_fd6_2_the_range_matches_what_verifiers_declares() -> None:
-    """The upper bound is verifiers 0.3.1's own, which is why it is there."""
+def test_fd6_2_the_extra_is_asked_for_on_no_python_verifiers_does_not_declare(
+    built_wheel: Path
+) -> None:
+    """The extra's marker is no wider than verifiers' own range, which ends below 3.15, and holds
+    every Python the package claims."""
     import importlib.metadata
 
+    from packaging.requirements import Requirement
+    from packaging.specifiers import SpecifierSet
+
     declared = importlib.metadata.metadata("verifiers")["Requires-Python"]
-    assert declared is not None and "<3.14" in declared.replace(" ", ""), declared
+    assert declared is not None and "<3.15" in declared.replace(" ", ""), declared
+    (extra,) = [r for r in map(Requirement, metadata(built_wheel).get_all("Requires-Dist") or [])
+                if r.name == "verifiers"]
+    assert extra.marker is not None
+    pythons = [f"3.{minor}" for minor in range(8, 20)]
+    asked = [python for python in pythons
+             if extra.marker.evaluate({"python_version": python, "extra": "verifiers"})]
+    taken = [python for python in pythons if SpecifierSet(declared).contains(f"{python}.0")]
+    assert set(PYTHONS) <= set(asked) <= set(taken) | {"3.8", "3.9", "3.10"}, (asked, taken)
 
 
 # ---------------------------------------------------------------------------

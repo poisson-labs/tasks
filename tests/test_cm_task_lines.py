@@ -126,7 +126,7 @@ def test_cm_i3_1_on_python_3_14_the_import_error_names_a_python_3_13_environment
 def test_cm_i3_3_another_missing_module_is_raised_as_it_was(
     module: str, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """With a stand-in `verifiers` importable and `mcp.server.fastmcp` missing, the error is that
+    """With a stand-in `verifiers` importable and `mcp.server.mcpserver` missing, the error is that
     module's own: its name and its message, with nothing about verifiers or task lines."""
     import types
 
@@ -135,13 +135,13 @@ def test_cm_i3_3_another_missing_module_is_raised_as_it_was(
     with no_verifiers():
         monkeypatch.setitem(sys.modules, "verifiers", stand_in)
         monkeypatch.setitem(sys.modules, "verifiers.v1", stand_in.v1)  # type: ignore[attr-defined]
-        with refused("mcp.server.fastmcp"):
+        with refused("mcp.server.mcpserver"):
             error = _import_error(module)
         monkeypatch.delitem(sys.modules, "verifiers.v1")
         monkeypatch.delitem(sys.modules, "verifiers")
     message = str(error)
-    assert error.name == "mcp.server.fastmcp", (error.name, message)
-    assert message == "No module named 'mcp.server.fastmcp'", message
+    assert error.name == "mcp.server.mcpserver", (error.name, message)
+    assert message == "No module named 'mcp.server.mcpserver'", message
 
 
 # ---------------------------------------------------------------------------

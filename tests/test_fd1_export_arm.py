@@ -9,21 +9,21 @@ card, such as depth 4, with a plain note that no published card covers it.
 `ExportTasksetConfig.arm` stays a mapping.  An id string is turned into the six-field mapping
 before the config is validated, so after validation `.arm` is the mapping, the frozen round-trip
 tests and the export document's dict-form command are untouched, and both forms give the same
-tasks.  Every config here is built the way `eval` builds it: its type found by the taskset id,
+tasks.  Every config here is built the way `vf-run` builds it: its type found by the taskset id,
 through the wheel's own loader.
 
 Measured, and pinned as found
 -----------------------------
 
-**`--env.taskset.arm depth:d3` on `eval`'s command line reaches the validator.**  On the tree the
+**`--env.taskset.arm depth:d3` on `vf-run`'s command line reaches the validator.**  On the tree the
 settings file's build started from, the wheel's parser hands the string to pydantic, which refuses
 it as "a valid dictionary" (`dry_run` below, measured 2026-10-02 against verifiers 0.3.1).  With the
 id turned into the mapping in the config's own before-validator, the same command resolves to the
-six-field mapping.  So does a hand-written `eval` TOML whose `[env.taskset]` says
+six-field mapping.  So does a hand-written `vf-run` TOML whose `[env.taskset]` says
 `arm = "depth:d1+h8"`.
 
 **The note is a Python `UserWarning`.**  The decision asks for a plain note on an arm no published
-card covers; through `eval` it reaches stderr as the warning line, measured.  It is pinned here
+card covers; through `vf-run` it reaches stderr as the warning line, measured.  It is pinned here
 in-process: exactly one `UserWarning`, one line, naming the arm by its id, and none for an arm a
 card covers.  How a command of Tasks' own prints it (a `note:` line) is for the `test_fd5_*` tests.
 
@@ -67,7 +67,7 @@ from poisson_tasks.knobs import ArmSpec, arm_id
 
 TASKSET_ID = "poisson-tasks"
 SEEDS = [404, 55]
-EVAL_MAIN = "import sys; from verifiers.v1.cli.eval.main import main; main(sys.argv[1:])"
+EVAL_MAIN = "import sys; from verifiers.v1.cli.run import main; main(sys.argv[1:])"
 
 
 def cal() -> Any:
@@ -120,13 +120,12 @@ def test_fd1_11_each_card_arm_by_its_id_loads_the_tasks_of_its_mapping() -> None
 def test_fd1_11_an_id_config_survives_the_wire_the_env_server_reads() -> None:
     """The config crosses one process boundary, the serve pool's (`test_w1`'s round trip):
     after validation it holds the mapping, so it is a fixed point there too."""
-    pool = importlib.import_module("verifiers.v1.serve.pool")
     config = vf.resolve_env_config({"taskset": {"id": TASKSET_ID, "arm": "depth:d2+h5",
                                                 "seeds": SEEDS}})
-    data = dict(pool.env_config_data(config))
+    data = dict(config.model_dump(mode="json"))
     assert data["taskset"]["arm"] == mapping("depth", 2, 5)
     again = vf.resolve_env_config(data)
-    assert dict(pool.env_config_data(again)) == data
+    assert dict(again.model_dump(mode="json")) == data
 
 
 @pytest.mark.parametrize("text", ["depth:3", "depth:d3 ", "Depth:d3", "distractor:r4@k8",
@@ -140,18 +139,18 @@ def test_fd1_11_an_id_that_does_not_parse_is_refused_when_the_config_is_validate
 
 
 # --------------------------------------------------------------------------
-# the id form, on eval's command line and in a hand-written TOML
+# the id form, on vf-run's command line and in a hand-written TOML
 # --------------------------------------------------------------------------
 
 
 def dry_run(*args: str) -> tuple[int, str, dict[str, Any] | None]:
-    """`eval <args> --dry-run`: the exit code, what it printed, and the resolved config."""
+    """`vf-run <args> --dry-run`: the exit code, what it printed, and the resolved config."""
     with tempfile.TemporaryDirectory() as tmp:
         done = subprocess.run(
             [sys.executable, "-c", EVAL_MAIN, *args, "--dry-run", "-o", tmp],
             cwd=tmp, capture_output=True, text=True, timeout=300, env=dict(os.environ),
         )
-        files = list(Path(tmp).glob("*/configs/resolved/eval.json"))
+        files = list(Path(tmp).glob("*/configs/resolved/run.json"))
         resolved = json.loads(files[0].read_text(encoding="utf-8")) if files else None
         return done.returncode, done.stdout + done.stderr, resolved
 

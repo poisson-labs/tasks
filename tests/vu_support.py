@@ -14,6 +14,7 @@ stopped in the middle of the deep episodes.
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import importlib
 import json
@@ -123,6 +124,18 @@ def run_folder(folder: Path, name: str = RUN_NAME) -> Path:
 
 def command(monkeypatch: pytest.MonkeyPatch, *argv: str) -> Ran:
     return invoke(list(argv), prog=PROG, monkeypatch=monkeypatch, stdin=NoStdin())
+
+
+def low_caps(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`run` takes a cap as low as a small plan can meet: it refuses one under its estimate, and
+    keeps back what the published card says a first episode may use."""
+    runs = importlib.import_module("poisson_tasks.runs")
+
+    def no_estimate(*_: object, **__: object) -> None:
+        raise ValueError("this test's caps are under it")
+
+    monkeypatch.setattr(runs, "estimate", no_estimate)
+    monkeypatch.setattr(runs, "_reservation", lambda *_: (0.0, 0))
 
 
 def outcome(ran: Ran) -> list[str]:
@@ -353,6 +366,20 @@ def finished(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Finished]:
                                  caps={"spend_usd": 100.0, "tokens": None}, concurrency=2)
         assert (done.verdict, made.calls()) == ("done", 12), done
         yield Finished(work, made)
+
+
+@contextlib.contextmanager
+def ready_to_run(tmp_path_factory: pytest.TempPathFactory, work: Path
+                 ) -> Iterator[pytest.MonkeyPatch]:
+    """`work` as the working folder and this process's environment for a run, for a fixture whose
+    one run several tests read: what `harness_env` gives one test."""
+    with pytest.MonkeyPatch.context() as patch:
+        stubs = stub_bin(tmp_path_factory.mktemp("stub-bin"))
+        patch.setenv("PATH", f"{stubs}{os.pathsep}{os.environ.get('PATH', '')}")
+        patch.setenv(KEY_VAR, KEY)
+        patch.setenv("NO_PROXY", "127.0.0.1,localhost")
+        patch.chdir(work)
+        yield patch
 
 
 # ---------------------------------------------------------------------------

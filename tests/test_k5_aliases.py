@@ -101,7 +101,7 @@ def test_the_tool_server_offers_the_block_and_answers_each_copy_as_its_facets_re
     listed = run(mcp.list_tools())
     assert [t.name for t in listed] == list(names(bundle))
     assert [t.description for t in listed] == [t["description"] for t in bundle.tools]
-    assert [t.inputSchema for t in listed] == [t["parameters"] for t in bundle.tools]
+    assert [t.input_schema for t in listed] == [t["parameters"] for t in bundle.tools]
 
     reference = [(str(name), dict(args)) for name, args in bundle.reference_calls]
     asked: list[tuple[str, Any]] = []
