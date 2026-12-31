@@ -1176,7 +1176,7 @@ With `--json`, a written file and every check print one shape, `poisson-tasks.ho
 | `install_differs` | the hashes in the file that are not this install's; `[]` for none |
 | `rebuilt` | with the settings files: whether they still make the file |
 | `notes` | what a held-out list has in common with training that is no reason to refuse: `kind` (`request` or `change`), `list`, `role`, `world`, and `tasks` out of `of` |
-| `log` | with `--log`: `episodes`, `trained`, `outside`, `at_test_seeds_not_trained`, `not_trained_unknown`, and `reasons`, each with its first `line`, its `count` and its `reason` |
+| `log` | with `--log`: `episodes`, `trained`, `outside`, `at_test_seeds_not_trained`, `not_trained_unknown`, and `reasons`, each with its first `line`, its `count` and its `reason`. When a line gives a `task_id`, `task_ids` too: how many lines `given` one, `other_task` for those whose id is another task's, `not_made` for those no settings file given can make, and `reasons`, each with its `line` and its `reason` |
 
 **The file**, `poisson-tasks.holdout-file/1`. A reader leaves a key it does not know alone.
 
