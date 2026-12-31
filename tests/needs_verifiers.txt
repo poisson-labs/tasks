@@ -1090,9 +1090,21 @@ tests/test_vu_before.py::test_every_reader_of_a_saved_row_reads_an_old_one[0.4.7
 tests/test_vu_before.py::test_every_reader_of_a_saved_row_reads_an_old_one[0.7.1 on a tool file]
 tests/test_vu_before.py::test_every_reader_of_a_saved_row_reads_an_old_one[0.7.1]
 tests/test_vu_before.py::test_the_calibrations_count_of_what_is_owed_goes_by_key
+tests/test_vu_broken_calls.py
+tests/test_vu_carried_over.py
+tests/test_vu_contract.py
 tests/test_vu_drivers.py
+tests/test_vu_endpoint.py
+tests/test_vu_exported.py
 tests/test_vu_folders.py
 tests/test_vu_gate.py
+tests/test_vu_installed.py::test_a_module_that_needs_verifiers_imports_by_itself[calibration_run]
+tests/test_vu_installed.py::test_a_module_that_needs_verifiers_imports_by_itself[card_run]
+tests/test_vu_installed.py::test_a_module_that_needs_verifiers_imports_by_itself[export]
+tests/test_vu_installed.py::test_a_module_that_needs_verifiers_imports_by_itself[knob_probe]
+tests/test_vu_installed.py::test_a_module_that_needs_verifiers_imports_by_itself[own.export]
+tests/test_vu_installed.py::test_a_module_that_needs_verifiers_imports_by_itself[taskset]
+tests/test_vu_installed.py::test_doctor_and_the_plan_say_the_harness_fetches_six_packages
 tests/test_vu_money.py
 tests/test_vu_no_usage.py::test_a_call_that_failed_or_was_cut_is_no_answer[cut-on-its-way]
 tests/test_vu_no_usage.py::test_a_call_that_failed_or_was_cut_is_no_answer[refused]
@@ -1103,4 +1115,5 @@ tests/test_vu_no_usage.py::test_a_run_with_nothing_left_to_stop_is_done
 tests/test_vu_no_usage.py::test_ctrl_c_keeps_the_count_of_the_episodes_it_abandons
 tests/test_vu_no_usage.py::test_what_was_counted_before_the_stop_is_said_as_at_least
 tests/test_vu_no_usage.py::test_with_no_price_the_run_goes_on_and_says_once_that_its_cap_cannot_be_held
+tests/test_vu_places.py
 tests/test_vu_stops.py
