@@ -40,6 +40,8 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from poisson_tasks import _card_shape
+
 if TYPE_CHECKING:
     from poisson_tasks.calibration import Artifact
 
@@ -135,6 +137,18 @@ def bridge(root: Path | None = None) -> tuple[PublishedCard, ...]:
 
 
 def recompute(card: PublishedCard) -> Recomputed:
+    """`card` rebuilt by `_recomputed`.  An artifact or a tally damaged by hand, so that a key holds
+    another kind of value than a card's, is a `ValueError` that names the key."""
+    try:
+        return _recomputed(card)
+    except (ArithmeticError, AttributeError, LookupError, TypeError, ValueError):
+        damaged = _card_shape.damaged(Path(card.folder))
+        if damaged is None:
+            raise
+        raise ValueError(damaged) from None
+
+
+def _recomputed(card: PublishedCard) -> Recomputed:
     """`card` rebuilt from its records, under the provenance its `artifact.json` recorded and
     with its tally, and compared byte for byte with that file as it was written.  A card of the
     first design is rebuilt by `calibration.build_artifact` and a version 2 card by
