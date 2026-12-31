@@ -1,5 +1,8 @@
 """What `init` and `doctor` say to a person who sets up, and what each leads to.
 
+- **SP5**: on your own tools `init` ends on both ways on, `test` first, and `doctor` has a line for
+  `test` and one for `run`, each ready or not by itself; what only a run needs does not make it say
+  "not ready", and what a test needs does;
 - **SP7**: where the `verifiers` extra is not there, `doctor` says that `run` and
   `export --to verifiers` need it, and not every export;
 - **SP9**: a tool that Tasks refused, named as one that reads or writes, is said to be refused, and
@@ -21,16 +24,68 @@ from tests.fd5_support import (
     Ran,
     World,
     invoke,
+    next_commands,
+    strict_json,
     world,
 )
 
 __all__ = ["world"]
 
 PROG = "poisson-tasks"
+AGENT = "poisson-tasks test --agent 'python my_agent.py'"
 
 
 def _call(argv: Sequence[str], monkeypatch: pytest.MonkeyPatch, stdin: Any = None) -> Ran:
     return invoke(list(argv), prog=PROG, monkeypatch=monkeypatch, stdin=stdin or NoStdin())
+
+
+def _row(out: str, label: str) -> str:
+    """The printed line under `label`, without the mark in front of it."""
+    found = nc.row(out, label)
+    assert found is not None, out
+    return found
+
+
+# ---------------------------------------------------------------------------
+# your own agent, or a model
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def own(world: World, monkeypatch: pytest.MonkeyPatch) -> Ran:
+    """The accounts-payable tools set up for a model whose key is not set."""
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    (world.work / "tools.json").write_bytes(nc.PAYDESK.read_bytes())
+    made = _call(nc.init_argv("--recipe", "custom", "--knob", "faults", "--levels", "1", tasks=1),
+                 monkeypatch)
+    assert made.code == 0, made
+    return made
+
+
+def test_sp5_init_ends_on_both_ways_on(own: Ran) -> None:
+    assert next_commands(own.out) == [AGENT, "poisson-tasks run"], own
+
+
+def test_sp5_doctor_is_ready_for_a_test_and_not_for_a_run(
+    own: Ran, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ran = _call(["doctor", "--offline"], monkeypatch)
+    assert (ran.code, ran.word) == (0, "ok"), ran
+    assert ran.first == ("ok  this environment is ready to test your own agent on tasks.toml, and "
+                         "not yet to run a model on it: the key line says why"), ran
+    assert _row(ran.out, "agent").startswith("poisson-tasks test runs your own agent"), ran
+    assert "not yet: the key" in ran.out, ran
+    held = strict_json(_call(["doctor", "--offline", "--json"], monkeypatch).out)
+    assert held["ready_to"] == {"test": True, "run": False}
+    assert held["ready"] is True and held["verdict"] == "ok"
+
+
+def test_sp5_what_a_test_needs_still_makes_it_not_ready(
+    own: Ran, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (world.work / "tools.json").write_text("{", encoding="utf-8")
+    ran = _call(["doctor", "--offline"], monkeypatch)
+    assert (ran.code, ran.word) == (4, "not ready"), ran
 
 
 # ---------------------------------------------------------------------------

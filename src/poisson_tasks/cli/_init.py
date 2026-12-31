@@ -345,9 +345,12 @@ def init(ctx: Context) -> Result:
         rows.append(Row("kept", f"the old {path.name} as {kept.name}"))
     rows.append(Row("as one command", f"{ctx.command('doctor', '--show-command')} prints it"))
     sentence = f"wrote {ctx.config_path}: {config_words(made)}, against {made.model.name}"
+    nexts = [ctx.command("run")] if refusal is None else refused_next(ctx, made, refusal)
+    if made.own is not None:
+        nexts = [ctx.command("test", "--agent", "python my_agent.py"), *nexts]
     return Result(
         schema=SCHEMA, verdict="ok", sentence=sentence, rows=rows,
-        next=[ctx.command("run")] if refusal is None else refused_next(ctx, made, refusal),
+        next=nexts,
         data={
             "wrote": str(path), "tokenizer": tokenizer,
             "key": {"variable": made.model.api_key_env,

@@ -39,7 +39,9 @@ __all__ = ["bare_package", "world"]
 FETCH = f"{pb.PROG} doctor --fix --yes"
 LATER = ("not looked at yet: which knobs this set reaches, and whether the settings ask for one it "
          "does not, come once the tokenizer file is there")
-WITHOUT = ["python", "package", "tokenizer", "config", "key", "tools", "file", "knobs"]
+WITHOUT = ["python", "package", "tokenizer", "config", "key", "tools", "file", "knobs", "agent",
+           "model"]
+"""Retrofitted 2026-12-31: the last two say whether your agent can be tested and a model run."""
 
 
 @pytest.fixture(scope="module", params=["missing", "wrong digest"])

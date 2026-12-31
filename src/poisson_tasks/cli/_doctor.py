@@ -20,6 +20,7 @@ from __future__ import annotations
 import hashlib
 import importlib.metadata
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -48,6 +49,8 @@ from poisson_tasks.cli._result import Command, Refusal, Result, Row
 SCHEMA = "poisson-tasks.doctor/1"
 DIGEST_SHOWN = 12
 """How many characters of a digest a line shows."""
+ONLY_A_RUN_NEEDS = ("key", "harness")
+"""The lines that say why a model cannot be run, and nothing of your own agent."""
 KNOBS_LATER = ("not looked at yet: which knobs this set reaches, and whether the settings ask for "
                "one it does not, come once the tokenizer file is there")
 """The knobs line on your own tools when there is no tokenizer file to load the generator with."""
@@ -70,6 +73,15 @@ def _without_verifiers() -> str:
     text = ("verifiers is not installed, so run and export --to verifiers are not available "
             f"here; {found.line} adds them")
     return f"{text} {found.where}" if found.where else text
+
+
+def _ready_row(label: str, failing: Sequence[Row], words: str) -> Row:
+    """The line for one of `test` and `run`: what it does here, or which lines say why not."""
+    if not failing:
+        return Row(label, words, "ok")
+    named = list(dict.fromkeys(row.label for row in failing))
+    say = "line says" if len(named) == 1 else "lines say"
+    return Row(label, f"not yet: the {_format.words(named)} {say} why", "bad")
 
 
 def _digest(path: str) -> str:
@@ -239,18 +251,34 @@ def doctor(ctx: Context) -> Result:
     failing = [row for row in rows if row.status == "bad"]
     ready = not failing
     target = ctx.config_path if settings is not None else "tasks"
-    if ready:
+    ready_to: dict[str, bool] = {}
+    for_test: list[Row] = []
+    if settings is not None and settings.own is not None:
+        # on your own tools, `test` runs your agent and needs neither a key nor verifiers
+        for_test = [row for row in failing if row.label not in ONLY_A_RUN_NEEDS]
+        ready_to = {"test": not for_test, "run": ready}
+        rows.append(_ready_row("agent", for_test, "poisson-tasks test runs your own agent on "
+                               "these tasks; it needs no key and no verifiers"))
+        rows.append(_ready_row("model", failing, f"poisson-tasks run runs {settings.model.name} "
+                                                  "on these tasks"))
+    if not ready and ready_to.get("test"):
+        ready = True
+        sentence = (f"this environment is ready to test your own agent on {target}, and not yet "
+                    f"to run a model on it: the {failing[0].label} line says why")
+    elif ready:
         sentence = f"this environment is ready to run {target}"
         if settings is None:
             sentence += f"; there is no settings file at {ctx.config_path} yet"
     else:
-        first = failing[0]
+        # what keeps a test back keeps a run back too, so it is the line to read first
+        first = (for_test or failing)[0]
         sentence = f"this environment cannot run {target} yet: the {first.label} line says why"
     return Result(
         schema=SCHEMA, verdict="ok" if ready else "not ready", tone="good" if ready else "bad",
         sentence=sentence, rows=list(rows), next=nexts, exit=0 if ready else 4,
         data={
             "ready": ready,
+            **({"ready_to": ready_to} if ready_to else {}),
             "checks": {row.label: {"status": row.status, "text": row.value} for row in rows},
             "key": key_data,
             **({"tools": own_data} if own_data else {}),
