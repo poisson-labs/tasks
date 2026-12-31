@@ -21,7 +21,8 @@ tokens.  An error answer reports none.  So a test knows to the token what each c
 **Whole, or as a stream.**  A completion is one JSON document, unless the request asks for a
 stream (`"stream": true`).  Then it is the same completion as server-sent events: the message, the
 finish reason, the usage where the request asked for it (`stream_options.include_usage`) and the
-answer has one, and `[DONE]`.  With `whole` set it is one document whatever the request asks.
+answer has one, and `[DONE]`.  With `whole` set it is one document whatever the request asks, sent
+under the content type `whole_type` names.
 
 **The model's name selects a mode**, for the refusal paths and the stops:
 
@@ -42,6 +43,9 @@ answer has one, and `[DONE]`.  With `whole` set it is one document whatever the 
 | `fixture-context-after-<n>` | the reference policy for the first `n` completions, then 400 `context_length_exceeded` |
 | `fixture-500-first-try` | the reference policy, but the first try of each request gets 500 |
 | `fixture-cut-first-try` | the reference policy, but the connection breaks half way through the answer to the first try of each request |
+| `fixture-stream-cut-before-usage` | the reference policy, but the stream that answers the first try of each request breaks off before the event with its usage |
+| `fixture-stream-cut-after-usage` | the same, right after that event and before the stream's end |
+| `fixture-stream-cut-once-<n>` | the reference policy, but the stream of the `n`-th completion, counted from 1, breaks off before its usage |
 
 **A run's folder is found by its model's name**, so a test that wants one folder's calls answered
 in two ways sets `mode` to one of the names above: it is played whatever name the request asks
@@ -51,10 +55,11 @@ it is not the one asked for.
 A key check (`GET .../models/{id}`) answers 200 for every name but `fixture-401`.
 
 **What it records.**  Every request: its method, its path, its headers and its body.  Each
-completion it served with a 200 is a call, one cut on its way too; a call whose conversation holds no turn the fixture
-made is the start of an episode.  (A control arm's task can open with a seeded history of other
-tools' calls; the fixture's own tool calls carry ids starting `CALL_ID_PREFIX`, and only those
-count as the policy's progress.)  `served()` is the usage of every call served.
+completion it served with a 200 is a call, one cut on its way or held open too; a call whose
+conversation holds no turn the fixture made is the start of an episode.  (A control arm's task can
+open with a seeded history of other tools' calls; the fixture's own tool calls carry ids starting
+`CALL_ID_PREFIX`, and only those count as the policy's progress.)  `served()` is the usage of every
+call served.
 
 **As a process** (the clean-install check): `python tests/fixtures/model_server.py --port-file F`
 binds a free loopback port, writes it to `F`, appends every request to `--log` as JSON Lines, and
@@ -107,6 +112,7 @@ _ENTRY = re.compile(r'entry code "([^"]+)"')
 _AFTER = re.compile(r"^fixture-429-after-(\d+)$")
 _CONTEXT_AFTER = re.compile(r"^fixture-context-after-(\d+)$")
 _NO_USAGE_FROM = re.compile(r"^fixture-no-usage-from-(\d+)$")
+_CUT_ONCE = re.compile(r"^fixture-stream-cut-once-(\d+)$")
 
 CALL_ID_PREFIX = "fixture-call-"
 
@@ -249,9 +255,19 @@ class FixtureModel:
     """The model's name every answer carries; `None`: the one the request asked for."""
     whole: bool = False
     """Answer with one JSON document even where the request asks for a stream."""
+    whole_type: str | None = "application/json"
+    """The content type such a document is sent under; `None`: it is sent under none."""
     stall_from: int | None = None
     """From this completion on, counted from 1 as they arrive, hold each answer until its client
     has gone; such a call is neither answered nor counted, as `fixture-slow`'s is not."""
+    open_from: int | None = None
+    """From this completion on, counted from 1 as they arrive, send the first event of the stream
+    and then nothing more until its client has gone.  Such a call was begun, so it is counted."""
+    together: int = 0
+    """Answer none of the first this many completions before all of them have arrived."""
+    on_port: int = 0
+    """The port to listen on; 0: a free one.  Two processes may ask for the same one at once: each
+    listens, and a call goes to either, so only a test that expects no call may give one."""
     requests: list[Seen] = field(default_factory=list)
     _calls: list[str] = field(default_factory=list)
     _starts: list[str] = field(default_factory=list)
@@ -259,6 +275,7 @@ class FixtureModel:
     _tried: set[str] = field(default_factory=set)
     _arrived: int = 0
     _stalled: int = 0
+    _open: int = 0
 
     def __post_init__(self) -> None:
         self._lock = threading.Lock()
@@ -291,6 +308,11 @@ class FixtureModel:
         """Completions held by `stall_from` so far."""
         with self._lock:
             return self._stalled
+
+    def held_open(self) -> int:
+        """Streams begun and left open by `open_from` so far."""
+        with self._lock:
+            return self._open
 
     def served(self) -> dict[str, int]:
         """The usage of every call served, summed as `verifiers` records it."""
@@ -333,10 +355,12 @@ class FixtureModel:
                 except ValueError:
                     return raw.decode("utf-8", "replace")
 
-            def _send(self, status: int, body: Any) -> None:
+            def _send(self, status: int, body: Any,
+                      content_type: str | None = "application/json") -> None:
                 data = json.dumps(body).encode("utf-8")
                 self.send_response(status)
-                self.send_header("Content-Type", "application/json")
+                if content_type is not None:
+                    self.send_header("Content-Type", content_type)
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
                 self.wfile.write(data)
@@ -349,6 +373,19 @@ class FixtureModel:
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
                 self.wfile.write(data)
+
+            def _begin_stream(self, answer: Mapping[str, Any], events: int) -> None:
+                """The stream's first `events` events, in a reply that says there is more."""
+                sent = _events(answer, usage=True)
+                assert events < len(sent), "a stream with every event in it is not cut"
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Content-Length", str(sum(len(event) + 8 for event in sent)))
+                self.end_headers()
+                self.wfile.write(b"".join(b"data: " + event + b"\n\n"
+                                          for event in sent[:events]))
+                self.wfile.flush()
+                self.close_connection = True
 
             def _send_half(self, answer: Mapping[str, Any]) -> None:
                 data = json.dumps(answer).encode("utf-8")
@@ -405,23 +442,36 @@ class FixtureModel:
                 if mode == "fixture-slow" and not fixture._hold(
                         self.connection, fixture.slow_seconds):
                     return
-                if fixture._stalls() and not fixture._hold(self.connection, math.inf):
+                nth, stalled = fixture._arrives()
+                if stalled and not fixture._hold(self.connection, math.inf):
                     return
+                fixture._wait_for_the_others(nth)
                 again = fixture._tried_before(body)
                 if mode == "fixture-500-first-try" and not again:
                     self._send(500, {"error": {"message": "overloaded", "type": "server_error",
                                                "code": None}})
                     return
                 status, answer = fixture._answer(body, _bearer(self.headers))
-                if status == 200 and mode == "fixture-cut-first-try" and not again:
+                streams = bool(body.get("stream")) and not fixture.whole
+                events = fixture._cuts_stream(mode, again, answer) if streams else None
+                if status != 200:
+                    self._send(status, answer)
+                elif mode == "fixture-cut-first-try" and not again:
                     self._send_half(answer)
-                elif status == 200 and body.get("stream") and not fixture.whole:
+                elif streams and fixture.open_from is not None and nth >= fixture.open_from:
+                    self._begin_stream(answer, 1)
+                    with fixture._lock:
+                        fixture._open += 1
+                    fixture._hold(self.connection, math.inf)
+                elif events is not None:
+                    self._begin_stream(answer, events)
+                elif streams:
                     self._send_stream(answer, usage=bool(
                         (body.get("stream_options") or {}).get("include_usage")))
                 else:
-                    self._send(status, answer)
+                    self._send(status, answer, fixture.whole_type)
 
-        self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self._server = self._listen(Handler)
         self._server.daemon_threads = True
         self._thread = threading.Thread(
             target=self._server.serve_forever, args=(0.05,), daemon=True
@@ -446,12 +496,40 @@ class FixtureModel:
 
     # -- the answers -------------------------------------------------------------------
 
-    def _stalls(self) -> bool:
+    def _listen(self, handler: type[BaseHTTPRequestHandler]) -> ThreadingHTTPServer:
+        class Server(ThreadingHTTPServer):
+            allow_reuse_port = bool(self.on_port)
+
+        return Server(("127.0.0.1", self.on_port), handler)
+
+    def _arrives(self) -> tuple[int, bool]:
+        """The arriving completion's number, and whether `stall_from` holds it."""
         with self._lock:
             self._arrived += 1
             held = self.stall_from is not None and self._arrived >= self.stall_from
             self._stalled += held
-        return held
+            return self._arrived, held
+
+    def _wait_for_the_others(self, nth: int) -> None:
+        deadline = time.monotonic() + 120
+        while nth <= self.together and time.monotonic() < deadline:
+            with self._lock:
+                if self._arrived >= self.together:
+                    return
+            time.sleep(0.02)
+
+    def _cuts_stream(self, mode: str, again: bool, answer: Mapping[str, Any]) -> int | None:
+        """How many events the completion just answered gets before its stream breaks off, or
+        `None` where it does not.  The events are the message, the finish reason, the usage and the
+        end."""
+        if mode == "fixture-stream-cut-before-usage" and not again:
+            return 2
+        if mode == "fixture-stream-cut-after-usage" and not again:
+            return 3
+        once = _CUT_ONCE.match(mode)
+        if once is not None and answer.get("id") == f"chatcmpl-fixture-{once.group(1)}":
+            return 2
+        return None
 
     def _hold(self, connection: socket.socket, seconds: float) -> bool:
         """fixture-slow's wait, and `stall_from`'s.  False, and the call is neither answered nor counted, when the

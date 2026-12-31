@@ -28,6 +28,7 @@ from typing import Any
 from poisson_tasks import own
 from poisson_tasks.arms import arm_from_id
 from poisson_tasks.tasks import FormatSpec, Turn
+from tests.helpers import send_completion
 from tests.o1_support import FIXTURES, fixture
 
 REPO = Path(__file__).resolve().parents[1]
@@ -272,6 +273,9 @@ class ReferenceModel:
     tasks: dict[str, list[tuple[str, Any]]] = field(default_factory=dict)
     script: dict[str, list[list[tuple[str, str]]]] = field(default_factory=dict)
     base_url: str = ""
+    streams: bool = False
+    """Answer a request for a stream with one, as providers do; else every answer is whole, which
+    only a run made by Tasks takes."""
     requests: list[dict[str, Any]] = field(default_factory=list)
 
     def register(self, bundle: Any) -> None:
@@ -318,7 +322,10 @@ def reference_model() -> Iterator[ReferenceModel]:
                 "choices": [{"index": 0, "finish_reason": finish, "message": message}],
                 "usage": {"prompt_tokens": 100, "completion_tokens": 5, "total_tokens": 105},
             }
-            self._send(json.dumps(reply).encode())
+            if model.streams:
+                send_completion(self, reply, body)
+            else:
+                self._send(json.dumps(reply).encode())
 
         def _send(self, data: bytes) -> None:
             self.send_response(200)
