@@ -26,6 +26,7 @@ from __future__ import annotations
 import asyncio as _asyncio
 import dataclasses as _dc
 import hashlib as _hashlib
+import os as _os
 from collections.abc import Iterator as _Iterator
 from pathlib import Path as _Path
 from typing import Any as _Any
@@ -318,8 +319,18 @@ def _verdict(data: OwnTaskData, trace: _Any) -> _Verdict:
     return _verdict_of(bundle_from_data(data), _from_trace(trace, own=True))
 
 
+_PASSED_ON = ("UV_CACHE_DIR", "TMPDIR")
+"""The variables of the caller's shell a task passes on to the harness (`runtime_env`)."""
+
+
 class OwnTask(_vf.Task[OwnTaskData, _vf.State, OwnTaskConfig]):
     """One task: its key, its reward and metrics, its toolset and G4."""
+
+    def runtime_env(self) -> dict[str, str]:
+        """What of the caller's shell the harness's processes are given: where uv keeps its
+        packages and where temporary files go.  verifiers hands it to them and writes it to no
+        row, so the task and its key are the same on every machine."""
+        return {name: _os.environ[name] for name in _PASSED_ON if _os.environ.get(name)}
 
     @property
     def key(self) -> str:

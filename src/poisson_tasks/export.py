@@ -51,6 +51,7 @@ from __future__ import annotations
 import asyncio as _asyncio
 import dataclasses as _dc
 import json as _json
+import os as _os
 import warnings as _warnings
 from collections.abc import Iterator as _Iterator
 from typing import Any as _Any
@@ -499,6 +500,10 @@ def _data_from_bundle(bundle: _TaskBundle) -> ExportTaskData:
 # ---------------------------------------------------------------------------
 
 
+_PASSED_ON = ("UV_CACHE_DIR", "TMPDIR")
+"""The variables of the caller's shell a task passes on to the harness (`runtime_env`)."""
+
+
 class ExportTask(_vf.Task[ExportTaskData, _vf.State, ExportTaskConfig]):
     """The task: one reward, four metrics, the domain toolset and G4.
 
@@ -507,6 +512,12 @@ class ExportTask(_vf.Task[ExportTaskData, _vf.State, ExportTaskConfig]):
     then rebuilds a launched server's task as a plain `vf.TaskData`, silently dropping
     every bundle field.
     """
+
+    def runtime_env(self) -> dict[str, str]:
+        """What of the caller's shell the harness's processes are given: where uv keeps its
+        packages and where temporary files go.  verifiers hands it to them and writes it to no
+        row, so the task and its key are the same on every machine."""
+        return {name: _os.environ[name] for name in _PASSED_ON if _os.environ.get(name)}
 
     @property
     def key(self) -> str:
