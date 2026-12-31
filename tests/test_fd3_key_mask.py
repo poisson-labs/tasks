@@ -96,7 +96,7 @@ def finished(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
 
 def wheel_lines(episodes: list[Any], where: Path) -> dict[str, bytes]:
     """Each episode as the wheel's own writer writes it, by its id."""
-    from verifiers.v1.cli.output import write_episode
+    from verifiers.v1.utils.trace_store import write_episode
 
     where.mkdir(parents=True, exist_ok=True)
     out: dict[str, bytes] = {}
@@ -177,7 +177,7 @@ def test_the_key_a_provider_quotes_back_is_masked_in_its_errors_the_log_and_the_
     monkeypatch: pytest.MonkeyPatch,
     capfd: pytest.CaptureFixture[str],
 ) -> None:
-    from verifiers.v1.cli.output import read_episodes
+    from poisson_tasks._wheel import read_episodes
     from verifiers.v1.trace import Trace
 
     name = next(name for name, (_, secret) in KEYS.items() if secret == quoting.secret)
@@ -205,7 +205,8 @@ def test_the_key_a_provider_quotes_back_is_masked_in_its_errors_the_log_and_the_
     prefix = PREFIXES.get(name)
     messages = [text for row in rows for text in error_texts(row, ("message",))]
     if prefix is not None:
-        for text in [log, str(result.first_error), *messages]:
+        assert f"{prefix}****" in log, log
+        for text in [str(result.first_error), *messages]:
             assert f"{prefix}****" in text and "project's keys" in text, text
     if name == "project":
         assert f"it starts {secret[:3]} )" in str(result.first_error)
@@ -237,7 +238,7 @@ def test_a_key_quoted_in_a_reply_is_masked_in_that_string_alone_and_the_line_sta
     finished: list[Any],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from verifiers.v1.cli.output import read_episodes
+    from poisson_tasks._wheel import read_episodes
     from verifiers.v1.trace import Trace
 
     key, secret = next(pair for pair in KEYS.values() if pair[1] == quoting.secret)

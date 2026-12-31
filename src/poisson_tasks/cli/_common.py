@@ -22,7 +22,7 @@ from poisson_tasks.cli._result import Refusal, Result, Row, Usage
 DEFAULT_SETTINGS = "tasks.toml"
 HARNESS_LINE = (
     "the first episode sets up uv with astral.sh's installer unless uv 0.6.10 or later is "
-    "already on your PATH, and fetches four packages and their dependencies from PyPI"
+    "already on your PATH, and fetches six packages and their dependencies from PyPI"
 )
 EXTRA_INSTALL = PIP_LINE
 """The plain install line of the extra that runs a model, exports to verifiers and makes a card

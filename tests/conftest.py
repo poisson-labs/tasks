@@ -17,12 +17,11 @@ by refusing to collect, and `pytest -q` reports the count and the reason.
 
 **The network.** Generation needs none, but every test that runs an episode through the
 `null` harness does. Before each episode's harness starts, the `verifiers` wheel makes sure
-of the latest `uv`: it runs `pip install --user uv`, and where that cannot install (inside a
-virtualenv it never can) it downloads uv's installer from astral.sh with curl. A run guards that
-(since 0.4.1, `runs.guard_uv_bootstrap`): a `uv` that takes `--script` in `uv sync` and in
-`uv python find` is used and nothing is fetched. Then `uv sync --script` installs the harness
-program's own dependencies from PyPI. Without the network those tests fail at the harness's
-setup, with the wheel's error.
+of a `uv` that can run it: one that takes `--script` in `uv sync` and in `uv python find` is used
+and nothing is fetched; without one it runs `pip install --user uv`, and where that cannot install
+(inside a virtualenv it never can) it downloads uv's installer from astral.sh with curl. Then `uv
+sync --script` installs the harness program's own dependencies from PyPI. Without the network those
+tests fail at the harness's setup, with the wheel's error.
 
 **The plain install.**  `pip install poisson-tasks` has no `verifiers`; the extra
 (`pip install "poisson-tasks[verifiers]"`) adds it.  On an install without it, the tests named in

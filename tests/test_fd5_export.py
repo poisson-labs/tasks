@@ -2,10 +2,10 @@
 
 The invariant is `export`'s (decided 2026-10-04):
 - the config file `export --to verifiers` writes for an arm, loaded through verifiers' own config
-  reader (the one `eval @ FILE` uses), equals `runs.verifiers_config(plan, arm)` loaded the same
+  reader (the one `vf-run @ FILE` uses), equals `runs.verifiers_config(plan, arm)` loaded the same
   way, the run's identity aside (`output_dir`, `run.name` and `run.dir`), and carries the arm as its
   six-field mapping;
-- the command it prints for each file runs verifiers' `eval` by an absolute path to a file that
+- the command it prints for each file runs verifiers' `vf-run` by an absolute path to a file that
   exists in this environment, then `@` and the file;
 - a config that would send a key over plain http to a host that is not loopback is refused with
   the `ConfigError` `providers.check_key` raises for it, before anything is written.
@@ -19,12 +19,12 @@ Shapes decided here
 **The file's format is left open here, and that is a defect of the design.**  It says TOML.  TOML
 has no null, an arm with no control arm has `control = None`, and the export's arm validator refuses
 a mapping with `control` missing (the frozen `test_fd1_*` tests pin that refusal, decided
-2026-10-03).  So no TOML file can carry a first look's arm as its six-field mapping, and `eval @`
+2026-10-03).  So no TOML file can carry a first look's arm as its six-field mapping, and `vf-run @`
 refuses one that leaves `control` out (measured, `evidence/front-door-fd5-a/`).  These tests take
-`.json`, which `eval @` reads the same way and which carries `null`, or `.toml` for a plan whose
+`.json`, which `vf-run @` reads the same way and which carries `null`, or `.toml` for a plan whose
 every arm it can carry; `tests/test_fd5_pending_export_json.py` pins JSON, pending a decision.
 
-**2. The printed command** is `<eval's absolute path> @ <the file>`, one line per file.
+**2. The printed command** is `<vf-run's absolute path> @ <the file>`, one line per file.
 """
 
 from __future__ import annotations
@@ -55,17 +55,17 @@ __all__ = ["prog", "world"]
 
 
 def through_verifiers(path: Path) -> dict[str, Any]:
-    """The config file read the way `eval @ FILE` reads it (the `test_fd3_*` tests' own
+    """The config file read the way `vf-run @ FILE` reads it (the `test_fd3_*` tests' own
     reader)."""
     from pydantic_config import cli  # type: ignore[import-untyped]
     from verifiers.v1.cli.resolve import narrow_config
-    from verifiers.v1.configs.cli.eval import EvalConfig
+    from verifiers.v1.configs.cli.run import RunnerConfig
 
     argv = ["@", str(path)]
     saved = sys.argv
-    sys.argv = ["eval", *argv]
+    sys.argv = ["vf-run", *argv]
     try:
-        loaded = cli(narrow_config(EvalConfig, argv))
+        loaded = cli(narrow_config(RunnerConfig, argv))
     finally:
         sys.argv = saved
     value = json.loads(loaded.model_dump_json())
@@ -90,7 +90,7 @@ def read(path: Path) -> dict[str, Any]:
 
 
 def as_config_file(mapping: dict[str, Any], path: Path) -> Path:
-    """A mapping written as a JSON config file, which `eval @` reads too."""
+    """A mapping written as a JSON config file, which `vf-run @` reads too."""
     path.write_text(json.dumps(mapping), encoding="utf-8")
     return path
 
@@ -128,7 +128,7 @@ def test_fd5_16_each_file_is_the_runs_config_through_verifiers_reader(
         assert through_verifiers(path) == through_verifiers(expected), spec
 
 
-def test_fd5_16_the_printed_command_runs_eval_by_its_absolute_path(
+def test_fd5_16_the_printed_command_runs_vf_run_by_its_absolute_path(
     prog: str, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     made = config().config_from_init_args(["--tasks-per-level", "1"])
@@ -153,7 +153,7 @@ def test_fd5_16_the_printed_command_runs_eval_by_its_absolute_path(
                     found.append(program)
         assert found, f"no command for {path}:\n{ran.out}"
         program = found[0]
-        assert program.is_absolute() and program.name == "eval" and program.is_file(), program
+        assert program.is_absolute() and program.name == "vf-run" and program.is_file(), program
         assert program.resolve().parent == scripts or program.parent == Path(
             sysconfig.get_path("scripts")), program
 

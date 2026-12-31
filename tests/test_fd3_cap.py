@@ -11,9 +11,10 @@ The invariants, with the decision of 2026-10-02 that the cap is a guaranteed bou
 **Which bound, and why: c calls, not c episodes.**  Measured when the run engine was
 built: every model call an episode makes passes through verifiers'
 interception server, which runs inside the run's own process and makes the upstream request
-there (`EvalClient.get_response`; 8 of 8 and 22 of 22 calls counted in-process against the
-fixture's own count).  So the run can check the cap before each call, and the bound is the cost
-of at most c calls: one call in flight per episode, c episodes at once.  The plan's d8 arm makes
+there (`EvalClient.get_response` when this was measured, 8 of 8 and 22 of 22 calls counted
+in-process against the fixture's own count; `EvalClient.relay` since the harness streams).  So the
+run can check the cap before each call, and the bound is the cost of at most c calls: one call in
+flight per episode, c episodes at once.  The plan's d8 arm makes
 nine calls an episode, so a build that checks only between episodes overshoots by up to eight
 calls an episode in flight, which the bound refuses.
 

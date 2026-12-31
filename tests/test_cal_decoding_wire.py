@@ -24,6 +24,7 @@ from typing import Any
 
 import pytest
 
+from poisson_tasks import _wheel
 from poisson_tasks import calibration as cal
 from poisson_tasks.knobs import ArmSpec
 from tests.helpers import recording_endpoint
@@ -61,7 +62,8 @@ def one_episode_body(model: str) -> dict[str, Any]:
                 async with env.serving():
                     return await env.run_episode(task, ctx)
 
-            episode = asyncio.run(run())
+            with _wheel.model_calls():  # as every path of Tasks that calls a model does
+                episode = asyncio.run(run())
     finally:
         if saved is None:
             os.environ.pop(KEY_VAR, None)

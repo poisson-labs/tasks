@@ -2,7 +2,7 @@
 
 `poisson_tasks.export` packages a generated task as a [verifiers](https://github.com/willccbb/verifiers)
 v1 taskset: the task data, the task with its reward, the tool server, and a finite taskset
-over a declared list of seeds. Everything on this page is against `verifiers==0.3.1`, which
+over a declared list of seeds. Everything on this page is against `verifiers==0.5.2`, which
 is the version the package's `verifiers` extra pins: install it with
 `pip install "poisson-tasks[verifiers]"`. Without the extra, importing `poisson_tasks.export` or
 `poisson_tasks.taskset` fails for want of verifiers, with an error that gives the install line
@@ -11,7 +11,7 @@ and names `poisson_tasks.task_lines`, the module that reads and writes task line
 
 **The taskset id is `poisson-tasks`.** It is the distribution's name, and verifiers resolves
 it to the package itself, which exports the taskset and its environment. `import
-poisson_tasks` does not import `verifiers`: the two are exported lazily, and only `eval` (or
+poisson_tasks` does not import `verifiers`: the two are exported lazily, and only `vf-run` (or
 whoever asks for them by name) pays for the import.
 
 ## Running it against a model
@@ -22,7 +22,14 @@ endpoint serving a model that calls tools, then:
 
 <!-- docs-check: run fixture env="MODEL,MODEL_BASE_URL,MODEL_API_KEY" -->
 ```bash
-uv run eval poisson-tasks --model "$MODEL" --client.base-url "$MODEL_BASE_URL" --client.api-key-var MODEL_API_KEY --env.taskset.arm '{"knob": "depth", "level": 3, "control": null, "strictness": "strict", "split": "eval", "generator_version": "1"}' --env.taskset.seeds 404 55 2121 --no-push
+uv run vf-run poisson-tasks --model "$MODEL" --client.base-url "$MODEL_BASE_URL" --client.api-key-var MODEL_API_KEY --env.taskset.arm '{"knob": "depth", "level": 3, "control": null, "strictness": "strict", "split": "eval", "generator_version": "1"}' --env.taskset.seeds 404 55 2121
+```
+
+It closes with one line, here from a stand-in model that solves every task:
+
+<!-- docs-check: output -->
+```
+3/3 episodes ok, mean reward 1.000: outputs/poisson-tasks--fixture-reference--null--…
 ```
 
 Give the arm by its id, as in `--env.taskset.arm depth:d3`, or, for a leaky arm, as its six
@@ -30,7 +37,7 @@ fields in one JSON object, as above with `"strictness": "leaky"`. An arm given b
 strict, on the eval split, at the generator version the package uses; a leaky arm is given as
 its six fields. The dotted form, `--env.taskset.arm.<field>`, is not a way to give an arm: its
 values reach the taskset as text and are refused (`level "3" is not a whole number`), and beside
-an id `eval`'s own parser drops them before the taskset sees them, so the arm stays strict. The
+an id `vf-run`'s own parser drops them before the taskset sees them, so the arm stays strict. The
 seeds are a list. `generator_version` is the label that goes into every task's id; the command
 above gives `"1"`, the package's own is `"4"` since 0.5.0, and [python.md](python.md) says what
 the label is. With no harness named,
@@ -49,8 +56,9 @@ knob 'lagged' (levels 0, 1) sets whether the first read after a write still show
 since the generator makes no lagged task on the built-in ledger; on your own tools,
 `poisson-tasks export --to verifiers` writes a config for each lagged arm of your plan (below).
 
-That command, run against OpenAI on 2026-09-22 with `MODEL=gpt-5-nano` on a machine with no
-environment prepared, printed this:
+The command above, run against OpenAI on 2026-09-22 with `MODEL=gpt-5-nano` on a machine with no
+environment prepared, printed this. It ran on verifiers 0.3.1, whose program was called `eval` and
+drew a table:
 
 ```
 Using CPython 3.12.13
@@ -84,17 +92,15 @@ three at `depth:d3` is a measurement of `gpt-5-nano`, and what a level is worth 
 calibration card's subject, not this page's: see [Reading a card](reading-a-card.md).
 
 Paths are elided above; nothing else is. That run predates the turn limit described below,
-which is why its limits line reads "no turn cap"; a run today shows the 32-call cap there.
+which is why its limits line reads "no turn cap".
 
-**Reading the display.** Everything `eval` prints is verifiers', not this taskset's. `[success ]` is verifiers' word for an episode that ended without an error; it is not the verdict, and an episode that scored 0.00 is a `[success ]` too (the run above has one, `reward=0.00`). The score is the `reward=` beside it. The `usage` line counts each conversation once, but every model call sends the conversation again and is billed for it, so a run spent more than the line implies: the run above made ten model calls that sent 8,363 prompt tokens, where its usage line shows 2.2K in. The spend of an exported run is the sum, over the lines of `traces.jsonl` in its output folder, of the usage of each call in each trace (`calls`, then each call's `usage`: `prompt_tokens`, `cached_input_tokens` and `completion_tokens`), priced at the model's rates. That is the arithmetic the card uses, and `poisson-tasks run` does it for you, with a cap.
+**Reading the display.** Everything `vf-run` prints is verifiers', not this taskset's. It logs on
+standard error as it goes and closes with one line on standard output: how many episodes ended ok,
+the mean reward, and the folder. Ok means that the episode ended without an error. It is not the
+verdict: an episode that scored 0 is an ok one too, and the score is the reward. An episode that
+outgrew the model's context window is also among the ok ones, with reward 0.
 
-**If the run goes quiet, it has not hung on the model.** At 0.3.1 a run's env server is a
-child process, and if it dies during startup -- a config it refuses, a missing dependency --
-the parent keeps waiting: no top-level error, no non-zero exit, and `traces.jsonl` stays 0
-bytes. Measured 2026-09-22: ~15 minutes to a manual interrupt, with nothing printed. A run
-that has produced no trace after a minute or two is worth interrupting; the reason is in the
-run's own `logs/attempt_1/eval.log`, under the env server's traceback. This is verifiers'
-behaviour, not this taskset's, and it is reported upstream.
+The closing line holds no usage, and the `tokens=` figure in the log is not what the run spent: it counts each conversation once, but every model call sends the conversation again and is billed for it. For an episode of four calls that sent 1,000 tokens each it shows `input=1000`. The spend of an exported run is the sum, over the lines of `traces.jsonl` in its output folder, of the usage of each call in each trace (`calls`, then each call's `usage`: `prompt_tokens`, `cached_input_tokens` and `completion_tokens`), priced at the model's rates. A call that broke off has no usage there, though the provider may bill it. That is the arithmetic the card uses, and `poisson-tasks run` does it for you, with a cap.
 
 ## With the `poisson-tasks` command
 
@@ -111,28 +117,17 @@ poisson-tasks export --to verifiers | head -n 5
 <!-- docs-check: output -->
 ```
 ok  wrote 3 verifiers configs, one per arm: depth at 1, 3 and 8, 10 tasks each
-  note  run that way, eval leaves out what run adds (the plan, the instrument tally, the out-of-credit stop, the failure-streak stop and the watchdog), and it exits 0 when every episode errored
-  note  eval marks [success ] on every episode that ended without an error, whatever it scored (reward= is the score), and its usage line counts each conversation once, so the dollars it implies are less than the run spent
+  note  run that way, vf-run leaves out what run adds (the plan, the instrument tally, the out-of-credit stop, the failure-streak stop and the watchdog), and it sends the token limit as max_tokens, which OpenAI's reasoning models refuse
+  note  vf-run counts an episode ok when it ended without an error, whatever it scored (mean reward is the score); an episode that outgrew the model's context window counts as ok with a reward of 0; it exits 1 when any episode did not end ok, and prints no usage: the card and run are where the cost is
 
 Each of these runs calls the model and spends money with no cap; poisson-tasks run is the way with a cap.
 ```
 
-Each printed command is `eval` by its absolute path in the environment `poisson-tasks` is installed in, such as `/home/you/.venvs/tasks/bin/eval @ export/eval-depth-d1.json`.
+Each printed command is `vf-run` by its absolute path, such as `/home/you/.venvs/tasks/bin/vf-run @ export/eval-depth-d1.json`, so that it is the one in the environment `poisson-tasks` is installed in.
 
 Beside the configs it writes `produced_by.json`: what produces the plan's tasks, the package and verifiers versions, the generator's hash, the plan's hash and its seeds (on your own tools also the own-tools generator's hash and your tool file's contract hash), the same record a run writes before its first request. The configs carry none of it, so verifiers reads them as before.
 
-**`eval` is also a shell builtin.** In bash and zsh the bare word `eval` runs the shell's own `eval`, which takes its arguments for a command and runs that, so `eval poisson-tasks ...` does not reach verifiers at all. That is why the command above is `uv run eval ...`, and why the commands `export` prints name the program by its path.
-
-<!-- docs-check: run -->
-```bash
-type eval
-```
-<!-- docs-check: output -->
-```
-eval is a shell builtin
-```
-
-Run that way, `eval` runs the arm but leaves out what `run` adds: the plan and its estimate, the spend cap, the tally of failures that are not the model's, the stop when the account is out of credit, the stop for a streak of failures, and the watchdog. It also exits 0 when every episode errored. For a run with a cap on what it can spend, use `poisson-tasks run`.
+Run that way, `vf-run` runs the arm but leaves out what `run` adds: the plan and its estimate, the spend cap, the tally of failures that are not the model's, the stop when the account is out of credit, the stop for a streak of failures, and the watchdog. It also sends the token limit as `max_tokens`, which OpenAI's reasoning models refuse, where `run` sends `max_completion_tokens`. It exits 1 when any episode ended with an error. For a run with a cap on what it can spend, use `poisson-tasks run`.
 
 For tasks on your own tools, the config names the taskset `poisson-tasks-own` (a second top-level module of the same package, because verifiers finds a taskset by a top-level module) and carries your tool set whole.
 
@@ -196,7 +191,10 @@ stored trace can be rescored with no environment at all.
   empty, or only white space) ended with no reply: the reward is 0.0 whatever its calls did.
   `leaky_pass` is 0.0 too, and a card records it as `verifier_error` and counts it as a failed
   attempt. Where the episode was stopped at its turn limit, the card records `turn_limit`, and
-  `leaky_pass` is what its calls earn.
+  `leaky_pass` is what its calls earn. An episode that outgrows the model's context window has
+  reward 0.0 as well, and nothing on its row says that the window cut it off but the error of its
+  last call. A trainer learns from that 0, so give the model a window longer than the longest
+  episode, or leave out the rows whose last call failed.
 * **`leaky_pass`** (metric) -- the leaky predicate. It is descriptive and is deliberately
   not a reward: it must not be summed into `Trace.reward`.
 * **`mutation_count`**, **`sampled_calls`**, **`turns`** (metrics) -- diagnostics. Calls on
@@ -226,10 +224,11 @@ A harness that shortens, wraps or rewrites a tool's answer before the model read
 reward 0.0 on every episode where it did, with the warning above. Before training under another
 harness, run a few episodes and look for that warning.
 
-**`eval poisson-tasks` runs `null` with no flag.** At 0.3.1 a taskset's default harness is
+**`vf-run poisson-tasks` runs `null` with no flag.** A taskset's default harness is
 `bash` unless the taskset's own environment says otherwise, and this one's does: its
-environment pins `agent.harness.id` to `null`, `agent.runtime.type` to `subprocess` and
-`agent.max_turns` to 32, and nothing else. **A harness named on the command line still wins**
+environment pins `agent.harness.id` to `null`, `agent.runtime.type` to `subprocess`,
+`agent.max_turns` to 32 and `agent.checkpoint` to none (this harness has none to take), and
+nothing else. **A harness named on the command line still wins**
 (`--env.agent.harness.id bash`), and a run under it is outside the pin ledger, as above.
 
 **An episode ends after 32 model calls.** verifiers sets no turn limit of its own, so a model
@@ -242,10 +241,7 @@ anywhere from 24 to 50 changes 1 episode in 900, so the cap binds only an episod
 not stop. It shows in the run's saved config, and `--env.agent.max-turns N` overrides it; a
 run with another cap is not comparable with the calibration cards.
 
-**`eval` needs `--no-push` to stay local.** Without it verifiers uploads a finished run to
-the Prime Intellect platform, to the private Evaluations tab of the account that
-`$PRIME_API_KEY` or `prime login` names. The configs `poisson-tasks export` writes have
-`push` off.
+**`vf-run` uploads nothing.** What it writes stays in its output folder.
 
 ## Reading a trace
 
@@ -267,3 +263,28 @@ no counter. Two things about the server are worth knowing if you are reading a t
   stack's parser's to say.
 * It does not pin the model, the endpoint or the sampling: those are the command line's,
   and the saved config records what was used.
+
+## What changed from 0.3.1
+
+Until 0.8.0 this package ran on verifiers 0.3.1. For a run under verifiers itself, or a trainer
+that loads the taskset, these things are different on 0.5.2:
+
+- **The program is `vf-run`.** It was `eval`. The command at the top of this page is the same but
+  for `--no-push`, which `vf-run` refuses, since it uploads nothing. The configs `export` writes
+  keep their names and hold no `push`. One written before 0.8.0 holds it, and `vf-run` refuses it:
+  run `export` again.
+- **It closes with one line**, where `eval` drew a table with the usage, and it exits 1 when any
+  episode ended with an error, where `eval` exited 0.
+- **Every model call asks for a stream.** An endpoint has to take `stream` and `stream_options` and
+  end each stream with `data: [DONE]`. `poisson-tasks run` also reads an endpoint that answers
+  whole ([before-a-run.md](before-a-run.md#what-your-endpoint-has-to-do)).
+- **The token limit is sent as `max_tokens`** under `vf-run` or a trainer. `poisson-tasks run` still
+  sends `max_completion_tokens`.
+- **An episode that outgrows the context window has reward 0.** On 0.3.1 it had none.
+- **The harness's packages are six**, where they were four, and go to a cache of verifiers' own
+  unless `UV_CACHE_DIR` is set.
+- **The extra needs `mcp` 2.2.0 and `openai` below 3**, where it needed `mcp` below 2.
+
+The tasks, their ids and their scores are the same. A finished run from before is read as it was; a
+half finished one is finished with the `poisson-tasks` that started it
+([commands.md](commands.md#run)).

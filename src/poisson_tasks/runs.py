@@ -61,8 +61,8 @@ that holds one anywhere else is masked there too, string by string, and stays JS
 open files is raised as far as the hard limit allows for the run's length too, and a run that
 needs more open files than that is refused before anything is written (`_open_files`).
 
-**The harness's packages**: verifiers 0.3.1 prepares each harness program in an environment of its
-own (`uv sync --script`), from the program's own declared requirements, which bound neither
+**The harness's packages**: verifiers prepares each harness program in an environment of its own
+(`uv sync --script`), from the six packages the program itself asks for, which bound neither
 `httpx` nor `httpx2`; a pin in the user's environment never reaches it.  A package released later
 than the run's tools were checked against can break every episode (httpx2 2.17.0 refuses the
 `httpx.Timeout` the null harness hands its client).  So the harness's `uv` is handed
@@ -72,13 +72,10 @@ is not empty, which is left as it is.  The cutoff moves forward only in a releas
 pass at the later date.  `calibration.run_arm` and `calibration.run_cell` run in the same
 harness environment (`_harness_environment`).
 
-**The uv the harness runs on**: verifiers 0.3.1's bootstrap ensures the *latest* uv before the
-first episode of every process, and with pip kept out of the user site (`PIP_REQUIRE_VIRTUALENV`,
-so that its branch does not depend on the first `pip` on the `PATH`) that
-meant astral's installer was fetched on every run, with a uv already installed, and replaced it.
-For the run's length the bootstrap is the same text with a guard in front of it
-(`guard_uv_bootstrap`): a uv that takes `--script` in `uv sync` and in `uv python find`, the two
-commands the harness runs, is used as it is, and the bootstrap runs only without one.  Measured
+**The uv the harness runs on**: verifiers looks for a uv that takes `--script` in `uv sync` and in
+`uv python find`, the two commands the harness runs, and installs one only where it finds none.
+Pip is kept out of the user site for the run's length (`PIP_REQUIRE_VIRTUALENV`), so where one is
+installed it is by astral's installer, whatever `pip` is first on the `PATH`.  Measured
 2026-11-07: `uv sync --script` is in 0.6.0, `uv python find --script` in 0.6.10, so uv 0.6.10 or
 later is what a run uses when it finds it, and the plan's `harness` line says so.
 
@@ -720,10 +717,10 @@ class SpendLedger:
 
 
 def verifiers_config(plan: Plan, arm: ArmSpec) -> dict[str, Any]:
-    """The verifiers eval config for one arm of the plan, as a mapping `eval @` reads: the taskset
+    """The verifiers eval config for one arm of the plan, as a mapping `vf-run @` reads: the taskset
     id, the arm as its six-field mapping, the seeds, the attempts, the model, the endpoint and
-    the key's variable's name, the declared decoding without its "not sent" fields, the turn cap
-    and `push = false`.  `run_plan` runs each arm with this config, apart from `run.*`,
+    the key's variable's name, the declared decoding without its "not sent" fields, and the
+    turn cap.  `run_plan` runs each arm with this config, apart from `run.*`,
     `output_dir` and `max_concurrent`.  On a plan on the user's own tools the taskset is
     `poisson-tasks-own` and its config carries the plan's `own` whole."""
     taskset: dict[str, Any] = {
@@ -753,7 +750,6 @@ def verifiers_config(plan: Plan, arm: ArmSpec) -> dict[str, Any]:
         },
         "sampling": calibration._sampling_fields(plan.decoding),
         "num_rollouts": plan.attempts,
-        "push": False,
         "output_dir": "export",
     }
 
@@ -792,7 +788,7 @@ def _arm_config(plan: Plan, arm: ArmSpec, folder: Path, concurrency: int) -> Any
     mapping["output_dir"] = str(folder)
     mapping["run"] = {"name": name, "dir": name}
     mapping["max_concurrent"] = int(concurrency)
-    return _wheel.EvalConfig.model_validate(mapping)
+    return _wheel.run_config(mapping)
 
 
 # ---------------------------------------------------------------------------
@@ -1189,30 +1185,6 @@ def _metered_client(meter: _Meter, state: _State) -> Iterator[None]:
         yield
 
 
-_BOOTSTRAP_HEAD = 'export PATH="$HOME/.local/bin:$PATH" UV_INSTALL_DIR="$HOME/.local/bin"; '
-"""How verifiers 0.3.1's bootstrap (`verifiers.v1.runtimes.base._ENSURE_UV`) begins: the two
-exports, `~/.local/bin` first on the `PATH`."""
-
-_UV_CAN_RUN_THE_HARNESS = (
-    "{ uv sync --help 2>/dev/null | grep -q -e --script "
-    "&& uv python find --help 2>/dev/null | grep -q -e --script; }"
-)
-"""True when the first `uv` on the `PATH` takes `--script` in the two commands the harness runs
-(`uv sync --script` and `uv python find --script`).  It asks uv rather than reading a version
-number; the two were added in 0.6.0 and 0.6.10, measured 2026-11-07, so the floor is 0.6.10."""
-
-
-def guard_uv_bootstrap(bootstrap: str) -> str:
-    """`bootstrap` with a guard in front of everything after its two exports: a uv that can run
-    the harness is used and nothing is installed; otherwise the text runs as it was.  A text that
-    does not begin with the two exports is not the one this package was written against
-    (verifiers 0.3.1's), and is returned as it is."""
-    if not bootstrap.startswith(_BOOTSTRAP_HEAD):
-        return bootstrap
-    rest = bootstrap[len(_BOOTSTRAP_HEAD):]
-    return f"{_BOOTSTRAP_HEAD}{_UV_CAN_RUN_THE_HARNESS} || {{ {rest}; }}"
-
-
 @contextlib.asynccontextmanager
 async def _children_closed() -> AsyncIterator[None]:
     """For the run's length, every child process started on the running loop is recorded; as the
@@ -1278,25 +1250,18 @@ async def _until_ended(transports: Sequence[asyncio.SubprocessTransport]) -> Non
 def _harness_environment() -> Iterator[None]:
     """The harness's environment for the run's length: pip kept to a virtualenv, so the
     bootstrap's branch does not depend on the first `pip` on the `PATH`, the installer told not to
-    edit shell start-up files, the bootstrap itself guarded, so that a uv which can run the
-    harness is used and the installer is fetched only without one, and the harness's `uv` handed
-    `HARNESS_EXCLUDE_NEWER` unless the user set a cutoff that is not empty.  Every variable is put
-    back as it was when the block ends, so the process's own environment is unchanged."""
+    edit shell start-up files, and the harness's `uv` handed `HARNESS_EXCLUDE_NEWER` unless the
+    user set a cutoff that is not empty.  Every variable is put back as it was when the block
+    ends, so the process's own environment is unchanged."""
     names = ("PIP_REQUIRE_VIRTUALENV", "UV_NO_MODIFY_PATH", _EXCLUDE_NEWER_VAR)
     saved = {name: os.environ.get(name) for name in names}
     os.environ["PIP_REQUIRE_VIRTUALENV"] = "1"
     os.environ["UV_NO_MODIFY_PATH"] = "1"
     if not saved[_EXCLUDE_NEWER_VAR]:
         os.environ[_EXCLUDE_NEWER_VAR] = HARNESS_EXCLUDE_NEWER
-    base = _wheel.runtimes_base
-    bootstrap = getattr(base, "_ENSURE_UV", None)
-    if isinstance(bootstrap, str):
-        base._ENSURE_UV = guard_uv_bootstrap(bootstrap)
     try:
         yield
     finally:
-        if isinstance(bootstrap, str):
-            base._ENSURE_UV = bootstrap
         for name, value in saved.items():
             if value is None:
                 os.environ.pop(name, None)

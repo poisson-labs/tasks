@@ -106,11 +106,14 @@ def mcp_list() -> Any:
 
 
 def test_lr_13_the_lane_holds_the_mcp_major_it_is_for() -> None:
-    """Lane V (the extra, `constraints.txt`) holds mcp 1.x; lane P (the plain install beside the
-    lab's `mcp>=2.3,<3`) holds 2.x.  So the tests below run the lister on both majors."""
+    """Lane V (the extra, `constraints.txt`) holds mcp 2.2.0, the one verifiers installs with; lane
+    P (the plain install beside the lab's `mcp>=2.3,<3`) holds a later 2.x.  mcp 1 is held by the
+    plain install at its lowest versions."""
     version = importlib.metadata.version("mcp")
-    major = int(version.split(".", 1)[0])
-    assert major == (1 if verifiers_installed() else 2), version
+    if verifiers_installed():
+        assert version == "2.2.0"
+    else:
+        assert version.split(".", 1)[0] == "2", version
 
 
 # ---------------------------------------------------------------------------

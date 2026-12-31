@@ -6,7 +6,7 @@ and reasoning parsers, thinking on at effort low; its probe phase checks context
 `history:t2400` and on `faults:f4`, the arms with the most tokens; its wall-clock budget is set
 from phase 1's measured throughput; and it resumes across runtimes, reading stored verdicts back.
 The request it sends is the design's row for vLLM (C2.4): temperature 1.0, top_p 1.0, effort low,
-8,192 completion tokens.
+8,192 completion tokens; it asks for a stream with its usage at the end.
 
 The rig is `tests/helpers.Rig` running the version 2 design on fewer arms and tasks
 (`c2_support.card_v2_rig`), with `tests/c2_fake.py` in vLLM's place and the rig's chat template
@@ -78,6 +78,8 @@ VLLM_BODY = {
     "top_p": 1.0,
     "reasoning_effort": "low",
     "max_completion_tokens": MAX_TOKENS,
+    "stream": True,
+    "stream_options": {"include_usage": True},
 }
 
 

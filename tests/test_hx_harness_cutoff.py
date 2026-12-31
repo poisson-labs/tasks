@@ -108,13 +108,15 @@ def harness_seen(
     monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
     monkeypatch.delenv(VARIABLE, raising=False)
     # verifiers keeps, for the whole process, the interpreter of every harness program it has
-    # prepared (`SubprocessRuntime._interpreters`); after any earlier episode in this process the
+    # prepared (`_UV_INTERPRETERS`); after any earlier episode in this process the
     # null harness's program is in it and `uv sync` is never run.  A record of its own makes this
     # run prepare the program, as the first run of a process does.
-    from verifiers.v1.runtimes.subprocess import SubprocessRuntime
+    from verifiers.v1.runtimes.backends import subprocess as kept
 
-    monkeypatch.setattr(SubprocessRuntime, "_interpreters", {})
-    monkeypatch.setattr(SubprocessRuntime, "_locks", {})
+    for name in ("_UV_INTERPRETERS", "_UV_LOCKS"):
+        monkeypatch.setattr(kept, name, {})
+    monkeypatch.setattr(kept, "_UV_READY", set())
+    monkeypatch.setattr(kept, "_UV_BOOTSTRAP_LOCKS", {})
     yield log
 
 

@@ -18,7 +18,7 @@ import asyncio
 from pathlib import Path
 
 import verifiers.v1 as vf
-from verifiers.v1.cli.output import append_trace
+from verifiers.v1.utils.trace_store import append_trace
 
 from poisson_tasks import calibration as cal
 from poisson_tasks import export

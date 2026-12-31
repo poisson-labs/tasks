@@ -2,8 +2,10 @@
 # once with Prove installed, each with the verifiers extra. The job without Prove installs the
 # versions the suite is tested with (constraints.txt); the job with Prove installs the newest that
 # the package allows, so a new release of any dependency is met there before a user meets it. A
-# third job, on Python 3.11 and 3.13, runs the plain install, with no verifiers, beside mcp 2. Each job first checks that Prove is, or is not, importable, so a
-# job's name always says what it ran against. It runs ruff, mypy, the two generator hashes, the
+# third job, on Python 3.11 and 3.13, runs the plain install, with no verifiers, beside a later
+# mcp 2 than the 2.2.0 verifiers brings to the other two. mcp 1 is met in suite.yml's floors job
+# alone. Each job first checks that Prove is, or is not, importable, so a job's name always says
+# what it ran against. It runs ruff, mypy, the two generator hashes, the
 # digest and published-content tests, the card and packaging guards (in the jobs with the
 # verifiers extra), and a wheel built from the tree, installed fresh and
 # started on a terminal; the job without Prove then runs the docs' marked blocks from that
@@ -261,7 +263,7 @@ jobs:
       # from the wheel: each page in a folder and a HOME of its own, the paid blocks against the
       # fixture model with a made-up key, and each output block compared with what its block
       # printed. Here only, since the docs are written for an install without Prove. The export
-      # page's `uv run eval` needs PyPI.
+      # page's `uv run vf-run` needs PyPI.
       - name: The docs' blocks, from the wheel
         run: python scripts/docs_blocks.py --venv "$RUNNER_TEMP/wheel"
 
@@ -360,23 +362,10 @@ jobs:
         run: |
           python -c "import importlib.util, sys; sys.exit(importlib.util.find_spec('verifiers') is not None)"
           python -c "import importlib.metadata, sys; sys.exit(importlib.metadata.version('mcp').split('.')[0] != '2')"
-      # Three modules are written against mcp 1's API: own/_server.py, which the own-tools
-      # generator hashes and so stays as it is, and the export's two modules, which only the
-      # verifiers extra's commands import. mypy reads them here and reports none of their errors;
-      # the jobs above check them in full. Everything else is checked as there.
+      # As the jobs above check it. pyproject.toml leaves out own/_server.py, which is written for
+      # mcp 1 and which the own-tools generator hashes, so it stays as it is.
       - name: Mypy, on the plain install
-        run: |
-          python - > "$RUNNER_TEMP/mypy-plain.toml" <<'EOF'
-          from pathlib import Path
-
-          text = Path("pyproject.toml").read_text(encoding="utf-8")
-          print(text[text.index("[tool.mypy]"):text.index("[tool.pytest")].rstrip())
-          print()
-          print("[[tool.mypy.overrides]]")
-          print('module = ["poisson_tasks.own._server", "poisson_tasks.export", "poisson_tasks.own.export"]')
-          print("ignore_errors = true")
-          EOF
-          mypy --config-file "$RUNNER_TEMP/mypy-plain.toml"
+        run: mypy
       - *generator-hashes
       - *digest-tests
       - name: The plain install's own tests

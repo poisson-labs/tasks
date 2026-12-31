@@ -83,33 +83,35 @@ from pathlib import Path
 from tests.fd5_support import world
 from tests.test_o2_cli import work
 
-NAME = "verifiers.v1.runtimes.subprocess"
+NAME = "verifiers.v1.runtimes.backends.subprocess"
 
 
 def test_first({name}):
     assert NAME not in sys.modules
     try:
-        import verifiers.v1.runtimes.subprocess
+        import verifiers.v1.runtimes.backends.subprocess
     except ImportError:  # without the extra: what the module holds
         cache = Path.home() / ".cache" / "verifiers"
-        sys.modules[NAME] = types.SimpleNamespace(CACHE_DIR=cache, SubprocessRuntime=type(
-            "SubprocessRuntime", (), dict(scripts_dir=str(cache / "runtimes" / "scripts"),
-                                          _interpreters={{}}, _locks={{}})))
+        sys.modules[NAME] = types.SimpleNamespace(
+            CACHE_DIR=cache, _UV_INTERPRETERS={{}}, _UV_LOCKS={{}}, _UV_READY=set(),
+            _UV_BOOTSTRAP_LOCKS={{}}, SubprocessBackend=type(
+                "SubprocessBackend", (), dict(scripts_dir=str(cache / "runtimes" / "scripts"))))
     module = sys.modules[NAME]
     assert module.CACHE_DIR.is_relative_to(Path.home())
-    module.SubprocessRuntime._interpreters["a program"] = "its python"
+    module._UV_INTERPRETERS["a program"] = "its python"
+    module._UV_READY.add("a user")
 
 
 def test_second({name}):
     module = sys.modules[NAME]
     assert module.CACHE_DIR == Path({home!r}) / ".cache" / "verifiers"
-    assert module.SubprocessRuntime.scripts_dir == str(module.CACHE_DIR / "runtimes" / "scripts")
-    assert module.SubprocessRuntime._interpreters == {{}}
-    module.SubprocessRuntime._interpreters["a program"] = "its python"
+    assert module.SubprocessBackend.scripts_dir == str(module.CACHE_DIR / "runtimes" / "scripts")
+    assert module._UV_INTERPRETERS == {{}} and module._UV_READY == set()
+    module._UV_INTERPRETERS["a program"] = "its python"
 
 
 def test_third({name}):
-    assert sys.modules[NAME].SubprocessRuntime._interpreters == {{"a program": "its python"}}
+    assert sys.modules[NAME]._UV_INTERPRETERS == {{"a program": "its python"}}
 """
 
 

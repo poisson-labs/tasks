@@ -10,7 +10,7 @@ Per look (pretty: a pseudo-terminal, 100 columns; plain: the same with --plain),
   * `poisson-tasks` prints the load screen (`poisson labs`, `tasks`, the version), the five steps, the line that nothing
     calls a model until you say yes, and the prompt `Enter to start, or quit`;
   * `quit` ends the session: exit 0, `Left the session.`, and the folder is still empty (nothing was written);
-And, once: `poisson-tasks --version` prints `poisson-tasks VERSION (verifiers 0.3.1, Python X.Y.Z)`, or on an install without the
+And, once: `poisson-tasks --version` prints `poisson-tasks VERSION (verifiers 0.5.2, Python X.Y.Z)`, or on an install without the
 verifiers extra (`--install plain`) `poisson-tasks VERSION (verifiers not installed, Python X.Y.Z)`, and exits 0, and a bare
 `poisson-tasks` off a terminal (stdin and stdout piped) exits 2 and starts no session.
 Prints a transcript; writes WORK/results.json; exit 0 only when every check held.
@@ -148,7 +148,7 @@ home = WORK / "home-version"
 (home / "tmp").mkdir(parents=True)
 done = subprocess.run([BIN, "--version"], cwd=WORK, env=env_for(home), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
 say(f"\n$ poisson-tasks --version   [exit {done.returncode}]\n    {done.stdout.strip()}")
-VERIFIERS = "verifiers not installed" if args.install == "plain" else "verifiers 0.3.1"
+VERIFIERS = "verifiers not installed" if args.install == "plain" else "verifiers 0.5.2"
 check(done.returncode == 0 and re.fullmatch(rf"poisson-tasks {re.escape(VERSION)} \({re.escape(VERIFIERS)}, Python \d+\.\d+\.\d+\)", done.stdout.strip()) is not None,
       f"--version prints `poisson-tasks {VERSION} ({VERIFIERS}, Python X.Y.Z)` and exits 0")
 

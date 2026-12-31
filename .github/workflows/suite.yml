@@ -2,10 +2,12 @@
 # tests that drive Prove are skipped by name (tests/conftest.py), once with Prove installed,
 # where they run, and once on the plain install, with no verifiers extra, beside mcp 2, as the
 # fast lane's `plain` job installs it, where the tests tests/needs_verifiers.txt names are
-# reported as skipped. Each job first checks what it was installed with, so a job's name always
-# says what it ran against. The suite takes over an hour on a laptop and over four on a GitHub
-# runner, so pushes and pull requests run the fast lane in ci.yml instead, and here the suite is
-# cut into thirteen shards that run side by side, in each variant. It runs only when asked, from
+# reported as skipped. verifiers brings mcp 2 as well, so in all three the tests
+# tests/needs_mcp_1.txt names are reported as skipped too. Each job first checks what it was
+# installed with, so a job's name always says what it ran against. The suite takes over an hour on
+# a laptop and over four on a GitHub runner, so pushes and pull requests run the fast lane in
+# ci.yml instead, and here the suite is cut into thirteen shards that run side by side, in each
+# variant. It runs only when asked, from
 # the Actions tab or `gh workflow run suite.yml`, not on a schedule: a run is about 560
 # runner-minutes.
 #
@@ -21,9 +23,11 @@
 # extra and once without, and runs the fast lane's tests there: the digest and published-content
 # tests, whose literals hold the two generator hashes, the plain install's own tests, `serve`'s
 # and `test`'s tests, those of what `test` says an agent did, of the payments set in `sets/` and
-# of the train split and the held-out file included (without the extra its floor is the lowest
-# `mcp` 1 allowed, the one whose server API is furthest from the newest), and a wheel built from
-# the tree, installed at the same floors and started on a terminal.
+# of the train split and the held-out file included, and a wheel built from the tree, installed at
+# the same floors and started on a terminal. Without the extra its floor is the lowest `mcp` 1
+# allowed, the one whose server API is furthest from the newest, and it is the one job that has
+# `mcp` 1, so the tests tests/needs_mcp_1.txt names run there. With the extra `mcp` is 2.2.0,
+# since verifiers takes no other.
 #
 # The shards are the table in SHARDS: a number, a colon, and the test files that shard runs.
 # The last shard is `rest`: every file the other shards do not name, so a new test file runs
@@ -45,15 +49,15 @@
 # test_k4_size.py and test_k5_length.py sit beside test_k4_kind.py and test_k5_fixed.py, which
 # build the same arms. Shard 12 holds the longer files that were in `rest`. The files that start an
 # agent for every attempt, test_ty_test.py, test_nc_test.py, test_fr_report.py and test_pb_run.py,
-# are in shards 3 and 4: with them, `rest` took 43 minutes on Python 3.12. test_ts_runs.py,
-# which makes runs of its own, is in shard 5, which had room, and so is test_dw_gate_workflow.py,
-# which starts an agent for every attempt. On 2026-12-28 eleven files of `rest` went to shards 1
-# and 7, the two with the most room: `rest` had taken 48 of its 60 minutes on a slow machine.
+# are in shards 3 and 4: with them, `rest` took 43 minutes on Python 3.12. test_ts_runs.py, which
+# makes runs of its own, is in shard 5, which had room, and so is test_dw_gate_workflow.py, which
+# starts an agent for every attempt. On 2026-12-28 eleven files of `rest` went to shards 1 and 7,
+# the two with the most room: `rest` had taken 48 of its 60 minutes on a slow machine.
 # test_je_card.py, test_cs_compare.py and test_fx_json_failure_main_routes.py sit beside
-# test_fd4_card.py, which makes the same runs. On 2026-12-30 the four longest test_vu_ files,
-# which make runs of their own, went to shards 2 and 3: with them, `rest` took 46 minutes on
-# Python 3.12. The timeout is 60.
-# A file that grows past a few minutes is moved out of `rest` by name.
+# test_fd4_card.py, which makes the same runs. On 2026-12-30 the four longest test_vu_ files, which
+# make runs of their own, went to shards 2 and 3: with them, `rest` took 46 minutes on Python 3.12.
+# The three longest of those that came after them are in shards 10 and 11. The timeout is 60. A
+# file that grows past a few minutes is moved out of `rest` by name.
 #
 # Third-party actions are pinned to a commit, with the release it is in beside it. The steps
 # the jobs share are written once, in the first job that has them, and repeated in the others
@@ -106,7 +110,9 @@ env:
        tests/test_c2_generator.py
     10: tests/test_c2_full.py tests/test_fd4_claims.py tests/test_k5_fixed.py
        tests/test_d2_outcome.py tests/test_fx_card_wording.py tests/test_k5_length.py
+       tests/test_vu_exported.py
     11: tests/test_c2_cap.py tests/test_k4_kind.py tests/test_c2_notebook.py tests/test_k4_size.py
+       tests/test_vu_broken_calls.py tests/test_vu_endpoint.py
     12: tests/test_px_prove_example.py tests/test_pv_pending_followups.py tests/test_fd3_config.py
        tests/test_rf_walk.py tests/test_pi_e2e.py tests/test_pi_range.py tests/test_fd4_compare.py
        tests/test_pv_records.py tests/test_d2_pending_shipped_three.py tests/test_cal_colab_env.py
@@ -497,6 +503,7 @@ jobs:
             tests/test_sm_records.py tests/test_sm_init.py tests/test_sm_errors.py \
             tests/test_sm_never_asked.py tests/test_sm_cap.py tests/test_sm_stopped.py \
             tests/test_sn_*.py \
+            tests/test_o1_mcp_command.py tests/test_o2_pending_mcp_consent.py \
             tests/test_lr_*.py
       - name: The wheel, at the same versions, shows its first screen
         run: |

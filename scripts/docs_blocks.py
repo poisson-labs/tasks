@@ -21,13 +21,14 @@ the blocks with `tests/test_fd6_docs.py`'s own parser, the one the marker test u
 tokenizer file is copied into VENV's `poisson_tasks/data/` when it is not there yet, as
 `docs/python.md`'s first block says the check does (by default this checkout's copy, which
 `python -m poisson_tasks.fetch_encoding` puts in place). `uv` must be on the PATH, for the export
-page's `uv run eval`, and that block needs PyPI.
+page's `uv run vf-run`, and that block needs PyPI.
 
 `--install` names what VENV holds. With `verifiers` (the default) every block runs. With `plain`,
 an install without the `verifiers` extra, a block that needs the extra is listed and not run, with
-the output block after it: one that runs a model (`run`, `export`, `card` on a run, `uv run eval`),
-imports the export or the taskset, or runs `doctor` where the output it shows has the extra's
-`harness ... ok` line.  Every other block runs, so the plain install is checked on each page.
+the output block after it: one that runs a model (`run`, `export`, `card` on a run, `uv run
+vf-run`), imports the export or the taskset, or runs `doctor` where the output it shows has the
+extra's `harness ... ok` line. Every other block runs, so the plain install is checked on each
+page.
 
 A block that runs the packaged Prove example (`python -m poisson_tasks.prove_example`) or
 `export --to prove` needs Prove, which is an optional extra: it runs when VENV holds
@@ -147,7 +148,7 @@ NEEDS_THE_EXTRA = re.compile(
     r"^\s*poisson-tasks (?:run|export)\b(?!.*--help)(?!.*--to prove\b)"
     r"|^\s*poisson-tasks card\b(?!.*--help)(?!\s+--(?:published|check)\b)"
     r"(?!\s+--page\s*(?:--out\s+\S+\s*)?$)"
-    r"|\buv run eval\b"
+    r"|\buv run vf-run\b"
     r"|\bpoisson_tasks\.(?:export|taskset)\b",
     re.MULTILINE,
 )

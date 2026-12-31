@@ -5,11 +5,12 @@ document, `doctor`'s harness row, the calibration driver and the knob probe, the
 replies view, and the import error of the three modules that need verifiers.  Three cases, the
 first that holds:
 
-- on Python 3.14 and later verifiers 0.3.1 does not install, so the extra installs nothing there.
+- on Python 3.14 and later the extra installs nothing, so verifiers would still be missing.
   The line makes an environment on a Python it does install on;
-- where `mcp` 2 or later is installed and another installed distribution requires `mcp`,
-  verifiers, which needs `mcp` below 2, cannot go in beside it: pip would fail to resolve, or put
-  `mcp` 1 under the other package.  The line installs the extra in an environment of its own;
+- where another installed distribution requires `mcp` and the `mcp` here is not the one version
+  verifiers needs, or requires `openai` and the `openai` here is 3 or later, verifiers cannot go in
+  beside it: pip would fail to resolve, or put another version under the other package.  The line
+  installs the extra in an environment of its own;
 - anywhere else, the plain `pip` line.
 
 The running Python and the installed distributions are read when a function is called, not when
@@ -35,19 +36,23 @@ __all__ = [
 ]
 
 PIP_LINE = 'pip install "poisson-tasks[verifiers]"'
-"""Where nothing but this package and verifiers asks for `mcp`."""
+"""Where nothing installed stands in verifiers' way."""
 OWN_ENVIRONMENT_LINE = 'uv tool install "poisson-tasks[verifiers]"'
-"""Beside `mcp` 2 and a distribution that requires it: an environment of the extra's own."""
+"""Beside a distribution that holds an `mcp` or an `openai` verifiers does not take: an environment
+of the extra's own."""
 PYTHON_313_LINE = 'uv tool install --python 3.13 "poisson-tasks[verifiers]"'
-"""On Python 3.14 and later: an environment of the extra's own, on the newest Python verifiers
-installs on."""
+"""On Python 3.14 and later: an environment of the extra's own, on the newest Python the extra
+brings verifiers on."""
 
 _NOT_HERE = "which this install does not have"
-_OWN_ENVIRONMENT = ("in an environment of its own: verifiers needs mcp below 2, and this "
-                    "environment needs mcp 2")
-_REQUIRES_MCP = re.compile(r"^\s*mcp\s*(?:[<>=!~;\[(]|$)", re.IGNORECASE)
-_BESIDE = frozenset({"poisson-tasks", "verifiers", "mcp"})
-"""The distributions whose own requirement of `mcp` does not keep `mcp` 2 here."""
+VERIFIERS_MCP = "2.2.0"
+"""The one version of `mcp` verifiers 0.5.2 installs with."""
+VERIFIERS_OPENAI_BELOW = 3
+"""The first major version of `openai` verifiers 0.5.2 does not install with."""
+_OWN_ENVIRONMENT = (f"in an environment of its own: verifiers needs mcp {VERIFIERS_MCP} and openai "
+                    f"below {VERIFIERS_OPENAI_BELOW}, and this environment needs another")
+_BESIDE = frozenset({"poisson-tasks", "verifiers"})
+"""The distributions whose own requirement keeps nothing here: the two the line installs."""
 
 
 class ExtraLine(NamedTuple):
@@ -66,24 +71,40 @@ def _normal(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()
 
 
-def _requires_mcp(requirement: str) -> bool:
-    """Whether a `Requires-Dist` line asks for `mcp` wherever the distribution is installed: one
-    that sits under an extra of the distribution (`mcp; extra == "mcp"`) does not."""
-    if not _REQUIRES_MCP.match(requirement):
+def _requires(package: str, requirement: str) -> bool:
+    """Whether a `Requires-Dist` line asks for `package` wherever the distribution is installed:
+    one that sits under an extra of the distribution (`mcp; extra == "mcp"`) does not."""
+    if not re.match(rf"\s*{re.escape(package)}\s*(?:[<>=!~;\[(]|$)", requirement, re.IGNORECASE):
         return False
     marker = requirement.partition(";")[2]
     return re.search(r"\bextra\b", marker) is None
 
 
-def _mcp_2_is_needed_here() -> bool:
-    """Whether `mcp` 2 or later is installed and a distribution other than this package and
-    verifiers requires `mcp`.  An environment whose metadata cannot be read counts as plain."""
+def _installed(package: str) -> str:
+    """The version of `package` that is installed, or nothing."""
     try:
-        version = importlib.metadata.version("mcp")
+        return importlib.metadata.version(package) or ""
     except importlib.metadata.PackageNotFoundError:
-        return False
-    major = re.match(r"\d+", version or "")
-    if major is None or int(major.group()) < 2:
+        return ""
+
+
+def _not_verifiers_versions() -> frozenset[str]:
+    """Which of `mcp` and `openai` are installed at a version verifiers does not take."""
+    mcp, openai = _installed("mcp"), re.match(r"\d+", _installed("openai"))
+    found = set()
+    if mcp and mcp != VERIFIERS_MCP:
+        found.add("mcp")
+    if openai is not None and int(openai.group()) >= VERIFIERS_OPENAI_BELOW:
+        found.add("openai")
+    return frozenset(found)
+
+
+def _another_is_needed_here() -> bool:
+    """Whether an `mcp` or `openai` verifiers does not take is installed and a distribution other
+    than this package, verifiers and the package itself requires it.  An environment whose metadata
+    cannot be read counts as plain."""
+    packages = _not_verifiers_versions()
+    if not packages:
         return False
     for found in importlib.metadata.distributions():
         try:
@@ -91,7 +112,9 @@ def _mcp_2_is_needed_here() -> bool:
             requirements = list(found.requires or ())
         except Exception:  # noqa: BLE001 - a broken distribution is not a reason to refuse here
             continue
-        if name not in _BESIDE and any(_requires_mcp(line) for line in requirements):
+        if name not in _BESIDE and any(
+            _requires(package, line) for package in packages - {name} for line in requirements
+        ):
             return True
     return False
 
@@ -101,7 +124,7 @@ def extra_line() -> ExtraLine:
     if sys.version_info >= (3, 14):
         minor = f"{sys.version_info[0]}.{sys.version_info[1]}"
         return ExtraLine(PYTHON_313_LINE, f"which does not install on Python {minor}", "")
-    if _mcp_2_is_needed_here():
+    if _another_is_needed_here():
         return ExtraLine(OWN_ENVIRONMENT_LINE, _NOT_HERE, _OWN_ENVIRONMENT)
     return ExtraLine(PIP_LINE, _NOT_HERE, "")
 

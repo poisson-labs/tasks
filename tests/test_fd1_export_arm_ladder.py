@@ -5,14 +5,14 @@ strictness and a level below 1 are refused), and is its own commit so that if it
 is dropped whole.
 
 Measured on the tree the settings file's build started from (verifiers 0.3.1), each of these is
-taken by the config, so `eval --dry-run` passes, and fails only when the tasks are generated, as a
+taken by the config, so `vf-run --dry-run` passes, and fails only when the tasks are generated, as a
 bare `IndexError`, `TypeError` or `ValueError` from inside the generator:
 - depth above 8, and a depth control above 8: the stage ladder has eight stages;
 - distractor above 14, and a distractor control above 14: the table offers fourteen distractors;
 - a split other than `eval` and `train`.
 
 And each of these fails in the validator itself with a `TypeError`, which pydantic does not turn
-into a validation error, so `eval` prints a traceback:
+into a validation error, so `vf-run` prints a traceback:
 - a mapping with a field missing or misspelled (`"levl"`);
 - a control that is text.
 

@@ -12,8 +12,8 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "NOTICE"]
 # No upper bound: the plain install makes tasks, checks them and reads cards on any Python from
-# 3.11. verifiers 0.3.1 does not install on 3.14, and that limit sits on the `verifiers` extra
-# below, as a marker, not on the whole package. The classifiers name the Pythons the whole suite
+# 3.11. The `verifiers` extra stops below 3.14, and that limit sits on the extra below, as a
+# marker, not on the whole package. The classifiers name the Pythons the whole suite
 # runs on.
 requires-python = ">=3.11"
 authors = [{ name = "Poisson Labs", email = "work@poissonlabs.ai" }]
@@ -46,16 +46,15 @@ classifiers = [
 #
 # mcp, pydantic and anyio are imported by the package itself: `init --mcp-command`'s client, the
 # task line's model and the client's event loop. Until 0.4.3 they came through verifiers. mcp's
-# floor is on 1.x and it has no ceiling, so the plain install fits beside mcp 2 while the
-# verifiers extra, which holds mcp below 2, still installs. The floors were measured, not
-# guessed: mcp 1.24.0 and pydantic 2.12.3 are verifiers 0.3.1's own floors, so the extra never
-# narrows them; the plain install's tests (making, checking and reading tasks, the refusals,
+# floor is on 1.x and it has no ceiling, so the plain install works on mcp 1 and on mcp 2, while
+# the verifiers extra brings exactly 2.2.0. The floors were measured, not guessed, at mcp 1.24.0
+# and pydantic 2.12.3 (verifiers 0.5.2's own floor for pydantic): the plain install's tests (making, checking and reading tasks, the refusals,
 # `--mcp-command`, the card files) pass with all three at their floors together, on Python 3.11,
 # and `--mcp-command`'s tests pass on mcp 2.0.0 and 2.3.0 too. anyio's floor is 4.7, the lowest
 # an install reaches: sse-starlette, which mcp brings, requires anyio 4.7, so a lowest-version
 # resolve (the whole suite's floors job) lands there and never on mcp 1.24.0's own 4.5. With the
-# `verifiers` extra, verifiers 0.3.1's own requirements (httpx2, openai) hold anyio at 4.10, so
-# the floors job's row with the extra reports anyio above its floor, which is expected.
+# `verifiers` extra, verifiers 0.5.2's own requirements hold mcp at 2.2.0 and anyio at 4.10, so
+# the floors job's row with the extra reports both above their floors, which is expected.
 dependencies = [
     "tiktoken==0.14.0",
     "pyyaml>=6.0",
@@ -95,14 +94,24 @@ prove = ["poisson-prove>=0.7.5"]
 
 # Running a model (`run`), handing tasks to verifiers (`export`) and making a card from a run's
 # traces need verifiers; every other command works without it, and refuses with this extra's
-# install line when it is missing. verifiers 0.3.1 holds mcp below 2, so this extra cannot be
-# installed beside a package that needs mcp 2; it goes in an environment of its own.
+# install line when it is missing. The pin is exact because verifiers moves and renames what
+# Tasks uses from one release to the next, and a run would meet that half way through. verifiers
+# 0.5.2 itself requires exactly mcp 2.2.0 and openai below 3, so this extra cannot be installed
+# beside a package that needs another mcp or openai 3; it goes in an environment of its own.
 #
-# The marker is verifiers 0.3.1's own Python bound (below 3.14), kept on the extra so the package
-# itself has no ceiling. On Python 3.14 the extra installs nothing, and each command that needs
-# it says that verifiers does not install on that Python and gives the line that makes an
+# The marker is on the extra so the package itself has no ceiling. On Python 3.14 the extra
+# installs nothing, and each command that needs it says so and gives the line that makes an
 # environment on 3.13 (`poisson_tasks/_extra_line.py`).
-verifiers = ["verifiers==0.3.1; python_version < '3.14'"]
+#
+# renderers is verifiers' requirement, not Tasks', and has the one ceiling here. verifiers 0.5.2
+# asks for any version from 0.4.1, and imports a name that renderers 0.5.0 took out: `import
+# verifiers.v1` still passes there, and `verifiers.v1.ToolsetConfig` ends in an ImportError. The
+# floor is verifiers' own. The line goes when this extra moves to a verifiers that works with a
+# later renderers.
+verifiers = [
+    "verifiers==0.5.2; python_version < '3.14'",
+    "renderers>=0.4.1,<0.5; python_version < '3.14'",
+]
 
 # Floors, not pins: the suite, mypy --strict and the ruff rule set in this file are
 # known green on these versions, and nothing below them is claimed. NOTICE names the
@@ -132,7 +141,7 @@ Repository = "https://github.com/poisson-labs/tasks"
 Issues = "https://github.com/poisson-labs/tasks/issues"
 
 [tool.hatch.build.targets.wheel]
-# `poisson_tasks_own` is the own-tools taskset's top-level module: verifiers 0.3.1 finds a
+# `poisson_tasks_own` is the own-tools taskset's top-level module: verifiers finds a
 # taskset by a top-level module only (decided 2026-10-13).
 packages = ["src/poisson_tasks", "src/poisson_tasks_own"]
 # The encoding file is fetched after installation, never shipped: see NOTICE.
@@ -176,7 +185,7 @@ ignore_missing_imports = true
 # `vf` name is Any. The export subclasses seven of them, which strict mode refuses on its
 # own (`disallow_subclassing_any`); the module's own signatures are checked as usual, and
 # the wheel's names are pinned by X1's CI test instead (the tests import each one from the
-# pinned 0.3.1 wheel).
+# pinned wheel).
 [[tool.mypy.overrides]]
 module = ["verifiers", "verifiers.*"]
 ignore_missing_imports = true
@@ -188,6 +197,14 @@ ignore_missing_imports = true
 module = ["poisson_tasks.export", "poisson_tasks.taskset", "poisson_tasks.own.export"]
 disallow_subclassing_any = false
 disallow_untyped_decorators = false
+
+# `own/_server.py` lists a server's tools with mcp 1's client, whose timeouts and names mcp 2
+# changed. The own-tools generator hashes the file, so it stays as it is, and no command calls
+# that function: `poisson_tasks.mcp_list` lists the tools on either major. So with the
+# `verifiers` extra, which brings mcp 2, this one module is not checked.
+[[tool.mypy.overrides]]
+module = ["poisson_tasks.own._server"]
+ignore_errors = true
 
 # poisson_prove is the optional extra, so `mypy` over a plain install has nothing to read and
 # would fail on the imports of adapter.py and prove_export.py alone. This silences those errors

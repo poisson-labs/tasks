@@ -12,9 +12,9 @@ The invariants:
 
 **The config `run_plan` resolves** is the one the wheel's own `save_config` writes into each arm's
 folder, `configs/resolved/eval.json` (each arm's folder is the wheel's run folder).
-**Verifiers' own loader** is the one `eval` uses for `eval @ FILE`: `pydantic_config.cli` over
-`narrow_config(EvalConfig, ["@", FILE])`, which fills every default and applies the taskset's pins.
-Both sides go through it, so a field that only one side writes, or writes differently, shows.
+**Verifiers' own loader** is the one `vf-run` uses for `vf-run @ FILE`: `pydantic_config.cli` over
+`narrow_config(RunnerConfig, ["@", FILE])`, which fills every default and applies the taskset's
+pins. Both sides go through it, so a field that only one side writes, or writes differently, shows.
 
 The arms: the published design's fourteen, which hold every arm the first-look, card and custom
 presets can resolve to under `strict`; plus a leaky custom plan and one at another generator
@@ -28,8 +28,9 @@ Shapes decided here
 taskset id `poisson-tasks`, the arm as its six-field mapping, the plan's seeds,
 `num_rollouts` = attempts, the model, `client.base_url` and `client.api_key_var` (the variable's
 name, never a key), the declared decoding with "not sent" fields left out, `env.agent.max_turns` =
-the plan's turn cap, and `push = false`.  The token limit goes out as `max_completion_tokens`, as
-`run_config_for` sends it (frozen CAL tests pin why).
+the plan's turn cap, and no `push`: verifiers' program uploads nothing, and refuses the name.  The
+token limit goes out as `max_completion_tokens`, as `run_config_for` sends it (frozen CAL tests pin
+why).
 
 **2. `calibration.run_cell(spec, *, seeds, attempts, decoding, output_dir, model, client, budget,
 …)`** runs one arm's cell for any design and returns `RunOutcome`; its run folder under
@@ -77,14 +78,14 @@ def through_verifiers(mapping: Any, where: Path) -> dict[str, Any]:
     """`mapping` read the way `eval @ FILE` reads a config file, as JSON."""
     from pydantic_config import cli  # type: ignore[import-untyped]
     from verifiers.v1.cli.resolve import narrow_config
-    from verifiers.v1.configs.cli.eval import EvalConfig
+    from verifiers.v1.configs.cli.run import RunnerConfig
 
     where.write_text(json.dumps(mapping), encoding="utf-8")
     argv = ["@", str(where)]
     saved = sys.argv
     sys.argv = ["eval", *argv]
     try:
-        loaded = cli(narrow_config(EvalConfig, argv))
+        loaded = cli(narrow_config(RunnerConfig, argv))
     finally:
         sys.argv = saved
     value = json.loads(loaded.model_dump_json())
@@ -168,14 +169,16 @@ def test_fd3_11_the_export_config_holds_the_plan(
     assert loaded["model"] == "fixture-reference"
     assert loaded["client"]["base_url"] == plan.model.base_url
     assert loaded["client"]["api_key_var"] == KEY_VAR
-    assert loaded["push"] is False
+    assert "push" not in mapping and "push" not in loaded
     assert loaded["env"]["agent"]["max_turns"] == 17
     assert loaded["env"]["agent"]["harness"]["id"] == "null"
     assert loaded["env"]["agent"]["runtime"]["type"] == "subprocess"
     sampling = loaded["sampling"]
     assert sampling.get("top_p") is None
     assert sampling["temperature"] == 1.0 and sampling["reasoning_effort"] == "low"
-    assert (sampling.get("extra_body") or {}).get("max_completion_tokens") == 2048
+    # verifiers keeps the limit under one name of its own, whichever the file gives it
+    assert mapping["sampling"]["extra_body"] == {"max_completion_tokens": 2048}
+    assert sampling["max_tokens"] == 2048 and "extra_body" not in sampling
 
 
 # ---------------------------------------------------------------------------

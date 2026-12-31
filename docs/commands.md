@@ -113,7 +113,7 @@ exit codes:
   130  interrupted
 ```
 
-`--version` prints one line and exits 0: the package's name and version, then the version of verifiers it runs on and Python's, `poisson-tasks 0.7.1 (verifiers 0.3.1, Python 3.13.13)`, or, on an install without the `verifiers` extra, `poisson-tasks 0.7.1 (verifiers not installed, Python 3.13.13)`. It reads no settings file and opens no connection.
+`--version` prints one line and exits 0: the package's name and version, then the version of verifiers it runs on and Python's, `poisson-tasks 0.7.1 (verifiers 0.5.2, Python 3.13.13)`, or, on an install without the `verifiers` extra, `poisson-tasks 0.7.1 (verifiers not installed, Python 3.13.13)`. It reads no settings file and opens no connection.
 
 ## What needs the verifiers extra
 
@@ -124,10 +124,10 @@ error: run needs verifiers, which this install does not have
   next: pip install "poisson-tasks[verifiers]"
 ```
 
-With `--json` it prints the command's document with the verdict `refused`. The guided session shows the same two lines and stays open; so does its `replies` view, which reads a run's traces. verifiers holds `mcp` below 2, so in an environment where another package needs `mcp` 2, install the plain package there and the extra in an environment of its own (`uv tool install "poisson-tasks[verifiers]"`). In such an environment the `next:` line is that command, and the `error:` line says why:
+With `--json` it prints the command's document with the verdict `refused`. The guided session shows the same two lines and stays open; so does its `replies` view, which reads a run's traces. verifiers needs exactly `mcp` 2.2.0 and `openai` below 3, so in an environment where another package needs another `mcp`, or `openai` 3, install the plain package there and the extra in an environment of its own (`uv tool install "poisson-tasks[verifiers]"`). In such an environment the `next:` line is that command, and the `error:` line says why:
 
 ```
-error: run needs verifiers, which this install does not have; it installs in an environment of its own: verifiers needs mcp below 2, and this environment needs mcp 2
+error: run needs verifiers, which this install does not have; it installs in an environment of its own: verifiers needs mcp 2.2.0 and openai below 3, and this environment needs another
   next: uv tool install "poisson-tasks[verifiers]"
 ```
 
@@ -437,7 +437,7 @@ examples:
 
 Reads `tasks.toml`, makes the tasks, checks your key with a free request, prints the plan, asks, and then runs every episode against the model, one arm after another. It needs the `verifiers` extra, and without it stops before anything happens ([What needs the verifiers extra](#what-needs-the-verifiers-extra)). The plan says how many episodes there are, how many model calls to expect and what they will cost, where the estimate comes from, the cap, and what the first episode installs (see [the README](https://github.com/poisson-labs/tasks/blob/main/README.md)). It asks `Start? [y/N]` on standard error; `--yes` skips the question, and without a terminal and without `--yes` it prints the plan and refuses.
 
-The cap is a bound on what the run spends: the run stops once its measured spend plus what it has reserved for the episodes in flight would reach the cap, so it can pass the cap by at most the cost of the calls already in flight. Where the settings hold a price, an answer that reports no usage stops the run, because no cap can be held on it. Ctrl-C stops dispatching, waits up to ten seconds for the episodes in flight, keeps everything finished and exits 130; run the command again to pick up where it stopped. A second Ctrl-C stops at once, and nothing finished is lost. `--spend-cap` and `--token-cap` change the cap for one run, and raising it resumes the same run. `--again` starts a second run of the same plan in a folder of its own.
+The cap is a bound on what the run spends: the run stops once its measured spend plus what it has reserved for the episodes in flight would reach the cap, so it can pass the cap by the cost of the calls already in flight. A call that breaks off is counted if the endpoint had said what it used; one that breaks off sooner is billed by the provider and cannot be counted, so a run can pass its cap by those; `run` then says `at least` and how many there were. Where the settings hold a price, an answer that reports no usage stops the run, because no cap can be held on it. Ctrl-C stops dispatching, waits up to ten seconds for the episodes in flight, keeps everything finished and exits 130; run the command again to pick up where it stopped. A second Ctrl-C stops at once, and nothing finished is lost. `--spend-cap` and `--token-cap` change the cap for one run, and raising it resumes the same run. `--again` starts a second run of the same plan in a folder of its own.
 
 How a run ends:
 
@@ -451,7 +451,7 @@ How a run ends:
 | no model call and no finished episode in the first 600 seconds | `stopped  nothing happened: no model call and no finished episode before the start-up watchdog fired; ...` | 3 |
 | Ctrl-C | `stopped  interrupted: ... kept`, then `next: poisson-tasks run` | 130 |
 
-A run writes into its folder, `runs/<preset>-<model>/`: `plan.json` (the plan and its hash, by which the folder is found again), `spend.jsonl` (one line for each episode that ended), `run.log`, one folder of traces per arm, and `produced_by.jsonl`, what produced the run, written before its first request: the package and verifiers versions, the generator's hash (and on your own tools the own-tools generator's and your tool file's contract hash), the plan's hash and its seeds. A resume adds a line to it; a run with nothing left to do adds none. `--json` carries the line the run wrote as `produced_by`, or `null`. A folder started with another generator or another tool contract than this install and the file give now holds other tasks, so a resume of it is refused before anything is spent, naming the two hashes: `error: runs/first-look-gpt-5-nano was started with another generator than this install's (b460964dc153 there, 1a2b3c4d5e6f here), so its tasks are not the ones this install makes; finish it with poisson-tasks 0.2.0, or move the folder aside to run the plan from the start`. Another package version alone is not refused. Another verifiers version is: the run is finished with the poisson-tasks that started it. A finished run is read by any later version.
+A run writes into its folder, `runs/<preset>-<model>/`: `plan.json` (the plan and its hash, by which the folder is found again), `spend.jsonl` (one line for each episode that ended), `run.log`, one folder of traces per arm, and `produced_by.jsonl`, what produced the run, written before its first request: the package and verifiers versions, the generator's hash (and on your own tools the own-tools generator's and your tool file's contract hash), the plan's hash and its seeds. A resume adds a line to it; a run with nothing left to do adds none. `--json` carries the line the run wrote as `produced_by`, or `null`. A folder started with another generator or another tool contract than this install and the file give now holds other tasks, so a resume of it is refused before anything is spent, naming the two hashes: `error: runs/first-look-gpt-5-nano was started with another generator than this install's (b460964dc153 there, 1a2b3c4d5e6f here), so its tasks are not the ones this install makes; finish it with poisson-tasks 0.2.0, or move the folder aside to run the plan from the start`. Another package version alone is not refused. Another verifiers version is: the run is finished with the poisson-tasks that started it. A finished run is read by any later version. An older `poisson-tasks` does not know a run made with 0.8.0 or later: its `run` asks for every episode again and drops the paid ones from the files.
 
 An episode that ran and failed for a reason that is not the model's (an API error, a timeout) is owed again and counted apart; a run of which every episode failed never exits 0. A run that is refused before anything is spent exits 1 with one line: the key is not set or refused, the model is not found, the endpoint cannot be reached, a setting is wrong, OpenAI takes no tool calls from the model at the file's reasoning effort ([config.md](config.md#decoding)), the tokenizer file is missing, or the estimate is above the cap. Where the key is not set, or the estimate is above the cap, the plan and its cost are printed first. A run that has every episode sends nothing, so it says that it is done with the key set or not. `run` does not work on Windows, and says so.
 
@@ -472,7 +472,7 @@ plan  30 episodes against gpt-6-luna: about $0.03, and the run stops at $1.00
   cost      about $0.03 expected · the run stops at $1.00
   cache     gpt-6-luna bills cache writes at 1.25 times the input price, which is not in this figure or the cap: they can add a quarter of the input cost at most
   estimate  from the published gpt-5-nano card; your model's usage will differ, and the cap is what holds
-  harness   the first episode sets up uv with astral.sh's installer unless uv 0.6.10 or later is already on your PATH, and fetches four packages and their dependencies from PyPI
+  harness   the first episode sets up uv with astral.sh's installer unless uv 0.6.10 or later is already on your PATH, and fetches six packages and their dependencies from PyPI
   folder    runs/first-look-gpt-6-luna (a new run)
 ```
 
@@ -1075,9 +1075,9 @@ With `--require 0.9` or lower that agent is green, and only the summary shows th
 
 There are two targets. `--to prove BEFORE AFTER` takes two finished `test` folders, one for each version of your agent, puts both runs in a Poisson Prove store and prints the command that compares them. It needs the `prove` extra, reads no settings file, starts nothing and changes neither folder, and it never writes over a run: the same export again writes nothing, and one that was cut off is finished by the same command. [prove.md](prove.md) is its guide.
 
-`--to verifiers`, the default, writes the plan's tasks as configs another runner reads, and needs the `verifiers` extra: one eval config for every arm, `eval-<arm>.json` (`train-<arm>.json` for tasks to train on), holding the taskset, the arm, the seeds, the model, the endpoint, the name of the key's variable (never the key) and the decoding, with `push` off. It prints, for each file, the command that runs it, with verifiers' `eval` by its absolute path in this environment, so that the shell's own `eval` builtin cannot take its place ([verifiers-export.md](verifiers-export.md) says why that matters). Beside the configs it writes `produced_by.json` (`train-produced_by.json`): what produces the plan's tasks (the package and verifiers versions, the generator's hash, on your own tools the own-tools generator's and your tool file's contract hash, the plan's hash and its seeds), with no time in it, so two exports of one plan write the same bytes; `--json` carries it as `produced_by`. The configs carry nothing of it: they are what `run` sends. `export` reads no key and opens no socket, and refuses to replace files that are already there unless you pass `--force`.
+`--to verifiers`, the default, writes the plan's tasks as configs another runner reads, and needs the `verifiers` extra: one eval config for every arm, `eval-<arm>.json` (`train-<arm>.json` for tasks to train on), holding the taskset, the arm, the seeds, the model, the endpoint, the name of the key's variable (never the key) and the decoding. It prints, for each file, the command that runs it, with verifiers' `vf-run` by its absolute path, so that it is the one in the environment `poisson-tasks` is installed in ([verifiers-export.md](verifiers-export.md) has more on running it). Beside the configs it writes `produced_by.json` (`train-produced_by.json`): what produces the plan's tasks (the package and verifiers versions, the generator's hash, on your own tools the own-tools generator's and your tool file's contract hash, the plan's hash and its seeds), with no time in it, so two exports of one plan write the same bytes; `--json` carries it as `produced_by`. The configs carry nothing of it: they are what `run` sends. `export` reads no key and opens no socket, and refuses to replace files that are already there unless you pass `--force`.
 
-Run that way, `eval` runs what `run` runs for the arm, without what `run` adds: the plan, the spend cap, the tally of failures that are not the model's, the stop when the account is out of credit, the stop for a streak of failures, and the watchdog. It also exits 0 when every episode errored. So each printed command calls the model and spends money with no cap and no estimate, and `export` says so in the line above them. Its display is verifiers', and `export` says what it means in a second note: `[success ]` beside an episode means it ended without an error, whatever it scored, and the usage line counts each conversation once, so it shows less than the run spent ([verifiers-export.md](verifiers-export.md) says where the real figure is).
+Run that way, `vf-run` runs what `run` runs for the arm, without what `run` adds: the plan, the spend cap, the tally of failures that are not the model's, the stop when the account is out of credit, the stop for a streak of failures, and the watchdog. It also sends the token limit as `max_tokens`, which OpenAI's reasoning models refuse. So each printed command calls the model and spends money with no cap and no estimate, and `export` says so in the line above them. What it prints is verifiers', and `export` says what it means in a second note: an episode counts as ok when it ended without an error, whatever it scored, and that includes one that outgrew the model's context window; it exits 1 when any episode did not end ok, and it prints no usage ([verifiers-export.md](verifiers-export.md) says where to find it).
 
 <!-- docs-check: run -->
 ```bash
@@ -1086,8 +1086,8 @@ poisson-tasks export --to verifiers | head -n 5
 <!-- docs-check: output -->
 ```
 ok  wrote 3 verifiers configs, one per arm: depth at 1, 3 and 8, 10 tasks each
-  note  run that way, eval leaves out what run adds (the plan, the instrument tally, the out-of-credit stop, the failure-streak stop and the watchdog), and it exits 0 when every episode errored
-  note  eval marks [success ] on every episode that ended without an error, whatever it scored (reward= is the score), and its usage line counts each conversation once, so the dollars it implies are less than the run spent
+  note  run that way, vf-run leaves out what run adds (the plan, the instrument tally, the out-of-credit stop, the failure-streak stop and the watchdog), and it sends the token limit as max_tokens, which OpenAI's reasoning models refuse
+  note  vf-run counts an episode ok when it ended without an error, whatever it scored (mean reward is the score); an episode that outgrew the model's context window counts as ok with a reward of 0; it exits 1 when any episode did not end ok, and prints no usage: the card and run are where the cost is
 
 Each of these runs calls the model and spends money with no cap; poisson-tasks run is the way with a cap.
 ```
@@ -1106,12 +1106,12 @@ usage: poisson-tasks export [-h] [--config PATH] [--json] [--plain] [--debug]
 
 Writes the plan's tasks as configs another runner reads: with --to verifiers,
 one eval config per level, each the one run uses for that level, and prints
-the command that runs it. Run that way, eval leaves out what run adds: the
+the command that runs it. Run that way, vf-run leaves out what run adds: the
 plan, the spend cap, the instrument tally, the out-of-credit stop, the
-failure-streak stop and the watchdog, and it exits 0 when every episode
-errored. With --to prove, it takes two folders that test wrote instead, one
-for each version of your agent, puts both runs in a Poisson Prove store and
-prints the command that compares them.
+failure-streak stop and the watchdog, and it sends the token limit as
+max_tokens, which OpenAI's reasoning models refuse. With --to prove, it takes
+two folders that test wrote instead, one for each version of your agent, puts
+both runs in a Poisson Prove store and prints the command that compares them.
 
 positional arguments:
   BEFORE AFTER     with --to prove: two finished test folders, the earlier run

@@ -361,7 +361,9 @@ QWEN3_8B = ServePin(
   and 6,081 tokens against the 6,144 that 8,192 leaves beside the declared 2,048-token
   completion limit, and 38 episodes ended at the cap.  A prompt past the cap ends the episode
   as `context_length` with the trace not ok, and the card counts that as an instrument
-  failure: the cap is a serving choice, not the model's difficulty.  So the cap has to clear
+  failure: the cap is a serving choice, not the model's difficulty.  From verifiers 0.5.2 such
+  an episode ends as a finished one with the provider's refusal on its last call, and
+  `trace_facts` counts both.  So the cap has to clear
   every arm, and the probe runs the history controls and refuses to go on if an episode
   ends at the cap or a prompt passes 75% of the room it leaves.  Qwen3-8B's native context
   is 32,768; the L4's KV cache (67,504 tokens at FP8) still holds four full-length requests.
@@ -1065,7 +1067,7 @@ def trace_facts(run_dir: _pathlib.Path) -> dict[str, int]:
         row = _json.loads(line)
         out["episodes"] += 1
         for trace in row.get("traces") or []:
-            if trace.get("stop_condition") == "context_length":
+            if _wheel.is_context_stop(trace):
                 out["context_stops"] += 1
             for call in trace.get("calls") or []:
                 usage = call.get("usage") or {}

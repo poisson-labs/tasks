@@ -1,6 +1,6 @@
 """The verifiers taskset ``poisson-tasks-own``: Poisson Tasks on a user's own tools.
 
-At ``verifiers==0.3.1`` a taskset id names a top-level module (``owner/`` and ``@version``
+A taskset id names a top-level module (``owner/`` and ``@version``
 stripped, ``-`` to ``_``), and a dotted id fails inside its loader, so the own-tools taskset
 needs a module of its own beside ``poisson_tasks`` in the same wheel.
 The wheel reads ``__all__`` and looks each name up: exactly one

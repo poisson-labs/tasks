@@ -1,12 +1,12 @@
 """A task line: what `generate` writes and `verify --tasks` reads, with no `verifiers` installed.
 
-A task line is one task's data as JSON, byte for byte what the export's `ExportTaskData` (a
-subclass of verifiers 0.3.1's `TaskData`) writes for the same task, so a file `generate` writes is
-the file the export's taskset loads.  `TaskLine` and `OwnTaskLine` carry `TaskData`'s fields, then
-the bundle's, in the same order, with the same types and defaults, and the message models their
-`prompt` holds are verifiers 0.3.1's message models, field for field.  The export keeps its own
-classes, which subclass verifiers', and builds them from the same keyword arguments
-(`_line_fields`).
+A task line is one task's data as JSON, in a format of this package's own that does not move with
+verifiers. It began as what the export's task data wrote on verifiers 0.3.1: `TaskLine` and
+`OwnTaskLine` keep that release's `TaskData` fields, then the bundle's, in the same order, with the
+same types and defaults, and its message models in `prompt`. A later verifiers writes other fields
+of its own. The export's `ExportTaskData` reads a line, a line reads what the export writes, and
+either gives the same task with the same id. The export keeps its own classes, which subclass
+verifiers', and builds them from the same keyword arguments (`_line_fields`).
 
 Also here, because none of them needs `verifiers`: the two directions of the wire, a trace's
 sampled calls in the order the harness sent them, and the verdict on a trace.  The export imports

@@ -6,19 +6,20 @@ The invariants.
   (`tiktoken`, `pyyaml`, `rich`, `questionary`, `prompt-toolkit`, `mcp`, `pydantic`, `anyio`,
   `starlette`, `uvicorn`), each
   a floor with no ceiling but `tiktoken`'s exact pin; `verifiers` appears only under
-  `extra == "verifiers"`, as `==0.3.1`, alone in that extra; the `prove` extra is
+  `extra == "verifiers"`, as `==0.5.2`, and beside it only `renderers`, held below the
+  0.5.0 that verifiers 0.5.2 does not load beside; the `prove` extra is
   `poisson-prove>=0.7.5` alone, the first that compares what `export --to prove` stores; the only
   exact pins are `tiktoken` and `verifiers`; `Requires-Python`
   is `>=3.11`, with no upper bound, and the classifiers name 3.11, 3.12 and 3.13.  `mcp` is
-  admitted on both majors: its floor is on 1.x, so the extra's mcp 1.30.0 and the lab's 2.3 both
-  satisfy it.
+  admitted on both majors: its floor is on 1.x, so a plain install's mcp 1.30.0, the extra's
+  2.2.0 and the lab's 2.3 all satisfy it.
 - **LR.7** every third-party module imported anywhere under `src/` is declared: the plain list's
   modules anywhere; `poisson_prove` only in the Prove route's adapter and in what writes
-  finished runs for Prove (`prove_export`); `verifiers` (and mcp 1's
-  `mcp.server.fastmcp`) only in the modules only the extra's commands import (`export`,
-  `own.export`, `taskset`, `calibration_run`, `knob_probe`, `poisson_tasks_own`) and inside the
-  functions that only those commands reach.  And no other module imports one of those modules at
-  its top, directly or through another module's top.
+  finished runs for Prove (`prove_export`); `verifiers` (and mcp's
+  server class, `mcp.server.mcpserver`) only in the modules only the extra's commands import
+  (`export`, `own.export`, `taskset`, `calibration_run`, `knob_probe`, `poisson_tasks_own`) and
+  inside the functions that only those commands reach.  And no other module imports one of those
+  modules at its top, directly or through another module's top.
 - **LR.24** `constraints-plain.txt` pins one version of every package the plain lane installs, each
   inside what the package (and the lab, for `mcp`, `openai` and `anthropic`) asks for, and neither
   Tasks nor Prove.
@@ -154,17 +155,18 @@ def test_lr_6_mcps_floor_admits_both_majors(built_wheel: Path) -> None:
               if extra_of(r) is None and canonicalize_name(r.name) == "mcp"]
     floor = Version(next(iter(mcp.specifier)).version)
     assert floor.major == 1 and floor <= Version("1.30.0"), mcp
-    for version in ("1.30.0", "2.3.0", "2.99.0"):
+    for version in ("1.30.0", "2.2.0", "2.3.0", "2.99.0"):
         assert mcp.specifier.contains(version), (mcp, version)
 
 
-def test_lr_6_verifiers_is_only_in_its_extra_and_alone_there(built_wheel: Path) -> None:
+def test_lr_6_verifiers_is_only_in_its_extra_with_the_renderers_it_can_import(built_wheel: Path) -> None:
     found = [(extra_of(r), str(r.specifier)) for r in requirements(built_wheel)
              if canonicalize_name(r.name) == "verifiers"]
-    assert found == [("verifiers", "==0.3.1")], found
+    assert found == [("verifiers", "==0.5.2")], found
     in_extra = [canonicalize_name(r.name) for r in requirements(built_wheel)
                 if extra_of(r) == "verifiers"]
-    assert in_extra == ["verifiers"], in_extra
+    # Retrofitted 2026-12-31: verifiers 0.5.2 does not load beside renderers 0.5.0.
+    assert sorted(in_extra) == ["renderers", "verifiers"], in_extra
     assert sorted(metadata(built_wheel).get_all("Provides-Extra") or []) == [
         "dev", "prove", "verifiers"]
 
@@ -181,12 +183,15 @@ def test_lr_6_the_only_exact_pins_are_tiktoken_and_verifiers(built_wheel: Path) 
     assert exact == ["tiktoken", "verifiers"], exact
     ceilings = [str(r) for r in requirements(built_wheel) if extra_of(r) != "dev"
                 and any(s.operator in ("<", "<=", "~=", "!=", "===") for s in r.specifier)]
-    assert ceilings == [], ceilings
+    # Retrofitted 2026-12-31: one ceiling, on what verifiers 0.5.2 imports.
+    assert [Requirement(text).name for text in ceilings] == ["renderers"], ceilings
+    (renderers,) = [r.specifier for r in requirements(built_wheel) if r.name == "renderers"]
+    assert renderers == SpecifierSet(">=0.4.1,<0.5"), renderers
 
 
 def test_lr_6_python_stays_3_11_to_3_13(built_wheel: Path) -> None:
-    """The classifiers name 3.11 to 3.13; `Requires-Python` has no upper bound, since verifiers
-    0.3.1's bound sits on the extra as a marker."""
+    """The classifiers name 3.11 to 3.13; `Requires-Python` has no upper bound, since the
+    extra's own bound sits on it as a marker."""
     meta = metadata(built_wheel)
     assert SpecifierSet(meta["Requires-Python"]) == SpecifierSet(">=3.11")
     versions = sorted(c.rsplit(" :: ", 1)[1] for c in meta.get_all("Classifier") or []
@@ -232,7 +237,7 @@ def test_lr_7_verifiers_and_mcp_1s_server_only_where_the_extra_runs() -> None:
     misplaced = []
     for module, name, line, function in third_party_imports():
         if not (name == "verifiers" or name.startswith("verifiers.")
-                or name.startswith("mcp.server.fastmcp")):
+                or name.startswith(("mcp.server.fastmcp", "mcp.server.mcpserver"))):
             continue
         if module in EXTRA_ONLY or module.startswith("poisson_tasks_own"):
             continue

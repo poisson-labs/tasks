@@ -993,8 +993,8 @@ WALK: list[Row] = [
     # _export.py
     Row("_export.py:_to_prove#1", "export", ("export", "--to", "prove", "before", "after"),
         "no such folder; without Poisson Prove, or with an older one, that it is needed"),
-    Row("_export.py:_eval_path#1", "export", ("export", "--to", "verifiers"),
-        "verifiers' eval is not beside this Python", prepare=lambda rw: plan_file(rw),
+    Row("_export.py:_run_program#1", "export", ("export", "--to", "verifiers"),
+        "verifiers' vf-run is not beside this Python", prepare=lambda rw: plan_file(rw),
         patch=no_scripts, extra=True),
     Row("_export.py:export#1", "export", ("export", "--to", "verifiers"),
         "a key endpoint on plain HTTP", prepare=lambda rw: plan_file(rw, base_url=PLAIN_HTTP),

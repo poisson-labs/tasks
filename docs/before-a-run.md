@@ -12,8 +12,10 @@ three cents. The model runs with no reasoning, since OpenAI takes its tool calls
 effort on the interface a run uses ([config.md](config.md#decoding)).
 
 Every run has a finite cap, by default the larger of $1.00 and twice the estimate, rounded up
-to a whole dollar. The cap is checked on measured usage, so a run can pass it by at most what
-the calls already in flight cost. [config.md](config.md) has the cap's settings.
+to a whole dollar. The cap is checked on measured usage, so a run can pass it by what the calls
+already in flight cost, and by calls that broke off before the endpoint said what they used: those
+cannot be counted, and `run` says how many there were. [config.md](config.md) has the cap's
+settings.
 
 One charge is in neither the estimate nor the cap: OpenAI's cache writes, on GPT-5.6 and later,
 `gpt-6-luna` among them. They can put OpenAI's bill at most 25% above the figure or the cap. The plan
@@ -40,9 +42,11 @@ On every run, the first episode runs the harness's setup.
 
 - With uv 0.6.10 or later already on your `PATH` (or in `~/.local/bin`, which the setup looks
   in first), the installer is not fetched and your uv is left as it is.
-- Without one, uv's installer from astral.sh puts `uv` and `uvx` in `~/.local/bin` (and its
-  receipt in `~/.config/uv`), replacing an older uv there.
-- Either way, four packages and their dependencies come from PyPI into uv's cache.
+- Without one, uv's installer from astral.sh puts `uv` and `uvx` in `~/.local/bin`, replacing an
+  older uv there.
+- Either way, six packages and their dependencies come from PyPI, into the folder `UV_CACHE_DIR`
+  names when you set one, and otherwise into a cache verifiers keeps for the harness,
+  `~/.cache/verifiers/runtimes/scripts/.uv-cache`.
 - A run's harness installs no package released after 2026-11-30 12:00 UTC; setting
   `UV_EXCLUDE_NEWER` yourself overrides that cutoff.
 - `run` sets `UV_NO_MODIFY_PATH=1` so the installer does not edit your shell start-up files.
@@ -56,15 +60,18 @@ poisson-tasks doctor --offline | grep harness
 
 <!-- docs-check: output -->
 ```
-  harness    ok      each run's first episode sets up uv with astral.sh's installer unless uv 0.6.10 or later is already on your PATH, and fetches four packages and their dependencies from PyPI
+  harness    ok      each run's first episode sets up uv with astral.sh's installer unless uv 0.6.10 or later is already on your PATH, and fetches six packages and their dependencies from PyPI
 ```
 
 ### verifiers and uv's leftovers
 
-- verifiers' cache, in `~/.cache/verifiers`;
-- one `/tmp/vf-port-<hex>` file per episode, which verifiers leaves behind;
+- verifiers' cache, in `~/.cache/verifiers`, with the harness's packages in
+  `runtimes/scripts/.uv-cache` unless you set `UV_CACHE_DIR`;
 - one empty `uv-<16 hex>.lock` file in the temporary folder, which uv writes for the harness's
   script environment and keeps.
+
+While an episode runs, its prompt and a port file sit in your temporary folder (`TMPDIR`, or `/tmp`
+without one); they are removed when it ends.
 
 ## Your limit on open files
 
@@ -84,11 +91,11 @@ ulimit -Sn; ulimit -Hn
 
 A run needs verifiers, which the `verifiers` extra installs (`pip install
 "poisson-tasks[verifiers]"`); `pip install poisson-tasks` alone does not. verifiers installs
-commands beside `poisson-tasks`: `eval`, `init`, `debug`, `replay`, `validate`, `gepa` and `vf-*`.
-A bare `init` is verifiers' command, not this package's; this package's is `poisson-tasks init`.
+three commands beside `poisson-tasks`: `vf-run`, `vf-debug` and `vf-validate`.
 
-verifiers holds `mcp` below 2. In an environment where another package needs `mcp` 2, install the
-plain package there, and the extra in an environment of its own
+verifiers needs exactly `mcp` 2.2.0, and `openai` below 3. In an environment where another package
+needs another `mcp`, or `openai` 3, install the plain package there, and the extra in an environment
+of its own
 (`uv tool install "poisson-tasks[verifiers]"`). There, every line that offers the extra (a
 command's refusal, `doctor`'s harness line) gives that command, not the `pip` one.
 
@@ -110,8 +117,19 @@ pip install poisson-tasks -c constraints-plain.txt
 A package the install does not need is not installed by the file. The `prove` extra is not in it:
 Prove is tested on every published release, so it installs as the extra allows.
 
+## What your endpoint has to do
+
+`run` asks for every answer as a stream, so each request carries `stream` and `stream_options`.
+Your endpoint has to take the two, and then do one of these:
+
+- stream the answer and end it with `data: [DONE]`, as OpenAI's own does;
+- send the answer whole, as one JSON document. This works under `poisson-tasks run`, and not under
+  verifiers' own `vf-run` or a trainer, which read only a stream.
+
+Where an endpoint refuses the two fields, or ends a stream without `data: [DONE]`, every call fails.
+
 ## What goes over the network
 
-A run sends your key to your model's endpoint and nowhere else, and uploads nothing: it runs
-verifiers with `push` off. Generating tasks, `generate`, `verify`, `export`, `card` and
-`doctor --offline` open no connection to a model.
+A run sends your key to your model's endpoint and nowhere else, and uploads nothing. Generating
+tasks, `generate`, `verify`, `export`, `card` and `doctor --offline` open no connection to a
+model.

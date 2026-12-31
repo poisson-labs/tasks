@@ -1,5 +1,5 @@
 """The model path, layer 1 -- the standalone path: a taskset id that resolves, an `Env`
-that makes `eval` run the measured harness with no flag, and a stranger's one-liner -- and its
+that makes `vf-run` run the measured harness with no flag, and a stranger's one-liner -- and its
 tests.
 
 The invariants this file is built against are MP1 to MP9 (layer 1), the wire round-trip
@@ -14,7 +14,7 @@ and no test here may.  Layer 2 (the pinned GPU stack) is not tested here.
 is made through the wheel's own lifecycle (`load_environment`, `serving`, `run_episode`)
 against a stub OpenAI-compatible endpoint on loopback that answers with the reference calls.
 Those tests need `uv` on `PATH`, because the `null` harness launches its program through
-`uv`; the program's four dependencies come from uv's cache after the first run.
+`uv`; the program's six dependencies come from uv's cache after the first run.
 
 Every test reaches the package through the wheel's own loader, by the id: `import_taskset`,
 `taskset_class`, `environment_class`, `resolve_env_config`, `load_environment`.  So the file
@@ -26,7 +26,7 @@ Shapes decided here
 -------------------
 
 **1. The id `poisson-tasks` resolves to the package root, and the root exports two names
-lazily.**  The id is the distribution's name.  At 0.3.1 the wheel maps an id to a
+lazily.**  The id is the distribution's name.  The wheel maps an id to a
 top-level module by its own transformation (`owner/` and `@version` stripped, `-` to `_`,
 lower-cased; `utils/loaders.py`, `_import_plugin`), so `poisson-tasks` can only ever mean
 `poisson_tasks`, and of the three candidate shapes only "the renamed root is the id" is
@@ -56,7 +56,7 @@ test asks that the documented command resolves to a non-empty arm and seed list.
 **4. `turn_limit_hit` is `Trace.stop_condition == "max_turns"`.**  This closes a question
 the verifiers export's tests leave to this file, and is pinned here on the only reader
 layer 1 has: the export's `leaky_pass` metric.  A trace the wheel stopped for a token
-limit or a context length is truncated but not turn-limited, and with no reply it is
+limit is truncated but not turn-limited, and with no reply it is
 `verifier_error` -- an episode that ended for a reason the verdict's five arguments cannot
 see.  Measured in a live run: the wheel stamps `max_turns` at the turn cap and
 `agent_completed` on a normal end.  The export reads `stop_condition`, and `test_tl1` to
@@ -64,9 +64,9 @@ see.  Measured in a live run: the wheel stamps `max_turns` at the turn cap and
 
 **5. The one-liner is read from the document and dry-run.**  MP9's byte-for-byte clause
 needs a live run against a real model and cannot be closed here; what can be is that the fenced
-`eval poisson-tasks` command in `docs/verifiers-export.md` resolves under the wheel's own CLI
+`vf-run poisson-tasks` command in `docs/verifiers-export.md` resolves under the wheel's own CLI
 with `--dry-run`, and that the config it resolves to loads by the id, runs `null` in a
-subprocess with no harness named, pushes nothing, and declares an arm and seeds.
+subprocess with no harness named, holds no `push`, and declares an arm and seeds.
 *Escape hatch:* the fenced block's first line; `one_liner()` moves.
 
 **6. A run's egress is measured in the test process.**  The interception server and its
@@ -75,14 +75,13 @@ only holds for the whole run; the harness program and the tool server are child 
 loopback and are outside the guard, which is recorded and not claimed.
 
 **7. The resolved env config survives its own wire format.**  The first live run against a
-real model found this one: `resolve_env_config(env_config_data(cfg))` validates and is a
-fixed point.  It is the only place the config crosses a process boundary,
-and `--dry-run` -- which every other config test here goes through -- exits before the serve
-pool starts, so nothing else in this file reaches it.  The control, `test_w2`, is the same
-round trip on a config with no arm: its `task` is the export's own task config at its
-defaults, and on a tree whose taskset config does not re-declare `task` it is the base
-`TaskConfig`, so there `test_w2` passes while `test_w1` fails.
-*Escape hatch:* `env_config_data`'s name; `wire()` moves.
+real model found this one: `resolve_env_config` over the config's own JSON dump validates and is a
+fixed point.  The config a run saves is read back that way, and `--dry-run`, which every other
+config test here goes through, never reads one back, so nothing else in this file reaches it.  The
+control, `test_w2`, is the same round trip on a config with no arm: its `task` is the export's own
+task config at its defaults, and on a tree whose taskset config does not re-declare `task` it is
+the base `TaskConfig`, so there `test_w2` passes while `test_w1` fails. *Escape hatch:* how the
+config is dumped; `wire()` moves.
 
 Open, and not settled here
 --------------------------
@@ -124,7 +123,7 @@ import verifiers.v1 as vf
 
 from poisson_tasks.knobs import ArmSpec, arm_id, levels
 from poisson_tasks.tasks import FormatSpec, TaskBundle, generate, verify
-from tests.helpers import live_observations, seeded_nodes, turns_of
+from tests.helpers import live_observations, seeded_nodes, send_completion, turns_of
 
 REPO = Path(__file__).resolve().parents[1]
 THIS_FILE = Path(__file__).resolve()
@@ -139,7 +138,7 @@ ROOT_MODULE = "poisson_tasks"  # what the wheel's own transformation makes of it
 OLD_ID = "task-generator"
 MEASURED_HARNESS = "null"  # X9, the export's `export.MEASURED_HARNESS`
 TURN_LIMIT_STOP = "max_turns"  # `turn_limit_hit` is this stop reason (shape 4)
-TOKEN_STOPS = ("max_input_tokens", "max_output_tokens", "max_total_tokens", "context_length")
+TOKEN_STOPS = ("max_input_tokens", "max_output_tokens", "max_total_tokens")
 GEN_VERSION = "0"
 KEY_VAR = "POISSON_TASKS_TEST_KEY"
 STUB_SECRET = "stub-secret"
@@ -283,19 +282,19 @@ def fresh(code: str) -> str:
 # helpers: the wheel's own CLI, in dry-run
 # --------------------------------------------------------------------------
 
-EVAL_MAIN = "import sys; from verifiers.v1.cli.eval.main import main; main(sys.argv[1:])"
+EVAL_MAIN = "import sys; from verifiers.v1.cli.run import main; main(sys.argv[1:])"
 
 
 def dry_run(*args: str, env: dict[str, str] | None = None) -> dict[str, Any]:
-    """`eval <args> --dry-run`: the CLI resolves and validates the whole run config, writes
-    it and exits without a model call or a push.  Gives the resolved config."""
+    """`vf-run <args> --dry-run`: the CLI resolves and validates the whole run config, writes
+    it and exits without a model call.  Gives the resolved config."""
     with tempfile.TemporaryDirectory() as tmp:
         done = subprocess.run(
             [sys.executable, "-c", EVAL_MAIN, *args, "--dry-run", "-o", tmp],
             cwd=tmp, env={**os.environ, **(env or {})}, capture_output=True, text=True, timeout=300,
         )
         assert done.returncode == 0, (done.stdout + done.stderr)[-3000:]
-        files = list(Path(tmp).glob("*/configs/resolved/eval.json"))
+        files = list(Path(tmp).glob("*/configs/resolved/run.json"))
         assert len(files) == 1, files
         return json.loads(files[0].read_text(encoding="utf-8"))
 
@@ -305,25 +304,25 @@ def export_doc() -> str:
 
 
 def one_liner() -> str:
-    """The fenced `eval poisson-tasks` command in the export document, as one line."""
+    """The fenced `vf-run poisson-tasks` command in the export document, as one line."""
     for block in re.findall(r"```[^\n]*\n(.*?)```", export_doc(), re.S):
         lines = block.strip().splitlines()
-        if lines and f"eval {TASKSET_ID}" in lines[0]:
+        if lines and f"vf-run {TASKSET_ID}" in lines[0]:
             return " ".join(line.rstrip("\\").strip() for line in lines)
-    raise AssertionError(f"docs/verifiers-export.md has no fenced `eval {TASKSET_ID}` command")
+    raise AssertionError(f"docs/verifiers-export.md has no fenced `vf-run {TASKSET_ID}` command")
 
 
 DUMMY_ENV = {"MODEL": STUB_MODEL, "MODEL_BASE_URL": "http://127.0.0.1:9/v1", "MODEL_API_KEY": "k"}
 
 
 def one_liner_args() -> tuple[list[str], dict[str, str]]:
-    """The command's arguments after `uv run eval`, with every `$VAR` it names bound to a
+    """The command's arguments after `uv run vf-run`, with every `$VAR` it names bound to a
     dummy, and the environment those dummies make."""
     command = one_liner()
     names = set(re.findall(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?", command))
     env = {name: DUMMY_ENV.get(name, f"dummy-{name}") for name in names}
     words = shlex.split(os.path.expandvars(command) if not names else _expand(command, env))
-    assert words[:3] == ["uv", "run", "eval"], words[:3]
+    assert words[:3] == ["uv", "run", "vf-run"], words[:3]
     return words[3:], env
 
 
@@ -389,12 +388,7 @@ def stub_endpoint(script: Script) -> Iterator[tuple[str, list[dict[str, Any]]]]:
                 "choices": [{"index": 0, "message": message, "finish_reason": kind}],
                 "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
             }
-            data = json.dumps(out).encode("utf-8")
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
+            send_completion(self, out, body)
 
     server = HTTPServer(("127.0.0.1", 0), Stub)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -827,7 +821,7 @@ def test_mp4_3_the_pins_show_in_the_saved_config():
     """Why MP4 matters: a pin is in the saved run config, not only in source.  The same
     dry run, with nothing named but the id, resolves the taskset's own env and runs `null`
     in a subprocess (MP3 at the CLI)."""
-    env = dry_run(TASKSET_ID, "--no-push")["env"]
+    env = dry_run(TASKSET_ID)["env"]
     for path, (value, _reason) in declared_pins().items():
         assert str(dig(env, path)) == value, path
     assert env["taskset"]["id"] == TASKSET_ID
@@ -855,8 +849,8 @@ def test_mp5_2_a_named_runtime_wins_over_the_pin_and_the_other_pin_stays():
 
 
 def test_mp5_3_at_the_cli_the_pin_is_a_default_and_not_a_lock():
-    """Measured, not assumed: 0.3.1 deep-merges a role's flags over the declared instance."""
-    env = dry_run(TASKSET_ID, "--env.agent.harness.id", "bash", "--no-push")["env"]
+    """Measured, not assumed: verifiers deep-merges a role's flags over the declared instance."""
+    env = dry_run(TASKSET_ID, "--env.agent.harness.id", "bash")["env"]
     assert env["agent"]["harness"]["id"] == "bash"
 
 
@@ -946,7 +940,7 @@ def test_mp9_1_the_documented_one_liner_resolves_and_pins_the_run():
     assert config["env"]["id"] == ""
     assert config["env"]["agent"]["harness"]["id"] == MEASURED_HARNESS
     assert config["env"]["agent"]["runtime"]["type"] == "subprocess"
-    assert config["push"] is False
+    assert "push" not in config
     assert config["env"]["taskset"]["arm"], "the one-liner resolves to no arm"
     assert config["env"]["taskset"]["seeds"], "the one-liner resolves to no seeds"
     assert config["client"]["base_url"] == env.get("MODEL_BASE_URL", config["client"]["base_url"])
@@ -980,7 +974,7 @@ def wire(config: Any) -> dict[str, Any]:
     the far side rebuilds it with `resolve_env_config`.  That round trip happens in exactly
     one place, and `--dry-run` -- which every other config test here uses -- writes the
     resolved config and exits before the serve pool starts, so nothing else reaches it."""
-    return dict(importlib.import_module("verifiers.v1.serve.pool").env_config_data(config))
+    return dict(config.model_dump(mode="json"))
 
 
 def test_w1_the_resolved_env_config_survives_its_own_wire_format():
@@ -1043,7 +1037,7 @@ def test_tl1_a_max_turns_stop_without_a_reply_is_a_turn_limit(spec):
 
 
 @pytest.mark.parametrize("stop", TOKEN_STOPS)
-def test_tl2_a_token_or_context_stop_is_truncated_but_not_a_turn_limit(stop):
+def test_tl2_a_token_stop_is_truncated_but_not_a_turn_limit(stop):
     """The discriminating row: the same nodes, stopped for a token limit.  `is_truncated` is
     true for both; only `stop_condition` tells them apart, and the turn-limit read uses it."""
     bundle = generate(SPEC_D3, SEEDS[0])
