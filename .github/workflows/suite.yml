@@ -2,10 +2,12 @@
 # tests that drive Prove are skipped by name (tests/conftest.py), once with Prove installed,
 # where they run, and once on the plain install, with no verifiers extra, beside mcp 2, as the
 # fast lane's `plain` job installs it, where the tests tests/needs_verifiers.txt names are
-# reported as skipped. Each job first checks what it was installed with, so a job's name always
-# says what it ran against. The suite takes over an hour on a laptop and over four on a GitHub
-# runner, so pushes and pull requests run the fast lane in ci.yml instead, and here the suite is
-# cut into thirteen shards that run side by side, in each variant. It runs only when asked, from
+# reported as skipped. verifiers brings mcp 2 as well, so in all three the tests
+# tests/needs_mcp_1.txt names are reported as skipped too. Each job first checks what it was
+# installed with, so a job's name always says what it ran against. The suite takes over an hour on
+# a laptop and over four on a GitHub runner, so pushes and pull requests run the fast lane in
+# ci.yml instead, and here the suite is cut into thirteen shards that run side by side, in each
+# variant. It runs only when asked, from
 # the Actions tab or `gh workflow run suite.yml`, not on a schedule: a run is about 560
 # runner-minutes.
 #
@@ -21,9 +23,11 @@
 # extra and once without, and runs the fast lane's tests there: the digest and published-content
 # tests, whose literals hold the two generator hashes, the plain install's own tests, `serve`'s
 # and `test`'s tests, those of what `test` says an agent did, of the payments set in `sets/` and
-# of the train split and the held-out file included (without the extra its floor is the lowest
-# `mcp` 1 allowed, the one whose server API is furthest from the newest), and a wheel built from
-# the tree, installed at the same floors and started on a terminal.
+# of the train split and the held-out file included, and a wheel built from the tree, installed at
+# the same floors and started on a terminal. Without the extra its floor is the lowest `mcp` 1
+# allowed, the one whose server API is furthest from the newest, and it is the one job that has
+# `mcp` 1, so the tests tests/needs_mcp_1.txt names run there. With the extra `mcp` is 2.2.0,
+# since verifiers takes no other.
 #
 # The shards are the table in SHARDS: a number, a colon, and the test files that shard runs.
 # The last shard is `rest`: every file the other shards do not name, so a new test file runs
@@ -497,6 +501,7 @@ jobs:
             tests/test_sm_records.py tests/test_sm_init.py tests/test_sm_errors.py \
             tests/test_sm_never_asked.py tests/test_sm_cap.py tests/test_sm_stopped.py \
             tests/test_sn_*.py \
+            tests/test_o1_mcp_command.py tests/test_o2_pending_mcp_consent.py \
             tests/test_lr_*.py
       - name: The wheel, at the same versions, shows its first screen
         run: |
