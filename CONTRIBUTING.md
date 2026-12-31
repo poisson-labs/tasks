@@ -24,7 +24,8 @@ The `verifiers` extra is what runs a model, and most of the suite needs it. To i
 the suite is tested with, the ones CI's jobs without Prove use, add `-c constraints.txt` to the
 install. `constraints.txt` pins every package that install brings, at the version the whole suite
 last passed on; its header says how it is made again. The package's own dependencies keep floors
-and two pins (`tiktoken`, and `verifiers` in its extra) and no ceilings, and CI's jobs with Prove
+and two pins (`tiktoken`, and `verifiers` in its extra), and one ceiling (`renderers`, which
+`verifiers` 0.3.1 cannot be imported beside from 0.5.0 on), and CI's jobs with Prove
 install without the file, so a new release of a dependency is met there first.
 
 The plain install, without verifiers, is tested too, beside the `mcp` 2 a package such as the lab

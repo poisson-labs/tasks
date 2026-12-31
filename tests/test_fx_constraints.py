@@ -7,7 +7,8 @@ everything else than the release was tested with (eleven packages had moved thre
 none by a major version, which is why upper bounds would have caught none of it).  So:
 - `constraints.txt` pins every package a checkout's `pip install -e ".[dev]"` installs, at the
   version the whole suite last passed on, each version inside what the package itself asks for;
-- the package's own dependencies keep their floors and their two pins, and gain no ceiling, so
+- the package's own dependencies keep their floors and their two pins, and have no ceiling but
+  one, `renderers` in the verifiers extra, which verifiers 0.3.1 needs to be imported at all, so
   an install into an environment you already have resolves as before, and every published Prove
   still installs beside it;
 - CI's jobs without Prove install from the file, and the jobs with Prove do not, so they still
@@ -80,7 +81,7 @@ def test_neither_tasks_nor_prove_is_constrained() -> None:
     assert "poisson-prove" not in pins and "proofload" not in pins
 
 
-def test_the_package_metadata_keeps_its_floors_and_two_pins_and_gains_no_ceiling() -> None:
+def test_the_package_metadata_keeps_its_floors_and_two_pins_and_has_one_ceiling() -> None:
     ceilings = []
     exact = []
     # verifiers' pin moved into its extra, which is read beside the plain list and the prove
@@ -93,7 +94,9 @@ def test_the_package_metadata_keeps_its_floors_and_two_pins_and_gains_no_ceiling
                 ceilings.append(text)
             if spec.operator == "==":
                 exact.append(canonicalize_name(requirement.name))
-    assert ceilings == [], ceilings
+    # Retrofitted 2026-12-31: verifiers 0.3.1 cannot be imported beside renderers 0.5.0, so its
+    # extra holds renderers below that. No other requirement has a ceiling.
+    assert ceilings == ["renderers>=0.2.0,<0.5; python_version < '3.14'"], ceilings
     assert sorted(exact) == ["tiktoken", "verifiers"], exact
     assert PROJECT["optional-dependencies"]["prove"] == ["poisson-prove>=0.7.5"]
 

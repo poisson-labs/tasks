@@ -6,7 +6,8 @@ The invariants.
   (`tiktoken`, `pyyaml`, `rich`, `questionary`, `prompt-toolkit`, `mcp`, `pydantic`, `anyio`,
   `starlette`, `uvicorn`), each
   a floor with no ceiling but `tiktoken`'s exact pin; `verifiers` appears only under
-  `extra == "verifiers"`, as `==0.3.1`, alone in that extra; the `prove` extra is
+  `extra == "verifiers"`, as `==0.3.1`, and beside it only `renderers`, held below the
+  0.5.0 that verifiers 0.3.1 cannot be imported with; the `prove` extra is
   `poisson-prove>=0.7.5` alone, the first that compares what `export --to prove` stores; the only
   exact pins are `tiktoken` and `verifiers`; `Requires-Python`
   is `>=3.11`, with no upper bound, and the classifiers name 3.11, 3.12 and 3.13.  `mcp` is
@@ -158,13 +159,14 @@ def test_lr_6_mcps_floor_admits_both_majors(built_wheel: Path) -> None:
         assert mcp.specifier.contains(version), (mcp, version)
 
 
-def test_lr_6_verifiers_is_only_in_its_extra_and_alone_there(built_wheel: Path) -> None:
+def test_lr_6_verifiers_is_only_in_its_extra_with_the_renderers_it_can_import(built_wheel: Path) -> None:
     found = [(extra_of(r), str(r.specifier)) for r in requirements(built_wheel)
              if canonicalize_name(r.name) == "verifiers"]
     assert found == [("verifiers", "==0.3.1")], found
     in_extra = [canonicalize_name(r.name) for r in requirements(built_wheel)
                 if extra_of(r) == "verifiers"]
-    assert in_extra == ["verifiers"], in_extra
+    # Retrofitted 2026-12-31: verifiers 0.3.1 cannot be imported beside renderers 0.5.0.
+    assert sorted(in_extra) == ["renderers", "verifiers"], in_extra
     assert sorted(metadata(built_wheel).get_all("Provides-Extra") or []) == [
         "dev", "prove", "verifiers"]
 
@@ -181,7 +183,10 @@ def test_lr_6_the_only_exact_pins_are_tiktoken_and_verifiers(built_wheel: Path) 
     assert exact == ["tiktoken", "verifiers"], exact
     ceilings = [str(r) for r in requirements(built_wheel) if extra_of(r) != "dev"
                 and any(s.operator in ("<", "<=", "~=", "!=", "===") for s in r.specifier)]
-    assert ceilings == [], ceilings
+    # Retrofitted 2026-12-31: one ceiling, on what verifiers 0.3.1 imports.
+    assert [Requirement(text).name for text in ceilings] == ["renderers"], ceilings
+    (renderers,) = [r.specifier for r in requirements(built_wheel) if r.name == "renderers"]
+    assert renderers == SpecifierSet(">=0.2.0,<0.5"), renderers
 
 
 def test_lr_6_python_stays_3_11_to_3_13(built_wheel: Path) -> None:
