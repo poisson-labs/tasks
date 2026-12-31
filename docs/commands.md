@@ -1029,10 +1029,15 @@ jobs:
           AGENT: python my_agent.py
           # A key your agent needs goes here: OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
-          code=0
-          poisson-tasks test --agent "$AGENT" --jobs 4 --junit results.xml > result.txt || code=$?
+          set +e
+          poisson-tasks test --agent "$AGENT" --jobs 4 --junit results.xml 2>&1 > result.txt | tee errors.txt >&2
+          code=${PIPESTATUS[0]}
+          set -e
           cat result.txt
-          { echo '```'; cat result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          # Exit 0 and 4 are results; at any other the summary holds the error too.
+          { echo '```'; cat result.txt
+            case "$code" in 0|4) ;; *) tail -n 20 errors.txt ;; esac
+            echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           if [ "$code" -eq 4 ]; then
             why=$(awk '/^failed  / { sub(/^failed  /, ""); printf "%s", $0 }
                        /^  [a-z]+:[^ ]+ .* passed ·/ { printf "; %s %s of %s passed", $1, $2, $4 }' result.txt)
@@ -1049,7 +1054,7 @@ jobs:
           path: results.xml
 ```
 
-The step ends with the gate's own exit code, so the check is red when the gate is not met. The job's summary holds the result as printed, and the pull request's checks show one error that says which level failed, how many passed and what the gate needs. This is the error for the [payments set](https://github.com/poisson-labs/tasks/tree/main/sets/payments-back-office) and an agent that repeats a refund after a timeout (`python -m poisson_tasks.agent_example --blind-retry`):
+The step ends with the gate's own exit code, so the check is red when the gate is not met. The job's summary holds the result as printed, or the error when the test could not start or finish, and the pull request's checks show one error that says which level failed, how many passed and what the gate needs. This is the error for the [payments set](https://github.com/poisson-labs/tasks/tree/main/sets/payments-back-office) and an agent that repeats a refund after a timeout (`python -m poisson_tasks.agent_example --blind-retry`):
 
 ```text
 ::error title=Agent gate::100 of 110 attempts passed on payments-back-office; the gate needs every one; landed:l1 0 of 10 passed
