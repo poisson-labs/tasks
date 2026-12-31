@@ -51,7 +51,7 @@ src/poisson_tasks/data/*.tiktoken
 # The example sweep writes its registration, registry module and run store here.
 examples/**/example-store/
 
-# `eval` writes each run's folder (configs, traces, logs) into the working directory,
+# `vf-run` writes each run's folder (configs, traces, logs) into the working directory,
 # `--dry-run` included.
 outputs/
 
