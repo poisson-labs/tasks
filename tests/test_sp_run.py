@@ -4,11 +4,17 @@
   request sent, and the line names the two ways on; with a price, or with `--token-cap`, it is not;
 - **SP2**: a key the provider refuses, a model it does not have and an endpoint out of reach show
   the plan and its cost first, as a key that is not set does, with the words and the exit code they
-  had, and `--json` has the plan's figures.
+  had, and `--json` has the plan's figures;
+- **SP3**: on a terminal the progress line is drawn again while no attempt ends, on the one line it
+  has; in a pipe it prints what it printed.
 """
 
 from __future__ import annotations
 
+import io
+import re
+import sys
+import time
 from collections.abc import Iterator
 from typing import Any
 
@@ -140,3 +146,84 @@ def test_sp2_the_document_has_the_plans_figures(
     plan = strict_json(_call(["run", "--dry-run", "--offline", "--json"], monkeypatch).out)
     for key in ("episodes", "left", "model", "estimate", "cap"):
         assert held[key] == plan[key], key
+
+
+# ---------------------------------------------------------------------------
+# the progress line
+# ---------------------------------------------------------------------------
+
+
+class _Stream(io.StringIO):
+    encoding = "utf-8"
+
+    def __init__(self, tty: bool) -> None:
+        super().__init__()
+        self.tty = tty
+
+    def isatty(self) -> bool:
+        return self.tty
+
+
+EVENT = {"episodes_done": 1, "arm": "depth:d1", "spend": None}
+
+
+def _plain(tty: bool, monkeypatch: pytest.MonkeyPatch, quiet: float, width: str = "100") -> str:
+    """What the plain look writes for a run of two attempts, `quiet` seconds before the first."""
+    from poisson_tasks.cli import _plain as look
+
+    stream = _Stream(tty)
+    monkeypatch.setattr(sys, "stderr", stream)
+    monkeypatch.setenv("COLUMNS", width)
+    ui = look.PlainUI(PROG)
+    with ui.progress(total=2, arms=(), folder="") as progress:
+        time.sleep(quiet)
+        progress.advance(EVENT)
+        progress.advance({**EVENT, "episodes_done": 2})
+    return stream.getvalue()
+
+
+def test_sp3_the_plain_line_goes_on_while_no_attempt_ends(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    text = _plain(True, monkeypatch, 2.6)
+    before = text.split("1/2 episodes")[0]
+    clocks = re.findall(r"\r  0/2 episodes · (\d+) s", before)
+    assert clocks[0] == "0" and int(clocks[-1]) >= 2, text
+    assert "\n" not in text.rstrip("\n"), text
+
+
+def test_sp3_a_line_wider_than_the_terminal_is_not_drawn_again(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    text = _plain(True, monkeypatch, 2.2, width="20")
+    assert text.split("1/2 episodes")[0].count("0/2 episodes") == 1, text
+
+
+def test_sp3_a_pipe_gets_the_lines_it_got(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    text = _plain(False, monkeypatch, 2.2)
+    assert [line.split(" · ")[0] for line in text.splitlines()] == [
+        "  1/2 episodes", "  2/2 episodes"], text
+    assert "\r" not in text
+
+
+def test_sp3_the_pretty_line_reads_its_clock_each_time_it_is_drawn(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from rich.console import Console
+
+    from poisson_tasks.cli import _pretty
+
+    now = [100.0]
+    monkeypatch.setattr(_pretty.time, "monotonic", lambda: now[0])
+    ui = type("Ui", (), {"stderr": Console(file=_Stream(False), width=100)})()
+    progress = _pretty._Progress(ui, total=2, arms=(), folder="")
+    progress._summarise(0)
+
+    def drawn() -> str:
+        with ui.stderr.capture() as captured:
+            ui.stderr.print(progress.live.get_renderable())
+        return captured.get()
+
+    first = drawn()
+    now[0] += 45
+    assert "0/2 episodes · 0 s" in first and "0/2 episodes · 45 s" in drawn(), drawn()

@@ -589,9 +589,15 @@ class _Progress:
             self.done[arm] = kept
             self.passed[arm] = 0
             self.tasks[arm] = self.bars.add_task(arm, total=count, completed=kept, passed="")
-        self.summary = Text()
-        self.live = Live(Group(self.bars, self.summary), console=ui.stderr, transient=True,
+        self.so_far = ""
+        self.live = Live(Group(self.bars, self), console=ui.stderr, transient=True,
                          refresh_per_second=12)
+
+    def __rich__(self) -> Text:
+        """The summary line, its clock read each time the display is drawn, so it goes on while
+        no attempt ends."""
+        return Text(f"  {self.so_far} · {_format.duration(time.monotonic() - self.started)}",
+                    style="dim")
 
     def __enter__(self) -> _Progress:
         for arm in self.tasks:
@@ -633,9 +639,7 @@ class _Progress:
                 self.passed[arm] += 1
 
     def _summarise(self, done: int, spent: str = "") -> None:
-        self.summary.plain = (f"  {done}/{self.total} episodes{spent} · "
-                              f"{_format.duration(time.monotonic() - self.started)}")
-        self.summary.stylize("dim")
+        self.so_far = f"{done}/{self.total} episodes{spent}"
 
     def advance(self, event: Mapping[str, Any]) -> None:
         arm = str(event.get("arm", ""))
