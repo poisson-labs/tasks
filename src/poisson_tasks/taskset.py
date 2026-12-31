@@ -9,7 +9,7 @@ the id to the package root, whose ``__all__`` points here, and finds one ``Tasks
 
 The taskset is ``poisson_tasks.export.ExportTaskset``, re-exported and unchanged: one task
 per declared seed, scored by the export's own ``strict`` reward (X4).  The ``Env`` is the wheel's
-single-agent env with a config that pins what the section below lists, because at 0.3.1 a
+single-agent env with a config that pins what the section below lists, because a
 taskset's default harness is ``bash`` unless its own ``Env`` says otherwise, and
 ``AgentConfig.runtime`` defaults to a hosted sandbox (both read at source in the wheel).
 
@@ -34,6 +34,8 @@ config, and a flag on the command line overrides any of them.
   failure while it burns tokens.  At the cap it stops as `max_turns`, which the verdict labels
   `turn_limit`, the model's own failure.  Ordinary episodes of both calibrated models end
   within 18 calls, so the cap binds only an episode that does not stop.
+- `agent.checkpoint` = `None` -- verifiers 0.5.2 turns rollout checkpoints on by default; on this
+  harness and runtime none can be taken, and every run would log that it is off.
 
 Nothing here imports Prove: the standalone path needs no extra.
 """
@@ -73,7 +75,7 @@ class PoissonTasksEnvConfig(_vf.SingleAgentEnvConfig):
 
     agent: _vf.AgentConfig = _vf.AgentConfig(
         harness={"id": _MEASURED_HARNESS}, runtime={"type": "subprocess"},
-        max_turns=MAX_MODEL_CALLS,
+        max_turns=MAX_MODEL_CALLS, checkpoint=None,
     )
 
 
