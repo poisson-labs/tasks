@@ -15,7 +15,7 @@ Each task asks a model to move one record of a small mock ledger up a ladder of 
 pip install "poisson-tasks[verifiers]"
 ```
 
-The `verifiers` extra is what runs a model; `pip install poisson-tasks` alone makes tasks, checks them and reads cards. That needs a 3.6 MB file, fetched once by `init` or by `poisson-tasks doctor --fix --yes`. verifiers holds `mcp` below 2: where another package needs `mcp` 2, give the extra an environment of its own (`uv tool install "poisson-tasks[verifiers]"`).
+The `verifiers` extra is what runs a model; `pip install poisson-tasks` alone makes tasks, checks them and reads cards. That needs a 3.6 MB file, fetched once by `init` or by `poisson-tasks doctor --fix --yes`. verifiers needs exactly `mcp` 2.2.0 and `openai` below 3: where another package needs another, give the extra an environment of its own (`uv tool install "poisson-tasks[verifiers]"`).
 
 **2. Open it.** `poisson-tasks` with no command opens a guided session in your terminal. Nothing calls a model until you say yes to a run's cost.
 
@@ -154,7 +154,7 @@ Two cards ship inside the package, for `gpt-5-nano` and `Qwen3-8B`: depth and th
 From Python, the plain install makes, judges and reads tasks; the taskset verifiers loads (`poisson_tasks.taskset`) and `export --to verifiers` need the `verifiers` extra.
 
 - [python.md](https://github.com/poisson-labs/tasks/blob/main/docs/python.md): everything the command does is a library: make a task, judge an answer, check a contrast, rebuild a published card, read your own tools.
-- [verifiers-export.md](https://github.com/poisson-labs/tasks/blob/main/docs/verifiers-export.md): running the tasks under verifiers' own `eval`: the taskset's id, the signals it reports, and the harness the numbers were measured under.
+- [verifiers-export.md](https://github.com/poisson-labs/tasks/blob/main/docs/verifiers-export.md): running the tasks under verifiers' own `vf-run`: the taskset's id, the signals it reports, and the harness the numbers were measured under.
 
 ## What is not claimed
 

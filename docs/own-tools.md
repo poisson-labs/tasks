@@ -169,7 +169,7 @@ plan  20 episodes against gpt-6-luna: about $0.007, and the run stops at $1.00
   cost        about $0.007 expected · the run stops at $1.00
   cache       …
   estimate    from the published gpt-5-nano card: its per-call usage on the built-in tasks, scaled to your tools' size; your model's usage will differ, and the cap is what holds
-  harness     the first episode sets up uv with astral.sh's installer unless uv 0.6.10 or later is already on your PATH, and fetches four packages and their dependencies from PyPI
+  harness     the first episode sets up uv with astral.sh's installer unless uv 0.6.10 or later is already on your PATH, and fetches six packages and their dependencies from PyPI
   folder      runs/first-look-gpt-6-luna (a new run)
 ```
 
@@ -512,7 +512,7 @@ poisson-tasks verify --self-check --arm depth:d1 --task 1
 
 ### `export`
 
-`export --to verifiers` writes eval configs that name the taskset `poisson-tasks-own` and carry your set whole, so verifiers' own `eval` can run them; [verifiers-export.md](verifiers-export.md) describes the command.
+`export --to verifiers` writes eval configs that name the taskset `poisson-tasks-own` and carry your set whole, so verifiers' own `vf-run` can run them; [verifiers-export.md](verifiers-export.md) describes the command.
 
 ### `doctor`
 
