@@ -630,9 +630,10 @@ def build_parser(prog: str) -> argparse.ArgumentParser:
         "export", "write the configs another runner reads, or two finished runs to compare",
         "Writes the plan's tasks as configs another runner reads: with --to verifiers, one "
         "eval config per level, each the one run uses for that level, and prints the command "
-        "that runs it. Run that way, eval leaves out what run adds: the plan, the spend cap, "
+        "that runs it. Run that way, vf-run leaves out what run adds: the plan, the spend cap, "
         "the instrument tally, the out-of-credit stop, the failure-streak stop and the "
-        "watchdog, and it exits 0 when every episode errored. With --to prove, it takes two "
+        "watchdog, and it sends the token limit as max_tokens, which OpenAI's reasoning models "
+        "refuse. With --to prove, it takes two "
         "folders that test wrote instead, one for each version of your agent, puts both runs in "
         "a Poisson Prove store and prints the command that compares them.",
         ["export --to verifiers", "export --to verifiers --out configs/",

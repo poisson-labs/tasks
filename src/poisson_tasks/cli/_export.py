@@ -4,7 +4,7 @@ Two targets, each with options of its own, and one that belongs to the other is 
 
 `--to verifiers`, the default: one eval config per arm, each the one `run` uses for that arm,
 written as JSON (TOML cannot carry a plain arm's missing control arm), and the command that
-runs it, with verifiers' `eval` by absolute path.  Beside them, `produced_by.json`: what produces
+runs it, with verifiers' `vf-run` by absolute path.  Beside them, `produced_by.json`: what produces
 the plan's tasks (`provenance.produced_by`), with no time in it, so two exports of one plan write
 the same bytes.  The configs carry nothing of it, since they are what `run` sends.  It reads no
 key and opens no socket: a config that would send a key over plain http to another machine is
@@ -44,34 +44,32 @@ from poisson_tasks.cli._result import Part, Refusal, Result, Row, Stopped, Usage
 
 SCHEMA = "poisson-tasks.export/1"
 LEAVES_OUT = (
-    "run that way, eval leaves out what run adds (the plan, the instrument tally, the "
-    "out-of-credit stop, the failure-streak stop and the watchdog), and it exits 0 when every "
-    "episode errored"
+    "run that way, vf-run leaves out what run adds (the plan, the instrument tally, the "
+    "out-of-credit stop, the failure-streak stop and the watchdog), and it sends the token limit "
+    "as max_tokens, which OpenAI's reasoning models refuse"
 )
 DISPLAY = (
-    "eval marks [success ] on every episode that ended without an error, whatever it scored "
-    "(reward= is the score), and its usage line counts each conversation once, so the dollars "
-    "it implies are less than the run spent"
+    "vf-run counts an episode ok when it ended without an error, whatever it scored (mean reward "
+    "is the score); an episode that outgrew the model's context window counts as ok with a reward "
+    "of 0; it exits 1 when any episode did not end ok, and prints no usage: the card and run are "
+    "where the cost is"
 )
-"""What verifiers 0.3.1's `eval` display means (#30).  Both words are verifiers': the label is
-`"error" if t.has_error else "success"` and the usage line sums `num_input_tokens`, the input
-counted once, where every model call sends the conversation again and is billed for it.  The
-card and `run` price each call's own usage, and the page `docs/verifiers-export.md` says where
-the real figure is.  `tests/test_fx_export_display_note.py` holds the note to the installed
-verifiers."""
+"""What the one line `vf-run` closes with means: `N/M episodes ok, mean reward R: <folder>`.
+`tests/test_fx_export_display_note.py` holds the note to the installed verifiers."""
 SPENDS = ("Each of these runs calls the model and spends money with no cap; {run} is the way "
           "with a cap.")
 """The warning printed right above the commands (pass two's N6), in plain English."""
 
 
-def _eval_path() -> Path:
+def _run_program() -> Path:
+    """verifiers' own program that runs a config, from the environment this Python is in."""
     scripts = Path(sysconfig.get_path("scripts"))
-    program = scripts / "eval"
+    program = scripts / "vf-run"
     if program.is_file():
         return program
     raise Refusal(
-        f"verifiers' eval is not beside this Python ({program} is not there); install verifiers "
-        "in this environment and run again"
+        f"verifiers' vf-run is not beside this Python ({program} is not there); install "
+        "verifiers in this environment and run again"
     )
 
 
@@ -206,7 +204,7 @@ def export(ctx: Context) -> Result:
     paths = [folder / f"{spec.split}-{arm_folder(spec)}.json" for spec in plan.arms]
     record_path = folder / f"{split_prefix(split_of(plan))}produced_by.json"
     refuse_overwrite([*paths, record_path], args.force, ctx, "export", "--to", "verifiers")
-    program = _eval_path()
+    program = _run_program()
     try:
         record = provenance.produced_by(plan)
     except ValueError as refused:

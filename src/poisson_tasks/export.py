@@ -614,7 +614,7 @@ def task_from_bundle(bundle: _TaskBundle) -> ExportTask:
 # ---------------------------------------------------------------------------
 
 
-# What a run with no arm or no seeds is told, in the command line's terms: `eval` is where a
+# What a run with no arm or no seeds is told, in the command line's terms: `vf-run` is where a
 # taskset gets iterated with nothing declared.  A caller of `load` in Python still meets
 # `arm_spec`'s own refusal of a missing arm, which speaks to that caller.
 _NO_ARM = (
@@ -635,7 +635,7 @@ class ExportTaskset(_vf.Taskset[ExportTask, ExportTasksetConfig]):
 
     In the order declared, and in no other: nothing here reorders a measurement's tasks,
     and the module calls nothing named `shuffle` (X8).  `Taskset.shuffle` is an
-    inherited view this class cannot remove, and `eval --shuffle` is the user's flag;
+    inherited view this class cannot remove, and `vf-run --select.shuffle` is the user's flag;
     what the measurement path iterates is the adapter's concern, not this class's.
     """
 
@@ -644,9 +644,9 @@ class ExportTaskset(_vf.Taskset[ExportTask, ExportTasksetConfig]):
     def __iter__(self) -> _Iterator[ExportTask]:
         """The wheel's iteration, refused when the config declares no arm or no seeds.
 
-        A real `eval` run lists its taskset through here before it starts anything that could
+        A real `vf-run` run lists its taskset through here before it starts anything that could
         call a model, so the refusal comes before any model call.  It is here and not in the
-        config, because `eval --dry-run` validates the config and must keep accepting both; and
+        config, because `vf-run --dry-run` validates the config and must keep accepting both; and
         not in `load`, which yields nothing for an empty seed list (X8).  A view the wheel makes
         (`head`, `shuffle`) is a copy of this taskset and iterates through here too.
         """

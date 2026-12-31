@@ -1,9 +1,9 @@
-"""The taskset the id ``poisson-tasks`` names, and the ``Env`` that makes ``eval`` run the
+"""The taskset the id ``poisson-tasks`` names, and the ``Env`` that makes ``vf-run`` run the
 measured harness with no flag.
 
 The model path's first layer: a hosted model over an API, no GPU (the cases in
 `tests/test_tg_m5_standalone.py`).  A stranger installs the package, names an
-OpenAI-compatible endpoint and runs ``uv run eval poisson-tasks ...``: the wheel resolves
+OpenAI-compatible endpoint and runs ``uv run vf-run poisson-tasks ...``: the wheel resolves
 the id to the package root, whose ``__all__`` points here, and finds one ``Taskset`` and one
 ``Env``.
 
@@ -17,7 +17,7 @@ Pins
 ----
 Every field this module's env config sets away from the wheel's own single-agent default is
 listed here, one line each, with the reason.  Nothing else is pinned: a stranger's run
-differs from a plain ``eval`` of this taskset in exactly these, each shows in the run's saved
+differs from a plain ``vf-run`` of this taskset in exactly these, each shows in the run's saved
 config, and a flag on the command line overrides any of them.
 
 - `agent.harness.id` = `null` -- the measured harness; the default is otherwise `bash` (X9).

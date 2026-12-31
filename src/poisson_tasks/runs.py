@@ -717,7 +717,7 @@ class SpendLedger:
 
 
 def verifiers_config(plan: Plan, arm: ArmSpec) -> dict[str, Any]:
-    """The verifiers eval config for one arm of the plan, as a mapping `eval @` reads: the taskset
+    """The verifiers eval config for one arm of the plan, as a mapping `vf-run @` reads: the taskset
     id, the arm as its six-field mapping, the seeds, the attempts, the model, the endpoint and
     the key's variable's name, the declared decoding without its "not sent" fields, and the
     turn cap.  `run_plan` runs each arm with this config, apart from `run.*`,
