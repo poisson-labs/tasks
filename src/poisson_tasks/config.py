@@ -2301,8 +2301,11 @@ def own_file_path(own: OwnConfig, root: str | os.PathLike[str] | None = None) ->
 
 def names_a_refused_tool(own: OwnConfig, reading: Any) -> tuple[str, str] | None:
     """The setting of `[own]` that names a tool of the file which Tasks refused, and the words for
-    it with the reason, or `None`.  Such a tool is in the file and not in the set."""
-    refused = {each.name: " ".join(each.reason.splitlines()) for each in reading.refused}
+    it with the reason, or `None`.  Such a tool is in the file and not in the set: a name the file
+    gives twice is refused the second time, and names the first tool."""
+    in_the_set = {tool.name for tool in reading.toolset.tools}
+    refused = {each.name: " ".join(each.reason.splitlines()) for each in reading.refused
+               if each.name not in in_the_set}
     for key, named in (
         ("own.read", own.read),
         ("own.write", own.write),

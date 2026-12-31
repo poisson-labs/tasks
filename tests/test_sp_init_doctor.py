@@ -13,13 +13,15 @@
 - **SP8**: with no key set `init` says that setup goes on, and where the key is needed; `run`'s own
   words stay;
 - **SP9**: a tool that Tasks refused, named as one that reads or writes, is said to be refused, and
-  why, by `init`, `doctor`, `run` and `generate`.
+  why, by `init`, `doctor`, `run` and `generate`.  A name that the file gives twice is in the set,
+  by its first tool, and only the second is refused, so naming it is taken.
 """
 
 from __future__ import annotations
 
 import json
 from collections.abc import Iterator, Sequence
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -241,6 +243,7 @@ READ = o2.read_tool("get_order", {"order_id": {"type": "string", "minLength": 1}
 WRITE = o2.write_tool("send_refund", {"order_id": {"type": "string", "minLength": 1},
                                       "amount": {"type": "integer"}}, ["order_id", "amount"])
 LEDGER = o2.read_tool("get_ledger", {"day": {"type": "string"}}, ["day"])
+ACME = Path(__file__).with_name("fixtures") / "o1" / "acme-mcp-tools-list.json"
 WHY = "a tool Tasks refused: its argument schema uses oneOf"
 
 
@@ -305,3 +308,53 @@ def test_sp9_a_name_the_file_does_not_have_keeps_its_words(
     _with_a_refused_tool(world)
     ran = _call([*OWN, "--own-read", "get_nothing"], monkeypatch)
     assert ran.code == 1 and "'get_nothing' is not a tool of the set" in ran.err, ran
+
+
+FLOW = "get_order.order_id:refund_order.order_id"
+NAMED = {
+    "read": ("get_order", ["--own-read", "get_order"]),
+    "write": ("refund_order", ["--own-write", "refund_order"]),
+    "intents": ("refund_order", ["--own-intent", "refund_order=refund a customer's order"]),
+    "flow": ("get_order", ["--own-flow", FLOW]),
+    "flow, into it": ("refund_order", ["--own-flow", FLOW]),
+}
+"""Each setting of `[own]` that names a tool: the tool, and the flag that names it."""
+ACME_INIT = ["init", *nc.QUIET, "--own-file", "tools.json", "--recipe", "custom", "--knob",
+             "faults", "--levels", "1", "--tasks-per-level", "1"]
+
+
+def _acme(world: World, change: Any) -> None:
+    held = json.loads(ACME.read_text(encoding="utf-8"))
+    change(held["tools"])
+    (world.work / "tools.json").write_text(json.dumps(held), encoding="utf-8")
+
+
+def _named(tools: list[dict[str, Any]], name: str) -> dict[str, Any]:
+    return next(tool for tool in tools if tool["name"] == name)
+
+
+@pytest.mark.parametrize("setting", list(NAMED))
+def test_sp9_a_name_given_twice_is_taken_by_its_first_tool(
+    setting: str, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    name, flags = NAMED[setting]
+    _acme(world, lambda tools: tools.append(dict(_named(tools, name))))
+    ran = _call([*ACME_INIT, *flags], monkeypatch)
+    assert ran.code == 0, ran
+    assert f"{name}: refused, its name repeats an earlier tool's" in " ".join(ran.err.split()), ran
+    assert name in (world.work / "tasks.toml").read_text(encoding="utf-8")
+    for argv in (["doctor", "--offline"], ["generate"]):
+        ran = _call(argv, monkeypatch)
+        assert ran.code == 0 and "a tool Tasks refused" not in ran.out + ran.err, ran
+
+
+@pytest.mark.parametrize("setting", list(NAMED))
+def test_sp9_a_refused_name_that_is_not_in_the_set_is_refused_under_every_setting(
+    setting: str, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    name, flags = NAMED[setting]
+    _acme(world, lambda tools: _named(tools, name)["inputSchema"].update(
+        oneOf=[{"required": ["order_id"]}]))
+    ran = _call([*ACME_INIT, *flags], monkeypatch)
+    assert ran.code == 1 and not (world.work / "tasks.toml").exists(), ran
+    assert f"tools.json: {flags[0]} names {name}, {WHY}" in " ".join(ran.err.split()), ran
