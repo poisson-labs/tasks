@@ -1,5 +1,8 @@
 """What `init` and `doctor` say to a person who sets up, and what each leads to.
 
+- **SP4**: when the provider says it has no model of the name, `init` asks for the name again at its
+  questions, and with `--yes` writes the file, says that `run` refuses it and what to do, and does
+  not name `run` as the next step;
 - **SP5**: on your own tools `init` ends on both ways on, `test` first, and `doctor` has a line for
   `test` and one for `run`, each ready or not by itself; what only a run needs does not make it say
   "not ready", and what a test needs does;
@@ -14,14 +17,16 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from typing import Any
 
 import pytest
 
 from tests import nc_support as nc
 from tests import o2_support as o2
+from tests.fd2_fakes import FakeServer
 from tests.fd5_support import (
+    Answers,
     NoStdin,
     Ran,
     World,
@@ -34,12 +39,30 @@ from tests.fd5_support import (
 __all__ = ["world"]
 
 PROG = "poisson-tasks"
+VARIABLE = "STANDIN_API_KEY"
 MADE_UP = "not-a-key"
+LIST = "/v1/models"
 AGENT = "poisson-tasks test --agent 'python my_agent.py'"
+
+
+@pytest.fixture
+def server() -> Iterator[FakeServer]:
+    made = FakeServer().route(LIST, 200, {"data": [{"id": "desk-1"}]})
+    yield made
+    made.close()
 
 
 def _call(argv: Sequence[str], monkeypatch: pytest.MonkeyPatch, stdin: Any = None) -> Ran:
     return invoke(list(argv), prog=PROG, monkeypatch=monkeypatch, stdin=stdin or NoStdin())
+
+
+def _init(server: FakeServer, *more: str, model: str = "desk-1") -> list[str]:
+    return ["init", "--provider", "openai-compatible", "--base-url", f"{server.url}/v1",
+            "--api-key-env", VARIABLE, "--model", model, *more]
+
+
+SMALL = ("--recipe", "custom", "--knob", "depth", "--levels", "1", "--tasks-per-level", "1",
+         "--no-price")
 
 
 def _row(out: str, label: str) -> str:
@@ -47,6 +70,62 @@ def _row(out: str, label: str) -> str:
     found = nc.row(out, label)
     assert found is not None, out
     return found
+
+
+# ---------------------------------------------------------------------------
+# a model the provider does not have
+# ---------------------------------------------------------------------------
+
+
+def test_sp4_yes_writes_the_file_and_does_not_lead_to_a_run(
+    server: FakeServer, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(VARIABLE, MADE_UP)
+    ran = _call(_init(server, "--yes", *SMALL, model="dekk-1"), monkeypatch)
+    assert ran.code == 0 and (world.work / "tasks.toml").is_file(), ran
+    said = _row(ran.out, "key")
+    assert "has no model named dekk-1" in said and "[model]" not in said, ran
+    assert ("so poisson-tasks run refuses this file; run init again with --force and the name it "
+            "has") in " ".join(ran.out.split()), ran
+    assert next_commands(ran.out) == [], ran
+
+
+def test_sp4_a_name_the_provider_has_leads_to_a_run(
+    server: FakeServer, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(VARIABLE, MADE_UP)
+    ran = _call(_init(server, "--yes", *SMALL), monkeypatch)
+    assert ran.code == 0 and next_commands(ran.out) == ["poisson-tasks run"], ran
+
+
+@pytest.mark.parametrize(("typed", "kept", "asked"), [
+    (["desk-1"], "desk-1", 1), (["dsk-1", "desk-1"], "desk-1", 2), ([""], "dekk-1", 1)],
+    ids=["the right name", "wrong again", "Enter keeps it"])
+def test_sp4_the_questions_ask_for_the_name_again(
+    typed: list[str], kept: str, asked: int, server: FakeServer, world: World,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(VARIABLE, MADE_UP)
+
+    class Typed(Answers):
+        """Enter at every question, and `typed` at the one for the name again."""
+
+        def readline(self, size: int | None = -1) -> str:  # type: ignore[override]
+            import sys
+            frame = sys._getframe(1)
+            while frame is not None and frame.f_code.co_name != "ask":
+                frame = frame.f_back  # type: ignore[assignment]
+            question = "" if frame is None else str(frame.f_locals["question"])
+            if question.startswith("The model's name again"):
+                self.reads += 1
+                return typed[self.reads - 1] + "\n"
+            return "\n"
+
+    stdin = Typed()
+    ran = _call(_init(server, *SMALL, model="dekk-1"), monkeypatch, stdin)
+    assert ran.code == 0, ran
+    assert stdin.reads == asked, ran
+    assert f'name = "{kept}"' in (world.work / "tasks.toml").read_text(encoding="utf-8"), ran
 
 
 # ---------------------------------------------------------------------------

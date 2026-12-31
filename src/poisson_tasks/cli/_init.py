@@ -26,6 +26,7 @@ no tool that writes the line says that, since a task targets a write.
 
 from __future__ import annotations
 
+import dataclasses
 import datetime
 import os
 import sys
@@ -311,7 +312,7 @@ def init(ctx: Context) -> Result:
         rows.append(Row("tokenizer", "not fetched, so the plan's estimate cannot be shown; "
                                      f"{ctx.command('doctor', '--fix', '--yes', settings=False)} "
                                      "fetches it"))
-    rows.append(Row("key", _key_words(made, found, check)))
+    rows.append(Row("key", _key_words(ctx, made, found, check)))
     # the questions ask for the price, and a blank answer is `--no-price`
     if made.model.price is None and _given(settings, "--no-price") is None and (
             config.PRESETS[made.model.provider].asks_price):
@@ -345,7 +346,10 @@ def init(ctx: Context) -> Result:
         rows.append(Row("kept", f"the old {path.name} as {kept.name}"))
     rows.append(Row("as one command", f"{ctx.command('doctor', '--show-command')} prints it"))
     sentence = f"wrote {ctx.config_path}: {config_words(made)}, against {made.model.name}"
-    nexts = [ctx.command("run")] if refusal is None else refused_next(ctx, made, refusal)
+    if refusal is not None:
+        nexts = refused_next(ctx, made, refusal)
+    else:  # a run of a model the provider does not have is refused
+        nexts = [] if _wrong_name(made.model, found) else [ctx.command("run")]
     if made.own is not None:
         nexts = [ctx.command("test", "--agent", "python my_agent.py"), *nexts]
     return Result(
@@ -419,13 +423,32 @@ def _no_reasoning_words(made: Any) -> str | None:
             "interface every run uses, at no other effort")
 
 
-def _key_words(made: Any, found: Any, check: bool | None) -> str:
+def _wrong_name(model: Any, found: Any) -> bool:
+    """Whether the provider says it has no model of this name.  Ollama's says only that it is not
+    pulled yet."""
+    return (found is not None and found.status == providers.MODEL_MISSING
+            and model.provider != "ollama")
+
+
+def _setup_words(ctx: Context, model: Any, found: Any) -> str:
+    """What the free check found, as setup says it."""
+    if found.status == providers.MODEL_MISSING:
+        missing = f"{found.host} has no model named {model.name}"
+        return (f"{missing}; pull it with `ollama pull {model.name}` before {ctx.command('run')}"
+                if model.provider == "ollama" else missing)
+    return str(found.detail)
+
+
+def _key_words(ctx: Context, made: Any, found: Any, check: bool | None) -> str:
     variable = made.model.api_key_env
     if not variable:
         return f"none needed for {host_of(made.model.base_url)}"
     if found is not None:
-        detail: str = found.detail
-        return detail
+        words = _setup_words(ctx, made.model, found)
+        if _wrong_name(made.model, found):
+            words += (f", so {ctx.command('run')} refuses this file; run init again with --force "
+                      "and the name it has")
+        return words
     if check is False:
         return f"{variable} is set (not checked)"
     return f"{variable} is set"
@@ -434,6 +457,22 @@ def _key_words(made: Any, found: Any, check: bool | None) -> str:
 # ---------------------------------------------------------------------------
 # the dialogue
 # ---------------------------------------------------------------------------
+
+
+def _model_again(ctx: Context, model: Any, found: Any) -> tuple[str, Any]:
+    """Ask for the model's name again while the provider says it has none of that name, checking
+    each new one; the same name again keeps it.  Returns the name and the last check."""
+    while _wrong_name(model, found):
+        name = ctx.ui.ask(None, "The model's name again, or Enter to keep this one", model.name,
+                          validate=lambda text: None if text.strip() else "A name is needed.")
+        if name == model.name:
+            break
+        model = dataclasses.replace(model, name=name)
+        with ctx.ui.status("checking the name"):
+            found = providers.check_key(model)
+        ctx.ui.say(_setup_words(ctx, model, found),
+                   status="ok" if found.status == providers.ACCEPTED else "bad")
+    return model.name, found
 
 
 def _dialogue(
@@ -514,8 +553,10 @@ def _dialogue(
             except config.ConfigError as refused:
                 ui.say(str(refused), status="bad")
             else:
-                ui.say(found.detail, status="ok" if found.status == providers.ACCEPTED
-                       else "bad")
+                ui.say(_setup_words(ctx, provisional, found),
+                       status="ok" if found.status == providers.ACCEPTED else "bad")
+                model, found = _model_again(ctx, provisional, found)
+                set_flag("--model", model)
     elif variable:
         try:
             found = providers.check_key(provisional)
