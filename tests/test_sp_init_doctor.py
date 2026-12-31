@@ -10,6 +10,8 @@
   exit code, and names the commands that work with no key and no extra;
 - **SP7**: where the `verifiers` extra is not there, `doctor` says that `run` and
   `export --to verifiers` need it, and not every export;
+- **SP8**: with no key set `init` says that setup goes on, and where the key is needed; `run`'s own
+  words stay;
 - **SP9**: a tool that Tasks refused, named as one that reads or writes, is said to be refused, and
   why, by `init`, `doctor`, `run` and `generate`.
 """
@@ -200,6 +202,28 @@ def test_sp7_only_one_export_needs_verifiers(monkeypatch: pytest.MonkeyPatch) ->
     said = _doctor._without_verifiers()
     assert "run and export --to verifiers" in said and "run and export " + "need" not in said, said
     assert said.count("export") == 1, said
+
+
+# ---------------------------------------------------------------------------
+# no key yet
+# ---------------------------------------------------------------------------
+
+
+def test_sp8_init_says_that_setup_goes_on(
+    server: FakeServer, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv(VARIABLE, raising=False)
+    for argv, stdin in ((_init(server, "--yes", *SMALL), None),
+                        (_init(server, "--force", *SMALL), Answers())):
+        ran = _call(argv, monkeypatch, stdin)
+        said = " ".join((ran.out + ran.err).split())
+        assert ran.code == 0 and "run again" not in said, ran
+        assert f"{VARIABLE} is not set" in said, ran
+        assert f"set it before poisson-tasks run (export {VARIABLE}=…)" in said, ran
+        assert ("Setup goes on without it" in said) is (stdin is not None), ran
+    ran = _call(["run"], monkeypatch)
+    assert ran.err_lines[-1] == (f"error: {VARIABLE} is not set; set it in this shell (export "
+                                 f"{VARIABLE}=…) and run again; nothing was spent"), ran
 
 
 # ---------------------------------------------------------------------------

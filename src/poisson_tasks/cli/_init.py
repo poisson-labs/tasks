@@ -431,12 +431,15 @@ def _wrong_name(model: Any, found: Any) -> bool:
 
 
 def _setup_words(ctx: Context, model: Any, found: Any) -> str:
-    """What the free check found, as setup says it."""
+    """What the free check found, as setup says it: nothing here has to be run again."""
     if found.status == providers.MODEL_MISSING:
         missing = f"{found.host} has no model named {model.name}"
         return (f"{missing}; pull it with `ollama pull {model.name}` before {ctx.command('run')}"
                 if model.provider == "ollama" else missing)
-    return str(found.detail)
+    detail: str = found.detail
+    return detail.replace(
+        f"set it in this shell (export {model.api_key_env}=…) and run again",
+        f"set it before {ctx.command('run')} (export {model.api_key_env}=…)")
 
 
 def _key_words(ctx: Context, made: Any, found: Any, check: bool | None) -> str:
@@ -563,7 +566,8 @@ def _dialogue(
         except config.ConfigError as refused:
             ui.say(str(refused), status="bad")
         else:
-            ui.say(found.detail, status="bad")
+            ui.say(f"{variable} is not set. Setup goes on without it; set it before "
+                   f"{ctx.command('run')} (export {variable}=…)", status="warn")
     else:
         ui.say(f"no key: none is needed for {host_of(endpoint or '')}")
 
