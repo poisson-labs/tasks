@@ -392,18 +392,9 @@ def _events_of(
         return None
     try:
         dialect.validate_response(answer)
-        _number_tool_calls(answer)
         return list(dialect.stream_events(answer))
     except Exception:  # noqa: BLE001 - not an answer, and verifiers says so of what was sent
         return None
-
-
-def _number_tool_calls(answer: dict[str, Any]) -> None:
-    """Give each tool call its place, which a stream's reader tells two calls apart by and a whole
-    answer need not carry; verifiers 0.3.1 does not add it."""
-    for choice in answer.get("choices") or []:
-        for place, call in enumerate(_at(choice, "message", "tool_calls") or []):
-            call.setdefault("index", place)
 
 
 # ---------------------------------------------------------------------------
