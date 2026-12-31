@@ -2,7 +2,8 @@
 # package a checkout's `pip install -e ".[dev,verifiers]"` installs, at the version the whole suite
 # last passed on (Python 3.11). Constraints, not requirements: a package the install does not ask
 # for is not installed, and the package's own metadata keeps its floors and its two pins (tiktoken,
-# and verifiers in its extra), with no ceilings. The plain install's are in constraints-plain.txt.
+# and verifiers in its extra), with one ceiling, on renderers beside verifiers. The plain install's
+# are in constraints-plain.txt.
 #
 # CI's jobs without Prove install from it (`pip install -c constraints.txt ...`), so a new release
 # of a dependency cannot turn a pull request red, and a run says exactly what it ran. The jobs with

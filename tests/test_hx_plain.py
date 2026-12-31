@@ -47,14 +47,16 @@ the floors mcp itself sets; both came with mcp already, so the plain install gai
 
 RELEASED_EXTRAS = {
     "prove": ["poisson-prove>=0.7.5"],
-    "verifiers": ["verifiers==0.5.2; python_version < '3.14'"],
+    "verifiers": ["verifiers==0.5.2; python_version < '3.14'",
+                  "renderers>=0.4.1,<0.5; python_version < '3.14'"],
     "dev": ["pytest>=9.1.1", "hypothesis>=6.168.0", "mypy>=2.3.1", "ruff>=0.16.7",
             "jinja2>=3.1.6", "hatchling>=1.27.0"],
 }
 """`[project.optional-dependencies]` as 0.4.3 released them, but for the verifiers extra: it asked
 for 0.3.1 and asks for 0.5.2, below Python 3.14 only, so the package itself carries no upper bound.
 The floor of the prove extra has moved from 0.1.0 to 0.7.5, the first Prove that compares what
-`export --to prove` stores."""
+`export --to prove` stores. The verifiers extra has gained renderers, below the 0.5.0 that
+verifiers 0.5.2 does not load beside."""
 
 
 # ---------------------------------------------------------------------------

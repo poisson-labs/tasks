@@ -102,7 +102,16 @@ prove = ["poisson-prove>=0.7.5"]
 # The marker is on the extra so the package itself has no ceiling. On Python 3.14 the extra
 # installs nothing, and each command that needs it says so and gives the line that makes an
 # environment on 3.13 (`poisson_tasks/_extra_line.py`).
-verifiers = ["verifiers==0.5.2; python_version < '3.14'"]
+#
+# renderers is verifiers' requirement, not Tasks', and has the one ceiling here. verifiers 0.5.2
+# asks for any version from 0.4.1, and imports a name that renderers 0.5.0 took out: `import
+# verifiers.v1` still passes there, and `verifiers.v1.ToolsetConfig` ends in an ImportError. The
+# floor is verifiers' own. The line goes when this extra moves to a verifiers that works with a
+# later renderers.
+verifiers = [
+    "verifiers==0.5.2; python_version < '3.14'",
+    "renderers>=0.4.1,<0.5; python_version < '3.14'",
+]
 
 # Floors, not pins: the suite, mypy --strict and the ruff rule set in this file are
 # known green on these versions, and nothing below them is claimed. NOTICE names the
