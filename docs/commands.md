@@ -1041,9 +1041,23 @@ jobs:
             case "$code" in 0|4) ;; *) tail -n 20 errors.txt ;; esac
             echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           if [ "$code" -eq 4 ]; then
-            why=$(awk '/^failed  / { sub(/^failed  /, ""); printf "%s", $0 }
-                       /^  [a-z]+:[^ ]+ .* passed ·/ { printf "; %s %s of %s passed", $1, $2, $4 }' result.txt)
-            echo "::error title=Agent gate::$why"
+            # What the agent did in each setting that failed, or how its attempts ended.
+            python -I - <<'EOF'
+          import collections, json, re
+
+          result = open("result.txt", encoding="utf-8").read()
+          report = json.load(open(re.search(r"^  report +(.+)$", result, re.M)[1], encoding="utf-8"))
+          said = [re.search(r"^failed  (.+)$", result, re.M)[1]]
+          for arm in report["what_the_agent_did"]:
+              ended = [each["label"] for each in report["episodes"] if each["arm"] == arm["arm"]]
+              missed = collections.Counter(label for label in ended if label != "passed")
+              if missed:
+                  did = [line for line in arm["lines"] if not re.match(r"(in )?0 of ", line)]
+                  why = did or [f"{count} {label}" for label, count in missed.items()]
+                  passed = len(ended) - missed.total()
+                  said.append(f"{arm['arm']} {passed} of {len(ended)} passed ({'; '.join(why)})")
+          print("::error title=Agent gate::" + "; ".join(said))
+          EOF
           elif [ "$code" -ne 0 ]; then
             echo "::error title=Agent gate::poisson-tasks test ended with exit $code, and this step's log says why"
           fi
@@ -1056,10 +1070,10 @@ jobs:
           path: results.xml
 ```
 
-The step ends with the gate's own exit code, so the check is red when the gate is not met. The job's summary holds the result as printed, or the error when the test could not start or finish, and the pull request's checks show one error that says which level failed, how many passed and what the gate needs. This is the error for the [payments set](https://github.com/poisson-labs/tasks/tree/main/sets/payments-back-office) and an agent that repeats a refund after a timeout (`python -m poisson_tasks.agent_example --blind-retry`):
+The step ends with the gate's own exit code, so the check is red when the gate is not met. The job's summary holds the result as printed, or the error when the test could not start or finish, and the pull request's checks show one error that says what the gate needs, which level failed, how many passed there and what the agent did. Where there is nothing to say of what it did, the error gives the outcomes, as `10 verifier_error`. This is the error for the [payments set](https://github.com/poisson-labs/tasks/tree/main/sets/payments-back-office) and an agent that repeats a refund after a timeout (`python -m poisson_tasks.agent_example --blind-retry`):
 
 ```text
-::error title=Agent gate::100 of 110 attempts passed on payments-back-office; the gate needs every one; landed:l1 0 of 10 passed
+::error title=Agent gate::100 of 110 attempts passed on payments-back-office; the gate needs every one; landed:l1 0 of 10 passed (in 10 of 10 attempts, refund_payment went through but answered with a timeout; 10 of 10 attempts called refund_payment again after the timeout; 10 of 10 attempts made the same refund_payment call twice, and both went through)
 ```
 
 And these are lines of its summary:
