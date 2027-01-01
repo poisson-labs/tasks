@@ -87,8 +87,10 @@ class Step:
     argv: list[str] | None
 
 
-class Leave(Exception):
-    """The person is leaving at the prompt: `quit`, Ctrl-D or a second Ctrl-C."""
+class Leave(BaseException):
+    """The person is leaving: `quit` at the prompt or at a command's question, Ctrl-D or a second
+    Ctrl-C.  Not an `Exception`: raised at a command's question, it goes through the command, which
+    would report one as its own failure."""
 
 
 def _home_words(path: Path) -> str:
@@ -292,6 +294,7 @@ class Session:
         self.config_given = args.config is not None
         self.debug = bool(args.debug)
         self.ui = cli._make_ui(prog, words)
+        self.ui.leave = Leave
         self.pretty = bool(getattr(self.ui, "pretty", False))
         if self.pretty:
             self.mode = "colour"

@@ -70,6 +70,8 @@ def make_console(stream: Any, *, stderr: bool = False) -> Console:
 
 class Pretty:
     pretty = True
+    leave: type[BaseException] | None = None
+    """In the guided session, what the word `quit` raises at a question (as `PlainUI.leave`)."""
 
     def __init__(self, prog: str, *, out: Console, err: Console) -> None:
         self.prog = prog
@@ -324,7 +326,10 @@ class Pretty:
             answer: str = self._prompt_session().prompt(tokens, style=_style())
         except EOFError:
             raise KeyboardInterrupt from None
-        return answer.strip()
+        answer = answer.strip()
+        if self.leave is not None and answer == "quit":
+            raise self.leave
+        return answer
 
     def intro(self, text: str) -> None:
         first, _, rest = text.partition(". ")
@@ -387,15 +392,31 @@ class Pretty:
                                               shortcut_key=str(index + 1) if keyed else False,
                                               description=note.replace("\n", " ") or None))
         self._prompt_session()
-        answer: int = questionary.select(
+        menu = questionary.select(
             question, choices=choices, default=choices[default],
             qmark=f"{number}." if number is not None else "", pointer="❯", use_shortcuts=keyed,
             style=_question_style(),
             instruction=(f"(arrow keys or 1-{len(options)}, then Enter)" if keyed
                          else "(arrow keys, then Enter)"),
             output=self._output,
-        ).unsafe_ask()
+        )
+        if self.leave is not None:
+            self._quit_keys(menu.application)
+        answer: int = menu.unsafe_ask()
         return answer
+
+    def _quit_keys(self, menu: Any) -> None:
+        """A menu has no line to type on, so in the session the four keys of `quit` leave it."""
+        from prompt_toolkit.key_binding import KeyBindings, merge_key_bindings
+
+        keys = KeyBindings()
+
+        @keys.add("q", "u", "i", "t")
+        def leave(event: Any) -> None:
+            event.app.exit(exception=self.leave)
+
+        menu.key_bindings = merge_key_bindings([menu.key_bindings, keys])
+        menu.timeoutlen = None  # however slowly they are typed
 
     def ask(
         self,

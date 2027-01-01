@@ -1095,6 +1095,8 @@ tests/test_sp_run.py::test_sp2_the_plan_and_its_cost_come_first[refuses---dry-ru
 tests/test_sp_run.py::test_sp2_the_plan_and_its_cost_come_first[refuses---spend-cap 0.50]
 tests/test_sp_run.py::test_sp2_the_plan_and_its_cost_come_first[refuses---yes]
 tests/test_sp_run.py::test_sp2_the_plan_and_its_cost_come_first[refuses-run]
+tests/test_sq_quit.py::test_sq9_2_quit_at_the_runs_question_runs_nothing
+tests/test_sq_quit.py::test_sq9_3_in_the_pretty_look_it_leaves_at_a_yes_or_no
 tests/test_tg_m4_export.py
 tests/test_tg_m5_bridge.py
 tests/test_tg_m5_standalone.py
