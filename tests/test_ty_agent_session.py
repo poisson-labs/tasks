@@ -233,13 +233,13 @@ def test_ty2_5_a_listed_tool_gets_the_simulators_answer(arm: str) -> None:
                 continue
             state, want = sim.step(bundle, state, (tool, arguments))
             assert got == {"text": want.text, "structured": want.structured,
-                           "is_error": want.is_error}, (name, tool)
+                           "is_error": want.code is not None}, (name, tool)
 
 
 @pytest.mark.parametrize("shape", ["mcp", "openapi-3.0"])
-def test_ty2_5_an_answers_structure_and_error_flag_are_the_simulators(shape: str) -> None:
-    """Tools read from an MCP server have both; on the other shapes an answer has no structure,
-    and an error is text alone."""
+def test_ty2_5_an_answers_structure_is_the_simulators_and_every_failed_call_is_marked(shape: str) -> None:
+    """Tools read from an MCP server have a structure, and on the other shapes an answer has none;
+    a failed call is marked on each, and on the others its text is the format's own error too."""
     from tests.o2_support import acme, acme_flows, make, simulator
 
     sim, tools = simulator(), acme(shape)
@@ -251,11 +251,12 @@ def test_ty2_5_an_answers_structure_and_error_flag_are_the_simulators(shape: str
         for tool, arguments in [broken, *bundle.reference_calls]:
             state, want = sim.step(bundle, state, (tool, arguments))
             assert made.call(tool, arguments) == {
-                "text": want.text, "structured": want.structured, "is_error": want.is_error}
+                "text": want.text, "structured": want.structured,
+                "is_error": want.code is not None}
             structured += want.structured is not None
-            errors += bool(want.is_error)
+            errors += want.code is not None
         assert made.finish("Done.").label == "passed"
-    assert (errors >= 3, structured > 0) == (shape == "mcp", shape == "mcp")
+    assert errors >= 3 and (structured > 0) == (shape == "mcp")
 
 
 def test_ty2_5_an_unknown_tool_is_answered_with_the_tools_there_are_and_recorded() -> None:

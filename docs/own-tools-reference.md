@@ -90,6 +90,8 @@ Errors come in each format's own idiom:
 | MCP | a result with `isError: true` and the message as text |
 | OpenAPI | `{"status": 404, "detail": "..."}` |
 
+Your own agent reaches the tools over MCP whatever the file's format, so there `test`, `serve` and `ToolSession.call` also mark a failed call as an error (`isError`, `is_error`).
+
 | code | status | when |
 |---|---|---|
 | `not_found` | 404 | |

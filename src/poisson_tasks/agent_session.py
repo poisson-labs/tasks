@@ -121,7 +121,8 @@ class ToolSession:
 
     def call(self, name: str, arguments: Any) -> dict[str, Any]:
         """Answer one tool call: `text`, `structured` (an MCP result's `structuredContent`, or
-        `None`) and `is_error`.
+        `None`) and `is_error`, which is true for a failed call whatever the tool file's format: an
+        error of an OpenAI or an OpenAPI tool is told in its text, and marked here as well.
 
         A tool the task does not have, and arguments that are not a JSON object, are answered with
         an error and recorded, as a run records them.  A call past `max_calls` is answered with an
@@ -140,7 +141,7 @@ class ToolSession:
                 return _refused(_NOT_AN_OBJECT)
             self._state, answer = self._simulator.step(self._task, self._state, (name, held))
             return {"text": answer.text, "structured": copy.deepcopy(answer.structured),
-                    "is_error": answer.is_error}
+                    "is_error": answer.is_error or answer.code is not None}
 
     def finish(self, reply: str | None) -> Verdict:
         """End the attempt with the agent's final reply and judge it.  `None` or blank text is no

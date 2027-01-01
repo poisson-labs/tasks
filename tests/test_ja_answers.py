@@ -341,7 +341,7 @@ def test_ja7_the_object_a_session_answers_with_is_that_answer(
     write(messages(calls, [json.dumps(answer) for answer in said], "Done."))
     found = verified(argv, monkeypatch)
     assert found["label"] == "passed" and found["answers"]["compared"] == len(calls), found
-    for other in ({**said[-1], "text": "error"}, {**said[-1], "is_error": True},
+    for other in ({**said[-1], "text": "error"}, {**said[-1], "is_error": None},
                   {**said[-1], "note": "more"}):
         write(messages(calls, [*(json.dumps(answer) for answer in said[:-1]), json.dumps(other)],
                        "Done."))
