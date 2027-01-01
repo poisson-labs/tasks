@@ -1001,6 +1001,7 @@ class Session:
     def word_replies(self, rest: str) -> None:
         """One arm's episodes with their outcomes and the model's last reply, then one episode's
         turns: each call with its arguments and the simulated answer, and the last reply."""
+        from poisson_tasks.cli import _format
         from poisson_tasks.cli._common import arm_folder, have_verifiers
 
         if not have_verifiers():
@@ -1026,6 +1027,10 @@ class Session:
         # the level asked for, by its id or by its end, as `task d3` names one
         arm = level if level in ids else next(
             (each for each in ids if level and each.endswith(level)), None)
+        if arm is None and level:
+            self.write(f'  no arm of {run.name} ends "{level}"; its arms are '
+                       f"{_format.words(ids, 'and')}", "yellow")
+            return
         if arm is None and run.card == "built":
             arm = _lowest(self._levels_of(run))
         elif arm is None and run.silent_arms:

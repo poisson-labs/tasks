@@ -47,3 +47,16 @@ def test_sq10_2_a_number_alone_is_a_run_and_opens_what_it_did(
     unnamed: str, states: States, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     assert _opened("replies 1", states, world, monkeypatch) == unnamed
+
+
+def test_sq10_3_a_level_the_run_does_not_have_is_refused(
+    states: States, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("CI", raising=False)
+    states.copy("D", world.work)
+    keys = Keys(["replies d2", "replies 1 d2", "quit"], answer=lambda asked: INTERRUPT)
+    session = in_session(keys, monkeypatch)
+    (run,) = (world.work / "runs").iterdir()
+    said = f'  no arm of {run.name} ends "d2"; its arms are depth:d1 and depth:d3'
+    assert session.text.count(said) == 2 and keys.asked == [], session
+    assert session.code == 0
