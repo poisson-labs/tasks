@@ -276,7 +276,7 @@ the reference solution
 The verdict is the same vocabulary as on the built-in tasks, judged by replaying the model's calls through the simulator:
 
 - `passed`: the store ends exactly as expected and the episode ends with a reply;
-- `collateral_mutation`: the goal was reached but another write was accepted;
+- `collateral_mutation`: the goal was reached but another write was accepted ([when your agent always writes a ticket](own-tools-reference.md#an-agent-that-also-writes-a-ticket-or-a-log));
 - `wrong_state`: it was not reached;
 - `malformed_call`: a call named a tool outside the block, or broke its schema;
 - `turn_limit`.

@@ -136,6 +136,17 @@ A value the tool file gives as plain text is stated in the request and not compa
 - With `"minLength": 1` a note or a memo is compared too, byte for byte. Leave it plain text unless your agent has to send it word for word.
 - `landed`, `baddata` and `lagged` need a read with an argument that is compared. Where a set has the read and its argument is plain text, the line that says the dial is not offered names both, and with `"minLength": 1` on the argument the dial is offered.
 
+### An agent that also writes a ticket or a log
+
+A job asks for one change. An agent that makes it and then records a ticket, because its team's rule is to, has made a change the job did not ask for, and every job ends `collateral_mutation`. If your agent always does so, say that the tool only reads: give `--own-read record_ticket` to `init`, or add the tool to `read` under `[own]` in `tasks.toml`.
+
+The ticket then counts for nothing, and the same agent passes the jobs it does right. What you give up:
+
+- **Nothing judges the tickets.** One with a wrong value, two of them or none at all passes too.
+- **No job asks for a ticket**, so nothing tests that your agent can write one.
+- **On `baddata`, `lagged` and `spread` a job can use the tool as a lookup**, as in "The order_id is in this read's answer: Record a ticket about an order". Leave those dials out.
+- **The jobs are new ones**, so earlier runs no longer compare with them.
+
 ### Two limits of the judge, for now
 
 - On a `shape` arm, two jobs can make the same middle call: the same tool with the same arguments, such as a lookup whose one argument is a two-value enum. Such a call is taken as the step of the job listed first that has not made it yet. For now, a run that does the jobs in the order the request lists them is judged right; in another order, the repeated call is answered `not_ready` when that earlier job has not made the step before it, and a correct run can be judged wrong.
