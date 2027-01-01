@@ -2,6 +2,65 @@
 
 All notable changes to Poisson Tasks.
 
+## 0.7.2 (2027-01-01)
+
+`pip install "poisson-tasks[verifiers]"` gives an install that can run a model again (#212). `renderers` 0.5.0, out on 2026-12-31, took away a name that `verifiers` 0.3.1 imports, and a new install of 0.7.1 takes that `renderers`: `doctor` says `ok`, `run` shows its plan and then ends in `an unexpected failure inside poisson-tasks (ImportError)`, exit 3, before any model call, and the `eval` command that `export --to verifiers` prints ends in an `ImportError` too. The extra now holds `renderers` below 0.5. To mend an install you have, use `pip install --upgrade "poisson-tasks[verifiers]"`, with the extra in it; without it the upgrade leaves `renderers` as it is.
+
+The rest is fixes. `run` counts what every model call used in one place, and says so where an endpoint does not report it. No hashed file changed: every task id is 0.7.1's, and so are the hashes of both generators, the engine and the vocabulary.
+
+### What a script could notice
+
+- **A run with a price stops at the first answer that reports no token usage**, or reports only zeros, with exit 3 and `"stop": "no_usage"` in `--json`. No dollar cap can be held on such an endpoint (#202). The calls already sent are finished, and the episodes that ended are kept. With no price the run goes on, and says that its token cap cannot be held.
+- **`run --spend-cap` is refused, with exit 1, when the settings hold no price for the model (#206).** The run started and the cap never stopped it. Add the price under `[model.price]`, or cap the run with `--token-cap`.
+- **A half finished run is refused, with exit 1, on another version of `verifiers` than it was started on.** This is for a run with some episodes kept and some still to run. Nothing is sent, and the line names both versions. Every release of Tasks so far asks for `verifiers` 0.3.1, so this is only for an install where you changed it by hand. A run that has every episode is only read, on any version.
+- **`doctor` on your own tools is `ok`, with exit 0, when `poisson-tasks test` can run your agent**, with no key and no `verifiers`. It was `not ready`, with exit 4. Two new rows, `agent` and `model`, say which of the two is ready, and `--json` has them as `ready_to`, with `test` and `run`. A script that read exit 0 as "a model can be run" reads `ready_to.run`. On the built-in tasks the verdict and the exit code are what they were, and the line names the commands that work now.
+- **`holdout --check --log` reads `task_id` (#208).** A line that names a training task and carries another task's id passed. It now fails with exit 4, and a new row, `another`, names the first. A log with ids needs the settings files, and an id that is not 64 characters of 0-9 and a-f is refused; both are exit 1. A log with names alone passes as it did, with a row that says no id was there. `--json` has the counts as `log.task_ids`.
+- **`card --check` on a card whose `artifact.json` was damaged by hand is exit 1**, and names the key. It ended in an unexpected failure, exit 3.
+- **New keys, and no schema number changes.** `run --json` has `answers_without_usage` and `calls_broken_off`, the calls that its `spend` and `tokens` leave out; the second is always 0 on `verifiers` 0.3.1. A line of a run's `spend.jsonl` and of a card's `episodes.jsonl` has `answers_without_usage` only where there is one. `run --json` has the plan's figures when the provider turns the key or the model down.
+
+### Fixes
+
+- **A run that stops part way says how many episodes it kept (#203).** It could say 0 of 6 where 3 of 6 were in the folder, and were used when the run went on.
+- **A card prints `n/a` for the tokens and dollars of a level where an answer reported no usage**, and `artifact.json` has `null` there. It printed 0.
+- **A card names the `verifiers` version its run was made on**, and not the one installed when the card is made.
+- **`run` shows the plan and its cost before it refuses** a key or a model that the provider turns down, or an endpoint out of reach.
+- **On a terminal, `run`'s clock goes on between finished attempts.** It stood still until one ended.
+- **`init` asks for the model's name again when the provider has none of that name**, and no longer leads to a `run` that would refuse the file.
+- **`init` on your own tools leads to `test --agent` before `run`**, and with no key set says that setup goes on without it.
+- **A refused tool that is named under `read` or `write` is said to be refused, and why**, in `init`, `doctor`, `generate` and `run`. The line said that it was not a tool of the set.
+- **`doctor` says that only `export --to verifiers` needs the `verifiers` extra.** It said that `export` was not available without it.
+- **The guided session shows every figure of a card's tables**, names OpenAI's or Anthropic's price page at the price question, and no longer prints a `next:` line for a step it takes itself.
+- **The `not stated` row says that the value an attempt gives there is not compared.** It said that any value the tool file allows passes.
+- **The settings file and its tool file are looked for in one folder when the path goes above a linked folder**, as with `--config desk/../tasks.toml`.
+- **The workflow in `docs/commands.md` puts the error in the job's summary when the test never starts.** A copy you already have stays as it is.
+- **From Python, a run that cannot load `verifiers` leaves the process's environment as it was.** It left three variables set, which kept a later `pip` to a virtual environment and held a later `uv` to an older date.
+
+### Not fixed yet
+
+These are in the hashed generator, simulator and engine files, which change only with a new generator version.
+
+- **A request that leaves out a value the read or the write needs.** On your own tools, a request on `baddata`, `arguments` or `spread` can leave out a required argument that the tool file gives as plain text, so an agent that asks for it cannot pass and one that makes it up can. `"minLength": 1` on the argument puts it in the request.
+- **Jobs done in another order (#140).** On a `shape` arm, a correct run that does two jobs in another order can be judged wrong. `docs/own-tools-reference.md`, "Two limits of the judge, for now". #140 has two more cases, on reading back a write and on `lagged`.
+- **Numbers compared as floats (#138).** On your own tools two integers are taken as equal when they round to the same float, which happens only above `2**53`, and an integer argument larger than the largest float is judged `verifier_error`. Same section.
+- **Tool sets that fail at some seeds (#142).** `init` can take a set that `generate` then refuses at some seeds, for example one whose argument has a `pattern` that few strings match. It now says so, for the first 1,000 tasks of a plan.
+- **A tool file that refers to itself, read from Python (#139).** `own.read_tools` called from Python raises `RecursionError` on such a file. The commands refuse it in one line.
+- **The own-tools readers' schemas (#143).** The readers take a set whose tools all read, which `init` then refuses, and keep or refuse the wrong schemas in the three other cases #143 lists.
+- **Misspellings in Python (#134, #141).** `ArmSpec` checks neither its strictness nor its depth and distractor levels, and `own.generator.generate` takes a misspelled strictness or split. The settings file and the command line refuse them.
+- **Arms that share an id, in Python (#135).** `knobs.check_pins` does not compare a key with its bundle's own arm id, and `tasks.generate_contrast` keeps one of two arms with the same id.
+- **A negative `seq_start`, in Python (#136).** `engine.init_state` takes one, and the next answer's sequence field cannot be read as a number. No generated task has one.
+- **A server that exits at once, read from Python (#110).** The refusal of `own.list_mcp_tools` ends in different words from one call to the next. `init --mcp-command` gives one sentence.
+
+These are in files that are not hashed.
+
+- **`replies` takes the number of a run, and no level.** In the guided session it opens the weakest level of that run's card, or the first level where the run has no card, and drops a level typed after the word without saying so.
+- **`quit` is not an answer to a yes or no question** in the guided session, though the first screen says that you can leave at any prompt with it. Ctrl-C ends the step, and `quit` works at the prompt after it.
+- **`doctor` does not load `verifiers`, only looks whether it is installed.** Where it is installed and does not load, as beside `renderers` 0.5.0, `doctor` says `ok` and `run` ends in an unexpected failure. `pip install --upgrade "poisson-tasks[verifiers]"` brings a `renderers` that works.
+
+These are in the tooling for the next cards, which no card filed in this release uses.
+
+- **The card run's `gpt-6-luna` is set to an effort OpenAI refuses.** `card_run` asks for `gpt-6-luna` at `reasoning_effort = "low"`, and OpenAI takes that model's tool calls on Chat Completions only at `"none"`.
+- **The six points 0.5.0 lists under "Not fixed yet"** for `card_void`, `card_v2`, `cards.recompute`, `calibration.card_claims`, `card_run rerun-void` and a version 2 card's files are as they were.
+
 ## 0.7.1 (2026-12-29)
 
 The card of a run on your own tools now names the arguments whose values it does not compare. `run` on a finished run says that it is done, with or without a key. A tokenizer file that cannot be fetched is explained in one line. No hashed file changed: every task id is 0.7.0's, and so are the hashes of both generators, the engine and the vocabulary.
