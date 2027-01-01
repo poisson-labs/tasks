@@ -186,3 +186,73 @@ def test_the_card_driver_goes_on_once_usage_is_reported_again(first: int, tmp_pa
     again = card.run()
     assert again["code"] == 0, again["out"] + again["err"]
     assert c2_support.complete_arms(card.folder, card.design) == sorted(card.design.arms)
+
+
+def quiet_at(which: int, fake: Any = c2_fake, name: str = "completion",
+             ) -> Callable[[pytest.MonkeyPatch], None]:
+    """The fake's answers, with no usage in the `which`-th alone."""
+    real, seen = getattr(fake, name), [0]
+
+    def completion(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        reply = real(*args, **kwargs)
+        seen[0] += 1
+        if seen[0] == which:
+            reply.pop("usage", None)
+        return reply
+
+    return lambda patch: patch.setattr(fake, name, completion)
+
+
+def test_the_card_driver_sends_nothing_after_an_answer_with_no_usage_that_ended_a_folder(
+    tmp_path: Path,
+) -> None:
+    """The four folders are four runs under one cap.  An answer that ends a folder leaves that run
+    nothing to stop, and what the whole folder spent is not known all the same, so the folder after
+    it is not started.  After the last one there is nothing left to stop."""
+    cache = tmp_path / "cache"
+    whole = Card(tmp_path / "whole", cache, free_port())
+    whole.where.mkdir()
+    ran = whole.run()
+    assert ran["code"] == 0, ran["out"] + ran["err"]
+    last, ends = 0, []
+    for name in whole.folders:
+        last += sum(len(trace["calls"]) for traces in (whole.folder / name).glob("*/traces.jsonl")
+                    for line in traces.read_text(encoding="utf-8").splitlines()
+                    for trace in json.loads(line)["traces"])
+        ends.append(last)
+    assert len(ran["posts"]) == ends[-1]
+    for place, end in enumerate(ends):
+        card = Card(tmp_path / str(place), cache, free_port())
+        card.where.mkdir()
+        stopped = card.run(quiet_at(end))
+        said = stopped["out"] + stopped["err"]
+        assert len(stopped["posts"]) == end, (place, said)
+        if end == ends[-1]:
+            assert stopped["code"] == 0, said
+            continue
+        status = c2_support.read(card.folder / "status.json")
+        assert (stopped["code"], status["stop"]) == (4, "no_usage"), (place, said)
+        again = card.run()
+        assert again["code"] == 0, again["out"] + again["err"]
+        assert len(stopped["posts"]) + len(again["posts"]) == ends[-1]
+
+
+def test_the_probes_driver_does_not_leave_phase_1_after_an_answer_with_no_usage(
+    tmp_path: Path,
+) -> None:
+    cache = tmp_path / "cache"
+    whole = Probe(tmp_path / "whole", cache, free_port())
+    whole.where.mkdir()
+    sent = len(whole.run()["posts"])
+    phase_1 = sum(len(json.loads(line)["traces"][0]["calls"])
+                  for traces in (whole.folder / "phase1").glob("*/traces.jsonl")
+                  for line in traces.read_text(encoding="utf-8").splitlines())
+    probe = Probe(tmp_path / "quiet", cache, free_port())
+    probe.where.mkdir()
+    with pytest.MonkeyPatch.context() as patch:
+        quiet_at(phase_1, k9_fake, "reply_for")(patch)
+        stopped = probe.run()
+    status = json.loads((probe.folder / "status.json").read_text(encoding="utf-8"))
+    assert (stopped["code"], status["stop"]) == (4, "no_usage"), stopped["out"] + stopped["err"]
+    assert len(stopped["posts"]) == phase_1 < sent
+    assert len(probe.run()["posts"]) == sent - phase_1

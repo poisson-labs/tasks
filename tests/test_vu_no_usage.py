@@ -184,6 +184,21 @@ def test_a_run_with_nothing_left_to_stop_is_done(
 
 
 @runs_episodes
+def test_the_way_on_without_a_price_leaves_out_a_dollar_cap_that_was_typed(
+    world: World, model: FixtureModel, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The next line gives the cap again, for an endpoint that reports usage by then.  Without a
+    price that cap is refused, so the other way on says to leave it out."""
+    model.mode = "fixture-no-usage"
+    write(world.work, settings(model.base_url, **THREE))
+    stopped = command(monkeypatch, "run", "--yes", "--spend-cap", "1")
+    lines = outcome(stopped)
+    assert stopped.code == 3, stopped
+    assert row(lines, "to go on") == f"{TO_GO_ON}, and leave out --spend-cap"
+    assert lines[-1] == "next: poisson-tasks run --spend-cap 1.0"
+
+
+@runs_episodes
 def test_with_no_price_the_run_goes_on_and_says_once_that_its_cap_cannot_be_held(
     world: World, model: FixtureModel, monkeypatch: pytest.MonkeyPatch
 ) -> None:

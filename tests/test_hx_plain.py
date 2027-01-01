@@ -20,6 +20,8 @@ Here:
 
 - H1: the constant is that date, it is read on the plain install without importing `verifiers`,
   and the date is written once in the package's source;
+- H3, where the run cannot start: verifiers is not there, or does not load, and the process's
+  environment is what it was;
 - H4: the plain install is unchanged: the declared requirements and every extra are the 0.4.3
   release's, string for string.  The rule on where `verifiers` may be imported is LR.7's, in
   `tests/test_lr_install.py`, and holds as it is.
@@ -27,10 +29,13 @@ Here:
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import tomllib
 from pathlib import Path
+
+import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 CUTOFF = "2026-11-30T12:00:00Z"
@@ -77,6 +82,26 @@ def test_hx_h1_the_harness_cutoff_is_one_named_constant_read_without_verifiers()
                           check=False, cwd=REPO)
     assert done.returncode == 0, done.stderr[-2000:]
     assert done.stdout.splitlines() == [CUTOFF, "[]"], done.stdout
+
+
+def test_hx_h3_the_process_environment_is_the_same_when_verifiers_does_not_load(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Red before the change: the three variables were set first and stayed set, so what the
+    process started afterwards had pip kept to a virtualenv and uv held to the cutoff."""
+    from poisson_tasks import _wheel, runs
+
+    def not_there(name: str) -> None:
+        raise ImportError(f"cannot load {name}")
+
+    monkeypatch.setattr(_wheel.importlib, "import_module", not_there)
+    for name in ("PIP_REQUIRE_VIRTUALENV", "UV_NO_MODIFY_PATH", "UV_EXCLUDE_NEWER"):
+        monkeypatch.delenv(name, raising=False)
+    before = dict(os.environ)
+    with pytest.raises(ImportError, match=r"verifiers\.v1\.runtimes\.base"):
+        with runs._harness_environment():
+            raise AssertionError("the run went on without verifiers")
+    assert dict(os.environ) == before
 
 
 def test_hx_h1_the_cutoff_date_is_written_once_in_the_package() -> None:

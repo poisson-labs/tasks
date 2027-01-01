@@ -1459,7 +1459,7 @@ def _cost_and_time(kept: Cell, strict_1: float) -> dict[str, _Any]:
 _FROM_USAGE = (
     "prompt_tokens", "cached_input_tokens", "completion_tokens", "reasoning_tokens",
     "tokens_mean", "tokens_median", "tokens_p90", "tokens_per_strict_pass",
-    "cached_input_share", "reasoning_share", "dollars",
+    "cached_input_share", "reasoning_share", "dollars", "reported_cost",
 )
 """The cell figures made from what the answers said they used, each `None` in a cell with an answer
 that did not say (`cost_is_known`)."""
@@ -2708,13 +2708,16 @@ def read_tally(run_dir: _pathlib.Path) -> dict[str, int]:
 
 
 def owed_after_interrupt(run_dir: _pathlib.Path, keys: _Sequence[str], n: int) -> dict[str, int]:
-    """What a resume still owes per task id, by the count the resume itself makes.
+    """What a resume still owes per task, by the count the resume itself makes.  `keys` are the
+    tasks' ids, or the `hash` verifiers writes beside each; the answer is by what was given.
 
     Not a query: `_wheel.load_kept` rewrites `traces.jsonl` to the rows it keeps, dropping the
     errored ones it owes again.  Anything that needs the failed rows reads them first (the
     tally does)."""
-    _, owed = _wheel.load_kept(_pathlib.Path(run_dir), keys, n)
-    return owed
+    ids = _wheel.ids_by_hash(_pathlib.Path(run_dir))
+    asked = {key: ids.get(key, key) for key in keys}
+    _, owed = _wheel.load_kept(_pathlib.Path(run_dir), [asked[key] for key in keys], n)
+    return {key: owed[task_id] for key, task_id in asked.items() if task_id in owed}
 
 
 # ---------------------------------------------------------------------------

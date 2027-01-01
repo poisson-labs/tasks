@@ -641,7 +641,9 @@ def _ended(ctx: Context, settings: Any, plan: Any, folder: Any, result: Any,
         rows.append(Row("to go on", "have the endpoint report usage; or, with nothing counting "
                                     "what it spends, take [model.price] out of "
                                     f"{Path(ctx.config_path).name} and set tokens under [limits] "
-                                    "in place of spend_usd"))
+                                    "in place of spend_usd" + (
+                                        "" if ctx.args.spend_cap is None
+                                        else ", and leave out --spend-cap")))
         nexts.append(_resume_command(ctx, folder, *_same_options(ctx)))
     elif reason == "provider_exhausted":
         sentence = (f"the provider says the account is out of credit after "

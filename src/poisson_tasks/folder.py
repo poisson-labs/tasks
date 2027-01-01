@@ -157,12 +157,15 @@ def _silent_arms(records: Path) -> tuple[str, ...]:
     return tuple(arm for arm, made in calls.items() if made and not any(made))
 
 
-def _whole_lines(path: Path) -> list[bytes]:
+def _lines(path: Path) -> list[bytes]:
     try:
-        raw = path.read_bytes()
+        return path.read_bytes().splitlines(keepends=True)
     except OSError:
         return []
-    return [line for line in raw.splitlines(keepends=True) if line.endswith(b"\n")]
+
+
+def _whole_lines(path: Path) -> list[bytes]:
+    return [line for line in _lines(path) if line.endswith(b"\n")]
 
 
 def _kept(folder: Path, arms: list[Any], per_arm: int) -> int:
@@ -172,7 +175,7 @@ def _kept(folder: Path, arms: list[Any], per_arm: int) -> int:
     for arm in arms:
         name = str(arm_id(ArmSpec(**arm))).replace("/", "-").replace(":", "-").replace("@", "-")
         count = 0
-        for line in _whole_lines(folder / name / "traces.jsonl"):
+        for line in _lines(folder / name / "traces.jsonl"):
             try:
                 row = json.loads(line)
             except ValueError:

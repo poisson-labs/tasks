@@ -112,6 +112,18 @@ def test_sp15_1_the_line_names_the_key(
     assert ran.code == 1 and f"its artifact.json cannot be read: {words}" in ran.err, ran
 
 
+@pytest.mark.parametrize("card", list(CARDS))
+def test_sp15_1_a_key_no_card_has(
+    card: str, at: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shutil.copytree(_card(CARDS[card]), at)
+    (at / "artifact.json").write_text(
+        json.dumps(_damaged(_artifact(card), ("attempts",), 1)), "utf-8")
+    ran = _check(at, monkeypatch)
+    assert ran.code == 1, ran
+    assert "its artifact.json cannot be read: provenance has attempts, and no card does" in ran.err
+
+
 def test_sp15_1_the_lists_under_your_own_tools(
     at: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

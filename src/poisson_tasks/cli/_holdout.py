@@ -700,28 +700,37 @@ def read_log(path: Path) -> list[dict[str, Any]]:
     return rows
 
 
-def _made_ids(log: Sequence[Mapping[str, Any]], lists: Sequence[_List]) -> dict[Any, str]:
-    """The id of the task that each line with a `task_id` names, by its world, split, arm and seed,
-    for the names the settings files can make.  Your own tools' tasks are made already."""
+def _made_ids(log: Sequence[Mapping[str, Any]], lists: Sequence[_List]) -> dict[Any, set[str]]:
+    """The ids of the task that each line with a `task_id` names, by its world, split, arm and seed,
+    for the names the settings files can make.  Your own tools' tasks are made already.
+
+    A name is one task, but where two files have the arm at two strictnesses, which the name does
+    not say.  A seed is then read with the files that list it, and with any of them where none
+    does."""
     from poisson_tasks import knobs, runs, tasks
 
-    made = {(each.world, each.split, task.arm, task.seed): task.task_id
-            for each in lists for task in each.tasks}
-    by_arm = {(each.world, each.split, knobs.arm_id(spec)): (each, spec)
-              for each in lists for spec in each.specs}
+    made: dict[Any, set[str]] = {}
+    for each in lists:
+        for task in each.tasks:
+            made.setdefault((each.world, each.split, task.arm, task.seed), set()).add(task.task_id)
+    by_arm: dict[Any, list[tuple[_List, Any]]] = {}
+    for each in lists:
+        for spec in each.specs:
+            by_arm.setdefault((each.world, each.split, knobs.arm_id(spec)), []).append((each, spec))
     wanted = list(dict.fromkeys(
         (row["world"], row["split"], row["arm"], row["seed"]) for row in log if TASK_ID in row))
     wanted = [name for name in wanted if name not in made and name[:3] in by_arm]
     try:
         for done, name in enumerate(wanted):
             _progress(done, len(wanted))
-            each, spec = by_arm[name[:3]]
-            try:
-                bundle = (tasks.generate(spec, name[3]) if each.own is None
-                          else runs.own_bundles(each.plan, spec, [name[3]])[0])
-            except ValueError:  # no task of that name, so no id is its
-                continue
-            made[name] = str(bundle.task_id)
+            there = by_arm[name[:3]]
+            for each, spec in [one for one in there if name[3] in one[0].seeds] or there:
+                try:
+                    bundle = (tasks.generate(spec, name[3]) if each.own is None
+                              else runs.own_bundles(each.plan, spec, [name[3]])[0])
+                except ValueError:  # no task of that name, so no id is its
+                    continue
+                made.setdefault(name, set()).add(str(bundle.task_id))
     finally:
         if wanted:
             _progress(len(wanted), len(wanted))
@@ -734,14 +743,14 @@ def _read_ids(log: Sequence[Mapping[str, Any]], lists: Sequence[_List],
     and the rows that say them."""
     given = [(number, row) for number, row in enumerate(log, 1) if TASK_ID in row]
     made = _made_ids(log, lists)
-    names = {task_id: name for name, task_id in made.items()}
+    names = {task_id: name for name, ids in made.items() for task_id in ids}
     other: list[dict[str, Any]] = []
     unmade = 0
     for number, row in given:
         right = made.get((row["world"], row["split"], row["arm"], row["seed"]))
         if right is None:
             unmade += 1
-        elif row[TASK_ID] != right:
+        elif row[TASK_ID] not in right:
             ran = names.get(row[TASK_ID])
             is_ = "" if ran is None else (f", which is {_named(ran[2])} seed {ran[3]} on split "
                                           f"{ran[1]} of {_named(ran[0])}")

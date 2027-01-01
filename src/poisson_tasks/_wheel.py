@@ -177,6 +177,21 @@ def read_episodes(run_dir: Path, trace_type: Any) -> list[Any]:
     return episodes
 
 
+def ids_by_hash(run_dir: Path) -> dict[str, str]:
+    """The task id of each row of the arm's `traces.jsonl`, by the hash beside it."""
+    path = Path(run_dir) / _TRACES_FILE
+    found: dict[str, str] = {}
+    for line in path.read_bytes().splitlines() if path.exists() else ():
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        key, by = _at(row, "task", "key"), _at(row, "task", "hash")
+        if isinstance(key, str) and isinstance(by, str):
+            found[by] = key
+    return found
+
+
 def load_kept(
     run_dir: Path,
     keys: Sequence[str],
@@ -323,6 +338,12 @@ def reports_usage(usage: Any) -> bool:
     answered call has read something and written something."""
     return usage is not None and any(
         (usage.prompt_tokens, usage.cached_input_tokens, usage.completion_tokens))
+
+
+def says_usage(usage: Any) -> bool:
+    """The same of a saved call's usage."""
+    return isinstance(usage, dict) and any(
+        usage.get(name) for name in ("prompt_tokens", "cached_input_tokens", "completion_tokens"))
 
 
 def has_sse_data(chunk: bytes) -> bool:

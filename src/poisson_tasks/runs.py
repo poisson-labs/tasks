@@ -511,15 +511,14 @@ def own_bundles(plan: Plan, spec: ArmSpec, seeds: Sequence[int]) -> list[Any]:
 
 
 def _kept_rows(arm_folder: Path) -> Counter[str]:
-    """The episodes an arm's `traces.jsonl` keeps, per task id: whole lines that parse and
-    ended well.  A torn or malformed line is owed again, as the wheel's resume owes it."""
+    """The episodes an arm's `traces.jsonl` keeps, per task id: the lines that parse, the last
+    one with its line end or without it, and ended well.  A line cut off is owed again, as the
+    resume owes it."""
     kept: Counter[str] = Counter()
     path = arm_folder / _TRACES_FILE
     if not path.exists():
         return kept
-    for line in path.read_bytes().splitlines(keepends=True):
-        if not line.endswith(b"\n"):
-            continue
+    for line in path.read_bytes().splitlines():
         try:
             row = json.loads(line)
         except ValueError:
@@ -617,6 +616,22 @@ def find_run(
 # ---------------------------------------------------------------------------
 
 
+def _never_said(folder: Path) -> int:
+    """How many answers of the folder's kept episodes did not say what they used, read from the
+    rows themselves (`calibration._answers_without_usage` is the same of a loaded one)."""
+    count = 0
+    for path in folder.glob("*/" + _TRACES_FILE):
+        for line in path.read_bytes().splitlines():
+            try:
+                row = json.loads(line)
+                count += sum(1 for trace in row["traces"] for call in trace["calls"]
+                             if call.get("error") is None and not _wheel.says_usage(
+                                 call.get("usage")))
+            except (ValueError, KeyError, TypeError, AttributeError):
+                continue
+    return count
+
+
 class SpendLedger:
     """A run folder's `spend.jsonl`: one JSON line per episode that ended, with `arm`, `seed`,
     `attempt`, `tokens` (prompt, cached input and completion tokens) and `dollars` (`null`
@@ -625,12 +640,16 @@ class SpendLedger:
     Tokens and dollars are only ever what the endpoint reported.  Where it did not say what a call
     used, the line says how many such calls there were: `answers_without_usage`, the answers that
     came with none, and `calls_broken_off`, the calls that ended before they said.  A line with
-    none has neither key.  With either, the totals are the least that was spent."""
+    none has neither key.  With either, the totals are the least that was spent.
+
+    An earlier Tasks wrote no such count, so a folder whose kept episodes hold more answers with no
+    usage than its lines say is counted by its episodes."""
 
     def __init__(self, folder: str | os.PathLike[str], *, price: PriceConfig | None) -> None:
         self.path = Path(folder) / _LEDGER_FILE
         self._rates = _rates(price)
         self._lines: list[dict[str, Any]] = []
+        self._not_written = 0
         if not self.path.exists():
             return
         raw = self.path.read_bytes()
@@ -649,6 +668,7 @@ class SpendLedger:
         if good != len(raw):
             with self.path.open("r+b") as handle:
                 handle.truncate(good)
+        self._not_written = max(0, _never_said(Path(folder)) - self.answers_without_usage)
 
     def lines(self) -> list[dict[str, Any]]:
         return [dict(line) for line in self._lines]
@@ -665,7 +685,8 @@ class SpendLedger:
 
     @property
     def answers_without_usage(self) -> int:
-        return sum(int(line.get("answers_without_usage") or 0) for line in self._lines)
+        written = sum(int(line.get("answers_without_usage") or 0) for line in self._lines)
+        return written + self._not_written
 
     @property
     def calls_broken_off(self) -> int:
@@ -812,6 +833,8 @@ class RunResult:
     run.  `spend` and `tokens` are the run folder's totals from its ledger (`spend` is `None`
     without a price), and `answers_without_usage` and `calls_broken_off` are how many of the
     folder's calls those totals leave out, because the endpoint did not say what they used.
+    `cap_held` is `False` where this call had a price and an answer reported no usage, whether or
+    not that stopped it: what it spent is not known, so nothing more may be sent under its cap.
     `first_error` carries the first failed episode's status and the provider's own words;
     `log_tail` the lines of `run.log` the watchdog quotes.  `produced_by` is the record this call
     wrote to `produced_by.jsonl`, less `at` and `segment`, or `None` when it wrote none (nothing
@@ -829,6 +852,7 @@ class RunResult:
     produced_by: Mapping[str, Any] | None = None
     answers_without_usage: int = 0
     calls_broken_off: int = 0
+    cap_held: bool = True
 
 
 def _secret_forms(key: str) -> list[str]:
@@ -1282,13 +1306,13 @@ def _harness_environment() -> Iterator[None]:
     harness is used and the installer is fetched only without one, and the harness's `uv` handed
     `HARNESS_EXCLUDE_NEWER` unless the user set a cutoff that is not empty.  Every variable is put
     back as it was when the block ends, so the process's own environment is unchanged."""
+    base = _wheel.runtimes_base  # first, since a verifiers that does not load ends the run here
     names = ("PIP_REQUIRE_VIRTUALENV", "UV_NO_MODIFY_PATH", _EXCLUDE_NEWER_VAR)
     saved = {name: os.environ.get(name) for name in names}
     os.environ["PIP_REQUIRE_VIRTUALENV"] = "1"
     os.environ["UV_NO_MODIFY_PATH"] = "1"
     if not saved[_EXCLUDE_NEWER_VAR]:
         os.environ[_EXCLUDE_NEWER_VAR] = HARNESS_EXCLUDE_NEWER
-    base = _wheel.runtimes_base
     bootstrap = getattr(base, "_ENSURE_UV", None)
     if isinstance(bootstrap, str):
         base._ENSURE_UV = guard_uv_bootstrap(bootstrap)
@@ -1575,6 +1599,7 @@ async def _run(
         produced_by=dict(record[0]),
         answers_without_usage=ledger.answers_without_usage,
         calls_broken_off=ledger.calls_broken_off,
+        cap_held=not meter.blind,
     )
 
 

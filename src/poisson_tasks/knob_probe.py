@@ -1536,19 +1536,21 @@ def run_probe(
             events=_progress("phase 1"),
         )
         spent = float(result.spend or 0.0)
-        if result.verdict != "done":
+        # the probe's own run comes after it, under the same cap
+        stop = result.stop_reason or (None if result.cap_held else "no_usage")
+        if stop is not None:
             _write_json(
                 folder / "status.json",
                 {
                     "phase": 1,
-                    "verdict": result.verdict,
-                    "stop": result.stop_reason,
+                    "verdict": "stopped",
+                    "stop": stop,
                     "spent": spent,
                     "owed": result.episodes_owed,
                 },
             )
             _say(
-                f"STOP: phase 1 stopped ({result.stop_reason}) with {result.episodes_owed} "
+                f"STOP: phase 1 stopped ({stop}) with {result.episodes_owed} "
                 f"episodes owed; ${spent:.4f} spent. Run the same command again to resume."
             )
             if result.first_error:

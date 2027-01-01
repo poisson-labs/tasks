@@ -123,6 +123,9 @@ def damaged(folder: Path) -> str | None:
             models = _list(_model("id", "revision", "endpoint_host"))
             read = _table({**_BLOCK, "models": models}, needs=_FIRST_DESIGN)
         said = read(stored["provenance"], "provenance")
+        unknown = sorted(set(stored["provenance"]) - set(_BLOCK)) if said is None else []
+        if unknown and stored.get("card_version") != 2:
+            said = f"provenance has {unknown[0]}, and no card does"
     if said is not None:
         return f"its artifact.json cannot be read: {said}"
     tallies = folder / "tallies.json"

@@ -1118,6 +1118,10 @@ tests/test_vu_before.py::test_every_reader_of_a_saved_row_reads_an_old_one[0.4.7
 tests/test_vu_before.py::test_every_reader_of_a_saved_row_reads_an_old_one[0.7.1 on a tool file]
 tests/test_vu_before.py::test_every_reader_of_a_saved_row_reads_an_old_one[0.7.1]
 tests/test_vu_before.py::test_the_calibrations_count_of_what_is_owed_goes_by_key
+tests/test_vu_before.py::test_the_calibrations_count_takes_the_hashes_it_took
+tests/test_vu_before.py::test_an_old_run_opened_again_says_what_was_never_reported[no-usage-before-24-what was spent is not known]
+tests/test_vu_before.py::test_an_old_run_opened_again_says_what_was_never_reported[run-before-0-$]
+tests/test_vu_before.py::test_a_reported_cost_that_leaves_an_answer_out_is_not_shown
 tests/test_vu_drivers.py
 tests/test_vu_folders.py
 tests/test_vu_gate.py
@@ -1131,4 +1135,5 @@ tests/test_vu_no_usage.py::test_a_run_with_nothing_left_to_stop_is_done
 tests/test_vu_no_usage.py::test_ctrl_c_keeps_the_count_of_the_episodes_it_abandons
 tests/test_vu_no_usage.py::test_what_was_counted_before_the_stop_is_said_as_at_least
 tests/test_vu_no_usage.py::test_with_no_price_the_run_goes_on_and_says_once_that_its_cap_cannot_be_held
+tests/test_vu_no_usage.py::test_the_way_on_without_a_price_leaves_out_a_dollar_cap_that_was_typed
 tests/test_vu_stops.py

@@ -157,7 +157,7 @@ poisson-prove check tools-1-4848f0 tools-2-cd2d80 --event failed
 
 ## When the two runs do not match
 
-Both versions must do the same jobs: the same tool file, the same settings file, and versions of Tasks that make the same jobs, as 0.6.1, 0.7.0 and 0.7.1 do. If they did not, the export writes nothing and says which it was. Mostly the answer is to run the earlier version again.
+Both versions must do the same jobs: the same tool file, the same settings file, and versions of Tasks that make the same jobs, as 0.6.1, 0.7.0, 0.7.1 and 0.7.2 do. If they did not, the export writes nothing and says which it was. Mostly the answer is to run the earlier version again.
 
 **`--shared-jobs` compares only the jobs both runs hold, and it can hide a broken version.** An agent that hangs until you stop the run loses exactly the jobs it would have failed, and Prove cannot see that they are gone. Only the export's own note says so. Use it when you know why the jobs are missing.
 

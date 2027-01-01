@@ -130,7 +130,8 @@ def doctor(ctx: Context) -> Result:
     if refusal is not None:
         # nothing is asked of the endpoint: a run of this file is refused before it starts
         settings_next = refused_next(ctx, settings, refusal)
-        settings, settings_problem = None, str(refusal)
+        if settings.own is None:
+            settings, settings_problem = None, str(refusal)
 
     rows.append(Row("python", f"{report.python} ({report.python_version})", "ok"))
     rows.append(Row("package", f"poisson-tasks {_version()} at {report.package}", "ok"))
@@ -191,6 +192,9 @@ def doctor(ctx: Context) -> Result:
             unmet = config.own_tools_unmet(settings, root=settings_root(ctx))
     if unmet is not None:
         rows.append(Row("config", str(unmet), "bad"))
+    elif settings is not None and refusal is not None:
+        rows.append(Row("config", str(refusal), "bad"))  # a run's alone: `test` asks no model
+        nexts += settings_next
     elif settings is not None:
         rows.append(Row("config", f"{ctx.config_path}: {config_words(settings)}, against "
                                   f"{settings.model.name}", "ok"))
@@ -213,8 +217,9 @@ def doctor(ctx: Context) -> Result:
             found = providers.check_key(model)
             key_text, key_status = found.detail, "bad"
             key_data = {"status": found.status}
-        elif args.offline:
-            key_text = f"{model.api_key_env} is set (not checked: --offline)"
+        elif args.offline or refusal is not None:
+            why_not = "--offline" if args.offline else "a run of this file is refused"
+            key_text = f"{model.api_key_env} is set (not checked: {why_not})"
             key_data = {"status": "not checked"}
         else:
             try:
@@ -255,7 +260,9 @@ def doctor(ctx: Context) -> Result:
     for_test: list[Row] = []
     if settings is not None and settings.own is not None:
         # on your own tools, `test` runs your agent and needs neither a key nor verifiers
-        for_test = [row for row in failing if row.label not in ONLY_A_RUN_NEEDS]
+        only_a_run = (*ONLY_A_RUN_NEEDS, *([] if refusal is None or unmet is not None
+                                           else ["config"]))
+        for_test = [row for row in failing if row.label not in only_a_run]
         ready_to = {"test": not for_test, "run": ready}
         rows.append(_ready_row("agent", for_test, "poisson-tasks test runs your own agent on "
                                "these tasks; it needs no key and no verifiers"))

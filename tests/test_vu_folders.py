@@ -274,3 +274,26 @@ def test_what_is_finished_is_not_refused(
     assert (ended.stop, ended.episodes_kept, ended.episodes_owed) == (None, 2, 0), ended
     assert [row["id"] for row in rows_of(folder / "depth-d1")] == kept
     assert len(finished.model.posts()) == served
+
+
+@pytest.mark.parametrize("version", [None, OTHER], ids=["this-version", "another"])
+def test_a_whole_row_without_its_line_end_is_a_kept_row(
+    version: str | None, finished: Finished, world: World, harness_env: Path,
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A run that is killed between a row and its line end leaves the row whole.  Every reader
+    counts it, the one that asks for its version too."""
+    folder = finished.half(world.work)
+    if version is not None:
+        last_row(folder)
+    for arm in arms_of(folder):
+        path = arm / "traces.jsonl"
+        path.write_bytes(path.read_bytes().rstrip(b"\n"))
+    before, served = files(folder), finished.model.calls()
+    ran = command(monkeypatch, "run", "--yes")
+    if version is not None:
+        assert ran.code == 1 and two_versions(installed(), OTHER) in ran.err, ran
+        assert files(folder) == before and finished.model.calls() == served
+        return
+    assert ran.code == 0 and outcome(ran)[0].startswith("done  4 of 4 episodes"), ran
+    assert finished.model.calls() - served == 4, "one depth 3 episode was owed"

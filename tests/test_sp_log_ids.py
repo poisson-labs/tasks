@@ -195,3 +195,33 @@ def test_sp12_6_the_built_in_tasks_are_read_the_same_way(
 def test_sp12_7_the_pages_say_what_is_read() -> None:
     page = (ts.REPO / "docs" / "training.md").read_text(encoding="utf-8")
     assert "| `task_id` |" in page
+
+
+@pytest.mark.parametrize("strict_first", [True, False], ids=["train strict", "train leaky"])
+def test_sp12_7_each_seed_is_read_with_the_settings_of_its_own_list(
+    strict_first: bool, world: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A train list and a validation list of one arm on one split can differ in strictness, which
+    an arm's name does not say.  A line is held to the list its seed is in."""
+    from poisson_tasks import tasks
+
+    train, other = ("strict", "leaky") if strict_first else ("leaky", "strict")
+    made = tmp_path / "mixed"
+    made.mkdir()
+    ts.settings(made, "train.toml", {"depth": (1,)}, seeds=(1, 2), split="train", strictness=train)
+    ts.settings(made, "validation.toml", {"depth": (1,)}, seeds=(301,), split="train",
+                strictness=other)
+    ts.settings(made, "test.toml", {"depth": (1,)}, seeds=(7,))
+    done = pb.command(["holdout", *LISTS], made)
+    assert done.returncode == 0, done.stdout + done.stderr
+    right = _ids(made / "train.toml")[1]
+    wrong = str(tasks.generate(ts.plan_of(made / "validation.toml").arms[0], 1).task_id)
+    checked = _ids(made / "validation.toml")[301]
+    world_name = json.loads((made / "holdout.json").read_text("utf-8"))["train"][0]["world"]
+    named = {"world": world_name, "arm": "depth:d1"}
+    assert right != wrong
+    honest = _read(monkeypatch, made, world,
+                   [_line(1, right, **named), _line(301, checked, trained=False, **named)])
+    assert (honest.code, honest.err) == (0, ""), honest
+    ran = _read(monkeypatch, made, world, [_line(1, wrong, **named)])
+    assert ran.code == 4 and len(ts.rows_named(ran.out, "another")) == 1, ran
