@@ -20,6 +20,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import Any
@@ -172,6 +173,26 @@ def test_sp5_what_a_test_needs_still_makes_it_not_ready(
     (world.work / "tools.json").write_text("{", encoding="utf-8")
     ran = _call(["doctor", "--offline"], monkeypatch)
     assert (ran.code, ran.word) == (4, "not ready"), ran
+
+
+def test_sp5_a_setting_only_a_model_run_refuses_does_not_hold_back_a_test(
+    own: Ran, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """OpenAI takes this model's tool calls at no reasoning effort alone.  `test` calls no model."""
+    path = world.work / "tasks.toml"
+    text = re.sub(r'(?m)^name = "gpt[^"]*"', 'name = "gpt-6-luna"', path.read_text("utf-8"))
+    text = re.sub(r'(?m)^reasoning_effort = .*$', 'reasoning_effort = "low"', text)
+    path.write_text(text, encoding="utf-8")
+    for key in (None, MADE_UP):
+        if key is not None:
+            monkeypatch.setenv("OPENAI_API_KEY", key)
+        ran = _call(["doctor"], monkeypatch)  # the endpoint is not asked: such a run is refused
+        assert (ran.code, ran.word) == (0, "ok"), ran
+        assert ran.first.endswith("not yet to run a model on it: the config line says why"), ran
+        assert "gpt-6-luna" in _row(ran.out, "config"), ran
+        held = strict_json(_call(["doctor", "--json"], monkeypatch).out)
+        assert held["ready_to"] == {"test": True, "run": False}, held
+        assert held["tools"], held
 
 
 def test_sp6_on_the_built_in_tasks_it_names_what_works(

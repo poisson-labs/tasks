@@ -1077,6 +1077,7 @@ class _Phase:
     first_error: str | None = None
     run: int = 0
     owed: int = 0
+    cap_held: bool = True
 
 
 _PlanFor = _Callable[[_Sequence[str], _Sequence[int], int, bool], _Any]
@@ -1097,7 +1098,9 @@ def _run_phase(
 ) -> _Phase:
     """A phase through the run engine: the built-in arms' plan, then the own-tools arms', each
     in its own folder, under what the cap leaves once every other folder's spend is counted.
-    A plan a stop left unfinished ends the phase, and the plan after it is owed whole."""
+    A plan a stop left unfinished ends the phase, and the plan after it is owed whole.  So does
+    one whose last answer reported no usage: what it spent is not known, so nothing more is sent
+    under the same cap in this call."""
     from poisson_tasks import runs as _runs
 
     out = _Phase()
@@ -1106,8 +1109,11 @@ def _run_phase(
         if not arms:
             continue
         plan = plan_for(arms, seeds, attempts, own)
-        if out.stop is not None:
-            out.owed += _runs._total(plan) - _runs._kept(plan, folder / sub)
+        if out.stop is not None or not out.cap_held:
+            owed = _runs._total(plan) - _runs._kept(plan, folder / sub)
+            out.owed += owed
+            if owed and out.stop is None:
+                out.stop = "no_usage"
             continue
         elsewhere = sum(_spent(folder / other) for other in spent_dirs if other != sub)
         result = _runs.run_plan(
@@ -1119,6 +1125,7 @@ def _run_phase(
         )
         out.run += int(result.episodes_run)
         out.owed += int(result.episodes_owed)
+        out.cap_held = result.cap_held
         if result.stop_reason is not None:
             out.stop, out.first_error = result.stop_reason, result.first_error
     return out
@@ -1310,6 +1317,8 @@ def run_card(
                 phase="phase 1", cap=cap, concurrency=concurrency, plan_for=plan_for,
             )
             ran += ended.run
+            if ended.stop is None and not ended.cap_held:
+                ended.stop = "no_usage"  # the card's own runs come after it, under the same cap
             spent = sum(_spent(folder / sub) for sub in _PHASE1_DIRS)
             if ended.stop in _RESUMABLE:
                 _say(

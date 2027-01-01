@@ -348,8 +348,9 @@ def check_resume(folder: Path, record: Mapping[str, Any], *, name: str | None = 
 
 def _kept_versions(folder: Path) -> tuple[int, tuple[str, ...]]:
     """How many episodes the run in `folder` keeps, and the verifiers versions their rows name, in
-    the order they are read: its own `traces.jsonl` and each arm's.  A row that failed and a torn
-    last one are dropped by the next resume, so neither counts."""
+    the order they are read: its own `traces.jsonl` and each arm's.  A row that failed and one
+    cut off are dropped by the next resume, so neither counts; a last row that is whole but for its
+    line end is kept by it, and counts."""
     kept = 0
     versions: dict[str, None] = {}
     for path in (folder / "traces.jsonl", *sorted(folder.glob("*/traces.jsonl"))):
@@ -358,7 +359,7 @@ def _kept_versions(folder: Path) -> tuple[int, tuple[str, ...]]:
         with path.open("rb") as lines:
             for line in lines:
                 try:
-                    row = json.loads(line) if line.endswith(b"\n") else None
+                    row = json.loads(line)
                 except ValueError:
                     continue
                 if not isinstance(row, dict) or not row.get("ok"):

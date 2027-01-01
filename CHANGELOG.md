@@ -10,13 +10,13 @@ The rest is fixes. `run` counts what every model call used in one place, and say
 
 ### What a script could notice
 
-- **A run with a price stops at the first answer that reports no token usage**, or reports only zeros, with exit 3 and `"stop": "no_usage"` in `--json`. No dollar cap can be held on such an endpoint (#202). The calls already sent are finished, and the episodes that ended are kept. With no price the run goes on, and says that its token cap cannot be held.
+- **A run with a price stops at the first answer that reports no token usage**, or reports only zeros, when it has more to send, with exit 3 and `"stop": "no_usage"` in `--json`. No dollar cap can be held on such an endpoint (#202). The calls already sent are finished, and the episodes that ended are kept. Where that answer was the run's last, the run is `done`, with exit 0, and `answers_without_usage` counts it. With no price the run goes on, and says that its token cap cannot be held.
 - **`run --spend-cap` is refused, with exit 1, when the settings hold no price for the model (#206).** The run started and the cap never stopped it. Add the price under `[model.price]`, or cap the run with `--token-cap`.
-- **A half finished run is refused, with exit 1, on another version of `verifiers` than it was started on.** This is for a run with some episodes kept and some still to run. Nothing is sent, and the line names both versions. Every release of Tasks so far asks for `verifiers` 0.3.1, so this is only for an install where you changed it by hand. A run that has every episode is only read, on any version.
+- **A half finished run is refused, with exit 1, on another version of `verifiers` than it was started on.** This is for a run with some episodes kept and some still to run. No model call is made, and the line names both versions. Every release of Tasks so far asks for `verifiers` 0.3.1, so this is only for an install where you changed it by hand. A run that has every episode is only read, on any version.
 - **`doctor` on your own tools is `ok`, with exit 0, when `poisson-tasks test` can run your agent**, with no key and no `verifiers`. It was `not ready`, with exit 4. Two new rows, `agent` and `model`, say which of the two is ready, and `--json` has them as `ready_to`, with `test` and `run`. A script that read exit 0 as "a model can be run" reads `ready_to.run`. On the built-in tasks the verdict and the exit code are what they were, and the line names the commands that work now.
 - **`holdout --check --log` reads `task_id` (#208).** A line that names a training task and carries another task's id passed. It now fails with exit 4, and a new row, `another`, names the first. A log with ids needs the settings files, and an id that is not 64 characters of 0-9 and a-f is refused; both are exit 1. A log with names alone passes as it did, with a row that says no id was there. `--json` has the counts as `log.task_ids`.
 - **`card --check` on a card whose `artifact.json` was damaged by hand is exit 1**, and names the key. It ended in an unexpected failure, exit 3.
-- **New keys, and no schema number changes.** `run --json` has `answers_without_usage` and `calls_broken_off`, the calls that its `spend` and `tokens` leave out; the second is always 0 on `verifiers` 0.3.1. A line of a run's `spend.jsonl` and of a card's `episodes.jsonl` has `answers_without_usage` only where there is one. `run --json` has the plan's figures when the provider turns the key or the model down.
+- **New keys, and no schema number changes.** The result of `run --json` has `answers_without_usage` and `calls_broken_off`, the calls that its `spend` and `tokens` leave out, and a plan or a refusal has neither. The first counts a run that 0.7.1 made too. The second is always 0 on `verifiers` 0.3.1. A line of a run's `spend.jsonl` and of a card's `episodes.jsonl` has `answers_without_usage` only where there is one. `run --json` has the plan's figures when the provider turns the key or the model down.
 
 ### Fixes
 
@@ -25,7 +25,7 @@ The rest is fixes. `run` counts what every model call used in one place, and say
 - **A card names the `verifiers` version its run was made on**, and not the one installed when the card is made.
 - **`run` shows the plan and its cost before it refuses** a key or a model that the provider turns down, or an endpoint out of reach.
 - **On a terminal, `run`'s clock goes on between finished attempts.** It stood still until one ended.
-- **`init` asks for the model's name again when the provider has none of that name**, and no longer leads to a `run` that would refuse the file.
+- **`init` asks for the model's name again when its key check finds that the provider has none of that name**, and then does not lead to a `run` that would refuse the file.
 - **`init` on your own tools leads to `test --agent` before `run`**, and with no key set says that setup goes on without it.
 - **A refused tool that is named under `read` or `write` is said to be refused, and why**, in `init`, `doctor`, `generate` and `run`. The line said that it was not a tool of the set.
 - **`doctor` says that only `export --to verifiers` needs the `verifiers` extra.** It said that `export` was not available without it.
@@ -54,6 +54,7 @@ These are in files that are not hashed.
 
 - **`replies` takes the number of a run, and no level.** In the guided session it opens the weakest level of that run's card, or the first level where the run has no card, and drops a level typed after the word without saying so.
 - **`quit` is not an answer to a yes or no question** in the guided session, though the first screen says that you can leave at any prompt with it. Ctrl-C ends the step, and `quit` works at the prompt after it.
+- **`init` and `doctor` do not ask an endpoint that needs no key which models it has.** `doctor` says `ok`, with `ready_to.run` true on your own tools, and `run` asks before it sends anything and refuses a name that is not there.
 - **`doctor` does not load `verifiers`, only looks whether it is installed.** Where it is installed and does not load, as beside `renderers` 0.5.0, `doctor` says `ok` and `run` ends in an unexpected failure. `pip install --upgrade "poisson-tasks[verifiers]"` brings a `renderers` that works.
 
 These are in the tooling for the next cards, which no card filed in this release uses.

@@ -39,7 +39,9 @@ from tests.vu_support import (
     files,
     installed,
     on_version,
+    outcome,
     plan_in,
+    result,
     rewrite,
     row,
     rows_of,
@@ -341,6 +343,60 @@ def test_the_calibrations_count_of_what_is_owed_goes_by_key(tmp_path: Path) -> N
         shutil.copytree(arm, again)
         assert calibration.owed_after_interrupt(arm, keys, 2) == owed, name
         assert wheel().load_kept(again, keys, 2)[1] == owed, name
+
+
+def test_the_calibrations_count_takes_the_hashes_it_took(tmp_path: Path) -> None:
+    """0.7.1 was given each task's `hash`.  A script that still gives them keeps its rows."""
+    from poisson_tasks import calibration
+
+    partial = BEFORE / "partial-before" / "runs" / "custom-fixture-reference" / "depth-d3"
+    whole = {one["task"]["hash"]: one["task"]["key"] for one in rows_of(OLD_RUNS["0.7.1"] / "depth-d3")}
+    by_hash, by_key = tmp_path / "hash" / "depth-d3", tmp_path / "key" / "depth-d3"
+    for arm in (by_hash, by_key):
+        shutil.copytree(partial, arm)
+    owed = calibration.owed_after_interrupt(by_key, list(whole.values()), 2)
+    assert calibration.owed_after_interrupt(by_hash, list(whole), 2) == {
+        given: owed[key] for given, key in whole.items() if key in owed}
+    kept = (by_key / "traces.jsonl").read_bytes()
+    assert kept and (by_hash / "traces.jsonl").read_bytes() == kept
+    assert calibration.owed_after_interrupt(by_hash, ["f" * 64, *whole], 2)["f" * 64] == 2
+    assert (by_hash / "traces.jsonl").read_bytes() == kept
+
+
+@pytest.mark.parametrize(("name", "count", "said"), [
+    ("no-usage-before", 24, "what was spent is not known"), ("run-before", 0, "$"),
+])
+def test_an_old_run_opened_again_says_what_was_never_reported(
+    name: str, count: int, said: str, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """0.7.1's ledger has no word of it, so the kept rows are asked."""
+    folder = copy_before(name, world.work)
+    before = files(folder)
+    held = result(command(monkeypatch, "run", "--yes", "--json"))
+    assert (held["verdict"], held["answers_without_usage"]) == ("done", count), held
+    assert said in outcome(command(monkeypatch, "run", "--yes"))[0]
+    assert files(folder) == before
+
+
+def test_a_reported_cost_that_leaves_an_answer_out_is_not_shown(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Some endpoints report dollars of their own.  Where one answer of a level reported nothing,
+    their sum is less than it cost, like every other figure."""
+    folder = copy_before("run-before", world.work)
+    for arm in arms_of(folder):
+        rows = rows_of(arm)
+        for one in rows:
+            for call in one["traces"][0]["calls"]:
+                call["usage"]["cost"] = 0.125
+        if arm.name == "depth-d3":
+            no_usage(rows[-1])
+        rewrite(arm, rows)
+    card, _ = carded(world.work, monkeypatch)
+    held = cells(card)
+    assert held["depth:d1"]["reported_cost"] > 0
+    assert held["depth:d3"]["reported_cost"] is None
+    assert "0.125" not in " ".join(sum(cost_rows(card, "depth:d3"), []))
 
 
 # ---------------------------------------------------------------------------
