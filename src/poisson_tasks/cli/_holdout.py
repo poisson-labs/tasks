@@ -50,6 +50,8 @@ LOG_KEYS: Mapping[str, tuple[type, str]] = {
     "world": (str, "a name"), "arm": (str, "an arm id"), "split": (str, "eval or train"),
     "seed": (int, f"a whole number from 0 to {MOST_SEED}"), "trained": (bool, "true or false")}
 """What a line of a training log needs: each key, the type of its value and the words for it."""
+TASK_ID = "task_id"
+"""The one other key that is read: the id of the task that ran, on the lines that have it."""
 PLAIN_LEVELS = {"depth": 1, "shape": 1, "spread": 1}
 """The level at which a dial that does not start at 0 turns nothing up; every other dial's is 0."""
 
@@ -87,13 +89,14 @@ class _Task:
     calls, and its change, which is the calls that write (`None` for a task that only reads).  A
     tool whose effect is not known counts as one that writes, as it does everywhere in Tasks."""
 
-    __slots__ = ("arm", "change", "job", "request", "seed")
+    __slots__ = ("arm", "change", "job", "request", "seed", "task_id")
 
     def __init__(self, arm: str, seed: int, bundle: Any) -> None:
         calls = without_repeats(bundle.reference_calls)
         writes = {tool for tool, effect in bundle.effects if effect != "read"}
         changes = sorted(call for call in calls if json.loads(call)[0] in writes)
         self.arm, self.seed, self.request = arm, seed, str(bundle.request)
+        self.task_id = str(bundle.task_id)
         self.job = hashlib.sha256(json.dumps([self.request, calls]).encode("utf-8")).digest()
         self.change = (hashlib.sha256(json.dumps(changes).encode("utf-8")).digest() if changes
                        else None)
@@ -689,8 +692,76 @@ def read_log(path: Path) -> list[dict[str, Any]]:
                                            if renamed else ""))
             if not _takes(key, row[key]):
                 raise Refusal(f"{at} has {json.dumps(row[key])[:40]} for {key!r}; it takes {words}")
-        rows.append({key: row[key] for key in LOG_KEYS})
+        if TASK_ID in row and not (isinstance(row[TASK_ID], str)
+                                   and re.fullmatch(r"[0-9a-f]{64}", row[TASK_ID])):
+            raise Refusal(f"{at} has {json.dumps(row[TASK_ID])[:40]} for {TASK_ID!r}; it takes the "
+                          "task's whole id as generate writes it, 64 characters of 0-9 and a-f")
+        rows.append({key: row[key] for key in (*LOG_KEYS, TASK_ID) if key in row})
     return rows
+
+
+def _made_ids(log: Sequence[Mapping[str, Any]], lists: Sequence[_List]) -> dict[Any, str]:
+    """The id of the task that each line with a `task_id` names, by its world, split, arm and seed,
+    for the names the settings files can make.  Your own tools' tasks are made already."""
+    from poisson_tasks import knobs, runs, tasks
+
+    made = {(each.world, each.split, task.arm, task.seed): task.task_id
+            for each in lists for task in each.tasks}
+    by_arm = {(each.world, each.split, knobs.arm_id(spec)): (each, spec)
+              for each in lists for spec in each.specs}
+    wanted = list(dict.fromkeys(
+        (row["world"], row["split"], row["arm"], row["seed"]) for row in log if TASK_ID in row))
+    wanted = [name for name in wanted if name not in made and name[:3] in by_arm]
+    try:
+        for done, name in enumerate(wanted):
+            _progress(done, len(wanted))
+            each, spec = by_arm[name[:3]]
+            try:
+                bundle = (tasks.generate(spec, name[3]) if each.own is None
+                          else runs.own_bundles(each.plan, spec, [name[3]])[0])
+            except ValueError:  # no task of that name, so no id is its
+                continue
+            made[name] = str(bundle.task_id)
+    finally:
+        if wanted:
+            _progress(len(wanted), len(wanted))
+    return made
+
+
+def _read_ids(log: Sequence[Mapping[str, Any]], lists: Sequence[_List],
+              ) -> tuple[dict[str, Any], list[Any]]:
+    """Whether the task each line names is the one that ran, by the ids the lines give: the counts,
+    and the rows that say them."""
+    given = [(number, row) for number, row in enumerate(log, 1) if TASK_ID in row]
+    made = _made_ids(log, lists)
+    names = {task_id: name for name, task_id in made.items()}
+    other: list[dict[str, Any]] = []
+    unmade = 0
+    for number, row in given:
+        right = made.get((row["world"], row["split"], row["arm"], row["seed"]))
+        if right is None:
+            unmade += 1
+        elif row[TASK_ID] != right:
+            ran = names.get(row[TASK_ID])
+            is_ = "" if ran is None else (f", which is {_named(ran[2])} seed {ran[3]} on split "
+                                          f"{ran[1]} of {_named(ran[0])}")
+            other.append({"line": number, "reason": (
+                f"it names {_named(row['arm'])} seed {row['seed']} on split {row['split']} of "
+                f"{_named(row['world'])}, and its task_id is another task's{is_}")})
+    counts = {"given": len(given), "other_task": len(other), "not_made": unmade, "reasons": other}
+    words = f"{_format.count(len(given))} of {_format.plural(len(log), 'line')} "
+    words += "gives one" if len(given) == 1 else "give one"
+    if len(given) < len(log):
+        words += "; of the others only the name was read"
+    if unmade:
+        words += f"; {_format.count(unmade)} on tasks no settings file given can make"
+    rows: list[Any] = [Row("task ids", words)]
+    rows += [Row("another", f"line {each['line']}: {each['reason']}")
+             for each in other[:REASONS_SHOWN]]
+    if len(other) > REASONS_SHOWN:
+        left = _format.plural(len(other) - REASONS_SHOWN, "more line")
+        rows.append(Row("another", f"{left} in --json"))
+    return counts, rows
 
 
 class _Allowed:
@@ -856,6 +927,11 @@ def _check(ctx: Context, lists: Sequence[_List]) -> Result:
     if log is not None and not any(row["trained"] for row in log):
         raise Refusal(f"{args.log} says no episode was trained on, so there is nothing to check; "
                       "before training, check the file without --log")
+    with_ids = log is not None and any(TASK_ID in row for row in log)
+    if with_ids and not lists:
+        raise Refusal(f"{args.log} gives the task_id of what ran, and only the settings files can "
+                      "say which task each line names; give them too, with --train, --validation "
+                      "and --test")
     rows: list[Any] = [Row("sha256", digest)]
     bad: list[str] = []
     now = provenance.install_hashes()
@@ -887,6 +963,19 @@ def _check(ctx: Context, lists: Sequence[_List]) -> Result:
         if outside:
             bad.append(f"{_format.count(outside)} of {trained} {'is' if outside == 1 else 'are'} "
                        "outside the train lists")
+        if not with_ids:
+            rows.append(Row("task ids", "none in the log, so what each line names was read, and "
+                                        "not which task ran"))
+        elif rebuilt and not differs:
+            counts["task_ids"], more = _read_ids(log, lists)
+            rows += more
+            if other := counts["task_ids"]["other_task"]:
+                bad.append(f"{_format.plural(other, 'line')} of {args.log} "
+                           f"{'names' if other == 1 else 'name'} one task and "
+                           f"{'gives' if other == 1 else 'give'} another's task_id")
+        else:
+            rows.append(Row("task ids", "not compared, since these settings files and this install "
+                                        "do not make the file's tasks"))
     result = _data(file=str(path), sha256=digest, expected=given, install_differs=differs,
                    rebuilt=rebuilt, notes=notes, log=counts)
     if bad:

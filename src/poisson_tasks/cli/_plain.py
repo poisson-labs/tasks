@@ -15,6 +15,7 @@ import re
 import shlex
 import shutil
 import sys
+import threading
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from typing import Any
@@ -95,25 +96,52 @@ class _Progress:
         self.width = 0
         self.tenth = max(1, self.total // 10)
         self.tty = ui.err_width is not None
+        self.so_far = f"0/{self.total} episodes"
+        self.drawing = threading.Lock()
+        self.ended = threading.Event()
+        self.clock = threading.Thread(target=self._tick, daemon=True)
 
     def __enter__(self) -> _Progress:
+        if self.tty:
+            self._draw()
+            self.clock.start()
         return self
 
-    def advance(self, event: Mapping[str, Any]) -> None:
-        done = int(event.get("episodes_done", 0))
-        spent = _format.used_so_far(event)
-        line = (f"  {done}/{self.total} episodes · {event.get('arm', '')}{spent} · "
-                f"{_format.duration(time.monotonic() - self.started)}")
-        line = self.ui.text(line, sys.stderr)
-        if self.tty:
+    def _line(self) -> str:
+        line = f"  {self.so_far} · {_format.duration(time.monotonic() - self.started)}"
+        return self.ui.text(line, sys.stderr)
+
+    def _draw(self) -> None:
+        with self.drawing:
+            line = self._line()
             sys.stderr.write("\r" + line.ljust(self.width))
             sys.stderr.flush()
             self.width = len(line)
+
+    def _tick(self) -> None:
+        """The line again each second, so that its clock goes on while no attempt ends.  One wider
+        than the terminal is left as it is: drawn again it would take a new line each time."""
+        while not self.ended.wait(1):
+            try:
+                if len(self._line()) < (self.ui.err_width or 0):
+                    self._draw()
+            except (OSError, ValueError):  # the terminal has gone
+                return
+
+    def advance(self, event: Mapping[str, Any]) -> None:
+        done = int(event.get("episodes_done", 0))
+        self.so_far = (f"{done}/{self.total} episodes · {event.get('arm', '')}"
+                       f"{_format.used_so_far(event)}")
+        if self.tty:
+            self._draw()
         elif done % self.tenth == 0 or done == self.total:
-            sys.stderr.write(line + "\n")
+            sys.stderr.write(self._line() + "\n")
             sys.stderr.flush()
 
     def __exit__(self, *exc: object) -> None:
+        self.ended.set()
+        if self.clock.is_alive():
+            self.clock.join()
         if self.tty and self.width:
             sys.stderr.write("\r" + " " * (self.width + 2) + "\r")
             sys.stderr.flush()

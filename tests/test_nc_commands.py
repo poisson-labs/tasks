@@ -105,7 +105,8 @@ def test_nc2_1_init_doctor_and_generate_say_it_in_the_same_words(
     doctor = _document(["doctor", "--offline"], monkeypatch, None)
     assert doctor["checks"]["not compared"] == {"status": "note", "text": words}
     bad = {name for name, check in doctor["checks"].items() if check["status"] == "bad"}
-    assert bad <= {"key", "harness"}
+    # Retrofitted 2026-12-31: a line of its own says whether a model can be run.
+    assert bad <= {"key", "harness", "model"}
     generated = _call(["generate", "--force"], monkeypatch)
     assert generated.first.startswith("ok  generated ") and "compared" not in generated.first
 

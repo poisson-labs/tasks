@@ -168,9 +168,10 @@ poisson-tasks holdout --check holdout.json --hash "$(cat holdout.sha256)" --log 
 <!-- docs-check: output -->
 ```
 ok  holdout.json is the file with that hash, and every one of 2 trained episodes in episodes.jsonl is in its train lists
-  sha256  …
-  tasks   not compared again; give the settings files too, with --train, --validation and --test, to make them and compare
-  log     3 episodes, 2 trained on, 0 at a test list's seeds and not trained on
+  sha256    …
+  tasks     not compared again; give the settings files too, with --train, --validation and --test, to make them and compare
+  log       3 episodes, 2 trained on, 0 at a test list's seeds and not trained on
+  task ids  none in the log, so what each line names was read, and not which task ran
 ```
 
 | key | what it holds |
@@ -180,8 +181,9 @@ ok  holdout.json is the file with that hash, and every one of 2 trained episodes
 | `split` | `eval` or `train` |
 | `seed` | the task's seed, a whole number |
 | `trained` | `true` when the episode gave a training step, `false` when it only measured |
+| `task_id` | not required: the whole id of the task that ran, as `generate` writes it |
 
-Other keys, such as a step or a reward, are ignored. The next log has a training step on a held-out level:
+**Log the `task_id`, taken from the task itself.** The first five keys are what your trainer says it ran, and without an id the check reads only that. With ids, give the check the settings files too: it makes the task each line names, and fails, exit 4, when the line's id is another task's. Other keys, such as a step or a reward, are ignored. The next log has a training step on a held-out level:
 
 <!-- docs-check: run exit=4 -->
 ```bash
@@ -191,15 +193,17 @@ poisson-tasks holdout --check holdout.json --hash "$(cat holdout.sha256)" --log 
 <!-- docs-check: output -->
 ```
 failed  1 of 3 trained episodes is outside the train lists
-  sha256   …
-  tasks    not compared again; give the settings files too, with --train, --validation and --test, to make them and compare
-  log      4 episodes, 3 trained on, 0 at a test list's seeds and not trained on
-  outside  line 4: arm faults:f2 is not trained on in payments
+  sha256    …
+  tasks     not compared again; give the settings files too, with --train, --validation and --test, to make them and compare
+  log       4 episodes, 3 trained on, 0 at a test list's seeds and not trained on
+  outside   line 4: arm faults:f2 is not trained on in payments
+  task ids  none in the log, so what each line names was read, and not which task ran
 ```
 
 - An episode that was trained on must be in a train list, by all four of its world, arm, split and seed. Nothing has to be listed as forbidden.
 - An episode that was not trained on never fails the check. Those at a test list's seeds are counted, so a look at the test before the end shows.
-- A line that cannot be read is refused by its number, exit 1. A trainer that was stopped can leave half a line; take that line out first.
+- A line whose `task_id` is not the id of the task it names fails the check, trained on or not.
+- A line that cannot be read is refused by its number, exit 1, and so is an id that is not whole. A trainer that was stopped can leave half a line; take that line out first.
 
 ## What the file does not say
 

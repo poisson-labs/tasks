@@ -90,6 +90,7 @@ ok  wrote tasks.toml: the first-look recipe on your tools (acme), 10 tasks each,
   decoding        …
   your tools      acme: 5 tools: 3 read, 0 write, 2 not known (treated as write), 0 refused; file: an OpenAI tools file, sha256 bf34e029e3fa609162c90e8709251c32db608d8aa0afd1f23432d500bd007ece; the responses are simulated from your schemas, and your backend is never called
   as one command  poisson-tasks doctor --show-command prints it
+next: poisson-tasks test --agent 'python my_agent.py'
 next: poisson-tasks run
 ```
 
@@ -99,7 +100,7 @@ next: poisson-tasks run
 
 Without `--yes`, `init` asks questions, one of them a name for your tools, which every request and the card use.
 
-**To test your own agent, go straight to [Test your own agent](#test-your-own-agent)**, whatever `next:` says: that needs no key. The steps between are for running a model. They need its key and the `verifiers` extra, and without them `doctor` says `not ready`.
+**To test your own agent, go straight to [Test your own agent](#test-your-own-agent)**: that needs no key. The steps between need a model's key and the `verifiers` extra. `doctor` says what works.
 
 What `init` wrote for your tools is the `[own]` table of `tasks.toml`, with the flow as an `[[own.flow]]` table:
 
@@ -148,6 +149,8 @@ ok  this environment is ready to run tasks.toml
   knobs       ok      faults, history, depth, shape, similarity, arguments, spread, timeouts, ratelimits, landed, baddata and lagged reach a level on this set; faults, history, depth and shape shipped and lead the recipes
   harness     ok      …
   platform    ok      …
+  agent       ok      …
+  model       ok      …
 ```
 
 ### Make the tasks and look at the plan

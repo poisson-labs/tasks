@@ -329,7 +329,10 @@ def test_fd5_8_no_byte_of_the_key_is_written_or_printed(
         assert not fixture.posts()
     assert found.status == (providers().ACCEPTED if model != "fixture-401"
                             else providers().REFUSED)
-    assert found.detail in ran.out, ran
+    # Retrofitted 2026-12-31: setup goes on, so its line does not say to run it again.
+    assert found.detail.replace(
+        "set it in this shell (export OPENAI_API_KEY=…) and run again",
+        f"set it before {prog} run (export OPENAI_API_KEY=…)") in ran.out, ran
     written = "".join((path.read_bytes().decode("utf-8", "replace"))
                       for root in (world.work, world.home, world.tmp)
                       for path in root.rglob("*") if path.is_file())
@@ -345,7 +348,10 @@ def test_fd5_8_a_key_that_is_not_set_is_no_refusal(
     assert ran.events == ()
     found = providers().check_key(config().load_config(world.work / "tasks.toml").model)
     assert found.status == providers().NOT_SET
-    assert found.detail in ran.out, ran
+    # Retrofitted 2026-12-31: setup goes on, so its line does not say to run it again.
+    assert found.detail.replace(
+        "set it in this shell (export OPENAI_API_KEY=…) and run again",
+        f"set it before {prog} run (export OPENAI_API_KEY=…)") in ran.out, ran
 
 
 def test_fd5_8_no_check_key_opens_no_socket_and_yes_checks_once(

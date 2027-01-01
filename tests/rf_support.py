@@ -819,6 +819,15 @@ def _bad_tool_file(rw: RowWorld) -> None:
     (rw.work / "tools.json").write_text('{"tools": 5}\n', encoding="utf-8")
 
 
+def _refused_tool(rw: RowWorld) -> None:
+    """The acme set and one more tool, whose argument schema uses a word Tasks does not take."""
+    held = json.loads(ACME.read_text(encoding="utf-8"))
+    held["tools"].append({"name": "search_notes", "description": "Notes of a day.", "inputSchema": {
+        "type": "object", "properties": {"day": {"type": "string"}},
+        "oneOf": [{"required": ["day"]}]}})
+    (rw.work / "tools.json").write_text(json.dumps(held) + "\n", encoding="utf-8")
+
+
 def _no_recipe_tool_file(rw: RowWorld) -> None:
     """The acme set's three reads and none of its writes: no shipped knob reaches a set with no
     write to target, so no recipe fits."""
@@ -1070,10 +1079,14 @@ WALK: list[Row] = [
         **_checked(log='{"world": "built-in"}\n')),
     Row("_holdout.py:read_log#6", "holdout", why="a log line with a value of the wrong kind",
         **_checked(log=json.dumps({**TRAINED, "seed": True}) + "\n")),
+    Row("_holdout.py:read_log#7", "holdout", why="a log line whose task_id is no whole id",
+        **_checked(log=json.dumps({**TRAINED, "task_id": "abc"}) + "\n")),
     Row("_holdout.py:_check#1", "holdout",
         ("holdout", "--check", "missing.json", "--hash", "0" * 64), "no file at --check"),
     Row("_holdout.py:_check#2", "holdout", why="a log with nothing trained on",
         **_checked(log=json.dumps({**TRAINED, "trained": False}) + "\n")),
+    Row("_holdout.py:_check#3", "holdout", why="a log with task ids and no settings files",
+        **_checked(log=json.dumps({**TRAINED, "task_id": "0" * 64}) + "\n")),
     # _init.py
     Row("_init.py:init#1", "init", ("init",), "stdin is not a terminal and no --yes"),
     Row("_init.py:init#2", "init", ("init", *QUIET), "tasks.toml is already there",
@@ -1086,7 +1099,10 @@ WALK: list[Row] = [
         "guard: the config comes back with no [own] table", prepare=_acme, patch=own_unset),
     Row("_init.py:_read_own#2", "init", ("init", *QUIET, "--own-file", "missing.json"),
         "the tool file cannot be read"),
-    Row("_init.py:_read_own#3", "init", ("init", *QUIET, "--own-file", "tools.json"),
+    Row("_init.py:_read_own#3", "init",
+        ("init", *QUIET, "--own-file", "tools.json", "--own-read", "search_notes"),
+        "a tool Tasks refused, named as one that reads", prepare=_refused_tool),
+    Row("_init.py:_read_own#4", "init", ("init", *QUIET, "--own-file", "tools.json"),
         "the reader refuses the tool file", prepare=_bad_tool_file),
     Row("_init.py:_list_server#1", "init",
         ("init", "--no-fetch", "--no-check-key", "--mcp-command", "<server>"),
@@ -1101,17 +1117,19 @@ WALK: list[Row] = [
     # _run.py
     Row("_run.py:run#1", "run", ("run", "--yes"), "Windows", prepare=_plan_world, patch=windows,
         extra=True),
-    Row("_run.py:run#2", "run", ("run", "--yes"),
+    Row("_run.py:run#2", "run", ("run", "--spend-cap", "1", "--yes"),
+        "a cap in dollars where the settings hold no price",
+        prepare=lambda rw: plan_file(rw, priced=False, spend_cap=None, token_cap=1_000_000),
+        extra=True),
+    Row("_run.py:run#3", "run", ("run", "--yes"),
         "guard: the settings come back with no cap", prepare=_plan_world, patch=no_cap,
         extra=True),
-    Row("_run.py:run#3", "run", ("run", "--yes"), "the open-files limit too low",
+    Row("_run.py:run#4", "run", ("run", "--yes"), "the open-files limit too low",
         prepare=_plan_world, fresh=True, fresh_job=_low_open_files, extra=True),
-    Row("_run.py:run#4", "run", ("run", "--run", "nowhere", "--yes"),
+    Row("_run.py:run#5", "run", ("run", "--run", "nowhere", "--yes"),
         "the run folder refused", prepare=_plan_world, extra=True),
-    Row("_run.py:run#5", "run", ("run", "--yes"), "a key endpoint on plain HTTP",
+    Row("_run.py:run#6", "run", ("run", "--yes"), "a key endpoint on plain HTTP",
         prepare=lambda rw: plan_file(rw, base_url=PLAIN_HTTP), extra=True),
-    Row("_run.py:run#6", "run", ("run", "--yes"), "the key refused",
-        prepare=lambda rw: plan_file(rw, model="fixture-401"), extra=True),
     Row("_run.py:run#7", "run", ("run", "--yes"),
         "own tools, the tool file changed since the plan", prepare=lambda rw: own_file(rw),
         patch=edit_after_resolve, extra=True, writes=("tools.json",)),
@@ -1123,9 +1141,11 @@ WALK: list[Row] = [
     Row("_run.py:run#10", "run", ("run", "--yes"),
         "the key's variable is not set, after the plan",
         prepare=_plan_world, patch=lambda rw: rw.monkeypatch.delenv(KEY_VAR), extra=True),
-    Row("_run.py:run#11", "run", ("run", "--yes"), "over the cap, after the plan",
+    Row("_run.py:run#11", "run", ("run", "--yes"), "the key refused, after the plan",
+        prepare=lambda rw: plan_file(rw, model="fixture-401"), extra=True),
+    Row("_run.py:run#12", "run", ("run", "--yes"), "over the cap, after the plan",
         prepare=lambda rw: plan_file(rw, spend_cap=0.0001), extra=True),
-    Row("_run.py:run#12", "run", ("run",), "stdin is not a terminal and no --yes, after the plan",
+    Row("_run.py:run#13", "run", ("run",), "stdin is not a terminal and no --yes, after the plan",
         prepare=_plan_world, extra=True),
     Row("_run.py:_refuse_held#1", "run", ("run", "--yes"),
         "the run folder held by another process before the call", prepare=_held_before,

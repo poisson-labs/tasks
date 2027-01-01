@@ -1029,10 +1029,15 @@ jobs:
           AGENT: python my_agent.py
           # A key your agent needs goes here: OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
-          code=0
-          poisson-tasks test --agent "$AGENT" --jobs 4 --junit results.xml > result.txt || code=$?
+          set +e
+          poisson-tasks test --agent "$AGENT" --jobs 4 --junit results.xml 2>&1 > result.txt | tee errors.txt >&2
+          code=${PIPESTATUS[0]}
+          set -e
           cat result.txt
-          { echo '```'; cat result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          # Exit 0 and 4 are results; at any other the summary holds the error too.
+          { echo '```'; cat result.txt
+            case "$code" in 0|4) ;; *) tail -n 20 errors.txt ;; esac
+            echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           if [ "$code" -eq 4 ]; then
             why=$(awk '/^failed  / { sub(/^failed  /, ""); printf "%s", $0 }
                        /^  [a-z]+:[^ ]+ .* passed ·/ { printf "; %s %s of %s passed", $1, $2, $4 }' result.txt)
@@ -1049,7 +1054,7 @@ jobs:
           path: results.xml
 ```
 
-The step ends with the gate's own exit code, so the check is red when the gate is not met. The job's summary holds the result as printed, and the pull request's checks show one error that says which level failed, how many passed and what the gate needs. This is the error for the [payments set](https://github.com/poisson-labs/tasks/tree/main/sets/payments-back-office) and an agent that repeats a refund after a timeout (`python -m poisson_tasks.agent_example --blind-retry`):
+The step ends with the gate's own exit code, so the check is red when the gate is not met. The job's summary holds the result as printed, or the error when the test could not start or finish, and the pull request's checks show one error that says which level failed, how many passed and what the gate needs. This is the error for the [payments set](https://github.com/poisson-labs/tasks/tree/main/sets/payments-back-office) and an agent that repeats a refund after a timeout (`python -m poisson_tasks.agent_example --blind-retry`):
 
 ```text
 ::error title=Agent gate::100 of 110 attempts passed on payments-back-office; the gate needs every one; landed:l1 0 of 10 passed
@@ -1171,7 +1176,7 @@ With `--json`, a written file and every check print one shape, `poisson-tasks.ho
 | `install_differs` | the hashes in the file that are not this install's; `[]` for none |
 | `rebuilt` | with the settings files: whether they still make the file |
 | `notes` | what a held-out list has in common with training that is no reason to refuse: `kind` (`request` or `change`), `list`, `role`, `world`, and `tasks` out of `of` |
-| `log` | with `--log`: `episodes`, `trained`, `outside`, `at_test_seeds_not_trained`, `not_trained_unknown`, and `reasons`, each with its first `line`, its `count` and its `reason` |
+| `log` | with `--log`: `episodes`, `trained`, `outside`, `at_test_seeds_not_trained`, `not_trained_unknown`, and `reasons`, each with its first `line`, its `count` and its `reason`. When a line gives a `task_id`, `task_ids` too: how many lines `given` one, `other_task` for those whose id is another task's, `not_made` for those no settings file given can make, and `reasons`, each with its `line` and its `reason` |
 
 **The file**, `poisson-tasks.holdout-file/1`. A reader leaves a key it does not know alone.
 
@@ -1237,7 +1242,7 @@ examples:
 
 ## doctor
 
-Says whether this environment can run the settings file, line by line: Python, the package, the tokenizer file, the settings, the key, the harness and the platform. Each line carries its own status word: `ok` for a check that passed, `note` for information (the knob probe's rows, a flows row), `refused` for a tool in your file that Tasks will not use, and `not ok` for a check that failed, which ends with what to run. Exit 0 when ready, 4 when not (the verdict is `not ready`). With no settings file it reports on the environment alone. It is free. On an install without the `verifiers` extra the `harness` line says so and gives the extra's install line; with a settings file that is a failing line, since a run cannot start.
+Says whether this environment can run the settings file, line by line: Python, the package, the tokenizer file, the settings, the key, the harness and the platform. Each line carries its own status word: `ok` for a check that passed, `note` for information (the knob probe's rows, a flows row), `refused` for a tool in your file that Tasks will not use, and `not ok` for a check that failed, which ends with what to run. Exit 0 when ready, 4 when not (the verdict is `not ready`). On your own tools two lines, `agent` and `model`, say whether `test` can run your agent and whether `run` can run a model; ready to test is enough for `ok` and exit 0, and `--json` has both under `ready_to`. With no settings file it reports on the environment alone. It is free. On an install without the `verifiers` extra the `harness` line says so and gives the extra's install line; with a settings file that is a failing line, since a run cannot start; `test` does not need it.
 
 `--fix` fetches the tokenizer file when it is missing, which is the only thing `doctor` ever changes; it asks first, and `--fix --yes` fetches without asking, which is the command every line that names a missing tokenizer file gives. `--offline` skips the key check, so that no socket is opened. `--show-command` prints the `init --yes` command that writes the settings file.
 
@@ -1245,7 +1250,7 @@ The `config` line is `not ok` when the settings file asks for something your too
 
 On a tasks file made on your own tools, `doctor` reads the tool file again and reports its summary, each refusal, the file's digest, which knobs the set reaches with what the knob probe found on each, and the newest run on the same file ([own-tools.md](own-tools.md)). Two note rows, `not compared` and `not stated`, name the arguments no verdict on the plan's tasks compares; with `--json` they are the list [`not_compared`](#machine-outputs), under `tools`. A third, `never asked`, names the tools that change something and that no task asks for ([`never_asked`](#machine-outputs)). Without the tokenizer file it leaves the knobs and these rows out, and says that the knobs come later.
 
-Here `OPENAI_API_KEY` is set in the shell. When it is not, the `key` line is `not ok`, and `doctor` says `not ready` and exits 4, with `--offline` too.
+Here `OPENAI_API_KEY` is set in the shell. When it is not, the `key` line is `not ok`, and `doctor` says `not ready` and exits 4, with `--offline` too; its first line then names the commands that work without a key.
 
 <!-- docs-check: run fixture -->
 ```bash

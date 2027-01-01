@@ -9,6 +9,7 @@
     "  decoding        the reasoning effort is \"none\", so gpt-6-luna runs with no reasoning: OpenAI takes its tool calls on Chat Completions, the interface every run uses, at no other effort",
     "  your tools      payments: 7 tools: 3 read, 4 write, 0 not known (treated as write), 0 refused; file: an MCP tool list, sha256 0a266e650b5b535b50e4222e238ae173eafa98b180dba95ef99b13beac5605ff; the responses are simulated from your schemas, and your backend is never called",
     "  as one command  poisson-tasks doctor --show-command prints it",
+    "next: poisson-tasks test --agent 'python my_agent.py'",
     "next: poisson-tasks run"
    ],
    "err": [

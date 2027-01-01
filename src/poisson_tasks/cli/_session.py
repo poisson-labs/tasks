@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from poisson_tasks.cli._banner import COBALT
+from poisson_tasks.cli._common import Context
 
 WORDS = ("run", "again", "card", "more", "replies", "test", "task", "verify", "runs", "settings",
          "setup", "flow", "export", "check", "home", "help", "quit")
@@ -62,6 +63,18 @@ WORD_OF_VERB = {"run": "run", "card": "card", "generate": "task", "init": "setup
                 "export": "export", "doctor": "check", "verify": "verify", "test": "test"}
 """The word that stands for a verb when a refusal's `next:` command becomes a step."""
 PLATFORMS = {"darwin": "macOS", "linux": "Linux", "win32": "Windows"}
+
+
+@dataclasses.dataclass
+class _Leading(Context):
+    """A verb's call whose `next:` line for `leads_to` is not shown: the session runs that command
+    itself, just below."""
+
+    leads_to: str = ""
+
+    def show(self, result: Any) -> None:
+        super().show(dataclasses.replace(
+            result, next=[each for each in result.next if each != self.leads_to]))
 
 
 @dataclasses.dataclass
@@ -531,11 +544,12 @@ class Session:
             words += ["--config", self.config_path]
         return " ".join(shlex.quote(word) for word in words)
 
-    def act(self, argv: list[str], *, then: bool = True, extra: Sequence[Step] = ()) -> int:
+    def act(self, argv: list[str], *, then: bool = True, extra: Sequence[Step] = (),
+            without: str | None = None) -> int:
         """Run one verb's argv as `main` would, show its outcome, then `same as` and, with
-        `then`, the steps for the new state (a refusal's `next:` commands first)."""
+        `then`, the steps for the new state (a refusal's `next:` commands first).  `without` is a
+        verb whose `next:` line is left out, since the session runs it itself."""
         from poisson_tasks.cli import _parser, build_parser, dispatch
-        from poisson_tasks.cli._common import Context
         from poisson_tasks.cli._result import Usage
 
         words = [*argv, *(["--config", self.config_path] if self.config_given else [])]
@@ -547,6 +561,8 @@ class Session:
             return 2
         ctx = Context(prog=self.prog, args=args, ui=self.ui, config_path=self.config_path,
                       config_given=self.config_given, json=False, typed=list(argv))
+        if without is not None:
+            ctx = _Leading(**vars(ctx), leads_to=ctx.command(without))
         code = dispatch(ctx)
         self.write()
         self.write(f"same as  {self.command(argv)}", "dim", wrap=False)
@@ -716,7 +732,7 @@ class Session:
 
         self.heading(f"Step 1 of 5 · {STEPS[0][0]}")
         if not tokenizer_present():
-            self.act(["doctor", "--fix"], then=False)
+            self.act(["doctor", "--fix"], then=False, without="init")
         if self.act(["init"], then=False) != 0:
             self.write()
             self.home()
@@ -951,16 +967,22 @@ class Session:
         from rich.markdown import Markdown
         from rich.text import Text
 
+        from poisson_tasks.cli import _table
+
         if not self.pretty:
             console = Console(file=sys.stdout, color_system=None, highlight=False, emoji=False,
                               width=self.width(), force_terminal=False)
             console.print(title)
-            console.print(Markdown(body))
+            for part in _table.parts(body):
+                console.print(Markdown(part) if isinstance(part, str)
+                              else Text("\n".join([*_table.drawn(part, console.width), ""])))
             return
         console = self.console
         with console.capture() as captured:
             console.print(Text(title, style="bold"))
-            console.print(Markdown(body))
+            for part in _table.parts(body):
+                console.print(Markdown(part) if isinstance(part, str)
+                              else Text("\n".join([*_table.drawn(part, console.width), ""])))
         drawn = captured.get()
         pager = shutil.which("less")
         if pager is not None and drawn.count("\n") + 2 > self.height():

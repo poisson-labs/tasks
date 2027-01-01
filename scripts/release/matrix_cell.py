@@ -294,10 +294,11 @@ acme = ["--own-name", "acme", "--own-read", "get_order", "--own-read", "search_o
 fixture = FIX / "acme-openai-chat.json"
 both(home, own, ["init", "--yes", "--no-check-key", "--no-fetch", "--force", "--own-file", str(fixture), *acme], show=True)
 check((own / "tasks.toml").is_file(), "init --own-file wrote tasks.toml")
-code, out, _ = both(home, own, ["doctor", "--offline"], expect=4 if args.install == "plain" else 0, show=True)
+code, out, _ = both(home, own, ["doctor", "--offline"], show=True)
 if args.install == "plain":
-    check(first(out).startswith("not ready") and "tools" in out,
-          "doctor reads the tools file and says not ready for want of the extra")
+    check(first(out).startswith("ok  this environment is ready to test your own agent") and "tools" in out
+          and "not yet to run a model" in " ".join(out.split()),
+          "doctor reads the tools file and says ready to test an agent, and not to run a model for want of the extra")
 else:
     check(first(out).startswith("ok  this environment is ready") and "tools" in out,
           "doctor reads the tools file and says ready")

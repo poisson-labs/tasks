@@ -32,11 +32,11 @@ __all__ = ["world"]
 PLAN_KEYS = ("episodes", "left", "model", "folder", "estimate", "cap")
 AFTER_THE_PLAN = {row.site: row for row in WALK
                   if row.site in ("_run.py:run#10", "_run.py:run#11", "_run.py:run#12",
-                                  "_run.py:_locked#1")}
-SUGGESTS = {"_run.py:run#10": False, "_run.py:run#11": True, "_run.py:run#12": False,
-            "_run.py:_locked#1": False}
+                                  "_run.py:run#13", "_run.py:_locked#1")}
+SUGGESTS = {"_run.py:run#10": False, "_run.py:run#11": False, "_run.py:run#12": True,
+            "_run.py:run#13": False, "_run.py:_locked#1": False}
 """Whether the refusal suggests a command: over the cap, `run --spend-cap` with a cap that holds
-the estimate; the other three, none."""
+the estimate; the other four, none."""
 
 
 def the_plan(row: Row, world: World, monkeypatch: pytest.MonkeyPatch,

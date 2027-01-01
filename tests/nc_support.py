@@ -218,8 +218,10 @@ def plain_text(names: str, where: str = "tools.json", one: bool = False) -> str:
 
 
 def never_stated(names: str, where: str = "tools.json") -> str:
-    return (f"{names}. Tasks can make up no value that fits, so no request states one, and any "
-            "value the tool file allows there passes. Without its pattern and with \"minLength\": 1 in "
+    """Retrofitted 2026-12-31: the row said that any value passes there, and on an `arguments` level
+    one that was not asked for fails.  It now says what the card says."""
+    return (f"{names}. Tasks can make up no value that fits, so no request states one, and the "
+            "value an attempt gives there is not compared. Without its pattern and with \"minLength\": 1 in "
             f"{where}, it is stated and compared")
 
 

@@ -104,6 +104,7 @@ __all__ = [
     "plan_tool_bytes",
     "plan_flows",
     "own_file_path",
+    "names_a_refused_tool",
     "OWN_LIST_FILE",
     "equivalent_init_command",
     "seeds_as_text",
@@ -303,6 +304,8 @@ class Preset:
     key_check_path: str
     asks_endpoint: bool
     asks_price: bool
+    price_page: str | None = None
+    """Where the provider lists its prices, for a provider known by name."""
 
 
 _PRESET_ROWS = (
@@ -315,6 +318,7 @@ _PRESET_ROWS = (
         key_check_path="/models/{model}",
         asks_endpoint=False,
         asks_price=True,
+        price_page="https://developers.openai.com/api/docs/pricing",
     ),
     Preset(
         name="anthropic",
@@ -325,6 +329,7 @@ _PRESET_ROWS = (
         key_check_path="/models/{model}",
         asks_endpoint=False,
         asks_price=True,
+        price_page="https://platform.claude.com/docs/en/about-claude/pricing",
     ),
     Preset(
         name="ollama",
@@ -2273,11 +2278,44 @@ class Plan:
     mappings), `file_digest`, `source_format` and `tools` (the usable count); `None` otherwise."""
 
 
+def _shortened(path: str) -> str:
+    """A full path without its `.` and `..`, each `..` read as the system reads it: above a link,
+    it is the folder above what the link names.  `os.path.abspath` takes the folder above the link
+    itself.  Without a `..` after a link the two are the same."""
+    drive, rest = os.path.splitdrive(path)
+    done = drive + os.sep
+    for part in rest.replace(os.altsep or os.sep, os.sep).split(os.sep):
+        if part == os.pardir:
+            done = os.path.dirname(os.path.realpath(done) if os.path.islink(done) else done)
+        elif part not in ("", os.curdir):
+            done = os.path.join(done, part)
+    return done
+
+
 def own_file_path(own: OwnConfig, root: str | os.PathLike[str] | None = None) -> str:
     """Where the tool file is: `[own] file` beside the settings file (`root`, the working folder
     when not given), absolute."""
-    base = os.path.abspath(os.fspath(root)) if root is not None else os.getcwd()
-    return os.path.abspath(os.path.join(base, own.file))
+    base = os.fspath(root) if root is not None else os.curdir
+    return _shortened(os.path.join(os.getcwd(), base, own.file))
+
+
+def names_a_refused_tool(own: OwnConfig, reading: Any) -> tuple[str, str] | None:
+    """The setting of `[own]` that names a tool of the file which Tasks refused, and the words for
+    it with the reason, or `None`.  Such a tool is in the file and not in the set: a name the file
+    gives twice is refused the second time, and names the first tool."""
+    in_the_set = {tool.name for tool in reading.toolset.tools}
+    refused = {each.name: " ".join(each.reason.splitlines()) for each in reading.refused
+               if each.name not in in_the_set}
+    for key, named in (
+        ("own.read", own.read),
+        ("own.write", own.write),
+        ("own.intents", [tool for tool, _text in own.intents]),
+        ("own.flow", [tool for flow in own.flows for tool in (flow[0], flow[2])]),
+    ):
+        for tool in named:
+            if tool in refused:
+                return key, f"names {tool}, a tool Tasks refused: {refused[tool]}"
+    return None
 
 
 def _own_plan(config: ProjectConfig, root: str | os.PathLike[str] | None) -> tuple[Any, Any, Any]:
@@ -2302,6 +2340,10 @@ def _own_plan(config: ProjectConfig, root: str | os.PathLike[str] | None) -> tup
         key = "own.format" if refused.kind == "format" else "own.file"
         raise fail(key, f"{_name_in_file(key)}: {own.file}: {refused}") from None
     toolset = reading.toolset
+    refused_tool = names_a_refused_tool(own, reading)
+    if refused_tool is not None:
+        key, words = refused_tool
+        raise fail(key, f"{_name_in_file(key)} {words}")
     names = {tool.name: tool for tool in toolset.tools}
     for key, declared in (("own.read", own.read), ("own.write", own.write)):
         for tool in declared:

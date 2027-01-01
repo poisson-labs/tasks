@@ -138,7 +138,7 @@ class Uncompared:
             out.append(("not compared", words))
         if never:
             words = (f"{self.names(NO_VALUE, rest)}. Tasks can make up no value that fits, so no "
-                     "request states one, and any value the tool file allows there passes")
+                     "request states one, and the value an attempt gives there is not compared")
             if all(one.change == _INSTEAD for one in never):
                 one_is = "it is" if len(never) == 1 else "each is"
                 words += (f". Without its pattern and with {_NEVER_EMPTY} in {where}, {one_is} "

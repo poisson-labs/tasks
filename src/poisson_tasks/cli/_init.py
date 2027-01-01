@@ -26,6 +26,7 @@ no tool that writes the line says that, since a task targets a write.
 
 from __future__ import annotations
 
+import dataclasses
 import datetime
 import os
 import sys
@@ -311,7 +312,7 @@ def init(ctx: Context) -> Result:
         rows.append(Row("tokenizer", "not fetched, so the plan's estimate cannot be shown; "
                                      f"{ctx.command('doctor', '--fix', '--yes', settings=False)} "
                                      "fetches it"))
-    rows.append(Row("key", _key_words(made, found, check)))
+    rows.append(Row("key", _key_words(ctx, made, found, check)))
     # the questions ask for the price, and a blank answer is `--no-price`
     if made.model.price is None and _given(settings, "--no-price") is None and (
             config.PRESETS[made.model.provider].asks_price):
@@ -345,9 +346,15 @@ def init(ctx: Context) -> Result:
         rows.append(Row("kept", f"the old {path.name} as {kept.name}"))
     rows.append(Row("as one command", f"{ctx.command('doctor', '--show-command')} prints it"))
     sentence = f"wrote {ctx.config_path}: {config_words(made)}, against {made.model.name}"
+    if refusal is not None:
+        nexts = refused_next(ctx, made, refusal)
+    else:  # a run of a model the provider does not have is refused
+        nexts = [] if _wrong_name(made.model, found) else [ctx.command("run")]
+    if made.own is not None:
+        nexts = [ctx.command("test", "--agent", "python my_agent.py"), *nexts]
     return Result(
         schema=SCHEMA, verdict="ok", sentence=sentence, rows=rows,
-        next=[ctx.command("run")] if refusal is None else refused_next(ctx, made, refusal),
+        next=nexts,
         data={
             "wrote": str(path), "tokenizer": tokenizer,
             "key": {"variable": made.model.api_key_env,
@@ -416,13 +423,35 @@ def _no_reasoning_words(made: Any) -> str | None:
             "interface every run uses, at no other effort")
 
 
-def _key_words(made: Any, found: Any, check: bool | None) -> str:
+def _wrong_name(model: Any, found: Any) -> bool:
+    """Whether the provider says it has no model of this name.  Ollama's says only that it is not
+    pulled yet."""
+    return (found is not None and found.status == providers.MODEL_MISSING
+            and model.provider != "ollama")
+
+
+def _setup_words(ctx: Context, model: Any, found: Any) -> str:
+    """What the free check found, as setup says it: nothing here has to be run again."""
+    if found.status == providers.MODEL_MISSING:
+        missing = f"{found.host} has no model named {model.name}"
+        return (f"{missing}; pull it with `ollama pull {model.name}` before {ctx.command('run')}"
+                if model.provider == "ollama" else missing)
+    detail: str = found.detail
+    return detail.replace(
+        f"set it in this shell (export {model.api_key_env}=…) and run again",
+        f"set it before {ctx.command('run')} (export {model.api_key_env}=…)")
+
+
+def _key_words(ctx: Context, made: Any, found: Any, check: bool | None) -> str:
     variable = made.model.api_key_env
     if not variable:
         return f"none needed for {host_of(made.model.base_url)}"
     if found is not None:
-        detail: str = found.detail
-        return detail
+        words = _setup_words(ctx, made.model, found)
+        if _wrong_name(made.model, found):
+            words += (f", so {ctx.command('run')} refuses this file; run init again with --force "
+                      "and the name it has")
+        return words
     if check is False:
         return f"{variable} is set (not checked)"
     return f"{variable} is set"
@@ -431,6 +460,22 @@ def _key_words(made: Any, found: Any, check: bool | None) -> str:
 # ---------------------------------------------------------------------------
 # the dialogue
 # ---------------------------------------------------------------------------
+
+
+def _model_again(ctx: Context, model: Any, found: Any) -> tuple[str, Any]:
+    """Ask for the model's name again while the provider says it has none of that name, checking
+    each new one; the same name again keeps it.  Returns the name and the last check."""
+    while _wrong_name(model, found):
+        name = ctx.ui.ask(None, "The model's name again, or Enter to keep this one", model.name,
+                          validate=lambda text: None if text.strip() else "A name is needed.")
+        if name == model.name:
+            break
+        model = dataclasses.replace(model, name=name)
+        with ctx.ui.status("checking the name"):
+            found = providers.check_key(model)
+        ctx.ui.say(_setup_words(ctx, model, found),
+                   status="ok" if found.status == providers.ACCEPTED else "bad")
+    return model.name, found
 
 
 def _dialogue(
@@ -511,15 +556,18 @@ def _dialogue(
             except config.ConfigError as refused:
                 ui.say(str(refused), status="bad")
             else:
-                ui.say(found.detail, status="ok" if found.status == providers.ACCEPTED
-                       else "bad")
+                ui.say(_setup_words(ctx, provisional, found),
+                       status="ok" if found.status == providers.ACCEPTED else "bad")
+                model, found = _model_again(ctx, provisional, found)
+                set_flag("--model", model)
     elif variable:
         try:
             found = providers.check_key(provisional)
         except config.ConfigError as refused:
             ui.say(str(refused), status="bad")
         else:
-            ui.say(found.detail, status="bad")
+            ui.say(f"{variable} is not set. Setup goes on without it; set it before "
+                   f"{ctx.command('run')} (export {variable}=…)", status="warn")
     else:
         ui.say(f"no key: none is needed for {host_of(endpoint or '')}")
 
@@ -536,10 +584,13 @@ def _dialogue(
             price_default = "published"
         else:
             price_default = None
+        page = (f"{preset.label}'s prices: {preset.price_page}\n"
+                if preset.price_page is not None and endpoint == preset.endpoint else "")
         answer = ui.ask(
             asked(), "Its price, in dollars per million tokens, from your provider's price page.",
             price_default,
-            hint="It is used for the cost estimate and the spend cap. Input, cached input, output"
+            hint=page
+                 + "It is used for the cost estimate and the spend cap. Input, cached input, output"
                  + ("" if price_default is not None else "; leave it blank for no price, and "
                     "the cap is then in tokens"),
             shown=(price_shown(prefilled) if prefilled is not None
@@ -694,6 +745,10 @@ def _provisional_own(settings: list[tuple[str, str | None]]) -> Any:
     return made.own
 
 
+_OWN_FLAGS = {"own.read": "--own-read", "own.write": "--own-write",
+              "own.intents": "--own-intent", "own.flow": "--own-flow"}
+
+
 def _read_own(ctx: Context, settings: list[tuple[str, str | None]]) -> _OwnSetup:
     """Read the tool file the flags name, with the declared effects and flows; a file that
     cannot be read, or that the readers refuse as a whole, is a refusal in one line."""
@@ -712,6 +767,10 @@ def _read_own(ctx: Context, settings: list[tuple[str, str | None]]) -> _OwnSetup
     name = table.name if table.name is not None else Path(table.file).stem
     try:
         reading = config.read_own_tools(data, format=table.format, name=name)
+        refused_tool = config.names_a_refused_tool(table, reading)
+        if refused_tool is not None:
+            key, words = refused_tool
+            raise Refusal(f"{table.file}: {_OWN_FLAGS[key]} {words}")
         toolset = own.apply_effects(reading.toolset, read=table.read, write=table.write)
     except own.OwnToolsError as refused:
         lines = [str(refused)] + [each.line for each in getattr(refused, "refused", ()) or ()]

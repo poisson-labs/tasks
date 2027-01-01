@@ -185,6 +185,10 @@ def run(ctx: Context) -> Result:
                     "that would send something checks the key first")
     settings = load_settings(ctx)
     plan = resolve(settings, settings_root(ctx))
+    if args.spend_cap is not None and settings.model.price is None:
+        raise Refusal(f"--spend-cap is given, and {ctx.config_path} has no price for "
+                      f"{settings.model.name}, so dollars cannot be counted; add its price under "
+                      "[model.price], or cap the run with --token-cap")
     caps = _caps(ctx, settings)
     if caps["spend_usd"] is None and caps["tokens"] is None:
         raise Refusal("the plan has no cap: set spend_usd or tokens under [limits], or pass "
@@ -202,8 +206,10 @@ def run(ctx: Context) -> Result:
 
     # a run its provider would refuse is refused as that, whether or not the key is set
     takes_none = config.tool_calls_refused(settings)
-    # the key's presence, with no network: what a run refuses for, once its plan is shown
+    # the key's presence, with no network, then what the provider says of the key and the model:
+    # what a run refuses for, once its plan is shown
     unset: str | None = None
+    turned_down: str | None = None
     if (takes_none is None and model.api_key_env and not args.offline
             and not providers.key_is_set(model.api_key_env)):
         unset = f"{providers.check_key(model).detail}; nothing was spent"
@@ -246,10 +252,10 @@ def run(ctx: Context) -> Result:
         except config.ConfigError as refused:
             raise Refusal(str(refused)) from None
         if check.status in (providers.REFUSED, providers.MODEL_MISSING, providers.UNREACHABLE):
-            raise Refusal(f"{check.detail}; nothing was spent")
+            turned_down = f"{check.detail}; nothing was spent"
         if check.status == providers.NOT_CHECKABLE:
             key_words = f"{providers.NOT_CHECKABLE} ({check.detail})"
-        elif model.api_key_env:
+        elif model.api_key_env or turned_down is not None:
             key_words = check.status
         else:
             key_words = f"none needed; {check.detail}"
@@ -380,11 +386,13 @@ def run(ctx: Context) -> Result:
     if args.dry_run:
         if over is not None:
             ui.note(over)
-        if unset is None:
+        if unset is None and turned_down is None:
             return plan_result
     ctx.show(plan_result)
     if unset is not None:
         raise Refusal(unset)
+    if turned_down is not None:
+        raise Refusal(turned_down)
     if over is not None:
         raise Refusal(over, [suggestion])
 
