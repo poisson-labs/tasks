@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import dataclasses
 import difflib
+import functools
 import os
 import platform
+import re
 import shlex
 import sys
 import urllib.parse
@@ -15,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from poisson_tasks import arms, config, providers
-from poisson_tasks._extra_line import PIP_LINE, refusal
+from poisson_tasks._extra_line import PIP_LINE, not_loading, refusal
 from poisson_tasks.cli import _format
 from poisson_tasks.cli._result import Refusal, Result, Row, Usage
 
@@ -95,15 +97,54 @@ def have_verifiers() -> bool:
         return False
 
 
+_LOAD = """\
+import sys
+try:
+    from poisson_tasks import _wheel
+    for name in _wheel._PLACES:
+        getattr(_wheel, name)
+    import mcp.server.fastmcp, verifiers.v1.clients.eval, verifiers.v1.dialects.base
+except Exception as error:
+    said = " ".join(str(error).split())
+    sys.stdout.write("\\n" + (said or type(error).__name__))
+    sys.exit(9)
+"""
+"""What a run loads of verifiers, which looks most of its names up only when they are asked for, and
+of the server its tools are on.  None of it is Tasks' own: that needs the tokenizer file too."""
+
+
+@functools.cache
+def verifiers_fault() -> str | None:
+    """Why the verifiers installed here does not load, in the error's own words, or `None` when it
+    does.  Loaded in a process of its own, once: it takes a second or two, and verifiers reads its
+    environment as it is imported.  A process that cannot be started says nothing of verifiers."""
+    import subprocess
+
+    try:
+        done = subprocess.run([sys.executable, "-P", "-c", _LOAD], stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=300, check=False)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 9:
+        return None
+    # the file an import error ends with is a path in this install, and says nothing more
+    return re.sub(r" \(/[^()]*\)$", "", done.stdout.rpartition("\n")[2])
+
+
 def need_verifiers(ctx: Context, what: str, schema: str) -> None:
-    """Refuse `what` (the command as typed, from the verb on) when verifiers is not installed,
-    before a key is read, a folder made or a model called: one `error:` line, the extra's
-    install line as the next step, and under `--json` the verb's document, verdict `refused`.
-    The line is the one that works here: beside `mcp` 2, or on a Python verifiers does not
-    install on, it makes an environment of the extra's own."""
+    """Refuse `what` (the command as typed, from the verb on) when verifiers is not installed, or
+    is and does not load, before a key is read, a folder made or a model called: one `error:`
+    line, the extra's install line as the next step, and under `--json` the verb's document,
+    verdict `refused`.  The line is the one that works here: beside `mcp` 2, or on a Python
+    verifiers does not install on, it makes an environment of the extra's own."""
     if have_verifiers():
-        return
-    sentence, line = refusal(what)
+        why = verifiers_fault()
+        if why is None:
+            return
+        sentence, line = not_loading(what, why)
+    else:
+        sentence, line = refusal(what)
     if ctx.json:
         ctx.shown[:] = [Result(schema=schema, verdict="refused", tone="warn", sentence=sentence,
                                next=[line], exit=1)]
