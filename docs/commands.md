@@ -1070,6 +1070,8 @@ jobs:
           path: results.xml
 ```
 
+If the two files are in a folder, add `--config FOLDER/tasks.toml` to the `poisson-tasks test` line, and give the agent's path from the top of the repository, as `python FOLDER/my_agent.py`.
+
 The step ends with the gate's own exit code, so the check is red when the gate is not met. The job's summary holds the result as printed, or the error when the test could not start or finish, and the pull request's checks show one error that says what the gate needs, which level failed, how many passed there and what the agent did. Where there is nothing to say of what it did, the error gives the outcomes, as `10 verifier_error`. This is the error for the [payments set](https://github.com/poisson-labs/tasks/tree/main/sets/payments-back-office) and an agent that repeats a refund after a timeout (`python -m poisson_tasks.agent_example --blind-retry`):
 
 ```text
