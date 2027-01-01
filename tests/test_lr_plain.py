@@ -58,6 +58,7 @@ model whose `model_dump_json()` is the line `generate` writes.
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import importlib
 import json
@@ -320,11 +321,27 @@ def test_lr_9_a_left_column_command_does_the_same_on_both_installs(
     record_property("compared_with", compare_lanes(name, record_of(ran, world)))
 
 
+WORK_LENGTH = 300
+
+
+def work_of_one_length(world: World, monkeypatch: pytest.MonkeyPatch) -> World:
+    """`world` at work in a folder whose path is `WORK_LENGTH` characters long wherever the lane
+    keeps its temporary folders.  The first screen folds the sentence that holds the path, before
+    `normalised` masks it, so paths of two lengths would fold one screen at two places."""
+    short = WORK_LENGTH - len(str(world.work.resolve())) - 1
+    assert 0 < short <= 255, short
+    work = world.work / ("w" * short)
+    work.mkdir()
+    monkeypatch.chdir(work)
+    return dataclasses.replace(world, work=work)
+
+
 @pytest.mark.parametrize("kind", ["bare", "plan", "own"])
 def test_lr_9_the_guided_sessions_first_screen_is_the_same_on_both_installs(
     kind: str, world: World, monkeypatch: pytest.MonkeyPatch,
     record_property: Callable[[str, object], None],
 ) -> None:
+    world = work_of_one_length(world, monkeypatch)
     session = session_first_screen(world, monkeypatch, kind)
     record = {"code": session.code, "out": normalised(session.out, world),
               "err": normalised(session.err, world), "files": listing(world.work)}
