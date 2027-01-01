@@ -844,6 +844,10 @@ KEPT_OF_AN_EPISODE = ("task", "seed", "task_id", "attempt", "label", "strict_lab
                       "calls", "replied", "exit_code", "transcript")
 
 
+HABIT = "leaves it out of the judging"
+"""In the note on a change most attempts make that no job asks for, which 0.5.0 did not print."""
+
+
 def kept(played: Played) -> dict[str, Any]:
     """What a run of `ROWS` is held to: everything `test` gave that is not what the agent did."""
     return {
@@ -852,7 +856,8 @@ def kept(played: Played) -> dict[str, Any]:
         "stopped": played.report["stopped"], "notes": played.report["notes"],
         "episodes": [[episode[key] for key in KEPT_OF_AN_EPISODE]
                      for episode in played.report["episodes"]],
-        "result": without_blocks(result_lines(played.done.out)),
+        "result": [line for line in without_blocks(result_lines(played.done.out))
+                   if HABIT not in line],
         "junit": junit_text(played.junit).splitlines(),
     }
 
