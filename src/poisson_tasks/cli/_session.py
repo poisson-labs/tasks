@@ -1012,7 +1012,10 @@ class Session:
             self.ui.error(sentence, [line])
             return
         folder = self.folder()
-        run = self._newest(folder, rest)
+        words = rest.split()
+        number = words.pop(0) if words and words[0].isdigit() else ""
+        level = " ".join(words)
+        run = self._newest(folder, number)
         if run is None:
             self.write("  there is no run yet; run makes one", "yellow")
             return
@@ -1020,10 +1023,12 @@ class Session:
         from poisson_tasks.knobs import ArmSpec, arm_id
 
         ids = [str(arm_id(ArmSpec(**arm))) for arm in plan["arms"]]
-        arm = None
-        if run.card == "built":
+        # the level asked for, by its id or by its end, as `task d3` names one
+        arm = level if level in ids else next(
+            (each for each in ids if level and each.endswith(level)), None)
+        if arm is None and run.card == "built":
             arm = _lowest(self._levels_of(run))
-        elif run.silent_arms:
+        elif arm is None and run.silent_arms:
             arm = run.silent_arms[0]
         if arm not in ids:
             arm = ids[0]
