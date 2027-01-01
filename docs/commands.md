@@ -834,6 +834,8 @@ Runs your own agent on every task made from your own tools, judges each attempt 
 | `POISSON_TASKS_MESSAGES` | the path of a JSON file with the task's opening messages, without the system text |
 | `POISSON_TASKS_CONFIG` | the full path of the settings file `test` was given. It is there for the example agent, which makes the task again from that file; an agent of yours has no use for it |
 
+The server speaks MCP's Streamable HTTP. [The payments set's page](https://github.com/poisson-labs/tasks/tree/main/sets/payments-back-office#run-your-own-agent) has lines of Python that connect to it, and what a failed call answers.
+
 The reply is what the command prints on standard output, read as UTF-8 with the space around it removed. Exit 0 with a reply that is not empty ends the attempt with a reply; anything else does not, and is judged `verifier_error` unless the call limit was hit; the attempt's line and the JUnit message then say that the agent gave no reply, or how its command ended. An attempt that sends a whole number too large to compare ([own-tools-reference.md](own-tools-reference.md#two-limits-of-the-judge-for-now)) is `verifier_error` too, and they say that Tasks could not judge it; the other attempts run as they would. Standard error goes to a file in the run folder. An attempt may make the settings file's `[limits] max_model_calls` tool calls. It is judged as a run judges one, from the calls the server answered and the reply.
 
 Your command runs with your own rights, on your machine, and is not kept apart from anything on it, so a result is only as good as the agent is honest. An agent you do not trust belongs in an environment of its own.

@@ -203,13 +203,12 @@ ok  20 of 20 attempts passed on acme; the gate needs every one
   junit       results.xml
 ```
 
-For each attempt `test` serves the task's simulated tools over MCP on 127.0.0.1 and starts your command, with the server's address in `POISSON_TASKS_MCP_URL` and the request on standard input. What the command prints is its reply, and code judges the attempt. Exit 0 means the gate was met, 4 that it was not, and `--junit` writes a file for your CI ([commands.md](commands.md#test)).
+For each attempt `test` serves the task's simulated tools over MCP on 127.0.0.1 and starts your command, with the server's address in `POISSON_TASKS_MCP_URL` ([how to connect](https://github.com/poisson-labs/tasks/tree/main/sets/payments-back-office#run-your-own-agent)) and the request on standard input. What the command prints is its reply, and code judges the attempt. Exit 0 means the gate was met, 4 that it was not, and `--junit` writes a file for your CI ([commands.md](commands.md#test)).
 
 - **An agent that varies** will sometimes fail at the default: `--attempts 3 --require 0.9` holds it to nine in ten. The share is of all attempts together, so at 0.5 a level that fails every time can be green.
 - **The gate compares with nothing.** To see whether a change made your agent worse, compare two versions in Prove: [prove.md](prove.md).
 - **On GitHub**, [a workflow to copy](commands.md#gate-a-pull-request-on-github) shows on the pull request what failed.
 - **The guided session** has `test` too, and shows its newest run.
-- **Simulated tools** show how your agent chooses, fills in and recovers, not how your backend answers.
 - **Values not compared** are counted in the first line and named in a row.
 - **Keys** stay in the environment, which is never written down; the report holds the command as given.
 - **An agent in a container** needs the host's network to reach 127.0.0.1.
