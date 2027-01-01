@@ -1282,13 +1282,13 @@ def _harness_environment() -> Iterator[None]:
     harness is used and the installer is fetched only without one, and the harness's `uv` handed
     `HARNESS_EXCLUDE_NEWER` unless the user set a cutoff that is not empty.  Every variable is put
     back as it was when the block ends, so the process's own environment is unchanged."""
+    base = _wheel.runtimes_base  # first, since a verifiers that does not load ends the run here
     names = ("PIP_REQUIRE_VIRTUALENV", "UV_NO_MODIFY_PATH", _EXCLUDE_NEWER_VAR)
     saved = {name: os.environ.get(name) for name in names}
     os.environ["PIP_REQUIRE_VIRTUALENV"] = "1"
     os.environ["UV_NO_MODIFY_PATH"] = "1"
     if not saved[_EXCLUDE_NEWER_VAR]:
         os.environ[_EXCLUDE_NEWER_VAR] = HARNESS_EXCLUDE_NEWER
-    base = _wheel.runtimes_base
     bootstrap = getattr(base, "_ENSURE_UV", None)
     if isinstance(bootstrap, str):
         base._ENSURE_UV = guard_uv_bootstrap(bootstrap)
