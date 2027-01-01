@@ -564,6 +564,11 @@ _FLOW_KEYS = ("from", "field", "to", "param")
 # ---------------------------------------------------------------------------
 
 
+def _a_level_of(dial: str) -> str:
+    """`a depth level`, `an arguments level`."""
+    return f"{'an' if dial[0] in 'aeiou' else 'a'} {dial} level"
+
+
 def _show(value: Any) -> str:
     """A value as the file would write it, for a message: never a Python repr."""
     if isinstance(value, bool):
@@ -1038,8 +1043,8 @@ class _Reader:
                 if level not in candidates:
                     raise self.refusal(
                         key,
-                        f"{self.name(key)}: level {level} is not a {knob} level; the levels "
-                        f"are {_listed(candidates)}",
+                        f"{self.name(key)}: level {level} is not {_a_level_of(knob)}; "
+                        f"the levels are {_listed(candidates)}",
                     )
         controls = False
         if given["controls"] is not _MISSING:
@@ -1173,8 +1178,8 @@ class _Reader:
                     if level not in levels(dial):
                         raise self.refusal(
                             key,
-                            f"{self.name(table)} {dial}: level {level} is not a {dial} level; "
-                            f"the levels are {_listed(levels(dial))}",
+                            f"{self.name(table)} {dial}: level {level} is not "
+                            f"{_a_level_of(dial)}; the levels are {_listed(levels(dial))}",
                         )
             dials.append((dial, chosen))
         return tuple(dials)
@@ -2427,8 +2432,8 @@ def _own_arms(config: ProjectConfig, toolset: Any, flows: Any) -> tuple[ArmSpec,
             if level not in reached:
                 raise fail(
                     levels_key,
-                    f"{_name_in_file(levels_key)}: level {level} is not a {knob} level on this "
-                    f"set; the levels it reaches are {_listed(reached)}",
+                    f"{_name_in_file(levels_key)}: level {level} is not {_a_level_of(knob)} on "
+                    f"this set; the levels it reaches are {_listed(reached)}",
                 )
         return [
             ArmSpec(
