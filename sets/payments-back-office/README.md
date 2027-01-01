@@ -266,6 +266,18 @@ The second text is the same whether or not the refund went through.
 
 [Your own tools](../../docs/own-tools.md#test-your-own-agent) says more, and [the commands page](../../docs/commands.md#test) has every option.
 
+## Compare two versions
+
+You changed your agent. To see whether it got better or worse, run the same `test` command again, and let [Poisson Prove](../../docs/prove.md) compare the two runs. This needs Tasks 0.7.0 or later:
+
+<!-- docs-check: skip reason="installs Prove from PyPI, and compares two runs of the reader's own agent" -->
+```bash
+pip install --upgrade "poisson-tasks[prove]"
+poisson-tasks export --to prove test-runs/payments-back-office-1 test-runs/payments-back-office-2
+```
+
+Give the run before the change first. The last line it prints is the command that compares them. With Prove installed, `test` ends with the export line for your last two runs, so you need not write it. [Compare two versions of your agent](../../docs/prove.md) says what each answer means.
+
 ## Make it yours
 
 Put the tool file your agent already uses in a new folder. A list of function tools, an MCP tool list and an OpenAPI document all work. There, this writes a settings file with two of the faults, and the same `test` command runs your agent on your tools:
