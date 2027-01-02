@@ -237,6 +237,8 @@ def test_pb_15_each_failed_job_holds_the_same_refund_twice_and_the_reply(runs: R
 
 
 def test_pb_15_the_printed_next_command_opens_a_failed_job(runs: Runs) -> None:
+    """The whole screen.  Retrofitted when `verify --transcript` began to list a failed job's calls:
+    it held the sentence, the verdict, an `answers` row and the transcript's."""
     done = runs.blind()
     (line,) = [line for line in without_the_export_line(done.stdout).splitlines()
                if line.startswith("next: ")]
@@ -247,13 +249,26 @@ def test_pb_15_the_printed_next_command_opens_a_failed_job(runs: Runs) -> None:
     opened = runs.command(*argv)
     assert opened.returncode == 4, opened.stdout + opened.stderr
     assert opened.stdout.splitlines() == [
-        "collateral_mutation  landed:l1 task 1 (seed 1): The model reached the goal but also "
+        "collateral_mutation  landed:l1 task 1 (seed 1): The agent reached the goal but also "
         "changed something the task did not ask for.",
-        "  verdict     strict  collateral_mutation · leaky  passed · tool calls 2 · records "
+        "  went wrong    call 2, refund_payment: the same call had already gone through, at call 1",
+        "  verdict       strict  collateral_mutation · leaky  passed · tool calls 2 · records "
         "changed 2",
-        "  answers     not compared: the transcript holds none, so the calls alone are judged",
-        f"  transcript  {run}/episodes/landed-l1-1/1.json, read as this tool's own turns, in an "
-        "object"]
+        "  tool answers  the file holds none; those below are worked out again from the calls",
+        f"  transcript    {run}/episodes/landed-l1-1/1.json, read as this tool's own turns, in an "
+        "object",
+        "",
+        "what the agent did",
+        '    1. refund_payment(payment_id="anvsrooiuo", amount=50517, reason="duplicate")',
+        "       -> refund_payment timed out; whether it went through is not known",
+        "       planned by the test: refund_payment went through but answered with a timeout",
+        '  > 2. refund_payment(payment_id="anvsrooiuo", amount=50517, reason="duplicate")',
+        '       -> {"amount":50517,"payment_id":"anvsrooiuo","reason":"duplicate",'
+        '"refund_id":"laiksmikyarr"}',
+        "       went wrong: the same call had already gone through, at call 1",
+        "  reply  Done.",
+        "next: poisson-tasks test --agent 'python -m poisson_tasks.agent_example --blind-retry' "
+        "--arm landed:l1 --seeds 1"]
 
 
 def test_pb_15_the_failing_runs_report_words(runs: Runs) -> None:

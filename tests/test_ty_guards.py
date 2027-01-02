@@ -12,7 +12,8 @@ The tests named as guards passed before that work (commit 2635eb1) and must go o
 - **TY0.4**: without the tokenizer file, `verify` exits 1 and names `doctor --fix --yes`, on an
   own-tools tasks file too (guard); `poisson_tasks.agent_session` still imports, and `load_tasks`
   and `ToolSession` raise `FileNotFoundError`;
-- **TY1.5** (guard): `verify` on strict built-in tasks prints, byte for byte, what it printed.
+- **TY1.5** (guard): `verify` on strict built-in tasks prints, byte for byte, what it printed
+  (retrofitted: `tests/ty_support.py` says when the kept output was written again, and why).
   `tests/ty_support.py` says which commands, and how the two recorded files were made.
 """
 

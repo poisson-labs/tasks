@@ -84,6 +84,7 @@ def test_sm1_2_a_command_that_ends_with_an_error_is_said_to(
 
 
 def test_sm1_3_nothing_else_of_the_attempts_moves(world: World) -> None:
+    """Retrofitted: the outcome's sentence says "The agent" and no longer "The model"."""
     folder(world, per_arm=4)
     tasks = plan(world, ["depth:d1"])
     script = Script(world)
@@ -100,7 +101,7 @@ def test_sm1_3_nothing_else_of_the_attempts_moves(world: World) -> None:
     assert report["counts"] == {"tests": 4, "failures": 1, "flaky": 0, "errors": 2}
     messages = _messages(world)
     assert messages[tasks[1].name][1].startswith(
-        "attempt 1: wrong_state: The model stopped with the record in a state that is not the goal")
+        "attempt 1: wrong_state: The agent stopped with the record in a state that is not the goal")
     assert messages[tasks[2].name][1].startswith("attempt 1: wall_timeout: ")
     assert "reply" not in messages[tasks[2].name][1]
 

@@ -11,7 +11,7 @@ nothing about how the model does on this task.  Frozen as tests:
   the call, what the transcript holds and what the tool answers are said; so is an attempt whose
   every answer is an error;
 - **JA3**: a transcript that holds no tool answer (this tool's own turns, chat messages without
-  their tool messages) is judged on its calls, and one line says the answers were not compared;
+  their tool messages) is judged on its calls, and one line says the file holds none;
 - **JA4**: a call left without an answer where the attempt went on is a difference; calls left
   without one at the attempt's end, cut off before the tool answered, are not;
 - **JA5**: a call that never reaches the tools (a name the task does not show, arguments that are
@@ -28,6 +28,9 @@ nothing about how the model does on this task.  Frozen as tests:
 - **JA11**: on your own tools a call with a number too large to compare costs that attempt its
   verdict and nothing more: it is `verifier_error`, exit 4, in each form and from a session.  The
   answers before that call are still compared, and the row names the call.
+
+The three tests that read the printed row were retrofitted when it became `tool answers`; its words
+on a difference and on a count are the ones it had.
 
 What each answer should be comes from the engine and the own simulator, not from the code that
 compares.
@@ -200,7 +203,7 @@ def test_ja2_the_page_says_which_call_and_both_answers(
     ran = call([*argv, "--transcript", "attempt.json"], monkeypatch)
     assert (ran.code, ran.word) == (4, MISMATCH), ran
     assert outcomes.describe(MISMATCH) in " ".join(ran.first.split()), ran
-    (row,) = [line for line in ran.lines if line.split()[:1] == ["answers"]]
+    (row,) = [line for line in ran.lines if line.startswith("  tool answers  ")]
     assert f"call 2, {calls[1][0]}" in row and "error: down" in row, row
     assert said[1][:20] in row, row
     # two long answers alike to the end are shown where they part
@@ -239,7 +242,8 @@ def test_ja3_a_transcript_with_no_tool_answers_is_judged_on_its_calls_and_says_s
           else messages(bundle.reference_calls, [None] * len(bundle.reference_calls), "Done."))
     ran = call([*argv, "--transcript", "attempt.json"], monkeypatch)
     assert (ran.code, ran.word, ran.err) == (0, "passed", ""), ran
-    assert ran.out.count("not compared") == 1, ran
+    assert ran.out.count("the file holds none; the calls are judged by the answers the tools give "
+                         "them") == 1, ran
 
 
 # ---------------------------------------------------------------------------
@@ -508,7 +512,7 @@ def test_ja11_a_number_too_large_to_compare_is_not_judged_and_ends_nothing_else(
     write(messages(calls, held, "Done."))
     ran = invoke([*argv, "--transcript", "attempt.json"], prog=PROG, monkeypatch=monkeypatch)
     assert ran.code == 4 and ran.err == "", ran
-    assert (f"  answers     1 of 2 compared, each the one the tool gives; call 2, {calls[1][0]}, "
+    assert (f"  tool answers  1 of 2 compared, each the one the tool gives; call 2, {calls[1][0]}, "
             "holds a value Tasks cannot compare, so the rest are not") in ran.out.splitlines(), ran
 
     # an answer before it that is not the tool's is still named

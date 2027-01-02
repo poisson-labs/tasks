@@ -20,8 +20,10 @@ reaches 39 arms over twelve knobs (`arm_ids`); no test lists them by hand.
 Both were written at commit 2635eb1 by `python -m tests.ty_support` from the repository's root.  The
 second was written again when `verify` began to compare a transcript's tool answers: the attempts in
 chat messages hold the engine's own answers since, and each command that judges a transcript prints
-an `answers` row, or holds an `answers` key.  Neither is written again for another reason: a
-difference is a change in what a user sees.
+an `answers` row, or holds an `answers` key.  It was written again when `verify` began to list the
+calls of a failed job: a transcript that did not pass has the list and the row at its top, the row on
+the tools' answers is `tool answers`, `--json` holds the calls, and the sentences say "The agent".
+Neither is written again for another reason: a difference is a change in what a user sees.
 """
 
 from __future__ import annotations

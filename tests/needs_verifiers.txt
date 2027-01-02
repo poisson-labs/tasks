@@ -1104,6 +1104,18 @@ tests/test_ty_own_verify.py::test_ty1_6_with_verifiers_a_traces_row_on_your_tool
 tests/test_ty_own_verify.py::test_ty1_6_with_verifiers_a_traces_row_on_your_tools_is_judged[faults:f2]
 tests/test_ty_own_verify.py::test_ty1_6_with_verifiers_a_traces_row_on_your_tools_is_judged[similarity:s2]
 tests/test_ty_own_verify.py::test_ty1_7_reply_ends_a_traces_row
+tests/test_vj_calls.py::test_vj3_calls_holds_each_call_as_sent_with_the_tools_answer_and_the_files[traces-a refund that timed out, made three times]
+tests/test_vj_calls.py::test_vj3_calls_holds_each_call_as_sent_with_the_tools_answer_and_the_files[traces-eight steps, two of them twice]
+tests/test_vj_calls.py::test_vj3_the_screen_is_the_same_for_a_verifiers_row[a refund that timed out, made three times]
+tests/test_vj_calls.py::test_vj3_the_screen_is_the_same_for_a_verifiers_row[eight steps, two of them twice]
+tests/test_vj_sentences.py::test_vj1_every_sentence_is_true_of_a_recorded_run_of_a_model[trace-ledger-0]
+tests/test_vj_sentences.py::test_vj1_every_sentence_is_true_of_a_recorded_run_of_a_model[trace-ledger-1]
+tests/test_vj_sentences.py::test_vj1_every_sentence_is_true_of_a_recorded_run_of_a_model[trace-malformed]
+tests/test_vj_sentences.py::test_vj1_every_sentence_is_true_of_a_recorded_run_of_a_model[trace-overshoot]
+tests/test_vj_sentences.py::test_vj1_every_sentence_is_true_of_a_recorded_run_of_a_model[trace-own-0]
+tests/test_vj_sentences.py::test_vj1_every_sentence_is_true_of_a_recorded_run_of_a_model[trace-own-1]
+tests/test_vj_sentences.py::test_vj1_every_sentence_is_true_of_a_recorded_run_of_a_model[trace-own-collateral]
+tests/test_vj_sentences.py::test_vj1_every_sentence_is_true_of_a_recorded_run_of_a_model[trace-own-mismatch]
 tests/test_vu_answers.py
 tests/test_vu_before.py::test_a_card_from_an_old_run_is_the_card_it_was[own-run-before]
 tests/test_vu_before.py::test_a_card_from_an_old_run_is_the_card_it_was[run-before]

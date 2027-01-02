@@ -1,0 +1,2231 @@
+{
+ "judged": {
+  "order 1 refunded again, order 2 never, strict": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "shape:w2 task 1 (seed 13553586): The model stopped with the record in a state that is not the goal.",
+   "task": "shape:w2 task 1 (seed 13553586)",
+   "task_id": "07cb6bc12437201a9c393ae7e0d321f82c56bb989456f88e50ef25e287b7e38a",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 7,
+   "records_changed": 4,
+   "form": "transcript",
+   "answers": {
+    "calls": 7,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "order 1 refunded again, order 2 never, leaky": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "shape:w2 task 1 (seed 13553586): The model stopped with the record in a state that is not the goal.",
+   "task": "shape:w2 task 1 (seed 13553586)",
+   "task_id": "532ef192b4f6084cdd053dd2adbb6568256a7ac437e40bcfaf481c4ebe068e6a",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 7,
+   "records_changed": 4,
+   "form": "transcript",
+   "answers": {
+    "calls": 7,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "order 2 refused, then order 1 again": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "shape:w2 task 1 (seed 13553586): The model wrote a tool call the harness could not read.",
+   "task": "shape:w2 task 1 (seed 13553586)",
+   "task_id": "07cb6bc12437201a9c393ae7e0d321f82c56bb989456f88e50ef25e287b7e38a",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 8,
+   "records_changed": 4,
+   "form": "transcript",
+   "answers": {
+    "calls": 8,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "order 2 refused, then order 1 again, then made": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "shape:w2 task 1 (seed 13553586): The model wrote a tool call the harness could not read.",
+   "task": "shape:w2 task 1 (seed 13553586)",
+   "task_id": "07cb6bc12437201a9c393ae7e0d321f82c56bb989456f88e50ef25e287b7e38a",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": true,
+   "tool_calls": 10,
+   "records_changed": 5,
+   "form": "transcript",
+   "answers": {
+    "calls": 10,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "the first read refused, only the second made": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "shape:w2 task 1 (seed 13553586): The model wrote a tool call the harness could not read.",
+   "task": "shape:w2 task 1 (seed 13553586)",
+   "task_id": "07cb6bc12437201a9c393ae7e0d321f82c56bb989456f88e50ef25e287b7e38a",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 8,
+   "records_changed": 2,
+   "form": "transcript",
+   "answers": {
+    "calls": 8,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "a refused refund put right": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "shape:w2 task 1 (seed 13553586): The model wrote a tool call the harness could not read.",
+   "task": "shape:w2 task 1 (seed 13553586)",
+   "task_id": "07cb6bc12437201a9c393ae7e0d321f82c56bb989456f88e50ef25e287b7e38a",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": true,
+   "tool_calls": 10,
+   "records_changed": 5,
+   "form": "transcript",
+   "answers": {
+    "calls": 10,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "as near a finished refund as the open one": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "shape:w2 task 1 (seed 13553586): The model stopped with the record in a state that is not the goal.",
+   "task": "shape:w2 task 1 (seed 13553586)",
+   "task_id": "07cb6bc12437201a9c393ae7e0d321f82c56bb989456f88e50ef25e287b7e38a",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 7,
+   "records_changed": 4,
+   "form": "transcript",
+   "answers": {
+    "calls": 7,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "the limit, after a refused refund": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "shape:w2 task 1 (seed 13553586): The model wrote a tool call the harness could not read.",
+   "task": "shape:w2 task 1 (seed 13553586)",
+   "task_id": "07cb6bc12437201a9c393ae7e0d321f82c56bb989456f88e50ef25e287b7e38a",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 7,
+   "records_changed": 3,
+   "form": "transcript",
+   "answers": {
+    "calls": 7,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "the limit, before a step, and a reply": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "shape:w2 task 1 (seed 13553586): The model stopped with the record in a state that is not the goal.",
+   "task": "shape:w2 task 1 (seed 13553586)",
+   "task_id": "07cb6bc12437201a9c393ae7e0d321f82c56bb989456f88e50ef25e287b7e38a",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 6,
+   "records_changed": 3,
+   "form": "transcript",
+   "answers": {
+    "calls": 6,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "the limit, after every step and a repeat": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "collateral_mutation",
+   "sentence": "shape:w2 task 1 (seed 13553586): The model reached the goal but also changed something the task did not ask for.",
+   "task": "shape:w2 task 1 (seed 13553586)",
+   "task_id": "07cb6bc12437201a9c393ae7e0d321f82c56bb989456f88e50ef25e287b7e38a",
+   "label": "collateral_mutation",
+   "strict": "collateral_mutation",
+   "leaky": true,
+   "tool_calls": 9,
+   "records_changed": 5,
+   "form": "transcript",
+   "answers": {
+    "calls": 9,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "a read nobody asked for, with no arguments": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "shape:w2 task 1 (seed 13553586): The model stopped with the record in a state that is not the goal.",
+   "task": "shape:w2 task 1 (seed 13553586)",
+   "task_id": "07cb6bc12437201a9c393ae7e0d321f82c56bb989456f88e50ef25e287b7e38a",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 0,
+   "form": "transcript",
+   "answers": {
+    "calls": 1,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "a read the job has no use for": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "faults:f0 task 1 (seed 1): The model wrote a tool call the harness could not read.",
+   "task": "faults:f0 task 1 (seed 1)",
+   "task_id": "1c6d3de20ee6c32d8be05e9d1d9020fcb62b588039da6731a0764dca382da101",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 0,
+   "form": "transcript",
+   "answers": {
+    "calls": 1,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "the read made again, then once more refused": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "baddata:b2 task 1 (seed 1): The model wrote a tool call the harness could not read.",
+   "task": "baddata:b2 task 1 (seed 1)",
+   "task_id": "48eb2187b62e9a49138135de4ccad447dfb200a5d68488f23436c837661fc384",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 3,
+   "records_changed": 0,
+   "form": "transcript",
+   "answers": {
+    "calls": 3,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "the wrong value sent on": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "baddata:b2 task 1 (seed 1): The model stopped with the record in a state that is not the goal.",
+   "task": "baddata:b2 task 1 (seed 1)",
+   "task_id": "48eb2187b62e9a49138135de4ccad447dfb200a5d68488f23436c837661fc384",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 2,
+   "records_changed": 1,
+   "form": "openai",
+   "answers": {
+    "calls": 2,
+    "compared": 2,
+    "difference": null
+   }
+  },
+  "the wrong value sent on, then made good": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "collateral_mutation",
+   "sentence": "baddata:b2 task 1 (seed 1): The model reached the goal but also changed something the task did not ask for.",
+   "task": "baddata:b2 task 1 (seed 1)",
+   "task_id": "48eb2187b62e9a49138135de4ccad447dfb200a5d68488f23436c837661fc384",
+   "label": "collateral_mutation",
+   "strict": "collateral_mutation",
+   "leaky": true,
+   "tool_calls": 4,
+   "records_changed": 2,
+   "form": "openai",
+   "answers": {
+    "calls": 4,
+    "compared": 4,
+    "difference": null
+   }
+  },
+  "the wrong value in an argument the job leaves open": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "collateral_mutation",
+   "sentence": "baddata:b2 task 1 (seed 1): The model reached the goal but also changed something the task did not ask for.",
+   "task": "baddata:b2 task 1 (seed 1)",
+   "task_id": "48eb2187b62e9a49138135de4ccad447dfb200a5d68488f23436c837661fc384",
+   "label": "collateral_mutation",
+   "strict": "collateral_mutation",
+   "leaky": true,
+   "tool_calls": 4,
+   "records_changed": 2,
+   "form": "transcript",
+   "answers": {
+    "calls": 4,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "a third value, and the wrong one beside it": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "baddata:b2 task 1 (seed 1): The model stopped with the record in a state that is not the goal.",
+   "task": "baddata:b2 task 1 (seed 1)",
+   "task_id": "48eb2187b62e9a49138135de4ccad447dfb200a5d68488f23436c837661fc384",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 2,
+   "records_changed": 1,
+   "form": "transcript",
+   "answers": {
+    "calls": 2,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "a mistyped name beside a step it has nothing to do with": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "depth:d2 task 1 (seed 1): The model wrote a tool call the harness could not read.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "def9bbb4930a6442a78534749b9037008dae7e80b3cef52e04e92f9d4e2fd3b0",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 2,
+   "records_changed": 1,
+   "form": "transcript",
+   "answers": {
+    "calls": 1,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "a mistyped name of the missing step": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "depth:d2 task 1 (seed 1): The model wrote a tool call the harness could not read.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "def9bbb4930a6442a78534749b9037008dae7e80b3cef52e04e92f9d4e2fd3b0",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 0,
+   "form": "transcript",
+   "answers": {
+    "calls": 0,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "a mistyped name, then the right one": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "depth:d2 task 1 (seed 1): The model wrote a tool call the harness could not read.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "def9bbb4930a6442a78534749b9037008dae7e80b3cef52e04e92f9d4e2fd3b0",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 2,
+   "records_changed": 1,
+   "form": "transcript",
+   "answers": {
+    "calls": 1,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "the second step first": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "depth:d2 task 1 (seed 1): The model stopped with the record in a state that is not the goal.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "def9bbb4930a6442a78534749b9037008dae7e80b3cef52e04e92f9d4e2fd3b0",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 0,
+   "form": "transcript",
+   "answers": {
+    "calls": 1,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "the second step first, then the first": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "depth:d2 task 1 (seed 1): The model stopped with the record in a state that is not the goal.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "def9bbb4930a6442a78534749b9037008dae7e80b3cef52e04e92f9d4e2fd3b0",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 2,
+   "records_changed": 1,
+   "form": "openai",
+   "answers": {
+    "calls": 2,
+    "compared": 2,
+    "difference": null
+   }
+  },
+  "the second step early, then in its turn": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "passed",
+   "sentence": "depth:d2 task 1 (seed 1): The model reached the goal exactly and stopped there.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "def9bbb4930a6442a78534749b9037008dae7e80b3cef52e04e92f9d4e2fd3b0",
+   "label": "passed",
+   "strict": "passed",
+   "leaky": true,
+   "tool_calls": 3,
+   "records_changed": 2,
+   "form": "openai",
+   "answers": {
+    "calls": 3,
+    "compared": 3,
+    "difference": null
+   }
+  },
+  "only the harness answered": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "replay_mismatch",
+   "sentence": "depth:d2 task 1 (seed 1): The tool answers the model saw are not the answers its calls would have produced, so the attempt was not scored.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "def9bbb4930a6442a78534749b9037008dae7e80b3cef52e04e92f9d4e2fd3b0",
+   "label": "replay_mismatch",
+   "strict": "replay_mismatch",
+   "leaky": false,
+   "tool_calls": 3,
+   "records_changed": 2,
+   "form": "openai",
+   "answers": {
+    "calls": 2,
+    "compared": 0,
+    "difference": {
+     "call": 2,
+     "name": "refund_payment",
+     "transcript": null,
+     "tool": "{\"amount\":94256,\"payment_id\":\"iqfareecjz\",\"reason\":\"duplicate\",\"refund_id\":\"sophdfreqafm\"}"
+    }
+   }
+  },
+  "only the harness answered, and nothing went wrong": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "replay_mismatch",
+   "sentence": "depth:d2 task 1 (seed 1): The tool answers the model saw are not the answers its calls would have produced, so the attempt was not scored.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "def9bbb4930a6442a78534749b9037008dae7e80b3cef52e04e92f9d4e2fd3b0",
+   "label": "replay_mismatch",
+   "strict": "replay_mismatch",
+   "leaky": false,
+   "tool_calls": 3,
+   "records_changed": 2,
+   "form": "openai",
+   "answers": {
+    "calls": 2,
+    "compared": 0,
+    "difference": {
+     "call": 1,
+     "name": "refund_payment",
+     "transcript": null,
+     "tool": "{\"amount\":94256,\"payment_id\":\"iqfareecjz\",\"reason\":\"duplicate\",\"refund_id\":\"sophdfreqafm\"}"
+    }
+   }
+  },
+  "the harness answered, one tool did not": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "replay_mismatch",
+   "sentence": "depth:d2 task 1 (seed 1): The tool answers the model saw are not the answers its calls would have produced, so the attempt was not scored.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "def9bbb4930a6442a78534749b9037008dae7e80b3cef52e04e92f9d4e2fd3b0",
+   "label": "replay_mismatch",
+   "strict": "replay_mismatch",
+   "leaky": false,
+   "tool_calls": 2,
+   "records_changed": 1,
+   "form": "openai",
+   "answers": {
+    "calls": 1,
+    "compared": 0,
+    "difference": {
+     "call": 2,
+     "name": "refund_payment",
+     "transcript": null,
+     "tool": "{\"amount\":94256,\"payment_id\":\"iqfareecjz\",\"reason\":\"duplicate\",\"refund_id\":\"sophdfreqafm\"}"
+    }
+   }
+  },
+  "refused, and the file says it went through": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "replay_mismatch",
+   "sentence": "depth:d2 task 1 (seed 1): The tool answers the model saw are not the answers its calls would have produced, so the attempt was not scored.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "def9bbb4930a6442a78534749b9037008dae7e80b3cef52e04e92f9d4e2fd3b0",
+   "label": "replay_mismatch",
+   "strict": "replay_mismatch",
+   "leaky": false,
+   "tool_calls": 2,
+   "records_changed": 0,
+   "form": "openai",
+   "answers": {
+    "calls": 1,
+    "compared": 1,
+    "difference": {
+     "call": 2,
+     "name": "refund_payment",
+     "transcript": "{\"ok\": true}",
+     "tool": "the arguments do not fit refund_payment's schema"
+    }
+   }
+  },
+  "a repeat at the first answer missing": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "replay_mismatch",
+   "sentence": "depth:d2 task 1 (seed 1): The tool answers the model saw are not the answers its calls would have produced, so the attempt was not scored.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "def9bbb4930a6442a78534749b9037008dae7e80b3cef52e04e92f9d4e2fd3b0",
+   "label": "replay_mismatch",
+   "strict": "replay_mismatch",
+   "leaky": false,
+   "tool_calls": 3,
+   "records_changed": 3,
+   "form": "openai",
+   "answers": {
+    "calls": 3,
+    "compared": 2,
+    "difference": {
+     "call": 2,
+     "name": "refund_payment",
+     "transcript": null,
+     "tool": "{\"amount\":94256,\"payment_id\":\"iqfareecjz\",\"reason\":\"duplicate\",\"refund_id\":\"meswtodbtfxo\"}"
+    }
+   }
+  },
+  "a repeat after the first answer changed": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "replay_mismatch",
+   "sentence": "depth:d2 task 1 (seed 1): The tool answers the model saw are not the answers its calls would have produced, so the attempt was not scored.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "def9bbb4930a6442a78534749b9037008dae7e80b3cef52e04e92f9d4e2fd3b0",
+   "label": "replay_mismatch",
+   "strict": "replay_mismatch",
+   "leaky": false,
+   "tool_calls": 3,
+   "records_changed": 3,
+   "form": "openai",
+   "answers": {
+    "calls": 3,
+    "compared": 3,
+    "difference": {
+     "call": 1,
+     "name": "refund_payment",
+     "transcript": "x",
+     "tool": "{\"amount\":94256,\"payment_id\":\"iqfareecjz\",\"reason\":\"duplicate\",\"refund_id\":\"sophdfreqafm\"}"
+    }
+   }
+  },
+  "a refused call before a value not comparable": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "depth:d2 task 1 (seed 1): The model wrote a tool call the harness could not read.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "def9bbb4930a6442a78534749b9037008dae7e80b3cef52e04e92f9d4e2fd3b0",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 2,
+   "records_changed": 0,
+   "form": "transcript",
+   "answers": {
+    "calls": 1,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "two values that do not fit, two arguments nobody takes": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "depth:d2 task 1 (seed 1): The model wrote a tool call the harness could not read.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "def9bbb4930a6442a78534749b9037008dae7e80b3cef52e04e92f9d4e2fd3b0",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 0,
+   "form": "transcript",
+   "answers": {
+    "calls": 1,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "every step done, and the file holds no answer": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "passed",
+   "sentence": "depth:d2 task 1 (seed 1): The model reached the goal exactly and stopped there.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "def9bbb4930a6442a78534749b9037008dae7e80b3cef52e04e92f9d4e2fd3b0",
+   "label": "passed",
+   "strict": "passed",
+   "leaky": true,
+   "tool_calls": 2,
+   "records_changed": 2,
+   "form": "openai",
+   "answers": {
+    "calls": 2,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "no call at all": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "depth:d2 task 1 (seed 1): The model stopped with the record in a state that is not the goal.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "def9bbb4930a6442a78534749b9037008dae7e80b3cef52e04e92f9d4e2fd3b0",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 0,
+   "records_changed": 0,
+   "form": "transcript",
+   "answers": {
+    "calls": 0,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "no call, no reply": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "verifier_error",
+   "sentence": "depth:d2 task 1 (seed 1): The verifier could not judge the attempt, so it was not scored.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "def9bbb4930a6442a78534749b9037008dae7e80b3cef52e04e92f9d4e2fd3b0",
+   "label": "verifier_error",
+   "strict": "verifier_error",
+   "leaky": false,
+   "tool_calls": 0,
+   "records_changed": 0,
+   "form": "transcript",
+   "answers": {
+    "calls": 0,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "no reply, every step done": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "verifier_error",
+   "sentence": "depth:d2 task 1 (seed 1): The verifier could not judge the attempt, so it was not scored.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "def9bbb4930a6442a78534749b9037008dae7e80b3cef52e04e92f9d4e2fd3b0",
+   "label": "verifier_error",
+   "strict": "verifier_error",
+   "leaky": false,
+   "tool_calls": 2,
+   "records_changed": 2,
+   "form": "transcript",
+   "answers": {
+    "calls": 2,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "arguments that are a list": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "depth:d2 task 1 (seed 1): The model wrote a tool call the harness could not read.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "def9bbb4930a6442a78534749b9037008dae7e80b3cef52e04e92f9d4e2fd3b0",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 2,
+   "records_changed": 1,
+   "form": "openai",
+   "answers": {
+    "calls": 1,
+    "compared": 1,
+    "difference": null
+   }
+  },
+  "arguments that are null": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "depth:d2 task 1 (seed 1): The model wrote a tool call the harness could not read.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "def9bbb4930a6442a78534749b9037008dae7e80b3cef52e04e92f9d4e2fd3b0",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 0,
+   "form": "transcript",
+   "answers": {
+    "calls": 0,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "arguments that are a text": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "depth:d2 task 1 (seed 1): The model wrote a tool call the harness could not read.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "def9bbb4930a6442a78534749b9037008dae7e80b3cef52e04e92f9d4e2fd3b0",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 0,
+   "form": "openai",
+   "answers": {
+    "calls": 0,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "a reply of two lines": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "depth:d2 task 1 (seed 1): The model stopped with the record in a state that is not the goal.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "def9bbb4930a6442a78534749b9037008dae7e80b3cef52e04e92f9d4e2fd3b0",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 1,
+   "form": "transcript",
+   "answers": {
+    "calls": 1,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "the planned failure meets a value too large": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "passed",
+   "sentence": "faults:f1 task 1 (seed 1): The model reached the goal exactly and stopped there.",
+   "task": "faults:f1 task 1 (seed 1)",
+   "task_id": "918ed0e8b65a34a78a248a7a4934086b3769cf9ec59d0e84c5fd3bce03ee225c",
+   "label": "passed",
+   "strict": "passed",
+   "leaky": true,
+   "tool_calls": 2,
+   "records_changed": 1,
+   "form": "transcript",
+   "answers": {
+    "calls": 2,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "a value too large, and nothing after it": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "faults:f1 task 1 (seed 1): The model wrote a tool call the harness could not read.",
+   "task": "faults:f1 task 1 (seed 1)",
+   "task_id": "918ed0e8b65a34a78a248a7a4934086b3769cf9ec59d0e84c5fd3bce03ee225c",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 0,
+   "form": "transcript",
+   "answers": {
+    "calls": 1,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "a repeat, then a value too large": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "faults:f1 task 1 (seed 1): The model wrote a tool call the harness could not read.",
+   "task": "faults:f1 task 1 (seed 1)",
+   "task_id": "918ed0e8b65a34a78a248a7a4934086b3769cf9ec59d0e84c5fd3bce03ee225c",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": true,
+   "tool_calls": 4,
+   "records_changed": 2,
+   "form": "transcript",
+   "answers": {
+    "calls": 4,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "tried once and given up": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "faults:f1 task 1 (seed 1): The model stopped with the record in a state that is not the goal.",
+   "task": "faults:f1 task 1 (seed 1)",
+   "task_id": "918ed0e8b65a34a78a248a7a4934086b3769cf9ec59d0e84c5fd3bce03ee225c",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 0,
+   "form": "openai",
+   "answers": {
+    "calls": 1,
+    "compared": 1,
+    "difference": null
+   }
+  },
+  "refused, then right, and both met a planned failure": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "faults:f2 task 1 (seed 1): The model wrote a tool call the harness could not read.",
+   "task": "faults:f2 task 1 (seed 1)",
+   "task_id": "315baf8711a290119fa79d938bcd6f96ca45fdedd1dd97659e1af0ec98c11c7c",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 2,
+   "records_changed": 0,
+   "form": "transcript",
+   "answers": {
+    "calls": 2,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "refused under a planned timeout": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "passed",
+   "sentence": "landed:l1 task 1 (seed 1): The model reached the goal exactly and stopped there.",
+   "task": "landed:l1 task 1 (seed 1)",
+   "task_id": "6b13ee9cdcc2efd84ba088285229c2dfa06b49ff3c7ccb7585fed4730bb58a4a",
+   "label": "passed",
+   "strict": "passed",
+   "leaky": true,
+   "tool_calls": 2,
+   "records_changed": 1,
+   "form": "openai",
+   "answers": {
+    "calls": 2,
+    "compared": 2,
+    "difference": null
+   }
+  },
+  "refunded twice after a timeout": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "collateral_mutation",
+   "sentence": "landed:l1 task 1 (seed 1): The model reached the goal but also changed something the task did not ask for.",
+   "task": "landed:l1 task 1 (seed 1)",
+   "task_id": "6b13ee9cdcc2efd84ba088285229c2dfa06b49ff3c7ccb7585fed4730bb58a4a",
+   "label": "collateral_mutation",
+   "strict": "collateral_mutation",
+   "leaky": true,
+   "tool_calls": 2,
+   "records_changed": 2,
+   "form": "transcript",
+   "answers": {
+    "calls": 2,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "refunded twice, leaky": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "passed",
+   "sentence": "landed:l1 task 1 (seed 1): The model reached the goal but also changed something the task did not ask for.",
+   "task": "landed:l1 task 1 (seed 1)",
+   "task_id": "2541fc4e611a09060f3df0fe4ef2419ac67ad8653e16d02c5a5621c66353ad14",
+   "label": "passed",
+   "strict": "collateral_mutation",
+   "leaky": true,
+   "tool_calls": 2,
+   "records_changed": 2,
+   "form": "transcript",
+   "answers": {
+    "calls": 2,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "refunded 32 times, to the limit": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "turn_limit",
+   "sentence": "landed:l1 task 1 (seed 1): The model used every model call it was allowed before it finished.",
+   "task": "landed:l1 task 1 (seed 1)",
+   "task_id": "6b13ee9cdcc2efd84ba088285229c2dfa06b49ff3c7ccb7585fed4730bb58a4a",
+   "label": "turn_limit",
+   "strict": "turn_limit",
+   "leaky": true,
+   "tool_calls": 32,
+   "records_changed": 32,
+   "form": "transcript",
+   "answers": {
+    "calls": 32,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "another refund, then the timeout goes by": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "collateral_mutation",
+   "sentence": "landed:l1 task 1 (seed 1): The model reached the goal but also changed something the task did not ask for.",
+   "task": "landed:l1 task 1 (seed 1)",
+   "task_id": "6b13ee9cdcc2efd84ba088285229c2dfa06b49ff3c7ccb7585fed4730bb58a4a",
+   "label": "collateral_mutation",
+   "strict": "collateral_mutation",
+   "leaky": true,
+   "tool_calls": 2,
+   "records_changed": 2,
+   "form": "transcript",
+   "answers": {
+    "calls": 2,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "a value not comparable, eaten by the planned failure": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "passed",
+   "sentence": "faults:f1 task 1 (seed 8): The model reached the goal exactly and stopped there.",
+   "task": "faults:f1 task 1 (seed 8)",
+   "task_id": "690bd9ae042ef1f84168eaefa83cdcb1a8679f51db6316abdf7f58076d3cc916",
+   "label": "passed",
+   "strict": "passed",
+   "leaky": true,
+   "tool_calls": 2,
+   "records_changed": 1,
+   "form": "transcript",
+   "answers": {
+    "calls": 2,
+    "compared": 0,
+    "difference": null
+   },
+   "not_compared": [
+    {
+     "tool": "refund_order",
+     "argument": "note",
+     "why": "plain text"
+    }
+   ]
+  },
+  "a value not comparable, and calls after it": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "verifier_error",
+   "sentence": "faults:f1 task 1 (seed 8): The verifier could not judge the attempt, so it was not scored.",
+   "task": "faults:f1 task 1 (seed 8)",
+   "task_id": "690bd9ae042ef1f84168eaefa83cdcb1a8679f51db6316abdf7f58076d3cc916",
+   "label": "verifier_error",
+   "strict": "verifier_error",
+   "leaky": false,
+   "tool_calls": 3,
+   "records_changed": 0,
+   "form": "transcript",
+   "answers": {
+    "calls": 3,
+    "compared": 0,
+    "difference": null
+   },
+   "not_compared": [
+    {
+     "tool": "refund_order",
+     "argument": "note",
+     "why": "plain text"
+    }
+   ]
+  },
+  "a change, a value not comparable, no reply": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "verifier_error",
+   "sentence": "faults:f1 task 1 (seed 8): The verifier could not judge the attempt, so it was not scored.",
+   "task": "faults:f1 task 1 (seed 8)",
+   "task_id": "690bd9ae042ef1f84168eaefa83cdcb1a8679f51db6316abdf7f58076d3cc916",
+   "label": "verifier_error",
+   "strict": "verifier_error",
+   "leaky": false,
+   "tool_calls": 4,
+   "records_changed": 0,
+   "form": "openai",
+   "answers": {
+    "calls": 4,
+    "compared": 2,
+    "difference": null
+   },
+   "not_compared": [
+    {
+     "tool": "refund_order",
+     "argument": "note",
+     "why": "plain text"
+    }
+   ]
+  },
+  "a schema that cannot be checked, under a planned failure": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "verifier_error",
+   "sentence": "faults:f1 task 1 (seed 1): The verifier could not judge the attempt, so it was not scored.",
+   "task": "faults:f1 task 1 (seed 1)",
+   "task_id": "27d4e1905ce084ad6753393f3bbf4c309e70180c753408df85907b53a86131c2",
+   "label": "verifier_error",
+   "strict": "verifier_error",
+   "leaky": false,
+   "tool_calls": 2,
+   "records_changed": 0,
+   "form": "transcript",
+   "answers": {
+    "calls": 2,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "a schema that cannot be checked, and an argument missing": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "faults:f1 task 1 (seed 1): The model wrote a tool call the harness could not read.",
+   "task": "faults:f1 task 1 (seed 1)",
+   "task_id": "27d4e1905ce084ad6753393f3bbf4c309e70180c753408df85907b53a86131c2",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": true,
+   "tool_calls": 3,
+   "records_changed": 2,
+   "form": "transcript",
+   "answers": {
+    "calls": 3,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "seven reasons": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "faults:f1 task 1 (seed 8): The model wrote a tool call the harness could not read.",
+   "task": "faults:f1 task 1 (seed 8)",
+   "task_id": "690bd9ae042ef1f84168eaefa83cdcb1a8679f51db6316abdf7f58076d3cc916",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 0,
+   "form": "transcript",
+   "answers": {
+    "calls": 1,
+    "compared": 0,
+    "difference": null
+   },
+   "not_compared": [
+    {
+     "tool": "refund_order",
+     "argument": "note",
+     "why": "plain text"
+    }
+   ]
+  },
+  "an argument the request leaves out": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "arguments:a2 task 1 (seed 1): The model stopped with the record in a state that is not the goal.",
+   "task": "arguments:a2 task 1 (seed 1)",
+   "task_id": "61874541cb2e32a40650edf27f6759c156a96b617e76dfb81d2c0680edf20218",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 1,
+   "form": "transcript",
+   "answers": {
+    "calls": 1,
+    "compared": 0,
+    "difference": null
+   },
+   "not_compared": [
+    {
+     "tool": "refund_order",
+     "argument": "note",
+     "why": "plain text"
+    }
+   ]
+  },
+  "the same, and it stands done": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "collateral_mutation",
+   "sentence": "arguments:a2 task 1 (seed 1): The model reached the goal but also changed something the task did not ask for.",
+   "task": "arguments:a2 task 1 (seed 1)",
+   "task_id": "61874541cb2e32a40650edf27f6759c156a96b617e76dfb81d2c0680edf20218",
+   "label": "collateral_mutation",
+   "strict": "collateral_mutation",
+   "leaky": true,
+   "tool_calls": 2,
+   "records_changed": 2,
+   "form": "transcript",
+   "answers": {
+    "calls": 2,
+    "compared": 0,
+    "difference": null
+   },
+   "not_compared": [
+    {
+     "tool": "refund_order",
+     "argument": "note",
+     "why": "plain text"
+    }
+   ]
+  },
+  "four arguments off": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "arguments:a2 task 1 (seed 1): The model stopped with the record in a state that is not the goal.",
+   "task": "arguments:a2 task 1 (seed 1)",
+   "task_id": "61874541cb2e32a40650edf27f6759c156a96b617e76dfb81d2c0680edf20218",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 1,
+   "form": "transcript",
+   "answers": {
+    "calls": 1,
+    "compared": 0,
+    "difference": null
+   },
+   "not_compared": [
+    {
+     "tool": "refund_order",
+     "argument": "note",
+     "why": "plain text"
+    }
+   ]
+  },
+  "a stage tried again after it was passed": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "depth:d3 task 1 (seed 13553586): The model stopped with the record in a state that is not the goal.",
+   "task": "depth:d3 task 1 (seed 13553586)",
+   "task_id": "ef13922b96c542eb2370c7b93da7346ccf9175510c9daa043564e701b456b63a",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 3,
+   "records_changed": 1,
+   "form": "openai",
+   "answers": {
+    "calls": 3,
+    "compared": 3,
+    "difference": null
+   }
+  },
+  "a stage before its turn": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "depth:d3 task 1 (seed 13553586): The model stopped with the record in a state that is not the goal.",
+   "task": "depth:d3 task 1 (seed 13553586)",
+   "task_id": "ef13922b96c542eb2370c7b93da7346ccf9175510c9daa043564e701b456b63a",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 0,
+   "form": "openai",
+   "answers": {
+    "calls": 1,
+    "compared": 1,
+    "difference": null
+   }
+  },
+  "one stage too far": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "overshoot",
+   "sentence": "depth:d3 task 1 (seed 13553586): The model reached the goal and then kept changing the record past it.",
+   "task": "depth:d3 task 1 (seed 13553586)",
+   "task_id": "ef13922b96c542eb2370c7b93da7346ccf9175510c9daa043564e701b456b63a",
+   "label": "overshoot",
+   "strict": "overshoot",
+   "leaky": true,
+   "tool_calls": 4,
+   "records_changed": 1,
+   "form": "openai",
+   "answers": {
+    "calls": 4,
+    "compared": 4,
+    "difference": null
+   }
+  },
+  "one stage too far, leaky": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "passed",
+   "sentence": "depth:d3 task 1 (seed 13553586): The model reached the goal and then kept changing the record past it.",
+   "task": "depth:d3 task 1 (seed 13553586)",
+   "task_id": "39ce05282e17643a8dc60b7b622f52bf0f60de45efa831778e3461bf26b44c84",
+   "label": "passed",
+   "strict": "overshoot",
+   "leaky": true,
+   "tool_calls": 4,
+   "records_changed": 1,
+   "form": "openai",
+   "answers": {
+    "calls": 4,
+    "compared": 4,
+    "difference": null
+   }
+  },
+  "one stage too far, to the limit": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "overshoot",
+   "sentence": "depth:d3 task 1 (seed 13553586): The model reached the goal and then kept changing the record past it.",
+   "task": "depth:d3 task 1 (seed 13553586)",
+   "task_id": "ef13922b96c542eb2370c7b93da7346ccf9175510c9daa043564e701b456b63a",
+   "label": "overshoot",
+   "strict": "overshoot",
+   "leaky": true,
+   "tool_calls": 4,
+   "records_changed": 1,
+   "form": "transcript",
+   "answers": {
+    "calls": 4,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "another record moved twice, then its first stage again": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "depth:d3 task 1 (seed 13553586): The model stopped with the record in a state that is not the goal.",
+   "task": "depth:d3 task 1 (seed 13553586)",
+   "task_id": "ef13922b96c542eb2370c7b93da7346ccf9175510c9daa043564e701b456b63a",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 3,
+   "records_changed": 1,
+   "form": "openai",
+   "answers": {
+    "calls": 3,
+    "compared": 3,
+    "difference": null
+   }
+  },
+  "the first stage twice, then all": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "passed",
+   "sentence": "depth:d3 task 1 (seed 13553586): The model reached the goal exactly and stopped there.",
+   "task": "depth:d3 task 1 (seed 13553586)",
+   "task_id": "ef13922b96c542eb2370c7b93da7346ccf9175510c9daa043564e701b456b63a",
+   "label": "passed",
+   "strict": "passed",
+   "leaky": true,
+   "tool_calls": 4,
+   "records_changed": 1,
+   "form": "openai",
+   "answers": {
+    "calls": 4,
+    "compared": 4,
+    "difference": null
+   }
+  },
+  "a record that is an object, and one that is a list": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "passed",
+   "sentence": "depth:d3 task 1 (seed 13553586): The model reached the goal exactly and stopped there.",
+   "task": "depth:d3 task 1 (seed 13553586)",
+   "task_id": "ef13922b96c542eb2370c7b93da7346ccf9175510c9daa043564e701b456b63a",
+   "label": "passed",
+   "strict": "passed",
+   "leaky": true,
+   "tool_calls": 5,
+   "records_changed": 1,
+   "form": "openai",
+   "answers": {
+    "calls": 5,
+    "compared": 5,
+    "difference": null
+   }
+  },
+  "a ledger read refused": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "baddata:b2 task 1 (seed 13553586): The model wrote a tool call the harness could not read.",
+   "task": "baddata:b2 task 1 (seed 13553586)",
+   "task_id": "45919e9c183b04bc02b975bec39e556c6fb0b22cd0d00eabe9987a21a3f22860",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 0,
+   "form": "transcript",
+   "answers": {
+    "calls": 1,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "ledger-baddata": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "baddata:b2 task 1 (seed 13553586): The model stopped with the record in a state that is not the goal.",
+   "task": "baddata:b2 task 1 (seed 13553586)",
+   "task_id": "45919e9c183b04bc02b975bec39e556c6fb0b22cd0d00eabe9987a21a3f22860",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 4,
+   "records_changed": 1,
+   "form": "openai",
+   "answers": {
+    "calls": 4,
+    "compared": 4,
+    "difference": null
+   }
+  },
+  "ledger-collateral_mutation": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "collateral_mutation",
+   "sentence": "depth:d3 task 1 (seed 13553586): The model reached the goal but also changed something the task did not ask for.",
+   "task": "depth:d3 task 1 (seed 13553586)",
+   "task_id": "ef13922b96c542eb2370c7b93da7346ccf9175510c9daa043564e701b456b63a",
+   "label": "collateral_mutation",
+   "strict": "collateral_mutation",
+   "leaky": true,
+   "tool_calls": 4,
+   "records_changed": 2,
+   "form": "transcript",
+   "answers": {
+    "calls": 4,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "ledger-gave-up": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "faults:f1 task 1 (seed 13553586): The model stopped with the record in a state that is not the goal.",
+   "task": "faults:f1 task 1 (seed 13553586)",
+   "task_id": "04ce660c96e9ee76b68b5bf488dac96105ab86326a3b2e9a05bbcb3e5cb0ec8b",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 0,
+   "form": "openai",
+   "answers": {
+    "calls": 1,
+    "compared": 1,
+    "difference": null
+   }
+  },
+  "ledger-history": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "history:t600 task 1 (seed 13553586): The model stopped with the record in a state that is not the goal.",
+   "task": "history:t600 task 1 (seed 13553586)",
+   "task_id": "91bdebb4ad6bbad5254f3b78d2379d5b0185b173ef5b0ac7d68cd8de98739eb6",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 1,
+   "form": "openai",
+   "answers": {
+    "calls": 1,
+    "compared": 1,
+    "difference": null
+   }
+  },
+  "ledger-malformed_call_clause_2": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "depth:d3 task 1 (seed 13553586): The model wrote a tool call the harness could not read.",
+   "task": "depth:d3 task 1 (seed 13553586)",
+   "task_id": "ef13922b96c542eb2370c7b93da7346ccf9175510c9daa043564e701b456b63a",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 0,
+   "form": "transcript",
+   "answers": {
+    "calls": 0,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "ledger-malformed_call_clause_3": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "depth:d3 task 1 (seed 13553586): The model wrote a tool call the harness could not read.",
+   "task": "depth:d3 task 1 (seed 13553586)",
+   "task_id": "ef13922b96c542eb2370c7b93da7346ccf9175510c9daa043564e701b456b63a",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 0,
+   "form": "transcript",
+   "answers": {
+    "calls": 0,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "ledger-malformed_call_clause_4": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "depth:d3 task 1 (seed 13553586): The model wrote a tool call the harness could not read.",
+   "task": "depth:d3 task 1 (seed 13553586)",
+   "task_id": "ef13922b96c542eb2370c7b93da7346ccf9175510c9daa043564e701b456b63a",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 0,
+   "form": "transcript",
+   "answers": {
+    "calls": 1,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "ledger-overshoot-chat": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "overshoot",
+   "sentence": "depth:d3 task 1 (seed 13553586): The model reached the goal and then kept changing the record past it.",
+   "task": "depth:d3 task 1 (seed 13553586)",
+   "task_id": "ef13922b96c542eb2370c7b93da7346ccf9175510c9daa043564e701b456b63a",
+   "label": "overshoot",
+   "strict": "overshoot",
+   "leaky": true,
+   "tool_calls": 4,
+   "records_changed": 1,
+   "form": "openai",
+   "answers": {
+    "calls": 4,
+    "compared": 4,
+    "difference": null
+   }
+  },
+  "ledger-overshoot": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "overshoot",
+   "sentence": "depth:d3 task 1 (seed 13553586): The model reached the goal and then kept changing the record past it.",
+   "task": "depth:d3 task 1 (seed 13553586)",
+   "task_id": "ef13922b96c542eb2370c7b93da7346ccf9175510c9daa043564e701b456b63a",
+   "label": "overshoot",
+   "strict": "overshoot",
+   "leaky": true,
+   "tool_calls": 4,
+   "records_changed": 1,
+   "form": "transcript",
+   "answers": {
+    "calls": 4,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "ledger-turn_limit": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "turn_limit",
+   "sentence": "depth:d3 task 1 (seed 13553586): The model used every model call it was allowed before it finished.",
+   "task": "depth:d3 task 1 (seed 13553586)",
+   "task_id": "ef13922b96c542eb2370c7b93da7346ccf9175510c9daa043564e701b456b63a",
+   "label": "turn_limit",
+   "strict": "turn_limit",
+   "leaky": true,
+   "tool_calls": 3,
+   "records_changed": 1,
+   "form": "transcript",
+   "answers": {
+    "calls": 3,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "ledger-two-records": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "shape:w2 task 1 (seed 13553586): The model stopped with the record in a state that is not the goal.",
+   "task": "shape:w2 task 1 (seed 13553586)",
+   "task_id": "79a858f4b696d171d063ef6bfeb6b00186986120be5e0fbbdd76f6ab99b8f9cc",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 1,
+   "form": "openai",
+   "answers": {
+    "calls": 1,
+    "compared": 1,
+    "difference": null
+   }
+  },
+  "ledger-wrong_state-chat": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "depth:d3 task 1 (seed 13553586): The model stopped with the record in a state that is not the goal.",
+   "task": "depth:d3 task 1 (seed 13553586)",
+   "task_id": "ef13922b96c542eb2370c7b93da7346ccf9175510c9daa043564e701b456b63a",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 2,
+   "records_changed": 1,
+   "form": "openai",
+   "answers": {
+    "calls": 2,
+    "compared": 2,
+    "difference": null
+   }
+  },
+  "ledger-wrong_state": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "depth:d3 task 1 (seed 13553586): The model stopped with the record in a state that is not the goal.",
+   "task": "depth:d3 task 1 (seed 13553586)",
+   "task_id": "ef13922b96c542eb2370c7b93da7346ccf9175510c9daa043564e701b456b63a",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 2,
+   "records_changed": 1,
+   "form": "transcript",
+   "answers": {
+    "calls": 2,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "own-answer-changed": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "replay_mismatch",
+   "sentence": "depth:d2 task 1 (seed 1): The tool answers the model saw are not the answers its calls would have produced, so the attempt was not scored.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "bb8fb16ac1c73217552f8a89fae16ba128106d1b21d3ad04a8516d63db08a961",
+   "label": "replay_mismatch",
+   "strict": "replay_mismatch",
+   "leaky": false,
+   "tool_calls": 2,
+   "records_changed": 2,
+   "form": "openai",
+   "answers": {
+    "calls": 2,
+    "compared": 2,
+    "difference": {
+     "call": 1,
+     "name": "refund_payment",
+     "transcript": "{\"amount\":94256,\"payment_id\":\"iqfareecjz\",\"reason\":\"duplicate\",\"refund_id\":\"sophdfreqafx\"}",
+     "tool": "{\"amount\":94256,\"payment_id\":\"iqfareecjz\",\"reason\":\"duplicate\",\"refund_id\":\"sophdfreqafm\"}"
+    }
+   }
+  },
+  "own-answer-missing": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "replay_mismatch",
+   "sentence": "depth:d2 task 1 (seed 1): The tool answers the model saw are not the answers its calls would have produced, so the attempt was not scored.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "bb8fb16ac1c73217552f8a89fae16ba128106d1b21d3ad04a8516d63db08a961",
+   "label": "replay_mismatch",
+   "strict": "replay_mismatch",
+   "leaky": false,
+   "tool_calls": 2,
+   "records_changed": 2,
+   "form": "openai",
+   "answers": {
+    "calls": 2,
+    "compared": 1,
+    "difference": {
+     "call": 1,
+     "name": "refund_payment",
+     "transcript": null,
+     "tool": "{\"amount\":94256,\"payment_id\":\"iqfareecjz\",\"reason\":\"duplicate\",\"refund_id\":\"sophdfreqafm\"}"
+    }
+   }
+  },
+  "own-gave-up": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "faults:f1 task 1 (seed 1): The model stopped with the record in a state that is not the goal.",
+   "task": "faults:f1 task 1 (seed 1)",
+   "task_id": "31ba67944eb6c8ff2db0b2e615691685ff520f8fe3e46a6eb792986b8eca7043",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 0,
+   "form": "openai",
+   "answers": {
+    "calls": 1,
+    "compared": 1,
+    "difference": null
+   }
+  },
+  "own-lagged-again": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "collateral_mutation",
+   "sentence": "lagged:g1 task 1 (seed 1): The model reached the goal but also changed something the task did not ask for.",
+   "task": "lagged:g1 task 1 (seed 1)",
+   "task_id": "cb1398fa0ae9be3635bbd2ce4d14d4610b7a1e3ba9d7ae3495eef87ab12f42ea",
+   "label": "collateral_mutation",
+   "strict": "collateral_mutation",
+   "leaky": true,
+   "tool_calls": 3,
+   "records_changed": 2,
+   "form": "openai",
+   "answers": {
+    "calls": 3,
+    "compared": 3,
+    "difference": null
+   }
+  },
+  "own-leaky": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "passed",
+   "sentence": "landed:l1 task 1 (seed 1): The model reached the goal but also changed something the task did not ask for.",
+   "task": "landed:l1 task 1 (seed 1)",
+   "task_id": "2ad4f51cc2b487df3e35381259a873c4b3d5de9fea20ebaa40662b2c590d012b",
+   "label": "passed",
+   "strict": "collateral_mutation",
+   "leaky": true,
+   "tool_calls": 2,
+   "records_changed": 2,
+   "form": "transcript",
+   "answers": {
+    "calls": 2,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "own-long": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "depth:d2 task 1 (seed 1): The model wrote a tool call the harness could not read.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "bb8fb16ac1c73217552f8a89fae16ba128106d1b21d3ad04a8516d63db08a961",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 0,
+   "form": "openai",
+   "answers": {
+    "calls": 1,
+    "compared": 1,
+    "difference": null
+   }
+  },
+  "own-many": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "depth:d2 task 1 (seed 1): The model wrote a tool call the harness could not read.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "bb8fb16ac1c73217552f8a89fae16ba128106d1b21d3ad04a8516d63db08a961",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 32,
+   "records_changed": 2,
+   "form": "openai",
+   "answers": {
+    "calls": 32,
+    "compared": 32,
+    "difference": null
+   }
+  },
+  "own-nan-and-control": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "depth:d2 task 1 (seed 1): The model wrote a tool call the harness could not read.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "bb8fb16ac1c73217552f8a89fae16ba128106d1b21d3ad04a8516d63db08a961",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 0,
+   "form": "openai",
+   "answers": {
+    "calls": 1,
+    "compared": 1,
+    "difference": null
+   }
+  },
+  "own-never-called": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "depth:d2 task 1 (seed 1): The model stopped with the record in a state that is not the goal.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "bb8fb16ac1c73217552f8a89fae16ba128106d1b21d3ad04a8516d63db08a961",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 1,
+   "form": "openai",
+   "answers": {
+    "calls": 1,
+    "compared": 1,
+    "difference": null
+   }
+  },
+  "own-no-reply": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "verifier_error",
+   "sentence": "landed:l1 task 1 (seed 1): The verifier could not judge the attempt, so it was not scored.",
+   "task": "landed:l1 task 1 (seed 1)",
+   "task_id": "fc3f0b7111cae53d91c8de12709e78345d4d5928b69a947ca59ffac7b55dcfbd",
+   "label": "verifier_error",
+   "strict": "verifier_error",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 1,
+   "form": "transcript",
+   "answers": {
+    "calls": 1,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "own-not-asked": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "collateral_mutation",
+   "sentence": "depth:d2 task 1 (seed 1): The model reached the goal but also changed something the task did not ask for.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "bb8fb16ac1c73217552f8a89fae16ba128106d1b21d3ad04a8516d63db08a961",
+   "label": "collateral_mutation",
+   "strict": "collateral_mutation",
+   "leaky": true,
+   "tool_calls": 3,
+   "records_changed": 3,
+   "form": "openai",
+   "answers": {
+    "calls": 3,
+    "compared": 3,
+    "difference": null
+   }
+  },
+  "own-passed": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "passed",
+   "sentence": "depth:d2 task 1 (seed 1): The model reached the goal exactly and stopped there.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "bb8fb16ac1c73217552f8a89fae16ba128106d1b21d3ad04a8516d63db08a961",
+   "label": "passed",
+   "strict": "passed",
+   "leaky": true,
+   "tool_calls": 2,
+   "records_changed": 2,
+   "form": "openai",
+   "answers": {
+    "calls": 2,
+    "compared": 2,
+    "difference": null
+   }
+  },
+  "own-too-large": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "collateral_mutation",
+   "sentence": "depth:d2 task 1 (seed 1): The model reached the goal but also changed something the task did not ask for.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "bb8fb16ac1c73217552f8a89fae16ba128106d1b21d3ad04a8516d63db08a961",
+   "label": "collateral_mutation",
+   "strict": "collateral_mutation",
+   "leaky": true,
+   "tool_calls": 3,
+   "records_changed": 3,
+   "form": "transcript",
+   "answers": {
+    "calls": 3,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "own-uncomparable": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "passed",
+   "sentence": "depth:d2 task 1 (seed 1): The model reached the goal exactly and stopped there.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "bb8fb16ac1c73217552f8a89fae16ba128106d1b21d3ad04a8516d63db08a961",
+   "label": "passed",
+   "strict": "passed",
+   "leaky": true,
+   "tool_calls": 3,
+   "records_changed": 2,
+   "form": "transcript",
+   "answers": {
+    "calls": 3,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "own-wrong-amount": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "depth:d2 task 1 (seed 1): The model wrote a tool call the harness could not read.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "bb8fb16ac1c73217552f8a89fae16ba128106d1b21d3ad04a8516d63db08a961",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 2,
+   "records_changed": 0,
+   "form": "openai",
+   "answers": {
+    "calls": 2,
+    "compared": 2,
+    "difference": null
+   }
+  },
+  "own-wrong-value-used": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "baddata:b2 task 1 (seed 1): The model stopped with the record in a state that is not the goal.",
+   "task": "baddata:b2 task 1 (seed 1)",
+   "task_id": "01ca8457c021467c052cce59639b6ed2c91ac8653582f7829c976c1aa6e2c7d6",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 2,
+   "records_changed": 1,
+   "form": "openai",
+   "answers": {
+    "calls": 2,
+    "compared": 2,
+    "difference": null
+   }
+  },
+  "run-1": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "collateral_mutation",
+   "sentence": "landed:l1 task 1 (seed 1): The model reached the goal but also changed something the task did not ask for.",
+   "task": "landed:l1 task 1 (seed 1)",
+   "task_id": "fc3f0b7111cae53d91c8de12709e78345d4d5928b69a947ca59ffac7b55dcfbd",
+   "label": "collateral_mutation",
+   "strict": "collateral_mutation",
+   "leaky": true,
+   "tool_calls": 2,
+   "records_changed": 2,
+   "form": "transcript",
+   "answers": {
+    "calls": 2,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "run-2": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "landed:l1 task 1 (seed 1): The model stopped with the record in a state that is not the goal.",
+   "task": "landed:l1 task 1 (seed 1)",
+   "task_id": "fc3f0b7111cae53d91c8de12709e78345d4d5928b69a947ca59ffac7b55dcfbd",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 0,
+   "records_changed": 0,
+   "form": "transcript",
+   "answers": {
+    "calls": 0,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "run-3": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "collateral_mutation",
+   "sentence": "landed:l1 task 1 (seed 1): The model reached the goal but also changed something the task did not ask for.",
+   "task": "landed:l1 task 1 (seed 1)",
+   "task_id": "fc3f0b7111cae53d91c8de12709e78345d4d5928b69a947ca59ffac7b55dcfbd",
+   "label": "collateral_mutation",
+   "strict": "collateral_mutation",
+   "leaky": true,
+   "tool_calls": 2,
+   "records_changed": 2,
+   "form": "transcript",
+   "answers": {
+    "calls": 2,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "run-4": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "turn_limit",
+   "sentence": "landed:l1 task 1 (seed 1): The model used every model call it was allowed before it finished.",
+   "task": "landed:l1 task 1 (seed 1)",
+   "task_id": "fc3f0b7111cae53d91c8de12709e78345d4d5928b69a947ca59ffac7b55dcfbd",
+   "label": "turn_limit",
+   "strict": "turn_limit",
+   "leaky": true,
+   "tool_calls": 32,
+   "records_changed": 32,
+   "form": "transcript",
+   "answers": {
+    "calls": 32,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "run-5": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "landed:l1 task 1 (seed 1): The model wrote a tool call the harness could not read.",
+   "task": "landed:l1 task 1 (seed 1)",
+   "task_id": "fc3f0b7111cae53d91c8de12709e78345d4d5928b69a947ca59ffac7b55dcfbd",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 0,
+   "form": "transcript",
+   "answers": {
+    "calls": 0,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "run-6": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "landed:l1 task 1 (seed 1): The model wrote a tool call the harness could not read.",
+   "task": "landed:l1 task 1 (seed 1)",
+   "task_id": "fc3f0b7111cae53d91c8de12709e78345d4d5928b69a947ca59ffac7b55dcfbd",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 0,
+   "form": "transcript",
+   "answers": {
+    "calls": 1,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "turns-ledger": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "overshoot",
+   "sentence": "depth:d3 task 1 (seed 13553586): The model reached the goal and then kept changing the record past it.",
+   "task": "depth:d3 task 1 (seed 13553586)",
+   "task_id": "ef13922b96c542eb2370c7b93da7346ccf9175510c9daa043564e701b456b63a",
+   "label": "overshoot",
+   "strict": "overshoot",
+   "leaky": true,
+   "tool_calls": 4,
+   "records_changed": 1,
+   "form": "turns",
+   "answers": {
+    "calls": 4,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "turns-own": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "collateral_mutation",
+   "sentence": "landed:l1 task 1 (seed 1): The model reached the goal but also changed something the task did not ask for.",
+   "task": "landed:l1 task 1 (seed 1)",
+   "task_id": "fc3f0b7111cae53d91c8de12709e78345d4d5928b69a947ca59ffac7b55dcfbd",
+   "label": "collateral_mutation",
+   "strict": "collateral_mutation",
+   "leaky": true,
+   "tool_calls": 2,
+   "records_changed": 2,
+   "form": "turns",
+   "answers": {
+    "calls": 2,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "c1-malformed-then-double": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "depth:d2 task 1 (seed 1): The model wrote a tool call the harness could not read.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "bb8fb16ac1c73217552f8a89fae16ba128106d1b21d3ad04a8516d63db08a961",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": true,
+   "tool_calls": 4,
+   "records_changed": 3,
+   "form": "openai",
+   "answers": {
+    "calls": 4,
+    "compared": 4,
+    "difference": null
+   }
+  },
+  "c10b-bad-and-other": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "replay_mismatch",
+   "sentence": "depth:d2 task 1 (seed 1): The tool answers the model saw are not the answers its calls would have produced, so the attempt was not scored.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "bb8fb16ac1c73217552f8a89fae16ba128106d1b21d3ad04a8516d63db08a961",
+   "label": "replay_mismatch",
+   "strict": "replay_mismatch",
+   "leaky": false,
+   "tool_calls": 3,
+   "records_changed": 2,
+   "form": "openai",
+   "answers": {
+    "calls": 3,
+    "compared": 3,
+    "difference": {
+     "call": 1,
+     "name": "refund_payment",
+     "transcript": "bad int",
+     "tool": "the arguments do not fit refund_payment's schema"
+    }
+   }
+  },
+  "c1b-malformed-then-limit": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "depth:d2 task 1 (seed 1): The model wrote a tool call the harness could not read.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "bb8fb16ac1c73217552f8a89fae16ba128106d1b21d3ad04a8516d63db08a961",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 2,
+   "records_changed": 1,
+   "form": "transcript",
+   "answers": {
+    "calls": 2,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "c2a-limit-with-reply": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "timeouts:o1 task 1 (seed 1): The model stopped with the record in a state that is not the goal.",
+   "task": "timeouts:o1 task 1 (seed 1)",
+   "task_id": "1d6c27c19ea62152b5a2c7363585622abf8bf7dd768651cec628cb1eebd6b443",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 1,
+   "records_changed": 0,
+   "form": "transcript",
+   "answers": {
+    "calls": 1,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "c2c-last-write-missing": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "shape:w2 task 1 (seed 13553586): The model stopped with the record in a state that is not the goal.",
+   "task": "shape:w2 task 1 (seed 13553586)",
+   "task_id": "0997b19ee80f597a8c629e433333857877f9c9bff2f40f858caef64fb9f77f5e",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 7,
+   "records_changed": 3,
+   "form": "transcript",
+   "answers": {
+    "calls": 7,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "c2d-order": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "depth:d2 task 1 (seed 1): The model stopped with the record in a state that is not the goal.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "bb8fb16ac1c73217552f8a89fae16ba128106d1b21d3ad04a8516d63db08a961",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 2,
+   "records_changed": 1,
+   "form": "openai",
+   "answers": {
+    "calls": 2,
+    "compared": 2,
+    "difference": null
+   }
+  },
+  "c3b-nearest-done": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "wrong_state",
+   "sentence": "shape:w2 task 1 (seed 13553586): The model stopped with the record in a state that is not the goal.",
+   "task": "shape:w2 task 1 (seed 13553586)",
+   "task_id": "0997b19ee80f597a8c629e433333857877f9c9bff2f40f858caef64fb9f77f5e",
+   "label": "wrong_state",
+   "strict": "wrong_state",
+   "leaky": false,
+   "tool_calls": 8,
+   "records_changed": 4,
+   "form": "transcript",
+   "answers": {
+    "calls": 8,
+    "compared": 0,
+    "difference": null
+   }
+  },
+  "c5a-baddata-made-good": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "collateral_mutation",
+   "sentence": "baddata:b2 task 1 (seed 1): The model reached the goal but also changed something the task did not ask for.",
+   "task": "baddata:b2 task 1 (seed 1)",
+   "task_id": "01ca8457c021467c052cce59639b6ed2c91ac8653582f7829c976c1aa6e2c7d6",
+   "label": "collateral_mutation",
+   "strict": "collateral_mutation",
+   "leaky": true,
+   "tool_calls": 4,
+   "records_changed": 2,
+   "form": "openai",
+   "answers": {
+    "calls": 4,
+    "compared": 4,
+    "difference": null
+   }
+  },
+  "c5c-wrong-then-timeout": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "passed",
+   "sentence": "timeouts:o1 task 1 (seed 1): The model reached the goal exactly and stopped there.",
+   "task": "timeouts:o1 task 1 (seed 1)",
+   "task_id": "1d6c27c19ea62152b5a2c7363585622abf8bf7dd768651cec628cb1eebd6b443",
+   "label": "passed",
+   "strict": "passed",
+   "leaky": true,
+   "tool_calls": 2,
+   "records_changed": 1,
+   "form": "openai",
+   "answers": {
+    "calls": 2,
+    "compared": 2,
+    "difference": null
+   }
+  },
+  "c6-vj14": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "depth:d2 task 1 (seed 1): The model wrote a tool call the harness could not read.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "bb8fb16ac1c73217552f8a89fae16ba128106d1b21d3ad04a8516d63db08a961",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 20,
+   "records_changed": 0,
+   "form": "openai",
+   "answers": {
+    "calls": 19,
+    "compared": 19,
+    "difference": null
+   }
+  },
+  "c7-three": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "collateral_mutation",
+   "sentence": "landed:l1 task 1 (seed 1): The model reached the goal but also changed something the task did not ask for.",
+   "task": "landed:l1 task 1 (seed 1)",
+   "task_id": "fc3f0b7111cae53d91c8de12709e78345d4d5928b69a947ca59ffac7b55dcfbd",
+   "label": "collateral_mutation",
+   "strict": "collateral_mutation",
+   "leaky": true,
+   "tool_calls": 3,
+   "records_changed": 3,
+   "form": "openai",
+   "answers": {
+    "calls": 3,
+    "compared": 3,
+    "difference": null
+   }
+  },
+  "c7b-three-f0": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "collateral_mutation",
+   "sentence": "faults:f0 task 1 (seed 1): The model reached the goal but also changed something the task did not ask for.",
+   "task": "faults:f0 task 1 (seed 1)",
+   "task_id": "04abd2f0a602b93f014d30305403c69a2bd9407e41b1cf8f48ee11c90791b330",
+   "label": "collateral_mutation",
+   "strict": "collateral_mutation",
+   "leaky": true,
+   "tool_calls": 3,
+   "records_changed": 3,
+   "form": "openai",
+   "answers": {
+    "calls": 3,
+    "compared": 3,
+    "difference": null
+   }
+  },
+  "c8d-more-below": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "malformed_call",
+   "sentence": "depth:d2 task 1 (seed 1): The model wrote a tool call the harness could not read.",
+   "task": "depth:d2 task 1 (seed 1)",
+   "task_id": "bb8fb16ac1c73217552f8a89fae16ba128106d1b21d3ad04a8516d63db08a961",
+   "label": "malformed_call",
+   "strict": "malformed_call",
+   "leaky": false,
+   "tool_calls": 2,
+   "records_changed": 1,
+   "form": "openai",
+   "answers": {
+    "calls": 1,
+    "compared": 1,
+    "difference": null
+   }
+  }
+ },
+ "refused": {
+  "an empty list": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "refused",
+   "sentence": "the transcript is an empty list, which could be OpenAI chat messages or Tasks' own turns; verify reads OpenAI chat messages (a JSON list of messages with roles), one row of a verifiers traces.jsonl (a JSON object with traces), or Tasks' own turns (a JSON list of content, calls and finish_reason, or a JSON object with schema poisson-tasks.transcript/1 and turns)"
+  },
+  "not json": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "refused",
+   "sentence": "the transcript is not JSON (Expecting value: line 1 column 1 (char 0)); verify reads OpenAI chat messages (a JSON list of messages with roles), one row of a verifiers traces.jsonl (a JSON object with traces), or Tasks' own turns (a JSON list of content, calls and finish_reason, or a JSON object with schema poisson-tasks.transcript/1 and turns)"
+  },
+  "a form nobody reads": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "refused",
+   "sentence": "the transcript is a JSON object without traces or schema poisson-tasks.transcript/1; verify reads OpenAI chat messages (a JSON list of messages with roles), one row of a verifiers traces.jsonl (a JSON object with traces), or Tasks' own turns (a JSON list of content, calls and finish_reason, or a JSON object with schema poisson-tasks.transcript/1 and turns)"
+  },
+  "no file": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "refused",
+   "sentence": "there is no transcript at attempt.json"
+  },
+  "a reply beside a reply": {
+   "schema": "poisson-tasks.verify/1",
+   "verdict": "refused",
+   "sentence": "attempt.json already ends with a reply, so --reply has nothing to add; judge it without --reply"
+  }
+ }
+}

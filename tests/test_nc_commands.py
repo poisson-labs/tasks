@@ -4,8 +4,9 @@ frozen as tests.  `test` is in `tests/test_nc_test.py` and `run`'s plan in `test
 - **NC2.1**: `init` and `generate` say it in one row, `doctor` in one note, in the same words, and
   the environment's readiness, the exit codes and the first lines do not change for it;
 - **NC2.2**: with `--json` the list is `not_compared`, under `tools` for `init` and `doctor`;
-- **NC2.3**: `verify` says it of the one task it judges, under `values`, since `answers` has its own
-  "not compared";
+- **NC2.3**: `verify` says it of the one task it judges, under `values`, apart from the row on the
+  tools' answers (retrofitted when that row became `tool answers`, with words of its own for a file
+  that holds none);
 - **NC2.4**: with a declared flow, the id the flow carries is named on both ends;
 - **NC2.5**: the words after the advice is taken: the ids are compared and no longer named;
 - **NC2.6**: an argument with a pattern no made-up value fits has a row of its own; and where a
@@ -150,7 +151,8 @@ def test_nc2_3_verify_says_it_of_the_task_it_judges(
     assert ran.word == "passed"
     words = nc.plain_text(names[first.target_tool], "your tool file")
     assert nc.row(ran.out, "values") == f"not compared: {words}"
-    assert str(nc.row(ran.out, "answers")).startswith("not compared: the transcript holds none")
+    assert nc.row(ran.out, "tool answers") == (
+        "the file holds none; the calls are judged by the answers the tools give them")
     held = _flat(_document(named, monkeypatch)["not_compared"])
     assert held == [one for one in FOUR if one[0] == first.target_tool]
 

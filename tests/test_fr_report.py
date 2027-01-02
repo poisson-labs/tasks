@@ -453,12 +453,12 @@ def test_fr20_junit_is_what_it_was_with_the_words_the_lines_and_one_property(
 
 
 @pytest.mark.parametrize(("which", "message"), [
-    (2, "attempt 1: collateral_mutation: The model reached the goal but also changed something the "
+    (2, "attempt 1: collateral_mutation: The agent reached the goal but also changed something the "
         "task did not ask for. What it did: refund_payment went through but answered with a "
         "timeout; the agent called refund_payment again; the agent made the same refund_payment "
         "call twice, and both went through."),
     ("a wrong state with nothing to say",
-     "attempt 1: wrong_state: The model stopped with the record in a state that is not the goal."),
+     "attempt 1: wrong_state: The agent stopped with the record in a state that is not the goal."),
     ("one past its time",
      "attempt 2: wall_timeout: The attempt ran out of time before it finished, so it was not "
      "scored. What it did: refund_payment timed out without going through; the attempt ran out of "
@@ -466,7 +466,8 @@ def test_fr20_junit_is_what_it_was_with_the_words_the_lines_and_one_property(
 def test_fr20_a_message_is_the_label_its_sentence_and_what_the_agent_did(
     which: int | str, message: str, ran: Get
 ) -> None:
-    """The first message of the run, word for word."""
+    """The first message of the run, word for word (retrofitted: an outcome's sentence says "The
+    agent" and no longer "The model")."""
     found = [element.get("message") for case in junit_of(ran(which).junit).iter("testcase")
              for element in case]
     if which == "one past its time":
