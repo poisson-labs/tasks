@@ -149,6 +149,9 @@ class _Progress:
 
 class PlainUI:
     pretty = False
+    leave: type[BaseException] | None = None
+    """In the guided session, what the word `quit` raises at a question.  A command run from a
+    shell has none, and there `quit` is an answer like any other."""
 
     def __init__(self, prog: str) -> None:
         self.prog = prog
@@ -328,7 +331,10 @@ class PlainUI:
             sys.stderr.write("\n")
             sys.stderr.flush()
             raise KeyboardInterrupt
-        return line.strip()
+        answer = line.strip()
+        if self.leave is not None and answer == "quit":
+            raise self.leave
+        return answer
 
     def confirm(self, question: str, default: bool, *, indent: str = "") -> bool:
         mark = "[Y/n]" if default else "[y/N]"

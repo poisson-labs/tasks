@@ -31,6 +31,7 @@ __all__ = [
     "ExtraLine",
     "extra_line",
     "missing_verifiers",
+    "not_loading",
     "refusal",
 ]
 
@@ -114,6 +115,13 @@ def refusal(what: str) -> tuple[str, str]:
     if found.where:
         sentence += f"; it installs {found.where}"
     return sentence, found.line
+
+
+def not_loading(what: str, why: str) -> tuple[str, str]:
+    """As `refusal`, where verifiers is installed and `why` says what stopped its load.  The line
+    is the same: it puts the versions the extra needs in place of the ones that are here."""
+    return f"{what} needs verifiers, which is installed here and does not load ({why})", (
+        extra_line().line)
 
 
 def missing_verifiers(module: str) -> ModuleNotFoundError:

@@ -149,11 +149,11 @@ The session opens with its banner, then one of two screens:
 - **with no `tasks.toml` at the config path, the run-through**, five steps in order, each a verb: set up (`init`'s dialogue, which first asks what to test, a model on the built-in tasks or on your own tools), one task (`generate --show`), the run (`run`, with its plan, cost and `Start? [y/N]`), the card (`card`), and what next. A no at the run's question, or Ctrl-C inside any step, ends the run-through on the home screen for whatever is now on disk;
 - **otherwise, the home screen**: a status block read from the folder alone (the settings in words, the key's variable and whether it is set, the environment, each run with its episodes kept of total, dollars and card, on your own tools how the newest run of `test` went, the latest card's levels), then `next`, at most five numbered steps for the folder's state.
 
-The prompt takes a step's number (Enter is step 1) or a word: `run`, `again`, `card`, `more`, `replies`, `test`, `task`, `verify`, `runs`, `settings`, `setup`, `flow`, `export`, `check`, `home`, `help` and `quit`. A word may take one argument: `card 2` is the second run listed, `task 3` the third task of the first arm, `task d3` the first task of the arm whose id ends `d3`. On your own tools `test` asks for the command that runs your agent, with the last one as the answer Enter gives; `test CMD` runs that one. Tab completes a word; `help` lists them.
+The prompt takes a step's number (Enter is step 1) or a word: `run`, `again`, `card`, `more`, `replies`, `test`, `task`, `verify`, `runs`, `settings`, `setup`, `flow`, `export`, `check`, `home`, `help` and `quit`. A word may take one argument: `card 2` is the second run listed, `task 3` the third task of the first arm, `task d3` the first task of the arm whose id ends `d3`. `replies` takes two: `replies 2 d3` lists the episodes of that arm in the second run listed, and `replies d3` those of the newest run. On your own tools `test` asks for the command that runs your agent, with the last one as the answer Enter gives; `test CMD` runs that one. Tab completes a word; `help` lists them.
 
 Every action is the command line of a verb other than `serve`, run through the same parser and verb as the command, so what it writes is byte for byte what that command writes from a shell; under its result the session prints `same as  <the command>`, dim. The exception is reading a card that is built: `card`, and the step that offers it, draw the run's `card/card.md` as it stands, run no verb and write nothing, so they print no `same as`; a run with no card has one built by `card`, and a card the run has gone on from (it was made from what ran, and the run has finished since) is built again, with `--force`. Tasks calls no model until you answer yes at `run`'s own question, and the session never passes `--yes` to `run`. `test` asks no such question: it starts your agent as soon as you have named its command, so an agent that calls a model spends from then on, and Tasks can neither see nor cap that. The home screen, the card view, `task`, `runs`, `settings`, `replies`, `more` and `flow` open no socket; `check` runs `doctor --offline` and then offers the key check as a step.
 
-Ctrl-C at a question inside a step stops that step as the command does and the session returns to its prompt (in `init`, `tasks.toml` is not written, and a tokenizer file it fetched or a `tools.mcp.json` it listed stays); during a run it is the run's own interrupt, and step 1 is then the resume; at the prompt it clears the line, and twice on an empty line it leaves. `quit` and Ctrl-D leave the same way. Leaving at the prompt exits 0. An unexpected failure inside an action is its one `error:` line, and the session stays open; one in the session itself exits 3.
+Ctrl-C at a question inside a step stops that step as the command does and the session returns to its prompt (in `init`, `tasks.toml` is not written, and a tokenizer file it fetched or a `tools.mcp.json` it listed stays); during a run it is the run's own interrupt, and step 1 is then the resume; at the prompt it clears the line, and twice on an empty line it leaves. `quit` and Ctrl-D leave the same way, and `quit` also leaves at a question inside a step: typed as the answer, or on a menu of the pretty look as the four keys. Leaving at the prompt exits 0. An unexpected failure inside an action is its one `error:` line, and the session stays open; one in the session itself exits 3.
 
 On a terminal with `--plain`, `NO_COLOR` or `TERM=dumb` the session opens in the plain look: numbered menus answered by typing, a plain prompt, no escape sequence, the same facts in the same order. Under `NO_COLOR` the banner is its text alone; with `--plain`, with `TERM=dumb`, or below 26 columns, it is the one line `Poisson Labs  tasks <version>`.
 
@@ -834,6 +834,8 @@ Runs your own agent on every task made from your own tools, judges each attempt 
 | `POISSON_TASKS_MESSAGES` | the path of a JSON file with the task's opening messages, without the system text |
 | `POISSON_TASKS_CONFIG` | the full path of the settings file `test` was given. It is there for the example agent, which makes the task again from that file; an agent of yours has no use for it |
 
+The server speaks MCP's Streamable HTTP. [The payments set's page](https://github.com/poisson-labs/tasks/tree/main/sets/payments-back-office#run-your-own-agent) has lines of Python that connect to it, and what a failed call answers.
+
 The reply is what the command prints on standard output, read as UTF-8 with the space around it removed. Exit 0 with a reply that is not empty ends the attempt with a reply; anything else does not, and is judged `verifier_error` unless the call limit was hit; the attempt's line and the JUnit message then say that the agent gave no reply, or how its command ended. An attempt that sends a whole number too large to compare ([own-tools-reference.md](own-tools-reference.md#two-limits-of-the-judge-for-now)) is `verifier_error` too, and they say that Tasks could not judge it; the other attempts run as they would. Standard error goes to a file in the run folder. An attempt may make the settings file's `[limits] max_model_calls` tool calls. It is judged as a run judges one, from the calls the server answered and the reply.
 
 Your command runs with your own rights, on your machine, and is not kept apart from anything on it, so a result is only as good as the agent is honest. An agent you do not trust belongs in an environment of its own.
@@ -1039,9 +1041,23 @@ jobs:
             case "$code" in 0|4) ;; *) tail -n 20 errors.txt ;; esac
             echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           if [ "$code" -eq 4 ]; then
-            why=$(awk '/^failed  / { sub(/^failed  /, ""); printf "%s", $0 }
-                       /^  [a-z]+:[^ ]+ .* passed ·/ { printf "; %s %s of %s passed", $1, $2, $4 }' result.txt)
-            echo "::error title=Agent gate::$why"
+            # What the agent did in each setting that failed, or how its attempts ended.
+            python -I - <<'EOF'
+          import collections, json, re
+
+          result = open("result.txt", encoding="utf-8").read()
+          report = json.load(open(re.search(r"^  report +(.+)$", result, re.M)[1], encoding="utf-8"))
+          said = [re.search(r"^failed  (.+)$", result, re.M)[1]]
+          for arm in report["what_the_agent_did"]:
+              ended = [each["label"] for each in report["episodes"] if each["arm"] == arm["arm"]]
+              missed = collections.Counter(label for label in ended if label != "passed")
+              if missed:
+                  did = [line for line in arm["lines"] if not re.match(r"(in )?0 of ", line)]
+                  why = did or [f"{count} {label}" for label, count in missed.items()]
+                  passed = len(ended) - missed.total()
+                  said.append(f"{arm['arm']} {passed} of {len(ended)} passed ({'; '.join(why)})")
+          print("::error title=Agent gate::" + "; ".join(said))
+          EOF
           elif [ "$code" -ne 0 ]; then
             echo "::error title=Agent gate::poisson-tasks test ended with exit $code, and this step's log says why"
           fi
@@ -1054,10 +1070,12 @@ jobs:
           path: results.xml
 ```
 
-The step ends with the gate's own exit code, so the check is red when the gate is not met. The job's summary holds the result as printed, or the error when the test could not start or finish, and the pull request's checks show one error that says which level failed, how many passed and what the gate needs. This is the error for the [payments set](https://github.com/poisson-labs/tasks/tree/main/sets/payments-back-office) and an agent that repeats a refund after a timeout (`python -m poisson_tasks.agent_example --blind-retry`):
+If the two files are in a folder, add `--config FOLDER/tasks.toml` to the `poisson-tasks test` line, and give the agent's path from the top of the repository, as `python FOLDER/my_agent.py`.
+
+The step ends with the gate's own exit code, so the check is red when the gate is not met. The job's summary holds the result as printed, or the error when the test could not start or finish, and the pull request's checks show one error that says what the gate needs, which level failed, how many passed there and what the agent did. Where there is nothing to say of what it did, the error gives the outcomes, as `10 verifier_error`. This is the error for the [payments set](https://github.com/poisson-labs/tasks/tree/main/sets/payments-back-office) and an agent that repeats a refund after a timeout (`python -m poisson_tasks.agent_example --blind-retry`):
 
 ```text
-::error title=Agent gate::100 of 110 attempts passed on payments-back-office; the gate needs every one; landed:l1 0 of 10 passed
+::error title=Agent gate::100 of 110 attempts passed on payments-back-office; the gate needs every one; landed:l1 0 of 10 passed (in 10 of 10 attempts, refund_payment went through but answered with a timeout; 10 of 10 attempts called refund_payment again after the timeout; 10 of 10 attempts made the same refund_payment call twice, and both went through)
 ```
 
 And these are lines of its summary:

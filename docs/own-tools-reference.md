@@ -90,6 +90,8 @@ Errors come in each format's own idiom:
 | MCP | a result with `isError: true` and the message as text |
 | OpenAPI | `{"status": 404, "detail": "..."}` |
 
+Your own agent reaches the tools over MCP whatever the file's format, so there `test`, `serve` and `ToolSession.call` also mark a failed call as an error (`isError`, `is_error`).
+
 | code | status | when |
 |---|---|---|
 | `not_found` | 404 | |
@@ -135,6 +137,17 @@ A value the tool file gives as plain text is stated in the request and not compa
 - Either change is a change to the tool file, so it makes new tasks, and earlier runs no longer compare with them. On `arguments`, whose levels are how many compared values a call carries, it can also change which levels there are, and the settings file then has to name one of those.
 - With `"minLength": 1` a note or a memo is compared too, byte for byte. Leave it plain text unless your agent has to send it word for word.
 - `landed`, `baddata` and `lagged` need a read with an argument that is compared. Where a set has the read and its argument is plain text, the line that says the dial is not offered names both, and with `"minLength": 1` on the argument the dial is offered.
+
+### An agent that also writes a ticket or a log
+
+A job asks for one change. An agent that makes it and then records a ticket, because its team's rule is to, has made a change the job did not ask for, and every job ends `collateral_mutation`. If your agent always does so, say that the tool only reads: give `--own-read record_ticket` to `init`, or add the tool to `read` under `[own]` in `tasks.toml`.
+
+The ticket then counts for nothing, and the same agent passes the jobs it does right. What you give up:
+
+- **Nothing judges the tickets.** One with a wrong value, two of them or none at all passes too.
+- **No job asks for a ticket**, so nothing tests that your agent can write one.
+- **On `baddata`, `lagged` and `spread` a job can use the tool as a lookup**, as in "The order_id is in this read's answer: Record a ticket about an order". Leave those dials out.
+- **The jobs are new ones**, so earlier runs no longer compare with them.
 
 ### Two limits of the judge, for now
 

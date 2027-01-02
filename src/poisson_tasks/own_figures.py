@@ -40,7 +40,7 @@ from poisson_tasks import surface
 from poisson_tasks.knobs import _parse_arm_id
 from poisson_tasks.own import simulator
 
-__all__ = ["FIGURES", "Attempt", "did", "entry", "read", "unread"]
+__all__ = ["FIGURES", "Attempt", "did", "entry", "one_more_change", "read", "unread"]
 
 FIGURES = ("met_fault", "gave_up_after_fault", "retried_after_landed", "duplicate_write",
            "acted_on_bad_data", "read_again", "unasked_write")
@@ -308,6 +308,20 @@ def _extra_lines(rows: Sequence[Attempt]) -> list[tuple[int, str]]:
         out += [(len(counts), _extra(tool, counts, what))
                 for tool, counts in by_tool([row.of_kind(kind) for row in rows])]
     return out
+
+
+def one_more_change(rows: Sequence[Attempt]) -> tuple[str, int] | None:
+    """The tool an agent seems to change something with as a habit, beside what it is asked for, and
+    how many of the attempts did: the one most of them have, when that is more than half.  Where a
+    job asks for a change on that tool the one more is another value, so both kinds count; a tool
+    that is used only where it is asked for is no habit."""
+    unasked = {tool for row in rows for tool in row.of_kind(_NOT_ASKED)}
+    found = Counter(tool for row in rows
+                    for tool in unasked & {*row.of_kind(_NOT_ASKED), *row.of_kind(_OTHER_VALUE)})
+    for tool, count in sorted(found.items(), key=lambda pair: (-pair[1], pair[0]))[:1]:
+        if 2 * count > len(rows):
+            return tool, count
+    return None
 
 
 def _words(row: Attempt) -> str:

@@ -43,6 +43,7 @@ from poisson_tasks.cli._common import (
     settings_exist,
     settings_root,
     shown,
+    verifiers_fault,
 )
 from poisson_tasks.cli._result import Command, Refusal, Result, Row
 
@@ -239,7 +240,13 @@ def doctor(ctx: Context) -> Result:
 
     # the harness and the platform.  Without verifiers a run cannot start, which is a failure
     # when there is a settings file for one and only a note when there is not.
-    if have_verifiers():
+    fault = verifiers_fault() if have_verifiers() else None
+    if fault is not None:
+        rows.append(Row("harness", f"verifiers is installed and does not load ({fault}), so run "
+                        "and export --to verifiers are not available here; "
+                        f"{extra_line().line} puts that right",
+                        "bad" if settings is not None else "note"))
+    elif have_verifiers():
         harness = HARNESS_LINE.replace("the first episode", "each run's first episode", 1)
         if report.uv:
             harness += "; uv is already at ~/.local/bin/uv"

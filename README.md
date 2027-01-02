@@ -71,7 +71,7 @@ poisson-tasks init --own-file <your file>
 
 For each level of each knob you ran, a card says what the level was worth to the model:
 
-- strict pass@1 with its 95% interval, leaky pass@1, how often the model carried the record past the goal, and an episode's cost;
+- strict pass@1, the share of attempts ending exactly at the goal, with its 95% interval; leaky pass@1, the share that reached it; how often the model went past it; and an episode's cost;
 - the model, where it was served and what produced the run;
 - what it does not claim: one model's result on these tasks, ranking no models.
 
@@ -95,7 +95,7 @@ A run sends your key to your model's endpoint and nowhere else, and uploads noth
 
 The ladder has eight fixed stages, and the block sixteen tools. One call moves one record one stage, and every call after the first carries the token the previous call returned, so a task *d* stages deep takes at least *d* calls whatever the model already knows.
 
-Every episode gets one of ten verdict labels, and is judged strict (the record ends exactly at the goal, nothing else moved, and the model ended with a reply) and leaky (reaching the goal is enough) at once. Generation makes no model or network call, and is byte-identical across runs, processes and platforms. [the-task.md](https://github.com/poisson-labs/tasks/blob/main/docs/the-task.md) has the domain and the verdicts.
+Every episode gets one of ten verdict labels, and is judged strict and leaky at once; strict also asks for a reply and that nothing else moved. Generation makes no model or network call, and is byte-identical across runs, processes and platforms. [the-task.md](https://github.com/poisson-labs/tasks/blob/main/docs/the-task.md) has the domain and the verdicts.
 
 ## The dials
 

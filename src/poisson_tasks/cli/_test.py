@@ -530,6 +530,24 @@ class _Run:
                 f"example agent could not reach its server on this machine ({reason}{more}), so "
                 "they say nothing of the tasks"]
 
+    def habit_note(self, finished: dict[int, Any]) -> list[str]:
+        """When no attempt passed and most of them ended `collateral_mutation` by a change on one
+        and the same tool that no job asked for, as where a ticket is always written: the option
+        that leaves the tool out of the judging."""
+        from poisson_tasks import own_figures
+
+        if any(episode.label == "passed" for episode in finished.values()):
+            return []
+        rows = [self.reads[at] for at, episode in finished.items()
+                if episode.label == "collateral_mutation"]
+        found = own_figures.one_more_change(rows)
+        if found is None or 2 * found[1] <= len(finished):
+            return []
+        tool, count = found
+        return [f"{count} of {_format.plural(len(finished), 'attempt')} ended collateral_mutation "
+                f"with a {tool} call the job did not ask for; if your agent always makes that "
+                f"call, init with --own-read {tool} leaves it out of the judging"]
+
     def stop_agents(self) -> None:
         """No attempt starts from here on, and every agent running is ended with its group."""
         with self.lock:
@@ -681,6 +699,7 @@ class _Run:
                                       "every attempt"))
         rows += self.uncompared_rows(finished)
         rows += [Row("note", note) for note in self.unreached_note(finished)]
+        rows += [Row("note", note) for note in self.habit_note(finished)]
         rows.append(Row("report", shown(self.folder / "report.json")))
         if self.junit is not None:
             rows.append(Row("junit", str(self.ctx.args.junit)))

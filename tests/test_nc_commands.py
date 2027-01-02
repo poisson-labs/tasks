@@ -359,7 +359,7 @@ def test_nc2_12_on_arguments_the_advice_says_that_it_moves_the_levels(
     # it is true: with the advice taken, the level the settings file names is not there
     (world.work / "tools.json").write_bytes(tools(minLength=1))
     ran = _call(["generate", "--force"], monkeypatch, 1)
-    assert "level 2 is not a arguments level on this set; the levels it reaches are 3" in ran.err
+    assert "level 2 is not an arguments level on this set; the levels it reaches are 3" in ran.err
     # on another dial the levels stay, and nothing is said of them
     made = _folder(world, monkeypatch, tools(), "--own-read", "get_payout", "--recipe", "custom",
                    "--knob", "faults", "--levels", "0", name="pay", effects=False)

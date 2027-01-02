@@ -87,8 +87,10 @@ class Step:
     argv: list[str] | None
 
 
-class Leave(Exception):
-    """The person is leaving at the prompt: `quit`, Ctrl-D or a second Ctrl-C."""
+class Leave(BaseException):
+    """The person is leaving: `quit` at the prompt or at a command's question, Ctrl-D or a second
+    Ctrl-C.  Not an `Exception`: raised at a command's question, it goes through the command, which
+    would report one as its own failure."""
 
 
 def _home_words(path: Path) -> str:
@@ -292,6 +294,7 @@ class Session:
         self.config_given = args.config is not None
         self.debug = bool(args.debug)
         self.ui = cli._make_ui(prog, words)
+        self.ui.leave = Leave
         self.pretty = bool(getattr(self.ui, "pretty", False))
         if self.pretty:
             self.mode = "colour"
@@ -998,6 +1001,7 @@ class Session:
     def word_replies(self, rest: str) -> None:
         """One arm's episodes with their outcomes and the model's last reply, then one episode's
         turns: each call with its arguments and the simulated answer, and the last reply."""
+        from poisson_tasks.cli import _format
         from poisson_tasks.cli._common import arm_folder, have_verifiers
 
         if not have_verifiers():
@@ -1009,7 +1013,10 @@ class Session:
             self.ui.error(sentence, [line])
             return
         folder = self.folder()
-        run = self._newest(folder, rest)
+        words = rest.split()
+        number = words.pop(0) if words and words[0].isdigit() else ""
+        level = " ".join(words)
+        run = self._newest(folder, number)
         if run is None:
             self.write("  there is no run yet; run makes one", "yellow")
             return
@@ -1017,10 +1024,16 @@ class Session:
         from poisson_tasks.knobs import ArmSpec, arm_id
 
         ids = [str(arm_id(ArmSpec(**arm))) for arm in plan["arms"]]
-        arm = None
-        if run.card == "built":
+        # the level asked for, by its id or by its end, as `task d3` names one
+        arm = level if level in ids else next(
+            (each for each in ids if level and each.endswith(level)), None)
+        if arm is None and level:
+            self.write(f'  no arm of {run.name} ends "{level}"; its arms are '
+                       f"{_format.words(ids, 'and')}", "yellow")
+            return
+        if arm is None and run.card == "built":
             arm = _lowest(self._levels_of(run))
-        elif run.silent_arms:
+        elif arm is None and run.silent_arms:
             arm = run.silent_arms[0]
         if arm not in ids:
             arm = ids[0]

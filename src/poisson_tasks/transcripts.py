@@ -347,8 +347,9 @@ def _answers_given(
     bundle: Any, calls: Sequence[tuple[str, Any]]
 ) -> Iterator[dict[str, Any]]:
     """What the tools answer to each of the calls that reach them: its `text`, and on the user's
-    own tools its `structured` and `is_error` too.  The calls are answered in their order, as the
-    tool server answered them, by the functions it and the verifier use."""
+    own tools its `structured`, its `is_error` as the simulator gives it, and whether it `failed`.
+    The calls are answered in their order, as the tool server answered them, by the functions it
+    and the verifier use."""
     if is_own_task(bundle):
         from poisson_tasks.own import simulator
 
@@ -356,7 +357,7 @@ def _answers_given(
         for call in calls:
             held, answer = simulator.step(bundle, held, call)
             yield {"text": answer.text, "structured": answer.structured,
-                   "is_error": answer.is_error}
+                   "is_error": answer.is_error, "failed": answer.code is not None}
         return
     names = tuple(str(tool["name"]) for tool in bundle.tools)
     shown = surface.display_map(bundle.seed, bundle.split, bundle.arm_id, bundle.goal, names)
@@ -385,7 +386,11 @@ def _is_answer(held: str | None, given: Mapping[str, Any]) -> bool:
         value = json.loads(held)
     except (ValueError, RecursionError):
         return False
-    return isinstance(value, dict) and _canonical(value) == _canonical(given)
+    # `call` marks every failed call.  Up to 0.7.2 it gave the simulator's own mark, which an
+    # OpenAI or an OpenAPI tool's error does not have: a transcript kept then holds that.
+    own = {name: part for name, part in given.items() if name != "failed"}
+    marked = {**own, "is_error": own["is_error"] or given["failed"]}
+    return isinstance(value, dict) and _canonical(value) in (_canonical(marked), _canonical(own))
 
 
 def _canonical(value: Any) -> str:

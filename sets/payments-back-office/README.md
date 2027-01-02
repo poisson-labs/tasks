@@ -229,12 +229,54 @@ Tasks starts your command once for each job. The command reaches the tools over 
 | `POISSON_TASKS_MESSAGES` | the path of a JSON file with the job's opening messages |
 | `POISSON_TASKS_CONFIG` | the full path of the settings file, which the example agent reads; yours has no use for it |
 
+The address speaks MCP's Streamable HTTP. An agent in Python can connect with the `mcp` package, which came with Tasks. These lines make one call and print its answer:
+
+<!-- docs-check: skip reason="a part of the reader's own agent, which poisson-tasks test starts" -->
+```python
+import asyncio
+import os
+
+from mcp import Client
+
+
+async def main():
+    async with Client(os.environ["POISSON_TASKS_MCP_URL"]) as tools:
+        answer = await tools.call_tool("get_last_refund", {"payment_id": "hjnfxanxza"})
+        print(answer.content[0].text)
+
+
+asyncio.run(main())
+```
+
+They are for `mcp` 2, which the install above brings. `mcp` 1, which `poisson-tasks[verifiers]` installs in its place, has another client. `await tools.list_tools()` gives the tools to hand your model.
+
+A call that meets a fault is answered too. In this set the answer's `is_error` is true, and its text says which fault it was:
+
+| what happened | the text |
+|---|---|
+| the tool is unavailable | `refund_payment is unavailable; make the call again` |
+| the call timed out | `refund_payment timed out; whether it went through is not known` |
+
+The second text is the same whether or not the refund went through.
+
 - `--attempts 3 --require 0.9` suits an agent that varies: three attempts at each job, and nine in ten of them must pass.
 - `--arm landed:l1` runs one setting, and can be given more than once.
 - `--tasks-per-level 60` makes more jobs, sixty for each setting. With those a timeout also falls on tools with no read to check with.
 - The model named in `tasks.toml` is what `init` writes by default, and so are the provider's name and address beside it. `test` calls no model and reads none of it; your agent picks its own.
 
 [Your own tools](../../docs/own-tools.md#test-your-own-agent) says more, and [the commands page](../../docs/commands.md#test) has every option.
+
+## Compare two versions
+
+You changed your agent. To see whether it got better or worse, run the same `test` command again, and let [Poisson Prove](../../docs/prove.md) compare the two runs. This needs Tasks 0.7.0 or later:
+
+<!-- docs-check: skip reason="installs Prove from PyPI, and compares two runs of the reader's own agent" -->
+```bash
+pip install --upgrade "poisson-tasks[prove]"
+poisson-tasks export --to prove test-runs/payments-back-office-1 test-runs/payments-back-office-2
+```
+
+Give the run before the change first. The last line it prints is the command that compares them. With Prove installed, `test` ends with the export line for your last two runs, so you need not write it. [Compare two versions of your agent](../../docs/prove.md) says what each answer means.
 
 ## Make it yours
 
