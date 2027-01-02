@@ -2842,12 +2842,17 @@ def config_difference(documented: _Any, calibration: _Any) -> dict[str, _Any]:
 
 @_dc.dataclass(frozen=True)
 class RunOutcome:
+    """How one arm's run ended.  `tokens` is what every episode of the arm has used, those that
+    failed and ran again too.  `cap_held` is `False` where an answer of this call reported no
+    usage, whether or not that stopped it: the budget could not be counted from there on."""
+
     run_dir: _pathlib.Path
     episodes_kept: int
     episodes_run: int
     episodes_owed: int
     tokens: int
     stop: BudgetVerdict | None
+    cap_held: bool = True
 
 
 def _episode_errors(episode: _Any) -> list[_Any]:
@@ -2870,15 +2875,22 @@ def _episode_signals(episode: _Any) -> EpisodeSignals:
     )
 
 
-def _episode_tokens(episode: _Any) -> int:
-    usage = getattr(episode, "usage", None)
-    if usage is None:
-        return 0
-    return (
-        int(usage.prompt_tokens)
-        + int(usage.cached_input_tokens or 0)
-        + int(usage.completion_tokens)
-    )
+def _tokens_on_disk(run_dir: _pathlib.Path) -> int:
+    """What the calls in the arm's `traces.jsonl` used, those of the failed rows too, which a
+    resume drops.  A line cut off is passed over."""
+    path = _pathlib.Path(run_dir) / TRACES_FILE
+    used = 0
+    for line in path.read_bytes().splitlines() if path.exists() else ():
+        try:
+            row = _json.loads(line)
+        except ValueError:
+            continue
+        for trace in (row.get("traces") or []) if isinstance(row, dict) else ():
+            for call in trace.get("calls") or []:
+                usage = call.get("usage") or {}
+                used += sum(int(usage.get(name) or 0) for name in (
+                    "prompt_tokens", "cached_input_tokens", "completion_tokens"))
+    return used
 
 
 _EXHAUSTED_WORDS = ("insufficient_quota", "quota", "billing", "credit", "balance")
@@ -2944,7 +2956,7 @@ def _row_signals(row: _Mapping[str, _Any]) -> EpisodeSignals:
 async def _run_arm(config: _Any, budget: _Mapping[str, _Any]) -> RunOutcome:
     import verifiers.v1 as _vf
 
-    from poisson_tasks.runs import _kept_rows
+    from poisson_tasks.runs import SpendLedger, _kept_rows, _Meter, _usage_of
 
     env = _wheel.load_environment(config.env)
     tasks = list(env.taskset)
@@ -2955,7 +2967,15 @@ async def _run_arm(config: _Any, budget: _Mapping[str, _Any]) -> RunOutcome:
         # of the whole run and not of this arm, so a new arm of an old run is refused too
         _provenance.check_harness_version(out.parent)
     out.mkdir(parents=True, exist_ok=True)
+    arm = _arm_id(_ArmSpec(**config.env.taskset.arm))
+    # the arm's own, since the budget is an arm's
+    ledger = SpendLedger(out, price=None)
+    meter = _Meter(ledger=ledger, rates=None, spend_cap=None, token_cap=None)
     if (out / TRACES_FILE).exists():
+        # a folder made before the arm had a ledger: count its rows while they are all there
+        unwritten = _tokens_on_disk(out) - ledger.total_tokens
+        if unwritten > 0:
+            ledger.append(arm=arm, seed=-1, attempt=-1, usage={"prompt_tokens": unwritten})
         _tally_failures_on_disk(out)
         kept, owed = _wheel.load_kept(out, keys, config.num_rollouts, env.complete)
         counts = _wheel.distribute(keys, owed, config.num_rollouts)
@@ -2966,22 +2986,30 @@ async def _run_arm(config: _Any, budget: _Mapping[str, _Any]) -> RunOutcome:
     attempts = {key: 0 for key in keys}
     for episode in kept:
         attempts[episode.task.key] = attempts.get(episode.task.key, 0) + 1
-    state: dict[str, _Any] = {
-        "tokens": sum(_episode_tokens(episode) for episode in kept),
-        "exhausted": False, "stop": None, "run": 0,
-    }
+    state: dict[str, _Any] = {"exhausted": False, "stop": None, "run": 0}
     start = _time.monotonic()
     lock = _asyncio.Lock()
     ctx = _vf.ModelContext(client=config.client, model=config.model, sampling=config.sampling)
     semaphore = _asyncio.Semaphore(config.max_concurrent or 128)
 
+    def write_down(
+        task: _Any, attempt: int, traces: _Iterable[_Any], row: _Mapping[str, int]
+    ) -> None:
+        """An episode's line in the ledger: its calls as they were counted, or its `row`'s."""
+        counted = meter.take([str(trace.id) for trace in traces])
+        ledger.append(
+            arm=arm, seed=int(task.data.seed), attempt=attempt, usage=counted.or_more(row),
+            answers_without_usage=counted.answers_without_usage,
+            calls_broken_off=counted.calls_broken_off,
+        )
+
     async def on_complete(episode: _Any) -> None:
         episode.record_run(_wheel.EvalRunInfo(id=config.run.id, name=config.run.name))
-        note_answers(out, episode)
-        await _wheel.append_episode(out, episode, lock)
         attempt = attempts.get(episode.task.key, 0)
         attempts[episode.task.key] = attempt + 1
-        state["tokens"] += _episode_tokens(episode)
+        write_down(episode.task, attempt, episode.traces, _usage_of(episode))
+        note_answers(out, episode)
+        await _wheel.append_episode(out, episode, lock)
         state["run"] += 1
         if _provider_exhausted(episode):
             state["exhausted"] = True
@@ -2997,26 +3025,35 @@ async def _run_arm(config: _Any, budget: _Mapping[str, _Any]) -> RunOutcome:
             if state["stop"] is not None:
                 return
             verdict = within_budget(
-                tokens=state["tokens"], elapsed_seconds=_time.monotonic() - start,
+                tokens=ledger.total_tokens, elapsed_seconds=_time.monotonic() - start,
                 provider_exhausted=state["exhausted"], budget=budget,
             )
+            if verdict.ok and meter.unreported:
+                verdict = BudgetVerdict(False, "no_usage")
             if not verdict.ok:
                 state["stop"] = verdict
                 return
-            await env.run_slot(slot, ctx, None, on_complete)
+            try:
+                await env.run_slot(slot, ctx, None, on_complete)
+            except _asyncio.CancelledError:
+                # cut by Ctrl-C: it has no row, and what its calls used was paid for
+                write_down(slot.task, attempts.get(slot.task.key, 0), slot.traces, _usage_of(None))
+                raise
 
     async with env.serving():
         planned = [slot for task, count in plan for slot in env.slots(task, count)]
         # so that these calls go out, and their answers come back, as a run's do (`runs.run_plan`)
-        with _wheel.model_calls():
+        with _wheel.model_calls(used=meter.add_call, after=meter.add_answer,
+                                broke_off=meter.add_broken_off):
             await _asyncio.gather(*(guarded(slot) for slot in planned))
     return RunOutcome(
         run_dir=out,
         episodes_kept=len(kept),
         episodes_run=state["run"],
         episodes_owed=len(planned) - state["run"],
-        tokens=state["tokens"],
+        tokens=ledger.total_tokens,
         stop=state["stop"],
+        cap_held=not meter.unreported,
     )
 
 
@@ -3033,7 +3070,9 @@ def run_arm(
     The config is `run_config_for`'s (CAL21).  The run directory is `output_dir / <arm id>`,
     so a second call resumes the first: the failed rows on disk are tallied before the
     wheel's resume prunes them, the owed rollouts are re-run (CAL23), and the budget is
-    checked before each episode is dispatched (CAL20).  Nothing is pushed.
+    checked before each episode is dispatched (CAL20).  The token budget is over every episode
+    the arm has run, from the arm's own `spend.jsonl`; an answer that reports no usage stops the
+    run (`no_usage`), since nothing can be counted after it.  Nothing is pushed.
     """
     _, config = run_config_for(
         spec,
