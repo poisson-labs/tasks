@@ -1213,6 +1213,8 @@ def _run_arms(
             after_arm(arm, outcome, elapsed)
         if outcome.stop is not None:
             return str(outcome.stop.reason)
+        if not outcome.cap_held and arm != arms[-1]:
+            return "no_usage"  # the arm is whole, and no budget could hold the next one
     return None
 
 
@@ -1772,6 +1774,8 @@ def _v2_run_arms(
                 after_arm(arm, outcome, elapsed)
             if outcome.stop is not None:
                 return str(outcome.stop.reason), ran
+            if not outcome.cap_held and arm != chosen.arms[-1]:
+                return "no_usage", ran  # as in `_run_arms`
     return None, ran
 
 
