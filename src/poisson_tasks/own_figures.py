@@ -40,7 +40,7 @@ from poisson_tasks import surface
 from poisson_tasks.knobs import _parse_arm_id
 from poisson_tasks.own import simulator
 
-__all__ = ["FIGURES", "Attempt", "did", "entry", "read", "unread"]
+__all__ = ["FIGURES", "Attempt", "did", "entry", "one_more_change", "read", "unread"]
 
 FIGURES = ("met_fault", "gave_up_after_fault", "retried_after_landed", "duplicate_write",
            "acted_on_bad_data", "read_again", "unasked_write")
